@@ -165,7 +165,7 @@ Key areas include:
     - TX Locktime & Script VM Opcodes: Must adjust for backwards-compatibility and finer granularity, unlocking DeFi benefits.
 - Mining Mechanics:
     - Coinbase Block Height Commitments: Height-based references need redefinition.
-    - Per-Block Sigcheck Limits: Confirm current implemnation would scale them proportionately.
+    - Per-Block Sigcheck Limits: Confirm current implementation would scale them proportionately.
 - Network & Clients:
     - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation—mitigation is critical.
     - Block Header Overheads: SPV wallets face 5x more headers (~12 MB/year), testing low-bandwidth resilience.
