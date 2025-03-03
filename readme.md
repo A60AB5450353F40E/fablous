@@ -158,7 +158,7 @@ Key areas include:
 
 - Consensus Rules:
     - Block Subsidy: Halving schedule tied to block height needs recalibration for 5x faster blocks.
-    - Difficulty Adjustment Algorithm (DAA): Must retarget for 2-minute intervals, likely the biggest lift to maintain stability.
+    - Difficulty Adjustment Algorithm (DAA): Must retarget for 2-minute intervals.
     - Adaptive Blocksize Limit Algorithm (ABLA): May need tuning to align with faster block cadence.
 - Timekeeping:
     - Median-Time-Past (MTP): Shorter intervals tighten timestamp precision, impacting locktime reliability.
@@ -174,6 +174,129 @@ Key areas include:
     - Future-Proofing: Could we tweak again or adopt uncle block merging (e.g., for orphan recovery) later?
 
 For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage of client software, preserve security and decentralization while slashing those 17+ minute waits.
+
+### Blockchain Time Abstraction
+
+To future-proof block time tweaks, we introduce "blockchain time" -- an idealized seconds-since-genesis metric based on height and target block time.
+Today, with 10-minute blocks (600 seconds), it is simple:
+
+`blockchain_time = block_height * 600`
+
+At activation (height `H_a`), we switch to 2-minute blocks (120 seconds):
+
+`blockchain_time = H_a * 600 + (block_height - H_a) * 120`
+
+This abstraction replaces raw height in consensus rules -- DAA, nLocktime, script opcodes, etc. -- so future block time changes (e.g., 1 minute) won't break dependencies.
+It's a one-time compatibility shift for a lifetime of flexibility.
+
+### Block Subsidy
+
+To keep the emission schedule on track with 2-minute blocks, we scale the subsidy inversely (1/5th per block):
+
+```
+CAmount GetBlockSubsidy(int64_t nBlockchainTime, const Consensus::Params& consensusParams)
+{
+    int halvings = nBlockchainTime / consensusParams.nSubsidyHalvingInterval;
+    if (halvings >= 64)
+        return 0;
+
+    CAmount nSubsidy = 50 * COIN * consensusParams.nTargetBlockTime / 600; // Scale by target time (120/600 = 1/5)
+    nSubsidy >>= halvings; // Halve every ~4 years (126M seconds)
+    return nSubsidy;
+}
+```
+
+Integer division cuts the subsidy to zero after 29 halvings (not 32), lopping off 0.0147 BCH at the tail.
+Earlier epochs lose 0.0987 BCH total due to rounding.
+Net result: 20,999,999.8635 BCH emitted vs. 20,999,999.9769 BCH -- a 0.1134 BCH shortfall (11.34M sats).
+Negligible in the grand scheme, but worth noting for transparency.
+
+### Difficulty Adjustment Algorithm (DAA)
+
+BCH’s ASERT DAA targets 10-minute blocks via:
+
+- `target_timestamp = (height + 1 - activation_height) * IDEAL_BLOCK_TIME`
+- `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
+
+For 2-minute blocks, we swap height with blockchain time and the `+ 1` with `target_block_time`:
+
+- `target_timestamp = blockchain_time + target_block_time - H_a * 600`
+- `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
+
+The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same -- for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
+
+### Adaptive Blocksize Limit Algorithm (ABLA)
+
+ABLA dynamically adjusts the block size limit based on mined block sizes, using a control function (ε) and an elastic buffer (β).
+Its current tuning assumes 10-minute blocks through parameters like the forget factor (γ) and decay rate (θ), which control adjustment speed over time.
+With 2-minute blocks (5x faster), we scale these time-sensitive parameters to preserve responsiveness over real-world time, not just block height.
+Additionally, we scale the overall limit to maintain network bandwidth proportional to the original design.
+
+Using the "blockchain time" abstraction, the block size limit becomes:
+
+- y_n = (ε_n + β_n) * target_block_time / 600
+
+For 2-minute blocks (target_block_time = 120 seconds), this reduces the initial 32 MB limit (ε0 + β0 = 32,000,000) to 6.4 MB, keeping bandwidth in check as blocks arrive 5x more often.
+
+Time-sensitive parameters are scaled similarly:
+
+- γ' = γ · (target_block_time / 600) = 1/37938 · 120/600 = 1/189690
+- θ' = θ · (target_block_time / 600) = 1/37938 · 120/600 = 1/189690
+
+Other constants (ζ = 1.5, δ = 10, ε0 = 16,000,000, β0 = 16,000,000) remain unchanged, as they govern asymmetry, gearing, and initial values, not time directly.
+
+This ensures ABLA adapts smoothly to 2-minute blocks, maintaining its intended adjustment pace while capping bandwidth growth.
+
+### Median Time Past (MTP)
+
+MTP definition remains that of the past 11 blocks.
+
+### Legacy Transaction Locktime and Input Sequence
+
+To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `blockchain_time / 600`, normalizing them to the original 10-minute block scale.
+This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
+Similarly, the `nSequence` field for transaction inputs is interpreted under the same 10-minute assumption.
+
+Affected script opcodes:
+
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY (when used in height mode) evaluate `nLocktime` and `nSequence` against `blockchain_time / 600`, ensuring legacy contracts function as intended.
+- OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
+Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected.
+
+This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain time abstraction for consistency.
+It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity.
+
+To reap those benefits without breaking legacy contracts, we will need new TX and input fields, and a new set of related opcodes.
+
+### New Transaction Locktime and Input Sequence
+
+We propose two additional transaction locktime and input sequence fields, serialized as 8-byte unsigned integers, and where highest 2 bits are used to set mode of operation:
+
+- 0: evaluate against blockchain time
+- 1: evaluate against block MTP
+- 2: evaluate against block timestamp
+
+This leaves 62 bits for timestamps, which won't be exhausted until 100 billion years.
+
+### Coinbase Maturity
+
+Currently, coinbase matures after 100 blocks.
+To maintain the same amount of chainwork, we redefine that to 60,000 blockchain seconds.
+
+### Rolling Checkpoints
+
+Currently, the rolling checkpoints mechanism finalizes blocks once they've received 10 confirmations.
+To maintain the same target time, we redefine that to finalize blocks older than 6,000 blockchain seconds.
+
+### Coinbase Transaction Block Height Commitment
+
+We will simply replace block height with blockchain time, and append target block time:
+
+`<blockchain_time> <target_block_time> [anything]`
+
+### Signature Check Limits
+
+Per-block signature check limit already scales with block size limit, so it will adjust together with modified ABLA.
 
 ## Specification
 
