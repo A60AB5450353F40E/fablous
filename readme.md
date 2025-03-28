@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Draft
-        Last Edit Date: 2025-03-01
+        Last Edit Date: 2025-03-28
 
 ## Contents
 
@@ -62,11 +62,28 @@ Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-con
 Users looking to spend DeFi proceeds face a 1-conf delay—currently 17+ minutes half the time—or merchants accepting 0-conf take on added risk.
 A 2-minute target block time cuts this wait to 3.4 minutes in typical case, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
 
+#### DeFi-to-Commerce Transition Friction
+
+A specific pain point emerges when users move from DeFi 0-conf to commerce 0-conf transactions.
+Consider a user completing a DeFi trade with P2SH outputs, building a chain of unconfirmed transactions.
+They then attempt to pay a merchant with a P2PKH output using those proceeds, after a typical 1-minute delay to navigate the merchant’s checkout process.
+With 10-minute blocks, there’s only a 0.5% chance the DeFi chain confirms within that minute, leaving the P2PKH transaction with unconfirmed P2SH ancestors.
+This drops its double-spend proof (DSP) score to 0, prompting the merchant to demand 1 confirmation—resulting in a 17-minute wait in 50% of cases.
+With 2-minute blocks, the chance of confirmation during that 1-minute gap rises to ~39%, often allowing the DeFi chain to confirm and the merchant to accept the 0-conf payment instantly with a DSP score of 1.0.
+Even if confirmation is missed, the 1-conf wait drops to just 3.4 minutes on average, bridging the DeFi-commerce gap seamlessly.
+
+In some cases, wallets may combine a DeFi interaction and merchant payment into a single transaction, such as converting to another asset on-the-fly while paying.
+This combined transaction cannot leverage DSPs or ZCEs due to its DeFi component.
+A risk-averse merchant would then demand 1 confirmation, delaying the process.
+With 10-minute blocks, this means a typical 17-minute wait, while 2-minute blocks reduce it to 3.4 minutes.
+Faster confirmations thus enhance the user experience for these hybrid DeFi-commerce transactions.
+
 ### DeFi UTXO Contention
 
 DeFi functions well with 0-conf, where user actions create long unconfirmed chains of transactions.
 Due to the asynchronous nature of user actions and the public mempool, two users may attempt to act on the same UTXO simultaneously.
-Until a block is mined, neither knows for certain which transaction will be rejected. From one user’s perspective, their entire chain of actions could be rolled back once a block confirms—often preventing immediate replay in the next block if another user has spent a dependency UTXO.
+Until a block is mined, neither knows for certain which transaction will be rejected.
+From one user’s perspective, their entire chain of actions could be rolled back once a block confirms—often preventing immediate replay in the next block if another user has spent a dependency UTXO.
 This risk grows as DeFi adoption on BCH increases, threatening reliability for an expanding user base.
 Beyond the cash-to-DeFi friction noted earlier, block times also affect DeFi’s internal consistency.
 Reducing block times from 10 minutes to 2 minutes wouldn't eliminate mempool contention, but it would cut the average recovery wait from 10+ minutes to 2+ minutes, enabling faster retries and improving user experience for all participants.
@@ -224,6 +241,7 @@ For 2-minute blocks, we swap height with blockchain time and the `+ 1` with `tar
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
 
 The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same -- for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
+Due to better time granularity, the adjustment will be more smooth and with less lag.
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
@@ -236,6 +254,8 @@ Using the "blockchain time" abstraction, the block size limit becomes:
 
 - y_n = (ε_n + β_n) * target_block_time / 600
 
+{todo: input to e_m and b_n must be scaled * 600}
+
 For 2-minute blocks (target_block_time = 120 seconds), this reduces the initial 32 MB limit (ε0 + β0 = 32,000,000) to 6.4 MB, keeping bandwidth in check as blocks arrive 5x more often.
 
 Time-sensitive parameters are scaled similarly:
@@ -247,13 +267,16 @@ Other constants (ζ = 1.5, δ = 10, ε0 = 16,000,000, β0 = 16,000,000) remain u
 
 This ensures ABLA adapts smoothly to 2-minute blocks, maintaining its intended adjustment pace while capping bandwidth growth.
 
+{todo: check what's the shortest block time feasible for abla, integer division may round adjustment to 0}
+
 ### Median Time Past (MTP)
 
 MTP definition remains that of the past 11 blocks.
+This means that MTP will lag less behind real time (12 minutes vs 60 minutes previously).
 
 ### Legacy Transaction Locktime and Input Sequence
 
-To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `blockchain_time / 600`, normalizing them to the original 10-minute block scale.
+To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `blockchain_time / 600` when set in height mode, normalizing them to the original 10-minute block scale.
 This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
 Similarly, the `nSequence` field for transaction inputs is interpreted under the same 10-minute assumption.
 
@@ -264,39 +287,31 @@ Affected script opcodes:
 Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected.
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain time abstraction for consistency.
-It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity.
+It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
+
+Locktime will still benefit when used in MTP mode.
 
 To reap those benefits without breaking legacy contracts, we will need new TX and input fields, and a new set of related opcodes.
 
-### New Transaction Locktime and Input Sequence
-
-We propose two additional transaction locktime and input sequence fields, serialized as 8-byte unsigned integers, and where highest 2 bits are used to set mode of operation:
-
-- 0: evaluate against blockchain time
-- 1: evaluate against block MTP
-- 2: evaluate against block timestamp
-
-This leaves 62 bits for timestamps, which won't be exhausted until 100 billion years.
-
 ### Coinbase Maturity
 
-Currently, coinbase matures after 100 blocks.
-To maintain the same amount of chainwork, we redefine that to 60,000 blockchain seconds.
+Currently, coinbase matures after 100 block confirmations.
+To maintain the same amount of chainwork, we redefine that to 60,000 blockchain seconds worth of confirmations.
 
 ### Rolling Checkpoints
 
-Currently, the rolling checkpoints mechanism finalizes blocks once they've received 10 confirmations.
-To maintain the same target time, we redefine that to finalize blocks older than 6,000 blockchain seconds.
+Currently, the rolling checkpoints mechanism automatically finalizes blocks once they've received 10 confirmations.
+To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000 blockchain seconds worth of confirmations.
 
 ### Coinbase Transaction Block Height Commitment
 
-We will simply replace block height with blockchain time, and append target block time:
+We will simply replace block height with blockchain time, and coinbase input script will be specified as:
 
-`<blockchain_time> <target_block_time> [anything]`
+`<blockchain_time> [anything]`
 
 ### Signature Check Limits
 
-Per-block signature check limit already scales with block size limit, so it will adjust together with modified ABLA.
+Per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified ABLA without needing any change in specification.
 
 ## Specification
 
