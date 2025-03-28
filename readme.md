@@ -327,6 +327,197 @@ Per-block signature check limit is already specified to scale with block size li
 
 ## Risk Assessment
 
+### Mining Centralization
+
+The risk is that pool orphan rates would give few pools significant advantage over other pools.
+The advantaged pools could then offer more favorable payouts to miners.
+Following their self-interest, most miners would switch to advantaged pools, resulting in mining centralization.
+
+For our analysis we first need to establish an acceptable orphan rate, which the network and mining industry could tolerate while preserving decentralization.
+
+#### Tolerable Orphan Rate
+
+Let's first establish the impact of orphan rates on mining profit margins.
+
+We start from some unknown base block profit and margin (0 orphan rate) which is simply:
+
+    base_block_profit = base_block_revenue - block_cost
+    base_block_margin = 1 - block_cost / base_block_revenue
+
+Orphaned blocks cost the miner the same as non-orphaned blocks.
+However, revenue of orphaned blocks is 0, so we account for that in the revenue part of expression:
+
+    block_revenue = base_block_revenue * (1 - orphan_rate)
+
+From that, we can again work out the gross profit and margin:
+
+    block_profit = block_revenue - block_cost
+    block_margin = 1 - block_cost / block_revenue
+                 = 1 - block_cost / (base_block_revenue *
+                                     (1 - orphan_rate))
+
+By substituting `block_cost / base_block_revenue = 1 - base_margin` we get:
+
+    block_margin = 1 - (1 - base_block_margin) / (1 - orphan_rate)
+
+Now, we can calculate the impact for combinations of base block margin and orphan rate, presented in tables below.
+
+Table: block margin reduction due to orphan rate
+
+Table: relative block margin reduction due to orphan rate
+
+We can observe that orphan rate hits lowest profitability miners the most:
+
+- For a miner with 4% block margin, a 2% orphan rate would reduce his margin by 1.96% - a relative hit of 51%.
+- On the other end, a miner with 40% base margin would see his margin reduced by 1.22% - a relative hit of only 3%.
+
+Notice that we could've made the same expressions and tables for a price drop instead of orphan rate (assuming constant block reward and equal sell prices for all miners), and impact on margins would be the same.
+
+Problem with orphan rates is: unlike market price, they're not the same for everyone.
+One miner's orphan is another miner's win.
+If both had same orphan rate and same hash rate then it would even out: one time miner A wins and B loses, the other time B wins and A loses - and on average it would even out to 0 advantage to either.
+In that scenario it would just be the total network difficulty that takes a hit, and miners' relative shares in network revenue would exactly match the relative hash rates.
+If orphan rates were same for everyone then they wouldn't create centralizing pressure and wouldn't be risk for the network.
+
+So, we will need to examine the asymmetry, which we will analyze through the edge case: where 1 miner suffers from orphans while the rest of network does not.
+
+How much of a permanent disadvantage is tolerable?
+
+We already established that revenue drop impacts low margin producers more than high margin ones (this holds generally for any uniform revenue drop, not specific to mining).
+Let's first see the impact on real miners,
+[CoinShares Q2 Mining Report (2024)](https://blog.coinshares.com/coinshares-q3-mining-report-23a06177291a) could give us good insight into margins of publicly-traded mining companies.
+We extracted the data from their chart and calculated the base margin and adjusted margins in case of 2%, 5%, and 10% orphan rate:
+
+Company | Share of Production | Cost of Production / Bitcoin | Current Bitcoin Price | Base Margin | Adjusted Margin (2% orphan rate) | Adjusted Margin (5% orphan rate) | Adjusted Margin (10% orphan rate)
+-- | -- | -- | -- | -- | -- | -- | --
+CleanSpark | 12.40% | 33,925 | 68000 | 50.11% | 49.09% | 47.48% | 44.57%
+Comint | 0.90% | 37,975 | 68000 | 44.15% | 43.01% | 41.22% | 37.95%
+Cipher | 5.50% | 38,622 | 68000 | 43.20% | 42.04% | 40.21% | 36.89%
+Marathon | 20.60% | 46,364 | 68000 | 31.82% | 30.43% | 28.23% | 24.24%
+TerraWulf | 5.30% | 47,573 | 68000 | 30.04% | 28.61% | 26.36% | 22.27%
+Riot | 11.30% | 50,101 | 68000 | 26.32% | 24.82% | 22.44% | 18.14%
+Core Scientific | 14.00% | 50,572 | 68000 | 25.63% | 24.11% | 21.72% | 17.37%
+Bitfarms | 5.60% | 50,697 | 68000 | 25.45% | 23.92% | 21.52% | 17.16%
+Hive | 3.40% | 51,173 | 68000 | 24.75% | 23.21% | 20.78% | 16.38%
+IREN | 6.10% | 53,724 | 68000 | 20.99% | 19.38% | 16.84% | 12.22%
+Stronghold | 2.70% | 60,823 | 68000 | 10.55% | 8.73% | 5.85% | 0.62%
+BitDigital | 2.00% | 61,617 | 68000 | 9.39% | 7.54% | 4.62% | -0.68%
+Argo | 1.80% | 63,649 | 68000 | 6.40% | 4.49% | 1.47% | -4.00%
+HutB | 3.60% | 65,012 | 68000 | 4.39% | 2.44% | -0.64% | -6.23%
+Bitdeer | 4.80% | 81,014 | 68000 | -19.14% | -21.57% | -25.41% | -32.38%
+ |  |  |  |  |  |  | 
+ |  |  | (Max - min) gap: | 69.25% | 70.66% | 72.89% | 76.94%
+ |  |  | Gap change: |  | 1.41% | 3.64% | 7.69%
+
+Due to margins contracting by different amounts, if everyone's revenue would drop by equal % then margin gap between highest margin and lowest margin miner will expand.
+This is the just the nature of business, and not specifically tied to technicalities of mining.
+
+As we said earlier, the problem with orphan rates is they don't hit everyone equally, which can be easily observed in table below.
+
+Company | Share of Production | Cost of Production / Bitcoin | Current Bitcoin Price | Base Margin | Margin Change (2% orphan rate) | Margin Change (5% orphan rate) | Margin Change (10% orphan rate)
+-- | -- | -- | -- | -- | -- | -- | --
+CleanSpark | 12.40% | 33,925 | 68000 | 50.11% | -1.02% | -2.63% | -5.54%
+Comint | 0.90% | 37,975 | 68000 | 44.15% | -1.14% | -2.94% | -6.21%
+Cipher | 5.50% | 38,622 | 68000 | 43.20% | -1.16% | -2.99% | -6.31%
+Marathon | 20.60% | 46,364 | 68000 | 31.82% | -1.39% | -3.59% | -7.58%
+TerraWulf | 5.30% | 47,573 | 68000 | 30.04% | -1.43% | -3.68% | -7.77%
+Riot | 11.30% | 50,101 | 68000 | 26.32% | -1.50% | -3.88% | -8.19%
+Core Scientific | 14.00% | 50,572 | 68000 | 25.63% | -1.52% | -3.91% | -8.26%
+Bitfarms | 5.60% | 50,697 | 68000 | 25.45% | -1.52% | -3.92% | -8.28%
+Hive | 3.40% | 51,173 | 68000 | 24.75% | -1.54% | -3.96% | -8.36%
+IREN | 6.10% | 53,724 | 68000 | 20.99% | -1.61% | -4.16% | -8.78%
+Stronghold | 2.70% | 60,823 | 68000 | 10.55% | -1.83% | -4.71% | -9.94%
+BitDigital | 2.00% | 61,617 | 68000 | 9.39% | -1.85% | -4.77% | -10.07%
+Argo | 1.80% | 63,649 | 68000 | 6.40% | -1.91% | -4.93% | -10.40%
+HutB | 3.60% | 65,012 | 68000 | 4.39% | -1.95% | -5.03% | -10.62%
+Bitdeer | 4.80% | 81,014 | 68000 | -19.14% | -2.43% | -6.27% | -13.24%
+
+Consider top 50% (CleanSpark to Riot) and assume 0% orphans just for them, reflecting a worst-case where dominant pools optimize latency (e.g., FIBRE), widening the gap to -2.43% (2% OR), -6.27% (5% OR), and -13.24% (10% OR).
+
+So, how much would tip the scales too much?
+
+We can observe the following for the base case:
+
+- Miners accounting for 85% production (CleanSpark to IREN) had margins higher than 20%
+- There was noticeable variance in margins
+- All except one miner were profitable at the given price point
+- The highest margin miner DID NOT have the most market share
+
+If we assume 20% base margin then we can consider 2% orphan rate as tolerable since it wouldn't significantly amplify differences between miners.
+The 85% would all take less than 1.61% hit (less than 8% relative change), the 4 low margin miners (10% market share) would take a bigger hit but still manage to stay positive, and the only negative miner (5% market share) would continue to be negative but would be burning more cash.
+Considering his negative margin was already high (19.14%), the 2% orphan rate would have relatively smaller impact (change of -2.43%, a 13% relative change).
+
+The above miner profitability could change in an instant if Bitcoin price would change, which had [greater than 2% volatility most of the time](https://bitbo.io/volatility/).
+
+With all above in mind, we conclude 2% orphan rate would be tolerable.
+
+#### Orphan Rate Calculation
+
+The block propagation time is given by:
+
+`block_propagation_time = (first_byte_latency + block_size / effective_bandwidth) * number_of_hops`
+
+The orphan rate is given by:
+
+`orphan_rate = 1 - e^(-block_propagation_time / block_interval)`
+
+We will analyze multiple cases and estimate impact.
+
+#### Hard Physical Limit
+
+Assuming technological progress continues expanding bandwidth at rates greater than network use, latency will take dominance as the limiting factor.
+Speed of light is the hard physical limit for latency: it would take 67ms for signal to take one-way trip to other side of the Earth.
+With infinite bandwidth, no overheads, and assuming blocks are announced using Bitcoin's P2P protocol, the `block_propagation_time` would match the 67ms (simultaneously send a `block` P2P message to all connected peers).
+
+From this, we can calculate hard limits on orphan rates for various target block times:
+
+block interval, s | block propagation time, ms | orphan rate
+-- | -- | --
+600 | 67 | 0.011%
+120 | 67 | 0.056%
+60 | 67 | 0.112%
+30 | 67 | 0.223%
+10 | 67 | 0.668%
+6 | 67 | 1.110%
+3 | 67 | 2.209%
+1 | 67 | 6.480%
+
+Because of small value of the exponent we can observe an almost linear relationship, 10x shorter block time results in about 10x higher orphan rate.
+
+Pools closer together would have reduced latency, e.g. those quarter of Earth apart would have 34ms latency, and orphan rates would be:
+
+block interval, s | block propagation time, ms | orphan rate
+-- | -- | --
+600 | 34 | 0.006%
+120 | 34 | 0.028%
+60 | 34 | 0.057%
+30 | 34 | 0.113%
+10 | 34 | 0.339%
+6 | 34 | 0.565%
+3 | 34 | 1.127%
+1 | 34 | 3.343%
+
+Again, we see how 2x reduction in latency results in about 2x lower orphan rates, an almost linear relationship.
+
+When physical distance is the only factor in propagation time then switching to the dominant pool would not help the miner far away from it.
+
+        POOL A -------------------- POOL B
+        |                          /     |
+        |                         /      |
+        Miner A1     -------------       Miner B1
+                    /
+        Miner A2 --/
+
+In the above example the miner A2 switched from pool A to pool B, but now it is his work that directly suffers from latency with pool B (stale work), rather than indirectly due to pool A's latency to pool B (orphaned blocks).
+The only way he can close the gap is to physically relocate closer to pool B.
+
+Impact of this is that shorter block times will increase geographical clustering incentive, but only if all else is equal (energy prices, maintenance costs, regulatory environment, weather, etc.), and only if gross margins are low and capital expenditure of relocation would be so low that a small difference in profitability would make up for it in reasonable time.
+
+With this in mind, even 10s block time may become viable once technology advances enough (multiple high-bandwidth constellations of satellites in low Earth orbit), as orphan rate of 0.3% would hardly make a difference with all other influences, many of which unpredictable and having much higher impact on mining profitability.
+
+##### Latency
+It takes light 134 milliseconds to reach
+
 ## Evaluation of Alternatives
 
 ## Discussions
