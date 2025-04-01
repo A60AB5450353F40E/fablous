@@ -331,9 +331,9 @@ Per-block signature check limit is already specified to scale with block size li
 
 Faster blocks could increase orphan rates unevenly across mining pools.
 This risks giving well-connected pools an advantage in profitability.
-Advantaged pools could offer better payouts, drawing miners and potentially centralizing hash power.
+Advantaged pools could offer better payouts, drawing in more miners and potentially centralizing hash power.
 
-To assess this, we define a tolerable orphan rate that preserves network decentralization.
+To assess this, we must first define a tolerable orphan rate that preserves network decentralization.
 This hinges on its impact on mining profitability across diverse operations.
 
 #### Tolerable Orphan Rate
@@ -410,6 +410,7 @@ Bitdeer | 4.80% | 81,014 | 68000 | -19.14% | -21.57% | -2.43% | -25.41% | -6.27%
 | |  |  | Gap change: |  | 1.41% |  | 3.64% |  | 7.69% |
 
 Base case observations:
+
 - 85% of production (CleanSpark to IREN) had margins above 20%.
 - Margins varied widely with max-min gap of 69.25%.
 - Highest-margin producer (CleanSpark, 50.11% margin and 12.40% market share) wasn’t the largest producer (Marathon, 31.82% margin and 20.60% market share).
@@ -417,7 +418,6 @@ Base case observations:
 
 Assume the top 50% by production (CleanSpark to Riot, 56% share) cluster for mutual benefit (e.g., via low-latency networks like FIBRE), achieving near-0% orphans.
 Others face orphans, widening Bitdeer's gap by 2.43%, 6.27%, or 13.24% instead of 1.41%, 3.64%, or 7.69%.
-This sets the stage for later analysis of selfish mining risks.
 
 What is tolerable?
 
@@ -428,7 +428,8 @@ Thus, 2% is a tolerable threshold—within operational norms and unlikely to hav
 
 Other factors like ASIC hardware accessibility, logistics, energy prices, workforce and regulatory environment, legacy money friction (costs are still paid in local currencies) play a much larger role in miners' profitability, as evidenced by current margin differences.
 
-We conclude a 2% orphan rate is acceptable.
+We conclude a 2% orphan rate is tolerable.
+
 Further analysis of latency and bandwidth will compare against this threshold.
 
 #### Orphan Rate Calculation
@@ -494,6 +495,64 @@ The only way he can close the gap is to physically relocate closer to pool B.
 Impact of this is that shorter block times will increase geographical clustering incentive, but only if all else is equal (energy prices, maintenance costs, regulatory environment, weather, etc.), and only if gross margins are low and capital expenditure of relocation would be so low that a small difference in profitability would make up for it in reasonable time.
 
 With this in mind, even 10s block time may become viable once technology advances enough (multiple high-bandwidth constellations of satellites in low Earth orbit), as orphan rate of 0.7% would hardly make a difference with all other influences, many of which unpredictable and having much higher impact on mining profitability.
+
+#### Current Situation Assessment
+
+Bitcoin's average block propagation time is around 250 ms ([Bitnodes](https://bitnodes.io/dashboard/), 2025-04-01), yielding orphan rates below 0.05%, well under our 2% tolerable threshold.
+Yet, mining pool market shares remain uneven, with the top 8 pools controlling over 90% of hash rate ([Mempool](https://mempool.space/graphs/mining/pools), 2025-04-01).
+This suggests that factors beyond orphan rates drive mining consolidation.
+
+With Bitcoin mining matured into a consolidated industry, a new entrant’s orphan rate hinges on fast propagation to the top 8 pools, which control over 90% of hash rate.
+Optimizing this can minimize orphans, weakening any connectivity moat that established pools may have.
+Below we will assess a few networking scenarios and discuss the implications.
+
+##### Networking Reality
+
+Today’s networking landscape (2025) offers robust speeds and low latency: over 80% of VPS hosts provide ≥436 Mbps upload ([VPS Benchmarks, 2025-03-30](https://www.vpsbenchmarks.com/plan_grades/all_values/upload_speed)).
+Global pings ([WonderNetwork, 2025-03-30](https://wondernetwork.com/pings)) stay under 300 ms even for antipodes (e.g., Auckland-Barcelona, ~20,000 km), dropping below 100 ms within 5 km and 50 ms within 1 km.
+
+Compact Block Relay (BIP-152) slashes block propagation time: with full mempool overlap, it’s just 0.5 * RTT (e.g., 150 ms at 300 ms RTT) to relay a block.
+With partial overlap, it’s 1.5 * RTT plus the time to send missing transactions.
+Without overlap, the full block must be transferred, meaning 1.5 * RTT + block_size / peer_bandwidth.
+
+Analysis from Chin et al. (2024) ([Springer](https://link.springer.com/article/10.1007/s11227-024-06468-0)) reveals mempool overlap often exceeds 99%: over 95% of requests involve 19 or fewer missing transactions (4 kB total).
+Thus, latency drives propagation: 0.5 * RTT in the best case, ~1.5 * RTT for 95% of cases due to tiny transfer times, and slightly higher with more missing transactions in the rare remainder.
+
+##### Worst Case Propagation
+
+Consider a new pool broadcasting a full block to 3 peers (per BIP-152 limits) each sequentially relaying to 3 more across 3 hops to reach major pools, all with 436 Mbps upload (and equal or better download).
+Initial pings are 300 ms (e.g., antipodal, New Zealand to US), reducing to 100 ms and 50 ms as hops approach local clusters.
+This assumes no mempool overlap, forcing full block transfers at each step with bandwidth split evenly across peers.
+
+We can calculate propagation time with:
+
+    1.5 * (RTT_1 + RTT_2 + ... + RTT_N) + block_size * (1/bandwidth_1 + 1/bandwidth_2 + ... + 1/bandwidth_N)
+
+**Table: Worst Case Orphan Rate Calculation**
+
+target block interval time, s |  block size, MB |  propagation time, s |  orphan rate
+-- |  -- |  -- |  --
+600 |  32.00 |  5.96 |  0.99%
+120 |  6.40 |  1.73 |  1.43%
+90 |  4.80 |  1.47 |  1.62%
+60 |  3.20 |  1.20 |  1.99%
+30 |  1.60 |  0.94 |  3.08%
+20 |  1.07 |  0.85 |  4.17%
+10 |  0.53 |  0.76 |  7.35%
+
+In that scenario, orphan rate for 1-minute target time is just under the 2% threshold.
+
+Propagation improves with increasing overlap but gives diminishing returns as latency takes full dominance.
+Beyond 99%, only achieving full overlap can give a meaningful improvement as latency drops to 1/3.
+
+**Table: Block Propagation With Mempool Overlap (1 minute, 3.2 MB)**
+
+overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
+-- |  -- |  -- |  --
+0% |  675 |  1.20 |  1.99%
+90% |  675 |  0.73 |  1.21%
+99% |  675 |  0.68 |  1.13%
+100% |  225 |  0.23 |  0.37%
 
 ## Evaluation of Alternatives
 
