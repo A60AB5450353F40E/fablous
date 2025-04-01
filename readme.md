@@ -522,15 +522,15 @@ Thus, latency drives propagation: 0.5 * RTT in the best case, ~1.5 * RTT for 95%
 
 Consider a new pool broadcasting a full block to 3 peers (per BIP-152 limits) each sequentially relaying to 3 more across 3 hops to reach major pools, all with 436 Mbps upload (and equal or better download).
 Initial pings are 300 ms (e.g., antipodal, New Zealand to US), reducing to 100 ms and 50 ms as hops approach local clusters.
-This assumes no mempool overlap, forcing full block transfers at each step with bandwidth split evenly across peers.
+This assumes no mempool overlaps, forcing full block transfers at each step with bandwidth split evenly across peers.
 
 We can calculate propagation time with:
 
-    1.5 * (RTT_1 + RTT_2 + ... + RTT_N) + block_size * (1/bandwidth_1 + 1/bandwidth_2 + ... + 1/bandwidth_N)
+    1.5 * (RTT_1 + RTT_2 + RTT_3) + 3 * block_size * peer_bandwidth
 
 **Table: Worst Case Orphan Rate Calculation**
 
-target block interval time, s |  block size, MB |  propagation time, s |  orphan rate
+target block interval time, s |  max. block size, MB |  propagation time, s |  orphan rate
 -- |  -- |  -- |  --
 600 |  32.00 |  5.96 |  0.99%
 120 |  6.40 |  1.73 |  1.43%
@@ -553,6 +553,40 @@ overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
 90% |  675 |  0.73 |  1.21%
 99% |  675 |  0.68 |  1.13%
 100% |  225 |  0.23 |  0.37%
+
+##### Expected Propagation
+
+Bitcoin mining is geographically split to two big geographic clusters that are roughly equal in hashrate ([World Population Review, 2025-04-01](https://worldpopulationreview.com/country-rankings/bitcoin-mining-by-country)): North America and Asia (Russia, Kazakhstan, China).
+This conveniently makes orphans even out on average, rather than give one side an advantage.
+
+This is also convenient for small miners in any location.
+A new miner closer to one of them could see 1st hop ping of 50 ms to one of them and 250 ms to the other, or 150 ms to each if equidistant.
+Because hashrates of both clusters are roughly equal, the average orphan rate would be about the same in either case, making orphan rates for small miners invariant of their location.
+
+We can repeat the above calculations but with 3 hops of: 150 ms, 50 ms, 50 ms, and we expect it to be close to real propagation times when calculated for 10-minute target times.
+
+**Table: Expected Block Propagation (10 minute, 32 MB)**
+
+overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
+-- |  -- |  -- |  --
+0% |  375 |  5.66 |  0.94%
+90% |  375 |  0.90 |  0.15%
+99% |  375 |  0.43 |  0.07%
+100% |  125 |  0.13 |  0.02%
+
+We can observe that the 99% case overestimates average propagation time reported by Bitnodes (~250 ms), making our estimate slightly conservative.
+
+**Table: Expected Block Propagation (1 minute, 3.2 MB)**
+
+overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
+-- |  -- |  -- |  --
+0% |  375 |  0.90 |  1.49%
+90% |  375 |  0.43 |  0.71%
+99% |  375 |  0.38 |  0.63%
+100% |  125 |  0.13 |  0.21%
+
+Because latency dominates with high mempool overlaps, a 10x reduction of block time to 1 minute results in about 10x increase in orphan rates.
+But at 0.63%, even the increased orphan rate will be comfortably below 2%.
 
 ## Evaluation of Alternatives
 
