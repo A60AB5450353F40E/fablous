@@ -12,7 +12,7 @@
 
 ## Summary
 
-This CHIP proposes cutting block times from 10 minutes to 2 minutes to boost transaction reliability, accelerate confirmations, refine DeFi precision, and smooth miner rewards—all while preserving BCH’s scalability, security, and decentralization.
+This CHIP proposes cutting block times from 10 minutes to 1 minute to boost transaction reliability, accelerate confirmations, refine DeFi precision, and smooth miner rewards—all while preserving BCH’s scalability, security, and decentralization.
 By revisiting a foundational aspect of the protocol, we aim to address UX bottlenecks without compromising the network’s core strengths: scalability, security, and decentralization.
 The following sections outline the motivation, benefits, and technical considerations for this shift, inviting community input to refine and validate the approach.
 
@@ -53,14 +53,14 @@ Adoption strategies have included:
 - **Growing The 0-Conf Ecosystem**: Progress is steady but limited by developer bandwidth and competition from other chains.
 
 New users often onboard via established services, where confirmation delays can sour their first BCH experience.
-Reducing block times to 2 minutes offers a practical workaround: it slashes 1-conf waits into the realm of user tolerance (e.g., 99% under 13 minutes), making BCH instantly more competitive without requiring widespread 0-conf buy-in upfront.
+Reducing block times to 1 minute offers a practical workaround: it slashes 1-conf waits into the realm of user tolerance (e.g., 99% under 7 minutes), making BCH instantly more competitive without requiring widespread 0-conf buy-in upfront.
 As faster confirmations draw in users and merchants, the expanded ecosystem could naturally tip the scales toward 0-conf acceptance—more players mean more opportunities for instant payments.
 This CHIP doesn’t abandon 0-conf advocacy; instead, it strengthens it by easing the on-ramping friction that holds adoption back.
 
 Similarly, zero-confirmation (0-conf) DeFi transactions excel within their ecosystem, enabling seamless on-chain trades and smart contract interactions.
 Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions can’t leverage double-spend proofs (DSPs) or zero-confirmation escrows (ZCEs).
 Users looking to spend DeFi proceeds face a 1-conf delay—currently 17+ minutes half the time—or merchants accepting 0-conf take on added risk.
-A 2-minute target block time cuts this wait to 3.4 minutes in typical case, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
+A 1-minute target block time cuts this wait to 1.7+ minutes in typical case, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
 
 #### DeFi-to-Commerce Transition Friction
 
@@ -69,13 +69,13 @@ Consider a user completing a DeFi trade with P2SH outputs, building a chain of u
 They then attempt to pay a merchant with a P2PKH output using those proceeds, after a typical 1-minute delay to navigate the merchant’s checkout process.
 With 10-minute blocks, there’s only a 0.5% chance the DeFi chain confirms within that minute, leaving the P2PKH transaction with unconfirmed P2SH ancestors.
 This drops its double-spend proof (DSP) score to 0, prompting the merchant to demand 1 confirmation—resulting in a 17-minute wait in 50% of cases.
-With 2-minute blocks, the chance of confirmation during that 1-minute gap rises to ~39%, often allowing the DeFi chain to confirm and the merchant to accept the 0-conf payment instantly with a DSP score of 1.0.
-Even if confirmation is missed, the 1-conf wait drops to just 3.4 minutes on average, bridging the DeFi-commerce gap seamlessly.
+With 1-minute blocks, the chance of confirmation during that 1-minute gap rises to ~25%, often allowing the DeFi chain to confirm and the merchant to accept the 0-conf payment instantly with a DSP score of 1.0.
+Even if confirmation is missed, the 1-conf wait drops to just 1.7 minutes median, bridging the DeFi-commerce gap seamlessly.
 
 In some cases, wallets may combine a DeFi interaction and merchant payment into a single transaction, such as converting to another asset on-the-fly while paying.
 This combined transaction cannot leverage DSPs or ZCEs due to its DeFi component.
 A risk-averse merchant would then demand 1 confirmation, delaying the process.
-With 10-minute blocks, this means a typical 17-minute wait, while 2-minute blocks reduce it to 3.4 minutes.
+With 10-minute blocks, this means a typical 17-minute wait, while 1-minute blocks reduce it to 1.7 minutes.
 Faster confirmations thus enhance the user experience for these hybrid DeFi-commerce transactions.
 
 ### DeFi UTXO Contention
@@ -86,19 +86,19 @@ Until a block is mined, neither knows for certain which transaction will be reje
 From one user’s perspective, their entire chain of actions could be rolled back once a block confirms—often preventing immediate replay in the next block if another user has spent a dependency UTXO.
 This risk grows as DeFi adoption on BCH increases, threatening reliability for an expanding user base.
 Beyond the cash-to-DeFi friction noted earlier, block times also affect DeFi’s internal consistency.
-Reducing block times from 10 minutes to 2 minutes wouldn't eliminate mempool contention, but it would cut the average recovery wait from 10+ minutes to 2+ minutes, enabling faster retries and improving user experience for all participants.
+Reducing block times from 10 minutes to 1 minute wouldn't eliminate mempool contention, but it would cut the average recovery wait from 10+ minutes to 1+ minutes, enabling faster retries and improving user experience for all participants.
 
 ### Miner Extractable Value (MEV)
 
 Smart contract UTXOs, depending on their design, may allow miners to reorder 0-conf transactions for profit—a phenomenon known as Miner Extractable Value (MEV).
 For example, miners could rearrange blind buy or sell offers to maximize their own gains (e.g., by pairing orders to widen the spread).
 If a chain of such transactions is reordered, it could break dependent transactions, similar to the UTXO contention issue above.
-Reducing block times from 10 minutes to 2 minutes wouldn’t eliminate this problem, but it would shorten the average recovery wait from 10+ minutes to 2+ minutes, allowing users to retry faster.
+Reducing block times from 10 minutes to 1 minutes wouldn’t eliminate this problem, but it would shorten the average recovery wait from 10+ minutes to 1+ minutes, allowing users to retry faster.
 
 Additionally, shorter block intervals could reduce the incentive for MEV extraction.
 With less time between blocks, fewer transactions accumulate in the mempool, limiting opportunities for miners to manipulate orderings profitably.
 Consider a 40-minute outlier interval under the current system: the mempool could fill with MEV-rich transactions, and when a block finally confirms, many frustrated users might discover—after a long wait—that their transactions failed.
-With 2-minute blocks, users would learn of failures sooner, and the lower accumulation of transactions per interval would decrease the likelihood of such disruptions.
+With 1-minute blocks, users would learn of failures sooner, and the lower accumulation of transactions per interval would decrease the likelihood of such disruptions.
 This enhances DeFi reliability and user trust, supporting broader adoption.
 
 ## Benefits
@@ -106,17 +106,17 @@ This enhances DeFi reliability and user trust, supporting broader adoption.
 ### Instant Improvement in 1-Confirmation Experience
 
 Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 75% of BCH waits exceed 10 minutes, and 60% surpass 13 minutes—beyond most users’ tolerance.
-A 2-minute target flips this: only 1% of waits exceed 13 minutes, and 99% fall within acceptable limits.
-The typical 1-conf wait drops from 17 minutes to just 3.4 minutes—a 80% reduction—delivering an immediate UX upgrade without needing external cooperation.
+A 1-minute target flips this: less than 0.1% of waits exceed 13 minutes, and more than 99.9% fall within acceptable limits.
+The typical 1-conf wait drops from 17 minutes to just 1.7 minutes—a 90% reduction—delivering an immediate UX upgrade without needing external cooperation.
 Compare this to Litecoin’s 2.5-minute blocks (typical 1-conf wait 4.3 minutes): BCH would leap ahead, offering a snappier experience than a key competitor.
-As users and merchants get used to faster confrimations, it could reinforce 0-conf adoption as a byproduct.
+As users and merchants get used to faster confirmations, it could reinforce 0-conf adoption as a byproduct.
 
 **Table 3: Updated Likelihood of 1-Conf Wait Time Exceeding N Minutes**
 <p align="center"><img src="img/fig4.png"></img></p>
 
 Take a practical example: A user swaps tokens on a BCH DeFi app for $1000 in BCH, then wants to buy a laptop from an online store requiring 1-conf.
 Today, they wait 17+ minutes half the time for that confirmation—long enough to get annoyed and complain on social media.
-With 2-minute blocks, the typical wait drops to 3.4 minutes, fast enough to keep the transaction seamless.
+With 1-minute blocks, the typical wait drops to 1.7 minutes, fast enough to keep the transaction seamless.
 This fluidity between DeFi and cash not only retains users but also attracts merchants, who see BCH as both quick and reliable.
 
 Main beneficiaries:
@@ -129,7 +129,7 @@ Main beneficiaries:
 
 ### Enhanced Multi-Confirmation Experience
 
-Exchanges targeting a 1-hour wait (e.g., 6 confs at 10 min, 30 at 2 min) benefit from reduced variance and frequent updates with 2-minute blocks, improving perceived progress.
+Exchanges targeting a 1-hour wait (e.g., 6 confs at 10 min, 60 at 1 min) benefit from reduced variance and frequent updates with 1-minute blocks, improving perceived progress.
 
 **Table 4: Updated Likelihood of 1-Hour Target Wait Time Exceeding N Minutes**
 <p align="center"><img src="img/fig5.png"></img></p>
@@ -144,7 +144,7 @@ Main beneficiaries:
 
 ### Potential 0-Conf Adoption Benefits
 
-By reducing block times to 2 minutes, BCH becomes more appealing to new users and services that currently shy away from 0-conf due to first confirmation delays.
+By reducing block times to 1 minute, BCH becomes more appealing to new users and services that currently shy away from 0-conf due to first confirmation delays.
 A larger, more active user base creates a virtuous cycle: more merchants adopt BCH, increasing the opportunities for instant 0-conf transactions.
 Additionally, faster confirmations lower the perceived risk of accepting 0-conf payments, as merchants can fall back to 1-conf with minimal delay if needed.
 This bridges the gap between 0-conf’s speed and the security of confirmations, making BCH an everyday cash and DeFi powerhouse.
@@ -159,7 +159,7 @@ Main beneficiaries:
 ### Blockchain Time Granularity
 
 BCH's clock only ticks when a block is mined, meaning our clock precision is tied to target block time.
-Shortening the target block time would improve granularity for smart contract applications that use locktime, meaning time could be handled with better precision, e.g., a smart contract locking funds for 1 hour shifts from ~6 blocks (20% chance of exceeding 90 minutes) to ~30 blocks (20% chance of exceeding 70 minutes), making timeouts more predictable.
+Shortening the target block time would improve granularity for smart contract applications that use locktime, meaning time could be handled with better precision, e.g., a smart contract locking funds for 1 hour shifts from ~6 blocks (20% chance of exceeding 90 minutes) to ~60 blocks (20% chance of exceeding 67 minutes), making timeouts more predictable.
 Similarly, block reward payouts would happen more often, where small pools might see payout gaps shrink from hours to minutes, leveling the field with big players.
 
 Main beneficiaries:
@@ -170,12 +170,12 @@ Main beneficiaries:
 
 ## Technical Description
 
-Changing the block time target from 10 minutes to 2 minutes touches core protocol mechanics, presenting challenges we must solve to deliver faster confirmations without breaking BCH’s backbone.
+Changing the block time target from 10 minutes to 1 minutes touches core protocol mechanics, presenting challenges we must solve to deliver faster confirmations without breaking BCH’s backbone.
 Key areas include:
 
 - Consensus Rules:
     - Block Subsidy: Halving schedule tied to block height needs recalibration for 5x faster blocks.
-    - Difficulty Adjustment Algorithm (DAA): Must retarget for 2-minute intervals.
+    - Difficulty Adjustment Algorithm (DAA): Must retarget for 1-minute intervals.
     - Adaptive Blocksize Limit Algorithm (ABLA): May need tuning to align with faster block cadence.
 - Timekeeping:
     - Median-Time-Past (MTP): Shorter intervals tighten timestamp precision, impacting locktime reliability.
@@ -199,16 +199,16 @@ Today, with 10-minute blocks (600 seconds), it is simple:
 
 `blockchain_time = block_height * 600`
 
-At activation (height `H_a`), we switch to 2-minute blocks (120 seconds):
+At activation (height `H_a`), we switch to 1-minute blocks (60 seconds):
 
-`blockchain_time = H_a * 600 + (block_height - H_a) * 120`
+`blockchain_time = H_a * 600 + (block_height - H_a) * 60`
 
 This abstraction replaces raw height in consensus rules -- DAA, nLocktime, script opcodes, etc. -- so future block time changes (e.g., 1 minute) won't break dependencies.
 It's a one-time compatibility shift for a lifetime of flexibility.
 
 ### Block Subsidy
 
-To keep the emission schedule on track with 2-minute blocks, we scale the subsidy inversely (1/5th per block):
+To keep the emission schedule on track with 1-minute blocks, we scale the subsidy inversely (1/10th per block):
 
 ```
 CAmount GetBlockSubsidy(int64_t nBlockchainTime, const Consensus::Params& consensusParams)
@@ -223,6 +223,7 @@ CAmount GetBlockSubsidy(int64_t nBlockchainTime, const Consensus::Params& consen
 }
 ```
 
+{todo}
 Integer division cuts the subsidy to zero after 29 halvings (not 32), lopping off 0.0147 BCH at the tail.
 Earlier epochs lose 0.0987 BCH total due to rounding.
 Net result: 20,999,999.8635 BCH emitted vs. 20,999,999.9769 BCH -- a 0.1134 BCH shortfall (11.34M sats).
@@ -235,7 +236,7 @@ BCH’s ASERT DAA targets 10-minute blocks via:
 - `target_timestamp = (height + 1 - activation_height) * IDEAL_BLOCK_TIME`
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
 
-For 2-minute blocks, we swap height with blockchain time and the `+ 1` with `target_block_time`:
+For 1-minute blocks, we swap height with blockchain time and the `+ 1` with `target_block_time`:
 
 - `target_timestamp = blockchain_time + target_block_time - H_a * 600`
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
@@ -247,7 +248,7 @@ Due to better time granularity, the adjustment will be more smooth and with less
 
 ABLA dynamically adjusts the block size limit based on mined block sizes, using a control function (ε) and an elastic buffer (β).
 Its current tuning assumes 10-minute blocks through parameters like the forget factor (γ) and decay rate (θ), which control adjustment speed over time.
-With 2-minute blocks (5x faster), we scale these time-sensitive parameters to preserve responsiveness over real-world time, not just block height.
+With 1-minute blocks (10x faster), we scale these time-sensitive parameters to preserve responsiveness over real-world time, not just block height.
 Additionally, we scale the overall limit to maintain network bandwidth proportional to the original design.
 
 Using the "blockchain time" abstraction, the block size limit becomes:
@@ -256,7 +257,7 @@ Using the "blockchain time" abstraction, the block size limit becomes:
 
 {todo: input to e_m and b_n must be scaled * 600}
 
-For 2-minute blocks (target_block_time = 120 seconds), this reduces the initial 32 MB limit (ε0 + β0 = 32,000,000) to 6.4 MB, keeping bandwidth in check as blocks arrive 5x more often.
+For 1-minute blocks (target_block_time = 60 seconds), this reduces the initial 32 MB limit (ε0 + β0 = 32,000,000) to 3.2 MB, keeping bandwidth in check as blocks arrive 10x more often.
 
 Time-sensitive parameters are scaled similarly:
 
@@ -265,14 +266,14 @@ Time-sensitive parameters are scaled similarly:
 
 Other constants (ζ = 1.5, δ = 10, ε0 = 16,000,000, β0 = 16,000,000) remain unchanged, as they govern asymmetry, gearing, and initial values, not time directly.
 
-This ensures ABLA adapts smoothly to 2-minute blocks, maintaining its intended adjustment pace while capping bandwidth growth.
+This ensures ABLA adapts smoothly to 1-minute blocks, maintaining its intended adjustment pace while capping bandwidth growth.
 
 {todo: check what's the shortest block time feasible for abla, integer division may round adjustment to 0}
 
 ### Median Time Past (MTP)
 
 MTP definition remains that of the past 11 blocks.
-This means that MTP will lag less behind real time (12 minutes vs 60 minutes previously).
+This means that MTP will lag less behind real time (6 minutes vs 60 minutes previously).
 
 ### Legacy Transaction Locktime and Input Sequence
 
