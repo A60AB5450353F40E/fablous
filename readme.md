@@ -560,7 +560,7 @@ overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
 Bitcoin mining is geographically split to two big geographic clusters that are roughly equal in hashrate ([World Population Review, 2025-04-01](https://worldpopulationreview.com/country-rankings/bitcoin-mining-by-country)): North America and Asia (Russia, Kazakhstan, China).
 This conveniently makes orphans even out on average, rather than give one side an advantage.
 
-This is also convenient for small miners in any location.
+This is also convenient for small miners at any location.
 A new miner closer to one of them could see 1st hop ping of 50 ms to one of them and 250 ms to the other, or 150 ms to each if equidistant.
 Because hashrates of both clusters are roughly equal, the average orphan rate would be about the same in either case, making orphan rates for small miners invariant of their location.
 
@@ -588,6 +588,58 @@ overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
 
 Because latency dominates with high mempool overlaps, a 10x reduction of block time to 1 minute results in about 10x increase in orphan rates.
 But at 0.63%, even the increased orphan rate will be comfortably below 2%.
+
+### Viability of Space Mining
+
+With 1-minute blocks, could space-based mining extend the network's reach?
+Launching hardware into space is a non-starter, with costs far outstripping mining revenue.
+But in a future with lunar colonization, on-Moon ASIC and solar panel production could make extraterrestrial mining viable.
+This section probes how 1-minute blocks hold up under space latency, using orphan rates to gauge feasibility.
+
+We build on the above expected propagation model (150ms-50ms RTTs, reflecting 2025's typical pings as a future baseline), adding 0.5 * RTT for space-to-Earth latency.
+Space miners sync mempools with an Earth node, mining only pre-overlapped transactions to guarantee 100% overlap on the first hop, capping it at 0.5 * RTT.
+Earth-side overlap varies (0% to 100%), driving propagation differences.
+
+#### Earth Orbits
+
+Geostationary orbit (35,786 km) [is the furthest Earth orbit in use](https://en.wikipedia.org/wiki/List_of_orbits) and has an RTT of about 240 ms.
+
+**Table: Earth Orbit Mining Expected Block Propagation (1 minute, 3.2 MB)**
+
+overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
+-- |  -- |  -- |  --
+0% |  375 + 120 |  1.02 |  1.69%
+90% |  375 + 120 |  0.55 |  0.91%
+99% |  375 + 120 |  0.50 |  0.83%
+100% |  125 + 120 |  0.25 |  0.41%
+
+Placing solar miners in furthest orbit will not only be viable but can still have tolerable orphan rates, likely between 0.41% and 0.83%.
+
+#### Moon Mining
+
+The Moon's max distance (406,700 km) yields an RTT of 2.71s (per [Lunar Distance](https://en.wikipedia.org/wiki/Lunar_distance)), so 1.35s one-way latency.
+
+**Table: Moon Mining Expected Block Propagation (1 minute, 3.2 MB)**
+
+overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
+-- |  -- |  -- |  --
+0% |  375 + 1350 |  2.25 |  3.69%
+90% |  375 + 1350 |  1.78 |  2.92%
+99% |  375 + 1350 |  1.73 |  2.84%
+100% |  125 + 1350 |  1.48 |  2.43%
+
+Placing miners on Moon will still be viable but will have orphan rates slightly above the 2% tolerable threshold.
+
+Considering the complexities of space, expected profit would have to be so high to justify the whole endeavor, and a few % difference in expected revenue will not be an obstacle.
+
+#### Implications
+
+Earth orbit mining thrives with 1-minute blocks, with GEO rates mirroring terrestrial expectations.
+Lunar mining caps at 2.43%, slightly above 2%, trimming margins.
+In a future with near-zero lunar energy costs, this might not faze miners as profit could still justify it.
+For Bitcoin Cash with 1-minute blocks, space hash power integrates smoothly, with lunar orphans akin to a distant pool's lag.
+
+If block times would be reduced further, lunar latency (fixed at 1.35s) could cap the maximum reduction.
 
 ## Evaluation of Alternatives
 
