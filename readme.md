@@ -527,9 +527,9 @@ This assumes no mempool overlaps, forcing full block transfers at each step with
 
 We can calculate propagation time with:
 
-    1.5 * (RTT_1 + RTT_2 + RTT_3) + 3 * block_size * peer_bandwidth
+    1.5 * (RTT_1 + RTT_2 + RTT_3) + 3 * block_size / peer_bandwidth
 
-**Table: Worst Case Orphan Rate Calculation**
+**Table: Worst Case Orphan Rate Calculation (0% mempol overlap)**
 
 target block interval time, s |  max. block size, MB |  propagation time, s |  orphan rate
 -- |  -- |  -- |  --
