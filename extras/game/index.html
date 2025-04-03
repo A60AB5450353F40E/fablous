@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Block Interval Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+        }
+        .column {
+            flex: 1;
+            max-width: 50%;
+        }
+        .bar-container {
+            max-width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .bar {
+            height: 20px;
+            border-radius: 3px;
+            position: relative;
+        }
+        .stats {
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        .log-stats {
+            margin: 10px 0;
+            display: flex;
+            justify-content: left;
+        }
+        .log-stats table {
+            font-size: 14px;
+            border-collapse: collapse;
+        }
+        .log-stats th, .log-stats td {
+            border: 1px solid #ccc;
+            padding: 5px;
+            text-align: center;
+        }
+        .hidden {
+            display: none;
+        }
+        button {
+            margin: 10px 0 0 0;
+            padding: 5px 10px;
+        }
+        #game-result {
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        .marker {
+            position: absolute;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            background-color: black;
+        }
+        #log {
+            margin: 10px 0;
+            font-size: 14px;
+            white-space: pre-wrap;
+        }
+        #date-picker-container {
+            margin: 10px 0;
+        }
+        #interval-summary, #time-to-end-summary {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        #timer-container {
+            margin: 10px 0;
+            font-size: 14px;
+            display: flex;
+            gap: 10px;
+        }
+        .timer-box {
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+        .timer-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="column">
+        <h1>Bitcoin Cash Block Interval Durations</h1>
+        <h3>This is a demonstration in support of ongoing research on lower block times for Bitcoin Cash.</h3>
+        <h3>see <a href="https://gitlab.com/0353F40E/fablous">CHIP-2025-03 Faster Blocks for Bitcoin Cash</a></h3>
+        <h2>Feeling lucky?</h2>
+        <div id="timer-container">
+            <div class="timer-box" id="elapsed-time">Current Block Elapsed Time: <span class="timer-value">--:--:--</span></div>
+            <div class="timer-box" id="time-to-next">Time Until Next Block: <span class="timer-value">--:--:--</span></div>
+            <button id="play-button">Play!</button>
+        </div>
+        <div id="game-result"></div>
+        <h3>Based on below block time intervals</h3>
+        <div id="date-picker-container">
+            <label for="date-picker">Select Date: </label>
+            <input type="date" id="date-picker">
+            <button id="load-date">Load Date</button>
+        </div>
+        <div id="stats" class="stats">Loading stats...</div>
+        <div id="output" class="bar-container">Loading...</div>
+    </div>
+    <div class="column">
+        <h2>Time Log</h2>
+        <div id="interval-summary" class="stats">Intervals: No logged data yet</div>
+        <div id="time-to-end-summary" class="stats">Time to End: No logged data yet</div>
+        <div id="log-stats" class="log-stats">
+            <div id="placeholder">Decile table placeholder; Not enough intervals logged yet.</div>
+            <table id="percentile-table" class="hidden">
+                <tr><td>No times logged yet</td></tr>
+            </table>
+        </div>
+        <button id="clear-log">Clear Log</button>
+        <div id="log"></div>
+    </div>
+
+    <script>
+        // Interpolate color between two RGB colors
+        function interpolateColor(color1, color2, factor) {
+            const r = Math.round(color1[0] + (color2[0] - color1[0]) * factor);
+            const g = Math.round(color1[1] + (color2[1] - color1[1]) * factor);
+            const b = Math.round(color1[2] + (color2[2] - color1[2]) * factor);
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        // Get color based on value relative to min, avg, max
+        function getColor(duration, min, avg, max) {
+            const green = [0, 255, 0];
+            const yellow = [255, 255, 0];
+            const red = [255, 0, 0];
+
+            if (duration <= min) return 'rgb(0, 255, 0)';
+            if (duration >= max) return 'rgb(255, 0, 0)';
+            if (duration === avg) return 'rgb(255, 255, 0)';
+
+            if (duration < avg) {
+                const factor = (duration - min) / (avg - min);
+                return interpolateColor(green, yellow, factor);
+            } else {
+                const factor = (duration - avg) / (max - avg);
+                return interpolateColor(yellow, red, factor);
+            }
+        }
+
+        // Convert seconds to hh:mm:ss format
+        function secondsToHMS(seconds) {
+            const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        // Calculate median
+        function calculateMedian(arr) {
+            const sorted = [...arr].sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+        }
+
+        // Calculate percentiles (deciles)
+        function calculatePercentiles(arr) {
+            if (arr.length === 0) return [];
+            const sorted = [...arr].sort((a, b) => a - b);
+            const percentiles = [];
+            for (let i = 0; i <= 100; i += 10) {
+                const index = Math.floor((i / 100) * (sorted.length - 1));
+                percentiles.push(sorted[index] || 0);
+            }
+            return percentiles;
+        }
+
+        // Global variables for intervals and stats
+        let loggedTimes = [];
+        let loggedIntervals = [];
+        let timerInterval = null;
+        let currentMarker = null; // Track the current marker
+        let intervalsMin = 0; // Store min from 24h intervals
+        let intervalsMax = 0; // Store max from 24h intervals
+        let intervalsAvg = 0; // Store avg from 24h intervals
+
+        // Update log and stats
+        function updateLog(timeToEnd, intervalLength) {
+            loggedTimes.push(timeToEnd);
+            loggedIntervals.push(intervalLength);
+
+            const logDiv = document.getElementById('log');
+            logDiv.textContent = loggedTimes.map((time, index) => 
+                `Interval: ${secondsToHMS(loggedIntervals[index])}, Time to End: ${secondsToHMS(time)}`
+            ).join('\n');
+
+            const intervalSummaryDiv = document.getElementById('interval-summary');
+            const timeToEndSummaryDiv = document.getElementById('time-to-end-summary');
+            if (loggedTimes.length > 0) {
+                const timeMin = Math.min(...loggedTimes);
+                const timeMax = Math.max(...loggedTimes);
+                const timeAvg = loggedTimes.reduce((a, b) => a + b, 0) / loggedTimes.length;
+                const timeMedian = calculateMedian(loggedTimes);
+
+                const intervalMin = Math.min(...loggedIntervals);
+                const intervalMax = Math.max(...loggedIntervals);
+                const intervalAvg = loggedIntervals.reduce((a, b) => a + b, 0) / loggedIntervals.length;
+                const intervalMedian = calculateMedian(loggedIntervals);
+
+                intervalSummaryDiv.textContent = 
+                    `Intervals - Min: ${secondsToHMS(intervalMin)} | Max: ${secondsToHMS(intervalMax)} | Avg: ${secondsToHMS(Math.round(intervalAvg))} | Median: ${secondsToHMS(Math.round(intervalMedian))}`;
+                timeToEndSummaryDiv.textContent = 
+                    `Time to End - Min: ${secondsToHMS(timeMin)} | Max: ${secondsToHMS(timeMax)} | Avg: ${secondsToHMS(Math.round(timeAvg))} | Median: ${secondsToHMS(Math.round(timeMedian))}`;
+            }
+
+            const logStatsDiv = document.getElementById('log-stats');
+            const placeholderDiv = document.getElementById('placeholder');
+            const percentileTable = document.getElementById('percentile-table');
+
+            if (loggedTimes.length < 11) {
+                placeholderDiv.textContent = `Percentile table placeholder; ${11 - loggedTimes.length} more intervals needed.`;
+                percentileTable.classList.add('hidden');
+            } else {
+                placeholderDiv.textContent = '';
+                percentileTable.classList.remove('hidden');
+
+                const timePercentiles = calculatePercentiles(loggedTimes);
+                const intervalPercentiles = calculatePercentiles(loggedIntervals);
+
+                let tableHTML = '<tr><th>Percentile</th><th>Interval Duration</th><th>Time to End</th></tr>';
+                for (let i = 0; i < timePercentiles.length; i++) {
+                    tableHTML += `<tr><td>${i * 10}%</td><td>${secondsToHMS(intervalPercentiles[i])}</td><td>${secondsToHMS(timePercentiles[i])}</td></tr>`;
+                }
+
+                percentileTable.innerHTML = tableHTML;
+            }
+        }
+
+        // Clear log
+        function clearLog() {
+            loggedTimes = [];
+            loggedIntervals = [];
+            document.getElementById('log').textContent = '';
+            document.getElementById('interval-summary').textContent = 'Intervals: No logged data yet';
+            document.getElementById('time-to-end-summary').textContent = 'Time to End: No logged data yet';
+            document.getElementById('placeholder').textContent = 'Decile table placeholder; Not enough intervals logged yet.';
+            document.getElementById('percentile-table').classList.add('hidden');
+            stopTimer();
+            document.getElementById('elapsed-time').innerHTML = 'Current Block Elapsed Time: <span class="timer-value">--:--:--</span>';
+            document.getElementById('time-to-next').innerHTML = 'Time Until Next Block: <span class="timer-value">--:--:--</span>';
+            document.querySelectorAll('.marker').forEach(marker => marker.remove());
+            currentMarker = null; // Reset marker reference
+        }
+
+        // Stop the real-time timer
+        function stopTimer() {
+            if (timerInterval !== null) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        // Update real-time timers and marker
+        function startTimer(playClickTime, randomTimestamp, intervalStart, intervalEnd, selectedBar) {
+            stopTimer();
+
+            const elapsedTimeDiv = document.getElementById('elapsed-time');
+            const timeToNextDiv = document.getElementById('time-to-next');
+            const intervalDuration = intervalEnd - intervalStart;
+
+            // Initial offsets from the interval start and end at the moment of click
+            const initialElapsed = randomTimestamp - intervalStart;
+            const initialRemaining = intervalEnd - randomTimestamp;
+
+            // Timer and marker update function
+            const updateTimers = () => {
+                const now = Math.floor(Date.now() / 1000);
+                const realTimeElapsed = now - playClickTime;
+
+                const currentElapsed = Math.max(0, Math.min(initialElapsed + realTimeElapsed, intervalDuration));
+                const currentRemaining = Math.max(0, initialRemaining - realTimeElapsed);
+
+                const elapsedColor = getColor(currentElapsed, intervalsMin, intervalsAvg, intervalsMax);
+                const remainingColor = getColor(currentRemaining, intervalsMin, intervalsAvg, intervalsMax);
+
+                elapsedTimeDiv.innerHTML = `Current Block Elapsed Time: <span class="timer-value">${secondsToHMS(currentElapsed)}</span>`;
+                timeToNextDiv.innerHTML = `Time Until Next Block: <span class="timer-value">${secondsToHMS(currentRemaining)}</span>`;
+                
+                elapsedTimeDiv.style.backgroundColor = elapsedColor;
+                timeToNextDiv.style.backgroundColor = remainingColor;
+
+                // Update marker position
+                if (currentMarker && selectedBar) {
+                    const position = (currentElapsed / intervalDuration) * 100;
+                    currentMarker.style.left = `${position}%`;
+                }
+            };
+
+            // Immediate update
+            updateTimers();
+
+            // Set interval for subsequent updates
+            timerInterval = setInterval(updateTimers, 1000);
+        }
+
+        // Fetch block data for a specific date range
+        async function fetchBlockData(startTimestamp, endTimestamp) {
+            const query = `
+                query GetBlockDetails {
+                    block(
+                        where: {
+                            timestamp: { _gte: "${startTimestamp}", _lt: "${endTimestamp}" }
+                            accepted_by: { node: { name: { _like: "%main%" } } }
+                        }
+                    ) {
+                        height
+                        timestamp
+                    }
+                }
+            `;
+
+            try {
+                const response = await fetch('https://demo.chaingraph.cash/v1/graphql', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ query })
+                });
+
+                const result = await response.json();
+                let blocks = result.data.block;
+
+                if (!blocks || blocks.length < 2) {
+                    document.getElementById('output').textContent = 'Not enough data to calculate intervals';
+                    document.getElementById('stats').textContent = 'No stats available';
+                    return;
+                }
+
+                blocks.sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+
+                const timestamps = blocks.map(block => parseInt(block.timestamp));
+                const intervals = [];
+                for (let i = 1; i < timestamps.length; i++) {
+                    intervals.push(timestamps[i] - timestamps[i - 1]);
+                }
+
+                intervalsMin = Math.min(...intervals);
+                intervalsMax = Math.max(...intervals);
+                intervalsAvg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+                const median = calculateMedian(intervals);
+
+                document.getElementById('stats').textContent = 
+                    `Min: ${secondsToHMS(intervalsMin)} | Max: ${secondsToHMS(intervalsMax)} | Avg: ${secondsToHMS(Math.round(intervalsAvg))} | Median: ${secondsToHMS(Math.round(median))}`;
+
+                const output = document.getElementById('output');
+                output.innerHTML = '';
+                intervals.forEach((duration, index) => {
+                    const bar = document.createElement('div');
+                    bar.className = 'bar';
+                    bar.style.backgroundColor = getColor(duration, intervalsMin, intervalsAvg, intervalsMax);
+                    bar.style.width = `${(duration / intervalsMax) * 100}%`;
+                    bar.title = `${secondsToHMS(duration)} (Block ${blocks[index].height} to ${blocks[index + 1].height})`;
+                    bar.dataset.index = index;
+                    output.appendChild(bar);
+                });
+
+                document.getElementById('play-button').onclick = () => playGame(intervals, blocks, timestamps);
+            } catch (error) {
+                document.getElementById('output').textContent = 'Error fetching data: ' + error.message;
+                document.getElementById('stats').textContent = 'Error loading stats';
+            }
+        }
+
+        // Game logic
+        function playGame(intervals, blocks, timestamps) {
+            const firstTimestamp = timestamps[0];
+            const lastTimestamp = timestamps[timestamps.length - 1];
+            const randomTimestamp = Math.floor(Math.random() * (lastTimestamp - firstTimestamp + 1)) + firstTimestamp;
+
+            let selectedIndex = -1;
+            for (let i = 0; i < timestamps.length - 1; i++) {
+                if (randomTimestamp >= timestamps[i] && randomTimestamp <= timestamps[i + 1]) {
+                    selectedIndex = i;
+                    break;
+                }
+            }
+
+            if (selectedIndex === -1) return;
+
+            const timeToEnd = timestamps[selectedIndex + 1] - randomTimestamp;
+            const intervalDuration = intervals[selectedIndex];
+            const intervalStart = timestamps[selectedIndex];
+            const intervalEnd = timestamps[selectedIndex + 1];
+            const playClickTime = Math.floor(Date.now() / 1000);
+
+            // DOM updates for marker and result
+            document.querySelectorAll('.marker').forEach(marker => marker.remove());
+            const resultDiv = document.getElementById('game-result');
+            const bars = document.querySelectorAll('.bar');
+            const selectedBar = bars[selectedIndex];
+            currentMarker = document.createElement('div');
+            currentMarker.className = 'marker';
+            const initialPosition = ((randomTimestamp - intervalStart) / intervalDuration) * 100;
+            currentMarker.style.left = `${initialPosition}%`;
+            selectedBar.appendChild(currentMarker);
+
+            resultDiv.textContent = `Random Timestamp: ${secondsToHMS(randomTimestamp - firstTimestamp)} | Selected Interval: ${secondsToHMS(intervalDuration)} (Block ${blocks[selectedIndex].height} to ${blocks[selectedIndex + 1].height}) | Time to End: ${secondsToHMS(timeToEnd)}`;
+
+            // Start the timer immediately
+            startTimer(playClickTime, randomTimestamp, intervalStart, intervalEnd, selectedBar);
+
+            // Update log after timer starts
+            requestAnimationFrame(() => updateLog(timeToEnd, intervalDuration));
+        }
+
+        // Handle date selection
+        document.getElementById('load-date').addEventListener('click', () => {
+            const dateInput = document.getElementById('date-picker').value;
+            if (!dateInput) {
+                alert('Please select a date');
+                return;
+            }
+
+            const selectedDate = new Date(dateInput);
+            const now = new Date();
+            let startTimestamp, endTimestamp;
+
+            const isToday = selectedDate.toDateString() === now.toDateString();
+
+            if (isToday) {
+                endTimestamp = Math.floor(now.getTime() / 1000);
+                startTimestamp = endTimestamp - (24 * 60 * 60);
+            } else {
+                startTimestamp = Math.floor(selectedDate.setHours(0, 0, 0, 0) / 1000);
+                endTimestamp = Math.floor(selectedDate.setHours(24, 0, 0, 0) / 1000);
+            }
+
+            fetchBlockData(startTimestamp, endTimestamp);
+        });
+
+        // Clear log button
+        document.getElementById('clear-log').addEventListener('click', clearLog);
+
+        // Initial load (current date by default)
+        function initialLoad() {
+            const today = new Date();
+            document.getElementById('date-picker').value = today.toISOString().split('T')[0];
+
+            const now = new Date();
+            const endTimestamp = Math.floor(now.getTime() / 1000);
+            const startTimestamp = endTimestamp - (24 * 60 * 60);
+
+            fetchBlockData(startTimestamp, endTimestamp);
+        }
+
+        window.onload = initialLoad;
+    </script>
+</body>
+</html>
