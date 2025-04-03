@@ -1,10 +1,18 @@
-# The Docker image that will be used to build your app
-image: node:lts
-create-pages:
-  pages:
-    # The folder that contains the files to be exposed at the Page URL
-    publish: extras/game
-  rules:
-    # This ensures that only pushes to the default branch will trigger
-    # a pages deploy
-    - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH
+# Define the image to use for the job
+image: alpine:latest
+
+# Define the pages job for GitLab Pages deployment
+pages:
+  stage: deploy
+  script:
+    # Create the public directory required for GitLab Pages
+    - mkdir -p public
+    # Copy your HTML file to the public directory
+    - cp extras/game/index.html public/
+  artifacts:
+    paths:
+      # Specify the directory to be published
+      - public
+  only:
+    # Only run this job on the main branch
+    - main
