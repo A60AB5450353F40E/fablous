@@ -6,15 +6,46 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Draft
-        Last Edit Date: 2025-03-28
+        Last Edit Date: 2025-04-04
 
 ## Contents
 
 ## Summary
 
-This CHIP proposes cutting block times from 10 minutes to 1 minute to boost transaction reliability, accelerate confirmations, refine DeFi precision, and smooth miner rewards—all while preserving BCH’s scalability, security, and decentralization.
-By revisiting a foundational aspect of the protocol, we aim to address UX bottlenecks without compromising the network’s core strengths: scalability, security, and decentralization.
-The following sections outline the motivation, benefits, and technical considerations for this shift, inviting community input to refine and validate the approach.
+This CHIP proposes reducing the block target time from 10 minutes to 1 minute to enhance transaction speed and reliability, sharpen DeFi precision, smooth miner rewards, and support the 0-confirmation ecosystem by easing onboarding.
+Advances in networking technology enable a 1-minute target with manageable orphan rates, preserving scalability, security, and decentralization.
+To future-proof the protocol, it introduces a mechanism for automatic adjustment of related features around the target time, simplifying further refinements.
+
+## Introduction
+
+Bitcoin's 10 minute block time has been an ingrained and mostly unquestioned part of its design since inception.
+In Bitcoin whitepaper ([Section 7. Reclaiming Disk Space](https://github.com/ibz/bitcoin-whitepaper-markdown/blob/master/bitcoin-whitepaper.md#7-reclaiming-disk-space)), it was only mentioned once, when discussing node memory requirements:
+
+>A block header with no transactions would be about 80 bytes. If we suppose blocks are generated every 10 minutes, 80 bytes * 6 * 24 * 365 = 4.2MB per year. With computer systems typically selling with 2GB of RAM as of 2008, and Moore's Law predicting current growth of 1.2GB per year, storage should not be a problem even if the block headers must be kept in memory.
+
+When paper was first revealed on Cryptography Mailing List, it was also mentioned only once, alongside with explanation of Bitcoin's difficulty adjustment algorithm (DAA):
+
+>> Further, your description of events implies restrictions
+>> on timing and coin generation - that the entire network
+>> generates coins slowly compared to the time required for
+>> news of a new coin to flood the network
+>
+>Sorry if I didn't make that clear. The target time between blocks will probably be 10 minutes.
+>
+>Every block includes its creation time. If the time is off by more than 36 hours, other nodes won't work on it. If the timespan over the last 6*24*30 blocks is less than 15 days, blocks are being generated too fast and the proof-of-work difficulty doubles. Everyone does the same calculation with the same chain data, so they all get the same result at the same link in the chain.
+
+Only later, in [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi-archive/emails/mike-hearn/9/#selection-25.3372-25.4009), did Satoshi give a hint about reasoning, to describe what we now call orphan races and selfish mining:
+
+>>Another is the 10 minute block target. I understand this was chosen to
+>>allow transactions to propagate through the network. However existing
+>>large P2P networks like BGP can propagate new data worldwide in <1
+>>minute.
+>
+>If propagation is 1 minute, then 10 minutes was a good guess.  Then nodes are only losing 10% of their work (1 minute/10 minutes).  If the CPU time wasted by latency was a more significant share, there may be weaknesses I haven't thought of.  An attacker would not be affected by latency, since he's chaining his own blocks, so he would have an advantage.  The chain would temporarily fork more often due to latency.
+
+Since then, technology has progressed immensely and a thriving industry of Bitcoin competitors ("altcoins", near-universally preferring lower block times) has emerged demonstrating viability of shorter block times.
+
+We will lean on the same reasoning as Satoshi's, and use a more conservative orphan rate threshold (2%), to show that Bitcoin Cash can safely upgrade to 1-minute target block time and reap 10x improvement in confirmation speed.
 
 ## Deployment
 
@@ -22,26 +53,37 @@ The CHIP is early stages so no activation timeline is proposed yet.
 
 ## Motivation
 
-The Bitcoin Cash network targets a 10-minute average block time, yet individual intervals vary due to the random nature of proof-of-work (PoW) mining.
-Even with steady hash power, **only every fourth transaction a user makes confirms within 10 minutes**, while every second transaction exceeds 17 minutes ([Erlang distribution](https://en.wikipedia.org/wiki/Erlang_distribution)).
-This discrepancy from the 10-minute target arises because, despite shorter block intervals being more numerous, longer block intervals dominate the timeline.
+The Bitcoin Cash network targets a 10-minute average block time, yet individual wait times vary due to the random nature of proof-of-work (PoW) mining.
+Even with steady hash power, about every 4th transaction a user makes waits over 14 minutes, and every 7th exceeds 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)).
+Users expect confirmations in 10 minutes based on knowing BCH's target block time, so these outliers regularly cause frustration.
+
+Real-world wait tolerance backs this up: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
+With every 4th confirmation exceeding 14 minutes, BCH's user experience stumbles whenever confirmations are required, risking user retention and adoption.
+
+Variance is baked into PoW, but cutting the target to 1 minute scales the extremes, too: every 7th transaction over 20 minutes becomes every 7th over 2 minutes, with only a 0.0002% chance of topping 13 minutes.
+This keeps even rare delays tolerable.
+
+Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
+Multi-confirmation cases feel it too:
+
+- A 6-conf target of 60 minutes stretches past 80 minutes 1 out of 6 times, slowing high-value transfers.
+- Progress stalls due to 1-conf variance, leaving users guessing, especially with services that don’t show updates until a block lands.
+
+A 1-minute target fixes this as well: a 60-conf wait aligns closer to 60 minutes, with just a 0.86% chance of exceeding 80 minutes, making multi-conf more reliable and predictable.
+
+### Perceived Blockchain Slowness
+
+Beyond actual waits, the blockchain’s pace feels slow because longer intervals dominate the timeline.
+When a user opens a block explorer, there’s a 50% chance the current interval exceeds 17 minutes ([Erlang distribution](https://en.wikipedia.org/wiki/Erlang_distribution)), a phenomenon known as [the hitchhiker's paradox](https://r6.ca/blog/20180225T160548Z.html).
+The figure below illustrates this.
 
 **Figure 1: Example Random Durations with 10-Minute Average**
 <p align="center"><img src="img/fig1.png"></img></p>
 
-In this example, the average is 10 minutes (70 minutes total divided by 7 block intervals), with five short intervals, yet 46 of the 70 minutes are consumed by longer ones.
-Users initiating transactions are more likely to hit these delays, fostering adages like "A watched block never confirms."
-This gap between expectation (10 minutes) and reality (over 17 minutes more often than not) frustrates users, especially when counterparties require confirmations.
+In this example, the average is 10 minutes (70 minutes total over 7 block intervals), with five short ones, yet 46 of the 70 minutes belong to longer intervals.
+Users starting transactions are more likely to hit the longer ones, spawning sayings like "A watched block never confirms."
 
-This isn’t just a crypto quirk: real-world wait times show similar pain points.
-Call center studies offer insight into tolerance thresholds: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study notes two-thirds of customers expect two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
-With BCH's 60% chance of the first confirmation exceeding 13 minutes, UX suffers, risking user retention and adoption.
-
-Unless we can convince ALL the counterparties to accept 0-conf, our user's experience will often suffer whenever they do business with counterparties who require block confirmation(s).
-This variance doesn't just affect single confirmations—it extends to multi-confirmation scenarios too:
-
-- Total wait time will vary (e.g., a 6-conf won't always take 60 minutes, 1 out of 5 times it will take more than 90 minutes).
-- It will often take long for progress to update (due to 1-conf variance), leaving users to wonder whether something went wrong, especially with counterparties which don't even show progress until there's at least 1 confirmation.
+A 1-minute target softens this: 50% of intervals exceed 1.7 minutes, still feeling short to most.
 
 ### The 0-Conf Adoption Challenge
 
@@ -53,29 +95,29 @@ Adoption strategies have included:
 - **Growing The 0-Conf Ecosystem**: Progress is steady but limited by developer bandwidth and competition from other chains.
 
 New users often onboard via established services, where confirmation delays can sour their first BCH experience.
-Reducing block times to 1 minute offers a practical workaround: it slashes 1-conf waits into the realm of user tolerance (e.g., 99% under 7 minutes), making BCH instantly more competitive without requiring widespread 0-conf buy-in upfront.
-As faster confirmations draw in users and merchants, the expanded ecosystem could naturally tip the scales toward 0-conf acceptance—more players mean more opportunities for instant payments.
+Reducing block times to 1 minute offers a practical workaround: it slashes 1-conf waits into the realm of user tolerance (e.g., 95% confirm under 3 minutes), making BCH instantly more competitive without requiring widespread 0-conf buy-in upfront.
+As faster confirmations draw in users and merchants, the expanded ecosystem could naturally tip the scales toward 0-conf acceptance: more players mean more opportunities for instant payments.
 This CHIP doesn’t abandon 0-conf advocacy; instead, it strengthens it by easing the on-ramping friction that holds adoption back.
 
 Similarly, zero-confirmation (0-conf) DeFi transactions excel within their ecosystem, enabling seamless on-chain trades and smart contract interactions.
 Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions can’t leverage double-spend proofs (DSPs) or zero-confirmation escrows (ZCEs).
-Users looking to spend DeFi proceeds face a 1-conf delay—currently 17+ minutes half the time—or merchants accepting 0-conf take on added risk.
-A 1-minute target block time cuts this wait to 1.7+ minutes in typical case, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
+Users looking to spend DeFi proceeds face a 1-conf delay, currently 14+ minutes on every 4th transaction, or merchants accepting 0-conf take on added risk.
+A 1-minute target block time cuts this wait to 1.4 minutes, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
 
 #### DeFi-to-Commerce Transition Friction
 
 A specific pain point emerges when users move from DeFi 0-conf to commerce 0-conf transactions.
 Consider a user completing a DeFi trade with P2SH outputs, building a chain of unconfirmed transactions.
 They then attempt to pay a merchant with a P2PKH output using those proceeds, after a typical 1-minute delay to navigate the merchant’s checkout process.
-With 10-minute blocks, there’s only a 0.5% chance the DeFi chain confirms within that minute, leaving the P2PKH transaction with unconfirmed P2SH ancestors.
-This drops its double-spend proof (DSP) score to 0, prompting the merchant to demand 1 confirmation—resulting in a 17-minute wait in 50% of cases.
-With 1-minute blocks, the chance of confirmation during that 1-minute gap rises to ~25%, often allowing the DeFi chain to confirm and the merchant to accept the 0-conf payment instantly with a DSP score of 1.0.
-Even if confirmation is missed, the 1-conf wait drops to just 1.7 minutes median, bridging the DeFi-commerce gap seamlessly.
+With 10-minute blocks, there’s only a 10% chance the DeFi chain confirms within that minute, leaving the P2PKH transaction with unconfirmed P2SH ancestors.
+This drops its double-spend proof (DSP) score to 0, prompting the merchant to demand 1 confirmation, resulting in a 14-minute wait in 25% of cases.
+With 1-minute blocks, the chance of confirmation during that 1-minute gap rises to 63%, often allowing the DeFi chain to confirm and the merchant to accept the 0-conf payment instantly with a DSP score of 1.0.
+Even if confirmation is missed, the 1-conf wait reliably drops to under 3 minutes (95% of the time), bridging the DeFi-commerce gap seamlessly.
 
 In some cases, wallets may combine a DeFi interaction and merchant payment into a single transaction, such as converting to another asset on-the-fly while paying.
 This combined transaction cannot leverage DSPs or ZCEs due to its DeFi component.
 A risk-averse merchant would then demand 1 confirmation, delaying the process.
-With 10-minute blocks, this means a typical 17-minute wait, while 1-minute blocks reduce it to 1.7 minutes.
+With 10-minute blocks, this means cases of 20+ minute waits, while 1-minute blocks reduces it to under 3 minutes.
 Faster confirmations thus enhance the user experience for these hybrid DeFi-commerce transactions.
 
 ### DeFi UTXO Contention
@@ -86,18 +128,18 @@ Until a block is mined, neither knows for certain which transaction will be reje
 From one user’s perspective, their entire chain of actions could be rolled back once a block confirms—often preventing immediate replay in the next block if another user has spent a dependency UTXO.
 This risk grows as DeFi adoption on BCH increases, threatening reliability for an expanding user base.
 Beyond the cash-to-DeFi friction noted earlier, block times also affect DeFi’s internal consistency.
-Reducing block times from 10 minutes to 1 minute wouldn't eliminate mempool contention, but it would cut the average recovery wait from 10+ minutes to 1+ minutes, enabling faster retries and improving user experience for all participants.
+Reducing block times from 10 minutes to 1 minute wouldn't eliminate mempool contention, but it would cut the common recovery wait to under 3 minutes, enabling faster retries and improving user experience for all participants.
 
 ### Miner Extractable Value (MEV)
 
 Smart contract UTXOs, depending on their design, may allow miners to reorder 0-conf transactions for profit—a phenomenon known as Miner Extractable Value (MEV).
 For example, miners could rearrange blind buy or sell offers to maximize their own gains (e.g., by pairing orders to widen the spread).
 If a chain of such transactions is reordered, it could break dependent transactions, similar to the UTXO contention issue above.
-Reducing block times from 10 minutes to 1 minutes wouldn’t eliminate this problem, but it would shorten the average recovery wait from 10+ minutes to 1+ minutes, allowing users to retry faster.
+Reducing block times from 10 minutes to 1 minutes wouldn’t eliminate this problem, but it would shorten the average recovery wait to just few minutes, allowing users to retry faster.
 
 Additionally, shorter block intervals could reduce the incentive for MEV extraction.
 With less time between blocks, fewer transactions accumulate in the mempool, limiting opportunities for miners to manipulate orderings profitably.
-Consider a 40-minute outlier interval under the current system: the mempool could fill with MEV-rich transactions, and when a block finally confirms, many frustrated users might discover—after a long wait—that their transactions failed.
+Consider a 40-minute outlier interval under the current system: the mempool could fill with MEV-rich transactions, and when a block finally confirms, many frustrated users might discover, after a long wait, that their transactions failed.
 With 1-minute blocks, users would learn of failures sooner, and the lower accumulation of transactions per interval would decrease the likelihood of such disruptions.
 This enhances DeFi reliability and user trust, supporting broader adoption.
 
@@ -105,18 +147,17 @@ This enhances DeFi reliability and user trust, supporting broader adoption.
 
 ### Instant Improvement in 1-Confirmation Experience
 
-Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 75% of BCH waits exceed 10 minutes, and 60% surpass 13 minutes—beyond most users’ tolerance.
-A 1-minute target flips this: less than 0.1% of waits exceed 13 minutes, and more than 99.9% fall within acceptable limits.
-The typical 1-conf wait drops from 17 minutes to just 1.7 minutes—a 90% reduction—delivering an immediate UX upgrade without needing external cooperation.
-Compare this to Litecoin’s 2.5-minute blocks (typical 1-conf wait 4.3 minutes): BCH would leap ahead, offering a snappier experience than a key competitor.
+Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 37% of BCH waits exceed 10 minutes, and 27% surpass 13 minutes: beyond most users' tolerance.
+A 1-minute target flips this: less than 0.1% of waits exceed 7 minutes, and 95% fall within 3 minutes, delivering an immediate UX upgrade without needing external cooperation.
+Compare this to Litecoin’s 2.5-minute blocks (where wait times will still exceed 3 minutes 30% of the time): BCH would leap ahead, offering a snappier experience than a key competitor.
 As users and merchants get used to faster confirmations, it could reinforce 0-conf adoption as a byproduct.
 
-**Table 3: Updated Likelihood of 1-Conf Wait Time Exceeding N Minutes**
-<p align="center"><img src="img/fig4.png"></img></p>
+**Table 3: Updated Likelihood of 1-Conf Wait Time Exceeding Listed Durations**
+<p align="center"><img src="img/1conf-wait.png"></img></p>
 
 Take a practical example: A user swaps tokens on a BCH DeFi app for $1000 in BCH, then wants to buy a laptop from an online store requiring 1-conf.
-Today, they wait 17+ minutes half the time for that confirmation—long enough to get annoyed and complain on social media.
-With 1-minute blocks, the typical wait drops to 1.7 minutes, fast enough to keep the transaction seamless.
+Today, there's 25% chance they get "lucky" and wait 20+ minutes for that confirmation, long enough to get annoyed and complain on social media.
+With 1-minute blocks, wait times under 3 minutes become the norm, fast enough to keep the transaction seamless.
 This fluidity between DeFi and cash not only retains users but also attracts merchants, who see BCH as both quick and reliable.
 
 Main beneficiaries:
@@ -131,8 +172,8 @@ Main beneficiaries:
 
 Exchanges targeting a 1-hour wait (e.g., 6 confs at 10 min, 60 at 1 min) benefit from reduced variance and frequent updates with 1-minute blocks, improving perceived progress.
 
-**Table 4: Updated Likelihood of 1-Hour Target Wait Time Exceeding N Minutes**
-<p align="center"><img src="img/fig5.png"></img></p>
+**Table 4: Updated Likelihood of 1-Hour Target Wait Time Exceeding Listed Durations**
+<p align="center"><img src="img/Nconf-wait.png"></img></p>
 
 Main beneficiaries:
 
@@ -159,7 +200,7 @@ Main beneficiaries:
 ### Blockchain Time Granularity
 
 BCH's clock only ticks when a block is mined, meaning our clock precision is tied to target block time.
-Shortening the target block time would improve granularity for smart contract applications that use locktime, meaning time could be handled with better precision, e.g., a smart contract locking funds for 1 hour shifts from ~6 blocks (20% chance of exceeding 90 minutes) to ~60 blocks (20% chance of exceeding 67 minutes), making timeouts more predictable.
+Shortening the target block time would improve granularity for smart contract applications that use locktime, meaning time could be handled with better precision, e.g., a smart contract locking funds for 1 hour shifts from ~6 blocks (10% chance of exceeding 90 minutes) to ~60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
 Similarly, block reward payouts would happen more often, where small pools might see payout gaps shrink from hours to minutes, leveling the field with big players.
 
 Main beneficiaries:
@@ -171,6 +212,7 @@ Main beneficiaries:
 ## Technical Description
 
 Changing the block time target from 10 minutes to 1 minutes touches core protocol mechanics, presenting challenges we must solve to deliver faster confirmations without breaking BCH’s backbone.
+
 Key areas include:
 
 - Consensus Rules:
@@ -191,6 +233,10 @@ Key areas include:
     - Future-Proofing: Could we tweak again or adopt uncle block merging (e.g., for orphan recovery) later?
 
 For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage of client software, preserve security and decentralization while slashing those 17+ minute waits.
+
+### Adjustment vs Algorithm
+
+Note: this proposal makes block time more-easily-adjustable (if/when desired) and implements a first adjustment (from 10 minutes to 1 minute) but does NOT propose an automatically-adjusted floating value (as with ABLA or the DAA). Algorithmic determination is infeasible because there is no known way for the blockchain to intrinsically monitor orphan rates (like it can with blocksize or difficulty/block time). By definition, orphans did not make it into the blockchain so there is no accounting for them without an external oracle.
 
 ### Blockchain Time Abstraction
 
@@ -217,13 +263,14 @@ CAmount GetBlockSubsidy(int64_t nBlockchainTime, const Consensus::Params& consen
     if (halvings >= 64)
         return 0;
 
-    CAmount nSubsidy = 50 * COIN * consensusParams.nTargetBlockTime / 600; // Scale by target time (120/600 = 1/5)
+    CAmount nSubsidy = 50 * COIN * consensusParams.nTargetBlockTime / 600; // Scale by target time (60/600 = 1/10)
     nSubsidy >>= halvings; // Halve every ~4 years (126M seconds)
     return nSubsidy;
 }
 ```
 
-{todo}
+{todo - calc new numbers for 1-minute target}
+
 Integer division cuts the subsidy to zero after 29 halvings (not 32), lopping off 0.0147 BCH at the tail.
 Earlier epochs lose 0.0987 BCH total due to rounding.
 Net result: 20,999,999.8635 BCH emitted vs. 20,999,999.9769 BCH -- a 0.1134 BCH shortfall (11.34M sats).
@@ -327,6 +374,29 @@ Per-block signature check limit is already specified to scale with block size li
 ## Ongoing Costs
 
 ## Risk Assessment
+
+### Explorers, Exchanges and Miners Reaction
+
+{todo: write about precedents}
+
+1- Beginning of 2016 Monero changed block time from 1 minute to 2 minutes (there was no compact block relay at the time, very unoptimized node and they feared they would break down if becoming popular:
+
+- https://bitinfocharts.com/comparison/monero-confirmationtime.html#alltime
+- https://monero.stackexchange.com/questions/5/why-was-the-block-time-changed-from-1-to-2-minutes
+- https://forum.getmonero.org/20/general-discussion/2401/increasing-the-block-time
+
+2- End of 2019 Zcash changed block time from 2.5 minutes to 75 seconds
+
+- https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
+- https://zips.z.cash/zip-0208
+- https://z.cash/upgrade/blossom/
+- major exchanges didn't drop it: https://coinmarketcap.com/currencies/zcash/#Markets
+- major miners still mine it: https://miningpoolstats.stream/zcash
+- it survived a blocksize peak: https://bitinfocharts.com/comparison/zcash-size.html#alltime
+
+3- Blockchains with variable target block times are supported by wider crypto ecosystem
+
+4- PoW blockcains with even lower blocktimes are mined by major pools
 
 ### Mining Centralization
 
@@ -642,6 +712,16 @@ For Bitcoin Cash with 1-minute blocks, space hash power integrates smoothly, wit
 If block times would be reduced further, lunar latency (fixed at 1.35s) could cap the maximum reduction.
 
 ## Evaluation of Alternatives
+
+### Status Quo
+
+### Industry Competitors
+
+Bitcoin was launched with 10 minute block times, and it's very first competitor Litecoin (LTC) included as its flagship change a reduced blocktime of 2.5 minutes. Since then, blockchain projects have only shown ever decreasing blocktimes. Ethereum launched with 15-second Proof of Work blocks, [later moved to 12 second "slot" time](https://ethereum.stackexchange.com/questions/149349/why-are-ethereum-slots-12-seconds) with the Proof-of-Stake Merge in 2022 & there has even been [interest in reducing it further](https://vitalik.eth.limo/general/2024/06/30/epochslot.html). The lower bound is set by competitors like Solana (0.4 seconds) & Arbitrum (0.25 seconds). While these projects may not be directly comparable due to alternative consensus mechanisms and/or increased centralisation tolerance, these choices have driven a public perception of the importance of fast confirmations.
+
+Among comparable cash-focussed Proof of Work alternatives, Litecoin (LTC, 2.5 minutes), Dogecoin (DOGE, 1 minute) & Monero (XMR, 2 minutes) show a 1-minute BCH block time is relatively unremarkable.
+
+Interestingly, there are zero examples of notable blockchain projects with a longer block time than Bitcoin's 10 minutes. While it is not conclusive of itself, it's certainly curious that no Bitcoin competitors ever felt slower blocks would be an advantage.
 
 ## Discussions
 
