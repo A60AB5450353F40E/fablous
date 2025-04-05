@@ -321,8 +321,6 @@ This creates a total shortfall of 0.2499 BCH (24,990,000 satoshis) over all rema
 It also cuts the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
 These differences are negligible overall but noted for transparency.
 
-This can be mitigated by introducing fractional satoshis before the 9th halving (year 2044, start of the 10th era).
-
 Further block time reductions would increase the shortfall and end the subsidy earlier, as shown below.
 
 **Table: Lost Subsidy Due to Reducing Block Target Time**  
@@ -353,6 +351,8 @@ Target Time (s) | First Affected Era | Total Shortfall (BCH) | Subsidy End Year
 3 | 8 | 5.0169 | 2108
 2 | 1 | 6.6969 | 2104
 1 | 1 | 12.9969 | 2100
+
+This can be mitigated by introducing fractional satoshis before the first affected era.
 
 ### Difficulty Adjustment Algorithm (DAA)
 
