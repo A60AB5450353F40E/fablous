@@ -288,7 +288,7 @@ It is a one-time compatibility shift for a lifetime of flexibility.
 
 ### Block Subsidy
 
-To keep the emission schedule on track with 1-minute blocks, we rebase the halving schedule on ticks and scale the subsidy inversely (1/10th per block).
+To future-proof block time tweaks, we rebase the halving schedule on ticks and scale the subsidy inversely (1/10th per block with 1-minute blocks).
 
     // Specify in ticks instead of height
     consensusParams.nSubsidyHalvingInterval = 126000000
@@ -316,12 +316,43 @@ To maintain this alignment, future target time changes should:
 - Use factors of the original 600-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
 - Activate at a tick value that’s a multiple of 600.
 
-With 1-minute blocks (60 ticks), integer division slightly reduces the subsidy after the 9th halving (1-9 satoshis less per 10 minutes, depending on the era).
-This creates a total shortfall of 0.2499 BCH (24.99M satoshis) over all remaining halvings.
-It also cuts the reward to 0 after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3.36M satoshis).
+With 1-minute blocks (60 ticks), integer division slightly reduces the subsidy after the 9th halving (1–9 satoshis less per 10 minutes, depending on the era).
+This creates a total shortfall of 0.2499 BCH (24,990,000 satoshis) over all remaining halvings.
+It also cuts the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
 These differences are negligible overall but noted for transparency.
 
-This can be mitigated by introducing fractional satoshis before the 9th halving (year 2044).
+This can be mitigated by introducing fractional satoshis before the 9th halving (year 2044, start of the 10th era).
+
+Further block time reductions would increase the shortfall and end the subsidy earlier, as shown below.
+
+**Table: Lost Subsidy Due to Reducing Block Target Time**  
+
+Target Time (s) | First Affected Era | Total Shortfall (BCH) | Subsidy End Year
+-- | -- | -- | --
+600 |  | 0.0000 | 2140
+300 | 10 | 0.0231 | 2136
+200 | 1 | 0.0630 | 2132
+150 | 9 | 0.0693 | 2132
+120 | 11 | 0.1134 | 2128
+100 | 1 | 0.1449 | 2128
+75 | 8 | 0.1617 | 2128
+60 | 10 | 0.2499 | 2124
+50 | 1 | 0.2961 | 2124
+40 | 1 | 0.4284 | 2124
+30 | 9 | 0.5229 | 2120
+25 | 1 | 0.5985 | 2120
+24 | 11 | 0.6069 | 2120
+20 | 1 | 0.8379 | 2120
+15 | 8 | 1.0689 | 2116
+12 | 10 | 1.2369 | 2116
+10 | 1 | 1.6569 | 2116
+8 | 1 | 1.8144 | 2112
+6 | 9 | 2.4969 | 2112
+5 | 1 | 3.1689 | 2112
+4 | 1 | 3.5469 | 2108
+3 | 8 | 5.0169 | 2108
+2 | 1 | 6.6969 | 2104
+1 | 1 | 12.9969 | 2100
 
 ### Difficulty Adjustment Algorithm (DAA)
 
