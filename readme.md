@@ -12,9 +12,10 @@
 
 ## Summary
 
-This CHIP proposes reducing the block target time from 10 minutes to 1 minute to enhance transaction speed and reliability, sharpen DeFi precision, smooth miner rewards, and support the 0-confirmation ecosystem by easing onboarding.
-Advances in networking technology enable a 1-minute target with manageable orphan rates, preserving scalability, security, and decentralization.
-To future-proof the protocol, it introduces a mechanism for automatic adjustment of related features around the target time, simplifying further refinements.
+This CHIP proposes cutting Bitcoin Cash’s block target time from 10 minutes to 1 minute.
+It aims to boost transaction speed and reliability, improve DeFi precision, smooth miner rewards, and ease 0-conf onboarding.
+Modern networking keeps orphan rates manageable, preserving scalability, security, and decentralization.
+To future-proof Bitcoin Cash, this CHIP eases tweaking the block target time, paving the way for future refinements.
 
 ## Introduction
 
@@ -44,6 +45,7 @@ Only later, in [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi
 >If propagation is 1 minute, then 10 minutes was a good guess.  Then nodes are only losing 10% of their work (1 minute/10 minutes).  If the CPU time wasted by latency was a more significant share, there may be weaknesses I haven't thought of.  An attacker would not be affected by latency, since he's chaining his own blocks, so he would have an advantage.  The chain would temporarily fork more often due to latency.
 
 Since then, technology has progressed immensely and a thriving industry of Bitcoin competitors ("altcoins", near-universally preferring lower block times) has emerged demonstrating viability of shorter block times.
+Bitcoin Cash can now follow suit, leveraging today's tech to rethink that 10-minute legacy.
 
 We will lean on the same reasoning as Satoshi's, and use a more conservative orphan rate threshold (2%), to show that Bitcoin Cash can safely upgrade to 1-minute target block time and reap 10x improvement in confirmation speed.
 
@@ -247,43 +249,79 @@ For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage o
 
 Note: this proposal makes block time more-easily-adjustable (if/when desired) and implements a first adjustment (from 10 minutes to 1 minute) but does NOT propose an automatically-adjusted floating value (as with ABLA or the DAA). Algorithmic determination is infeasible because there is no known way for the blockchain to intrinsically monitor orphan rates (like it can with blocksize or difficulty/block time). By definition, orphans did not make it into the blockchain so there is no accounting for them without an external oracle.
 
-### Blockchain Time Abstraction
+### Blockchain Height Abstraction
 
-To future-proof block time tweaks, we introduce "blockchain time" -- an idealized seconds-since-genesis metric based on height and target block time.
-Today, with 10-minute blocks (600 seconds), it is simple:
+To future-proof block time tweaks, we introduce "tick", a height-based unit aligned with idealized seconds (600 ticks per 10-minute block).
+Since target time has been constant since genesis, it is simply:
 
-`blockchain_time = block_height * 600`
+    tick = height * 600
 
-At activation (height `H_a`), we switch to 1-minute blocks (60 seconds):
+Post-activation (at height `H_a`, changing to 60 ticks per 1-minute block):
 
-`blockchain_time = H_a * 600 + (block_height - H_a) * 60`
+    tick = H_a * 600 + (height - H_a) * 60
 
-This abstraction replaces raw height in consensus rules -- DAA, nLocktime, script opcodes, etc. -- so future block time changes (e.g., 1 minute) won't break dependencies.
-It's a one-time compatibility shift for a lifetime of flexibility.
+Figure: Height vs tick (example H_a = 2000)
+
+   +--------+ height 2002, tick 1,200,120
+   |   60   |
+   +--------+ height 2001, tick 1,200,060
+   |   60   |
+   +--------+ height 2000, tick 1,200,000
+   |        |
+   |        |
+   |        |
+   |        |
+   |  600   |
+   |        |
+   |        |
+   |        |
+   |        |
+   |        |
+   +--------+ height 1999, tick 1,199,400
+   |        |
+      ...  
+   |        |
+   +--------+ height 0, tick 0
+
+This abstraction replaces raw height in consensus rules (DAA, nLocktime, script opcodes, ABLA, etc.), ensuring future block time changes (e.g., 20 seconds) won't break dependencies.
+It is a one-time compatibility shift for a lifetime of flexibility.
 
 ### Block Subsidy
 
-To keep the emission schedule on track with 1-minute blocks, we scale the subsidy inversely (1/10th per block):
+To keep the emission schedule on track with 1-minute blocks, we rebase the halving schedule on ticks and scale the subsidy inversely (1/10th per block).
 
-```
-CAmount GetBlockSubsidy(int64_t nBlockchainTime, const Consensus::Params& consensusParams)
-{
-    int halvings = nBlockchainTime / consensusParams.nSubsidyHalvingInterval;
-    if (halvings >= 64)
-        return 0;
+    // Specify in ticks instead of height
+    consensusParams.nSubsidyHalvingInterval = 126000000
 
-    CAmount nSubsidy = 50 * COIN * consensusParams.nTargetBlockTime / 600; // Scale by target time (60/600 = 1/10)
-    nSubsidy >>= halvings; // Halve every ~4 years (126M seconds)
-    return nSubsidy;
-}
-```
+    ...
 
-{todo - calc new numbers for 1-minute target}
+    Amount GetBlockSubsidy(int nTick, const Consensus::Params &consensusParams) {
+        // Calculate based on ticks instead of height
+        int halvings = nTick / consensusParams.nSubsidyHalvingInterval;
+        // Force block reward to zero when right shift is undefined.
+        if (halvings >= 64) {
+            return Amount::zero();
+        }
 
-Integer division cuts the subsidy to zero after 29 halvings (not 32), lopping off 0.0147 BCH at the tail.
-Earlier epochs lose 0.0987 BCH total due to rounding.
-Net result: 20,999,999.8635 BCH emitted vs. 20,999,999.9769 BCH -- a 0.1134 BCH shortfall (11.34M sats).
-Negligible in the grand scheme, but worth noting for transparency.
+        Amount nSubsidy = 50 * COIN * 
+                            consensusParams.nTargetBlockTime / 600; // Scale by target block time
+        // Subsidy is cut in half every 126,000,000 ticks which will occur
+        // approximately every 4 years.
+        return ((nSubsidy / SATOSHI) >> halvings) * SATOSHI;
+    }
+
+Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
+To maintain this alignment, future target time changes should:
+
+- Use factors of the original 600-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
+- Activate at a tick value that’s a multiple of 600.
+
+With 1-minute blocks (60 ticks), integer division slightly reduces the subsidy after the 9th halving (1-9 satoshis less per 10 minutes, depending on the era).
+This creates a total shortfall of 0.2499 BCH (24.99M satoshis) over all remaining halvings.
+It also cuts the reward to 0 after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3.36M satoshis).
+These differences are negligible overall but noted for transparency.
+
+This can be mitigated by introducing fractional satoshis before the 9th halving (year 2044).
 
 ### Difficulty Adjustment Algorithm (DAA)
 
@@ -292,9 +330,9 @@ BCH’s ASERT DAA targets 10-minute blocks via:
 - `target_timestamp = (height + 1 - activation_height) * IDEAL_BLOCK_TIME`
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
 
-For 1-minute blocks, we swap height with blockchain time and the `+ 1` with `target_block_time`:
+For 1-minute blocks, we swap height with tick and the `+ 1` with `target_block_time`:
 
-- `target_timestamp = blockchain_time + target_block_time - H_a * 600`
+- `target_timestamp = tick + target_block_time - H_a * 600`
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
 
 The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same -- for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
