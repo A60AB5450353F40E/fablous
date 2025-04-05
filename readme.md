@@ -227,7 +227,7 @@ Changing the block time target from 10 minutes to 1 minutes touches core protoco
 Key areas include:
 
 - Consensus Rules:
-    - Block Subsidy: Halving schedule tied to block height needs recalibration for 5x faster blocks.
+    - Block Subsidy: Halving schedule tied to block height needs recalibration for 10x faster blocks.
     - Difficulty Adjustment Algorithm (DAA): Must retarget for 1-minute intervals.
     - Adaptive Blocksize Limit Algorithm (ABLA): May need tuning to align with faster block cadence.
 - Timekeeping:
@@ -238,12 +238,14 @@ Key areas include:
     - Per-Block Sigcheck Limits: Confirm current implementation would scale them proportionately.
 - Network & Clients:
     - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation—mitigation is critical.
-    - Block Header Overheads: SPV wallets face 5x more headers (~12 MB/year), testing low-bandwidth resilience.
+    - Block Header Overheads: SPV wallets face 10x more headers (~24 MB/year), testing low-bandwidth resilience.
     - Explorers/Indexers/SPV Clients: Tools assuming 10-minute blocks need updates.
+    - P2P layer: any changes needed?
+    - RPC API: how to expose info on height / target time in backward-compatible way?
 - Future Flexibility:
     - Future-Proofing: Could we tweak again or adopt uncle block merging (e.g., for orphan recovery) later?
 
-For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage of client software, preserve security and decentralization while slashing those 17+ minute waits.
+For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage of client software, preserve security and decentralization while slashing those 20+ minute waits.
 
 ### Adjustment vs Algorithm
 
@@ -260,7 +262,9 @@ Post-activation (at height `H_a`, changing to 60 ticks per 1-minute block):
 
     tick = H_a * 600 + (height - H_a) * 60
 
-Figure: Height vs tick (example H_a = 2000)
+We illustrate how this works with the figure below.
+
+**Figure: Height vs Tick (Example H_a = 2000)**
 
     +--------+ height 2002, tick 1,200,120
     |   60   |
@@ -288,7 +292,7 @@ It is a one-time compatibility shift for a lifetime of flexibility.
 
 ### Block Subsidy
 
-To future-proof block time tweaks, we rebase the halving schedule on ticks and scale the subsidy inversely (1/10th per block with 1-minute blocks).
+To future-proof block time tweaks while staying consistent with the original halving schedule, we rebase the halving interval on ticks and scale block subsidy based on target block time (1/10th subsidy per block with 1-minute blocks).
 
     // Specify in ticks instead of height
     consensusParams.nSubsidyHalvingInterval = 126000000
@@ -366,8 +370,10 @@ For 1-minute blocks, we swap height with tick and the `+ 1` with `target_block_t
 - `target_timestamp = tick + target_block_time - H_a * 600`
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
 
-The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same -- for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
+The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same: for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
 Due to better time granularity, the adjustment will be more smooth and with less lag.
+
+{todo: check implementation sensitivity to short block times}
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
@@ -400,40 +406,44 @@ This ensures ABLA adapts smoothly to 1-minute blocks, maintaining its intended a
 MTP definition remains that of the past 11 blocks.
 This means that MTP will lag less behind real time (6 minutes vs 60 minutes previously).
 
+{todo: check if this should be scaled to median of 110 blocks or no}
+
 ### Legacy Transaction Locktime and Input Sequence
 
-To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `blockchain_time / 600` when set in height mode, normalizing them to the original 10-minute block scale.
+To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600` when set in height mode, normalizing them to the original 10-minute block scale.
 This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
 Similarly, the `nSequence` field for transaction inputs is interpreted under the same 10-minute assumption.
 
 Affected script opcodes:
 
-- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY (when used in height mode) evaluate `nLocktime` and `nSequence` against `blockchain_time / 600`, ensuring legacy contracts function as intended.
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY (when used in height mode) evaluate `nLocktime` and `nSequence` against `tick / 600`, ensuring legacy contracts function as intended.
 - OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
 Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected.
 
-This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain time abstraction for consistency.
+This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
 
-Locktime will still benefit when used in MTP mode.
+Locktime will still benefit when used in MTP mode, because MTP will get updated more often.
 
-To reap those benefits without breaking legacy contracts, we will need new TX and input fields, and a new set of related opcodes.
+To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, and a new set of related opcodes.
 
 ### Coinbase Maturity
 
 Currently, coinbase matures after 100 block confirmations.
-To maintain the same amount of chainwork, we redefine that to 60,000 blockchain seconds worth of confirmations.
+To maintain the same amount of chainwork, we redefine that to 60,000 ticks.
 
 ### Rolling Checkpoints
 
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they've received 10 confirmations.
-To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000 blockchain seconds worth of confirmations.
+To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000 ticks.
 
 ### Coinbase Transaction Block Height Commitment
 
-We will simply replace block height with blockchain time, and coinbase input script will be specified as:
+We will simply replace block height with tick, and coinbase input script will be specified as:
 
-`<blockchain_time> [anything]`
+`<tick> [anything]`
+
+As a side-effect, this conveniently solves the problem of BIP-30 overlapping with historical transactions. {todo: pull historical coinbases and verify this}
 
 ### Signature Check Limits
 
