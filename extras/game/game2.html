@@ -132,6 +132,12 @@
     </div>
 
     <script>
+        // Function to parse URL parameters
+        function getUrlParameter(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+
         // Interpolate color between two RGB colors
         function interpolateColor(color1, color2, factor) {
             const r = Math.round(color1[0] + (color2[0] - color1[0]) * factor);
@@ -423,6 +429,19 @@
 
         // Initial load
         window.onload = () => {
+            const targetTimeFromUrl = getUrlParameter('t');
+            const defaultTargetTime = 600;
+            let initialTargetTime = defaultTargetTime;
+
+            if (targetTimeFromUrl !== null) {
+                const parsedTime = parseInt(targetTimeFromUrl);
+                if (!isNaN(parsedTime) && parsedTime >= 6 && parsedTime <= 6000) {
+                    initialTargetTime = parsedTime;
+                }
+            }
+
+            // Set the input value to the determined target time
+            document.getElementById('target-time').value = initialTargetTime;
             generateAndDisplayData();
         };
     </script>
