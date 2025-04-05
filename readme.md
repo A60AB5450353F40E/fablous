@@ -262,26 +262,26 @@ Post-activation (at height `H_a`, changing to 60 ticks per 1-minute block):
 
 Figure: Height vs tick (example H_a = 2000)
 
-   +--------+ height 2002, tick 1,200,120
-   |   60   |
-   +--------+ height 2001, tick 1,200,060
-   |   60   |
-   +--------+ height 2000, tick 1,200,000
-   |        |
-   |        |
-   |        |
-   |        |
-   |  600   |
-   |        |
-   |        |
-   |        |
-   |        |
-   |        |
-   +--------+ height 1999, tick 1,199,400
-   |        |
+    +--------+ height 2002, tick 1,200,120
+    |   60   |
+    +--------+ height 2001, tick 1,200,060
+    |   60   |
+    +--------+ height 2000, tick 1,200,000
+    |        |
+    |        |
+    |        |
+    |        |
+    |  600   |
+    |        |
+    |        |
+    |        |
+    |        |
+    |        |
+    +--------+ height 1999, tick 1,199,400
+    |        |
       ...  
-   |        |
-   +--------+ height 0, tick 0
+    |        |
+    +--------+ height 0, tick 0
 
 This abstraction replaces raw height in consensus rules (DAA, nLocktime, script opcodes, ABLA, etc.), ensuring future block time changes (e.g., 20 seconds) won't break dependencies.
 It is a one-time compatibility shift for a lifetime of flexibility.
