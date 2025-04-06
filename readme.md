@@ -367,7 +367,7 @@ BCH’s ASERT DAA targets 10-minute blocks via:
 
 For 1-minute blocks, we swap height with tick and the `+ 1` with `target_block_time`:
 
-- `target_timestamp = tick + target_block_time - H_a * 600`
+- `target_timestamp = tick + target_block_time - activation_tick`
 - `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
 
 The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same: for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
@@ -412,20 +412,21 @@ This means that MTP will lag less behind real time (6 minutes vs 60 minutes prev
 
 To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600` when set in height mode, normalizing them to the original 10-minute block scale.
 This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
-Similarly, the `nSequence` field for transaction inputs is interpreted under the same 10-minute assumption.
+Similarly, the `nSequence` field for transaction inputs is evaluated against the same normalized scale.
 
 Affected script opcodes:
 
-- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY (when used in height mode) evaluate `nLocktime` and `nSequence` against `tick / 600`, ensuring legacy contracts function as intended.
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn evaluate against normalized height scale (`tick / 600`), ensuring legacy contracts function as intended.
 - OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
-Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected.
+Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules will still evaluate the fields against normalized height scale (`tick / 600`).
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
 
-Locktime will still benefit when used in MTP mode, because MTP will get updated more often.
+Locktime will still benefit when used in MTP mode, because MTP will get updated more often and with higher fidelity.
+Sequence (in MTP mode) will only slightly benefit because it can only be set to multiples of 512 seconds (8 min 32 sec).
 
-To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, and a new set of related opcodes.
+To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields.
 
 ### Coinbase Maturity
 
@@ -443,7 +444,7 @@ We will simply replace block height with tick, and coinbase input script will be
 
 `<tick> [anything]`
 
-As a side-effect, this conveniently solves the problem of BIP-30 overlapping with historical transactions. {todo: pull historical coinbases and verify this}
+As a side-effect, this conveniently solves the problem of some pre-BIP-34 coinbase transactions matching the commitment of future transactions. {todo: pull historical coinbases and verify this}
 
 ### Signature Check Limits
 
