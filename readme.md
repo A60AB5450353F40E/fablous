@@ -253,49 +253,51 @@ Note: this proposal makes block time more-easily-adjustable (if/when desired) an
 
 ### Blockchain Height Abstraction
 
-To future-proof block time tweaks, we introduce "tick", a height-based unit aligned with idealized seconds (600 ticks per 10-minute block).
-Since target time has been constant since genesis, it is simply:
+To support future block time adjustments, we introduce "tick", a height-based unit tied to idealized *target time* (e.g., 600 ticks per 10-minute block), distinct from variable real-world time.
+This abstraction ensures consensus rules will remain robust to potential future changes of target time, avoiding disruptions to time-sensitive features.
+Initially, each block equals 600 ticks (representing a 10-minute target time):
 
     tick = height * 600
 
-Post-activation (at height `H_a`, changing to 60 ticks per 1-minute block):
+At activation height `H_a` (e.g., 900,000), the network shifts to 60 ticks per 1-minute target time block:
 
     tick = H_a * 600 + (height - H_a) * 60
 
-We illustrate how this works with the figure below.
+The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 2000)**
+**Figure: Height vs Tick (Example H_a = 900000)**
+*Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
-    +--------+ height 2002, tick 1,200,120
+    +--------+ height 900,002, tick 54,000,120
     |   60   |
-    +--------+ height 2001, tick 1,200,060
-    |   60   |
-    +--------+ height 2000, tick 1,200,000
+    +--------+ height 900,001, tick 54,000,060
+    |   60   |                                  <-- first post-activation block
+    +--------+ height 900,000, tick 54,000,000  <-- activation point H_a = 900000
     |        |
     |        |
     |        |
     |        |
-    |  600   |
+    |  600   |                                  <-- last pre-activation block
     |        |
     |        |
     |        |
     |        |
     |        |
-    +--------+ height 1999, tick 1,199,400
+    +--------+ height 899,999, tick 53,999,940
     |        |
       ...  
     |        |
     +--------+ height 0, tick 0
 
-This abstraction replaces raw height in consensus rules (DAA, nLocktime, script opcodes, ABLA, etc.), ensuring future block time changes (e.g., 20 seconds) won't break dependencies.
-It is a one-time compatibility shift for a lifetime of flexibility.
+This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments (e.g., to 20 seconds) without breaking dependencies.
+It’s a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
 ### Block Subsidy
 
-To future-proof block time tweaks while staying consistent with the original halving schedule, we rebase the halving interval on ticks and scale block subsidy based on target block time (1/10th subsidy per block with 1-minute blocks).
+Using the tick-based system, we maintain block subsidy schedule in alignment with Satoshi Nakamoto’s original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
 
     // Specify in ticks instead of height
-    consensusParams.nSubsidyHalvingInterval = 126000000
+    consensusParams.nSubsidyHalvingInterval = 126000000 // equivalent to 210,000 10-minute target intervals
 
     ...
 
@@ -315,48 +317,54 @@ To future-proof block time tweaks while staying consistent with the original hal
     }
 
 Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
-To maintain this alignment, future target time changes should:
+To maintain perfect alignment, future target time changes must:
 
 - Use factors of the original 600-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
-- Activate at a tick value that’s a multiple of 600.
+- Activation point chosen at a tick value that’s multiple of 600 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400 and continue to perfectly match original halving points).
 
-With 1-minute blocks (60 ticks), integer division slightly reduces the subsidy after the 9th halving (1–9 satoshis less per 10 minutes, depending on the era).
+This will guarantee halving's timing exactly matches the original plan.
+
+#### Block Subsidy Shortfall
+
+With 1-minute blocks (60 ticks per block), integer division reduces the subsidy by 1–9 satoshis per original 10-minute period after the 9th halving, depending on the era.
 This creates a total shortfall of 0.2499 BCH (24,990,000 satoshis) over all remaining halvings.
 It also cuts the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
-These differences are negligible overall but noted for transparency.
+These differences are negligible relative to losses from miner burns ([unclaimed rewards](https://bitcoin.stackexchange.com/questions/38994/will-there-be-21-million-bitcoins-eventually/38998#38998)) and are documented for completeness.
 
-Further block time reductions would increase the shortfall and end the subsidy earlier, as shown below.
+Further block time reductions would increase the shortfall and end the block subsidy earlier, as shown below.
 
-**Table: Lost Subsidy Due to Reducing Block Target Time**  
+**Table: Block Subsidy Shortfall Due to Reducing Block Target Time**
 
-Target Time (s) | First Affected Era | Total Shortfall (BCH) | Subsidy End Year
--- | -- | -- | --
-600 |  | 0.0000 | 2140
-300 | 10 | 0.0231 | 2136
-200 | 1 | 0.0630 | 2132
-150 | 9 | 0.0693 | 2132
-120 | 11 | 0.1134 | 2128
-100 | 1 | 0.1449 | 2128
-75 | 8 | 0.1617 | 2128
-60 | 10 | 0.2499 | 2124
-50 | 1 | 0.2961 | 2124
-40 | 1 | 0.4284 | 2124
-30 | 9 | 0.5229 | 2120
-25 | 1 | 0.5985 | 2120
-24 | 11 | 0.6069 | 2120
-20 | 1 | 0.8379 | 2120
-15 | 8 | 1.0689 | 2116
-12 | 10 | 1.2369 | 2116
-10 | 1 | 1.6569 | 2116
-8 | 1 | 1.8144 | 2112
-6 | 9 | 2.4969 | 2112
-5 | 1 | 3.1689 | 2112
-4 | 1 | 3.5469 | 2108
-3 | 8 | 5.0169 | 2108
-2 | 1 | 6.6969 | 2104
-1 | 1 | 12.9969 | 2100
+Target Time (s) | First Affected Era<sup>1</sup> | First Affected Year | Total Minted (BCH) | Total Shortfall (BCH) | Subsidy End Year
+-- | -- | -- | -- | -- | --
+600 |  |  | 20,999,999.9769 | 0.0000 | 2140
+300 | 10 | 2044 | 20,999,999.9538 | 0.0231 | 2136
+200 | 1 | 2009 | 20,999,999.9139 | 0.0630 | 2132
+150 | 9 | 2040 | 20,999,999.9076 | 0.0693 | 2132
+120 | 11 | 2048 | 20,999,999.8635 | 0.1134 | 2128
+100 | 1 | 2009 | 20,999,999.8320 | 0.1449 | 2128
+75 | 8 | 2036 | 20,999,999.8152 | 0.1617 | 2128
+60 | 10 | 2044 | 20,999,999.7270 | 0.2499 | 2124
+50 | 1 | 2009 | 20,999,999.6808 | 0.2961 | 2124
+40 | 1 | 2009 | 20,999,999.5485 | 0.4284 | 2124
+30 | 9 | 2040 | 20,999,999.4540 | 0.5229 | 2120
+25 | 1 | 2009 | 20,999,999.3784 | 0.5985 | 2120
+24 | 11 | 2048 | 20,999,999.3700 | 0.6069 | 2120
+20 | 1 | 2009 | 20,999,999.1390 | 0.8379 | 2120
+15 | 8 | 2036 | 20,999,998.9080 | 1.0689 | 2116
+12 | 10 | 2044 | 20,999,998.7400 | 1.2369 | 2116
+10 | 1 | 2009 | 20,999,998.3200 | 1.6569 | 2116
+8 | 1 | 2009 | 20,999,998.1625 | 1.8144 | 2112
+6 | 9 | 2040 | 20,999,997.4800 | 2.4969 | 2112
+5 | 1 | 2009 | 20,999,996.8080 | 3.1689 | 2112
+4 | 1 | 2009 | 20,999,996.4300 | 3.5469 | 2108
+3 | 8 | 2036 | 20,999,994.9600 | 5.0169 | 2108
+2 | 1 | 2009 | 20,999,993.2800 | 6.6969 | 2104
+1 | 1 | 2009 | 20,999,986.9800 | 12.9969 | 2100
 
-This can be mitigated by introducing fractional satoshis before the first affected era.
+<sup>1</sup>First Affected Era: Halving era where integer division first reduces the subsidy.
+
+This can be mitigated by introducing fractional satoshis before year 2044, a [feasible future upgrade](https://bitcoincashresearch.org/t/chip-2025-01-txv5-transaction-version-5/1490).
 
 ### Difficulty Adjustment Algorithm (DAA)
 
