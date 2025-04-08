@@ -265,7 +265,7 @@ At activation height `H_a` (e.g., 900,000), the network shifts to 60 ticks per 1
 
 The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 900000)**
+**Figure: Height vs Tick (Example H_a = 900000)**  
 *Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
     +--------+ height 900,002, tick 54,000,120
@@ -289,7 +289,7 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
     |        |
     +--------+ height 0, tick 0
 
-This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments (e.g., to 20 seconds) without breaking dependencies.
+This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments (e.g., to 30 seconds) without breaking dependencies.
 It’s a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
 ### Block Subsidy
