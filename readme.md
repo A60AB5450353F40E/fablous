@@ -368,20 +368,34 @@ This can be mitigated by introducing fractional satoshis before year 2044, a [fe
 
 ### Difficulty Adjustment Algorithm (DAA)
 
-BCH’s ASERT DAA targets 10-minute blocks via:
+Bitcoin Cash's ASERT DAA currently targets 10-minute blocks using the following formulae ([reference](https://read.cash/@jtoomim/bch-upgrade-proposal-use-asert-as-the-new-daa-1d875696)):
 
-- `target_timestamp = (height + 1 - activation_height) * IDEAL_BLOCK_TIME`
-- `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
+- `ideal_timestamp = (height + 1 - anchor_height) * TARGET_BLOCK_TIME`
+- `next_target = anchor_target * 2^((last_timestamp - ideal_timestamp) / tau)`
 
-For 1-minute blocks, we swap height with tick and the `+ 1` with `target_block_time`:
+This assumes a fixed `TARGET_BLOCK_TIME` (600 seconds) and uses block height to estimate the ideal time elapsed since an anchor block.
+To support variable block times under the tick system, we adapt it as follows:
 
-- `target_timestamp = tick + target_block_time - activation_tick`
-- `next_target = target_at_activation * 2^((last_timestamp - target_timestamp) / tau)`
+- `ideal_timestamp = tick + target_block_time - anchor_tick`
+- `next_target = anchor_target * 2^((last_timestamp - ideal_timestamp) / tau)`
 
-The half-life (tau) is specified in seconds and remains the same, meaning ASERT's response intensity will remain the same: for every 2 days ahead of schedule a block's timestamp gets, difficulty doubles.
-Due to better time granularity, the adjustment will be more smooth and with less lag.
+Here, `tick` replaces height-based elapsed time, and `target_block_time` (now variable, e.g., 60 seconds for 1-minute blocks) offsets the ideal timestamp by one block’s worth of ticks.
+The half-life (`tau`), specified in seconds, remains unchanged, ensuring ASERT’s responsiveness stays consistent: difficulty doubles if a block’s timestamp is 2 days ahead of schedule and halves if 2 days behind, regardless of block time.
 
-{todo: check implementation sensitivity to short block times}
+Simply updating `target_block_time` at activation (e.g., from 600 to 60 seconds) isn't enough.
+While difficulty would eventually stabilize at the new target (e.g., 1-minute intervals), the transition would be disruptive.
+At activation, the subsidy drops to 1/10th (e.g., 0.3125 BCH per block), but difficulty, still calibrated for 10-minute blocks, would remain at its prior level.
+Miners, facing 1/10th the reward at the same cost of production, would drastically reduce hash power, initially leading to 100-minute or slower block intervals.
+With ASERT halving difficulty every 2 days, it’d take roughly 3.3 days to adjust down to 1-minute intervals, causing days of slow confirmations and network disruption.
+
+To prevent this, we must reset the anchor when activating change in block time: set `anchor_target` to 1/10th its pre-activation value (matching the subsidy reduction).
+This will instantly scale difficulty with the new target time, ensuring block intervals stabilize at 1 minute from the first post-activation block.
+
+Notes:
+
+- The [exact specification](https://documentation.cash/protocol/forks/2020-11-15-asert.html) uses fixed-size integer operations to approximate the exponential function.
+Switching to ticks doesn't affect precision: ASERT already uses seconds for `time_delta`, aligning with tick granularity.
+- With 1-minute blocks, more frequent adjustments (every ~1 minute vs. ~10 minutes) improve smoothness and reduce lag in tracking hash rate changes.
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
