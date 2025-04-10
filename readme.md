@@ -259,32 +259,31 @@ Initially, each block equals 600 ticks (representing a 10-minute target time):
 
     tick = height * 600
 
-At activation height `H_a` (e.g., 900,000), the network shifts to 60 ticks per 1-minute target time block:
+At activation height `H_a` (e.g., 1,003,670), the network shifts to 60 ticks per 1-minute target time block:
 
-    tick_a = H_a * 600
-    tick = tick_a + (height - H_a) * 60
+    tick = H_a * 600 + (height - H_a) * 60
 
 The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 900000, tick_a = 54000000)**  
+**Figure: Height vs Tick (Example H_a = 1003670)**  
 *Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
-    +--------+ height 900,002, tick 54,000,120
+    +--------+ height 1,003,672, tick 602,202,120
     |   60   |
-    +--------+ height 900,001, tick 54,000,060
-    |   60   |                                  <-- first post-activation block
-    +--------+ height 900,000, tick 54,000,000  <-- activation point
+    +--------+ height 1,003,671, tick 602,202,060
+    |   60   |                                     <-- first post-activation block (#1,003,671)
+    +--------+ height 1,003,670, tick 602,202,000  <-- activation point
     |        |
     |        |
     |        |
     |        |
-    |  600   |                                  <-- last pre-activation block
+    |  600   |                                     <-- last pre-activation block (#1,003,670)
     |        |
     |        |
     |        |
     |        |
     |        |
-    +--------+ height 899,999, tick 53,999,940
+    +--------+ height 1,003,669, tick 602,201,400
     |        |
       ...  
     |        |
@@ -292,12 +291,11 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
 
 Some future change to 30-second target time at activation height `H_b` would simply change tick calculation:
 
-    tick_b = H_a * 600 + (H_b - H_a) * 60
-    tick = tick_b + (height - H_b) * 30
+    tick = H_a * 600 + (H_b - H_a) * 60 + (height - H_b) * 30
 
 and ticks would continue to progress at the new target interval durations.
 
-This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments (e.g., to 30 seconds) without breaking dependencies.
+This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments without breaking dependencies.
 It’s a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
 ### Block Subsidy
