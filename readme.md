@@ -259,7 +259,7 @@ Initially, each block equals 600 ticks (representing a 10-minute target time):
 
     tick = height * 600
 
-At activation height `H_a` (e.g., 1,003,670), the network shifts to 60 ticks per 1-minute target time block:
+At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60 ticks per 1-minute target time block:
 
     tick = H_a * 600 + (height - H_a) * 60
 
@@ -271,13 +271,13 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
     +--------+ height 1,003,672, tick 602,202,120
     |   60   |
     +--------+ height 1,003,671, tick 602,202,060
-    |   60   |                                     <-- first post-activation block (#1,003,671)
+    |   60   |                                     <-- first post-activation block interval (#1,003,671)
     +--------+ height 1,003,670, tick 602,202,000  <-- activation point
     |        |
     |        |
     |        |
     |        |
-    |  600   |                                     <-- last pre-activation block (#1,003,670)
+    |  600   |                                     <-- last pre-activation block interval (#1,003,670)
     |        |
     |        |
     |        |
