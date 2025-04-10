@@ -254,7 +254,7 @@ Note: this proposal makes block time more-easily-adjustable (if/when desired) an
 ### Blockchain Height Abstraction
 
 To support future block time adjustments, we introduce "tick", a height-based unit tied to idealized *target time* (e.g., 600 ticks per 10-minute block), distinct from variable real-world time.
-This abstraction ensures consensus rules will remain robust to potential future changes of target time, avoiding disruptions to time-sensitive features.
+This abstraction ensures consensus rules will remain robust to potential future changes of target time, avoiding disruptions to height-sensitive features.
 Initially, each block equals 600 ticks (representing a 10-minute target time):
 
     tick = height * 600
