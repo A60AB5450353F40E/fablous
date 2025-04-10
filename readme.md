@@ -92,9 +92,9 @@ A 1-minute target softens this: 50% of intervals exceed 1.7 minutes, still feeli
 To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) which loads last 24h of real Bitcoin Cash block intervals, and lets players pick a random point on the timeline to simulate making a transaction.
 
 **Figure: Block Interval Game**
-<p align="center"><img src="img/game1.png"></img></p>
+<p align="center"><img src="img/game1.png" width="50%"></img></p>
 
-Also, we have created a version that generates random intervals for chosen target block time, so users can experience how it would play out with proposed 1-minute target time ([play](https://fablous-18ff29.gitlab.io/game2.html?t=60), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/game2.html)).
+Alternatively, the game can generate random intervals for chosen target block time so users can experience how it would play out with proposed 1-minute target time.
 
 ### The 0-Conf Adoption Challenge
 
