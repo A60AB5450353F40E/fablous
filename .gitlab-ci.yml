@@ -8,7 +8,6 @@ pages:
     # Ensure the HTML file is moved to the public directory
     - mkdir -p public
     - cp extras/game/index.html public/
-    - cp extras/game/game2.html public/
   artifacts:
     paths:
       # The folder that contains the files to be exposed at the Page URL

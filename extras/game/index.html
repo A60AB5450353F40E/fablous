@@ -67,8 +67,13 @@
             font-size: 14px;
             white-space: pre-wrap;
         }
-        #date-picker-container {
+        #date-picker-container, #target-time-container {
             margin: 10px 0;
+        }
+        #target-time {
+            font-size: 18px;
+            font-weight: bold;
+            width: 100px;
         }
         #interval-summary, #time-to-end-summary {
             margin: 5px 0;
@@ -89,13 +94,20 @@
             font-size: 18px;
             font-weight: bold;
         }
+        #mode-toggle {
+            margin: 10px 0;
+        }
     </style>
 </head>
 <body>
     <div class="column">
         <h1>Bitcoin Cash Block Interval Durations</h1>
-        <h3>This is a demonstration in support of ongoing research on lower block times for Bitcoin Cash.</h3>
+        <h3 id="subtitle">This is a demonstration in support of ongoing research on lower block times for Bitcoin Cash.</h3>
         <h3>see <a href="https://gitlab.com/0353F40E/fablous">CHIP-2025-03 Faster Blocks for Bitcoin Cash</a></h3>
+        <div id="mode-toggle">
+            <label><input type="radio" name="mode" value="historical" checked> Historical Data</label>
+            <label><input type="radio" name="mode" value="generated"> Generated Data</label>
+        </div>
         <h2>Feeling lucky?</h2>
         <div id="timer-container">
             <div class="timer-box" id="elapsed-time">Current Block Elapsed Time: <span class="timer-value">--:--:--</span></div>
@@ -103,11 +115,16 @@
             <button id="play-button">Play!</button>
         </div>
         <div id="game-result"></div>
-        <h3>Based on below block time intervals</h3>
+        <h3 id="data-source-label">Based on below block time intervals</h3>
         <div id="date-picker-container">
             <label for="date-picker">Select Date: </label>
             <input type="date" id="date-picker">
             <button id="load-date">Load Date</button>
+        </div>
+        <div id="target-time-container" class="hidden">
+            <label for="target-time">Target Average Interval (seconds): </label>
+            <input type="number" id="target-time" value="600" min="6" max="6000">
+            <button id="generate-data">Generate New Data</button>
         </div>
         <div id="stats" class="stats">Loading stats...</div>
         <div id="output" class="bar-container">Loading...</div>
@@ -127,7 +144,6 @@
     </div>
 
     <script>
-        // Interpolate color between two RGB colors
         function interpolateColor(color1, color2, factor) {
             const r = Math.round(color1[0] + (color2[0] - color1[0]) * factor);
             const g = Math.round(color1[1] + (color2[1] - color1[1]) * factor);
@@ -135,26 +151,18 @@
             return `rgb(${r}, ${g}, ${b})`;
         }
 
-        // Get color based on value relative to min, avg, max
         function getColor(duration, min, avg, max) {
             const green = [0, 255, 0];
             const yellow = [255, 255, 0];
             const red = [255, 0, 0];
-
             if (duration <= min) return 'rgb(0, 255, 0)';
             if (duration >= max) return 'rgb(255, 0, 0)';
             if (duration === avg) return 'rgb(255, 255, 0)';
-
-            if (duration < avg) {
-                const factor = (duration - min) / (avg - min);
-                return interpolateColor(green, yellow, factor);
-            } else {
-                const factor = (duration - avg) / (max - avg);
-                return interpolateColor(yellow, red, factor);
-            }
+            return duration < avg ? 
+                interpolateColor(green, yellow, (duration - min) / (avg - min)) :
+                interpolateColor(yellow, red, (duration - avg) / (max - avg));
         }
 
-        // Convert seconds to hh:mm:ss format
         function secondsToHMS(seconds) {
             const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
             const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
@@ -162,14 +170,12 @@
             return `${h}:${m}:${s}`;
         }
 
-        // Calculate median
         function calculateMedian(arr) {
             const sorted = [...arr].sort((a, b) => a - b);
             const mid = Math.floor(sorted.length / 2);
             return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
         }
 
-        // Calculate percentiles (deciles)
         function calculatePercentiles(arr) {
             if (arr.length === 0) return [];
             const sorted = [...arr].sort((a, b) => a - b);
@@ -181,20 +187,41 @@
             return percentiles;
         }
 
-        // Global variables for intervals and stats
+        function generatePoissonInterval(lambda) {
+            const U = Math.random();
+            return Math.round(-Math.log(1 - U) * lambda);
+        }
+
+        function generateBlockData(targetTime) {
+            const totalSeconds = 24 * 60 * 60;
+            const intervals = [];
+            let cumulativeTime = 0;
+            let blockHeight = 0;
+            while (cumulativeTime < totalSeconds) {
+                const interval = generatePoissonInterval(targetTime);
+                if (cumulativeTime + interval > totalSeconds) break;
+                intervals.push(interval);
+                cumulativeTime += interval;
+            }
+            const timestamps = [0];
+            for (let i = 0; i < intervals.length; i++) timestamps.push(timestamps[i] + intervals[i]);
+            const blocks = timestamps.map((ts, index) => ({ height: blockHeight + index, timestamp: ts }));
+            return { intervals, blocks, timestamps };
+        }
+
         let loggedTimes = [];
         let loggedIntervals = [];
         let timerInterval = null;
-        let currentMarker = null; // Track the current marker
-        let intervalsMin = 0; // Store min from 24h intervals
-        let intervalsMax = 0; // Store max from 24h intervals
-        let intervalsAvg = 0; // Store avg from 24h intervals
+        let currentMarker = null;
+        let intervalsMin = 0;
+        let intervalsMax = 0;
+        let intervalsAvg = 0;
+        let currentData = null;
+        let mode = 'historical';
 
-        // Update log and stats
         function updateLog(timeToEnd, intervalLength) {
             loggedTimes.push(timeToEnd);
             loggedIntervals.push(intervalLength);
-
             const logDiv = document.getElementById('log');
             logDiv.textContent = loggedTimes.map((time, index) => 
                 `Interval: ${secondsToHMS(loggedIntervals[index])}, Time to End: ${secondsToHMS(time)}`
@@ -219,30 +246,24 @@
                     `Time to End - Min: ${secondsToHMS(timeMin)} | Max: ${secondsToHMS(timeMax)} | Avg: ${secondsToHMS(Math.round(timeAvg))} | Median: ${secondsToHMS(Math.round(timeMedian))}`;
             }
 
-            const logStatsDiv = document.getElementById('log-stats');
             const placeholderDiv = document.getElementById('placeholder');
             const percentileTable = document.getElementById('percentile-table');
-
             if (loggedTimes.length < 11) {
                 placeholderDiv.textContent = `Percentile table placeholder; ${11 - loggedTimes.length} more intervals needed.`;
                 percentileTable.classList.add('hidden');
             } else {
                 placeholderDiv.textContent = '';
                 percentileTable.classList.remove('hidden');
-
                 const timePercentiles = calculatePercentiles(loggedTimes);
                 const intervalPercentiles = calculatePercentiles(loggedIntervals);
-
                 let tableHTML = '<tr><th>Percentile</th><th>Interval Duration</th><th>Time to End</th></tr>';
                 for (let i = 0; i < timePercentiles.length; i++) {
                     tableHTML += `<tr><td>${i * 10}%</td><td>${secondsToHMS(intervalPercentiles[i])}</td><td>${secondsToHMS(timePercentiles[i])}</td></tr>`;
                 }
-
                 percentileTable.innerHTML = tableHTML;
             }
         }
 
-        // Clear log
         function clearLog() {
             loggedTimes = [];
             loggedIntervals = [];
@@ -255,10 +276,9 @@
             document.getElementById('elapsed-time').innerHTML = 'Current Block Elapsed Time: <span class="timer-value">--:--:--</span>';
             document.getElementById('time-to-next').innerHTML = 'Time Until Next Block: <span class="timer-value">--:--:--</span>';
             document.querySelectorAll('.marker').forEach(marker => marker.remove());
-            currentMarker = null; // Reset marker reference
+            currentMarker = null;
         }
 
-        // Stop the real-time timer
         function stopTimer() {
             if (timerInterval !== null) {
                 clearInterval(timerInterval);
@@ -266,50 +286,37 @@
             }
         }
 
-        // Update real-time timers and marker
         function startTimer(playClickTime, randomTimestamp, intervalStart, intervalEnd, selectedBar) {
             stopTimer();
-
             const elapsedTimeDiv = document.getElementById('elapsed-time');
             const timeToNextDiv = document.getElementById('time-to-next');
             const intervalDuration = intervalEnd - intervalStart;
-
-            // Initial offsets from the interval start and end at the moment of click
             const initialElapsed = randomTimestamp - intervalStart;
             const initialRemaining = intervalEnd - randomTimestamp;
 
-            // Timer and marker update function
             const updateTimers = () => {
                 const now = Math.floor(Date.now() / 1000);
                 const realTimeElapsed = now - playClickTime;
-
                 const currentElapsed = Math.max(0, Math.min(initialElapsed + realTimeElapsed, intervalDuration));
                 const currentRemaining = Math.max(0, initialRemaining - realTimeElapsed);
-
                 const elapsedColor = getColor(currentElapsed, intervalsMin, intervalsAvg, intervalsMax);
                 const remainingColor = getColor(currentRemaining, intervalsMin, intervalsAvg, intervalsMax);
 
                 elapsedTimeDiv.innerHTML = `Current Block Elapsed Time: <span class="timer-value">${secondsToHMS(currentElapsed)}</span>`;
                 timeToNextDiv.innerHTML = `Time Until Next Block: <span class="timer-value">${secondsToHMS(currentRemaining)}</span>`;
-                
                 elapsedTimeDiv.style.backgroundColor = elapsedColor;
                 timeToNextDiv.style.backgroundColor = remainingColor;
 
-                // Update marker position
                 if (currentMarker && selectedBar) {
                     const position = (currentElapsed / intervalDuration) * 100;
                     currentMarker.style.left = `${position}%`;
                 }
             };
 
-            // Immediate update
             updateTimers();
-
-            // Set interval for subsequent updates
             timerInterval = setInterval(updateTimers, 1000);
         }
 
-        // Fetch block data for a specific date range
         async function fetchBlockData(startTimestamp, endTimestamp) {
             const query = `
                 query GetBlockDetails {
@@ -324,17 +331,12 @@
                     }
                 }
             `;
-
             try {
                 const response = await fetch('https://demo.chaingraph.cash/v1/graphql', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                    },
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                     body: JSON.stringify({ query })
                 });
-
                 const result = await response.json();
                 let blocks = result.data.block;
 
@@ -345,41 +347,42 @@
                 }
 
                 blocks.sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
-
                 const timestamps = blocks.map(block => parseInt(block.timestamp));
                 const intervals = [];
-                for (let i = 1; i < timestamps.length; i++) {
-                    intervals.push(timestamps[i] - timestamps[i - 1]);
-                }
-
-                intervalsMin = Math.min(...intervals);
-                intervalsMax = Math.max(...intervals);
-                intervalsAvg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-                const median = calculateMedian(intervals);
-
-                document.getElementById('stats').textContent = 
-                    `Min: ${secondsToHMS(intervalsMin)} | Max: ${secondsToHMS(intervalsMax)} | Avg: ${secondsToHMS(Math.round(intervalsAvg))} | Median: ${secondsToHMS(Math.round(median))}`;
-
-                const output = document.getElementById('output');
-                output.innerHTML = '';
-                intervals.forEach((duration, index) => {
-                    const bar = document.createElement('div');
-                    bar.className = 'bar';
-                    bar.style.backgroundColor = getColor(duration, intervalsMin, intervalsAvg, intervalsMax);
-                    bar.style.width = `${(duration / intervalsMax) * 100}%`;
-                    bar.title = `${secondsToHMS(duration)} (Block ${blocks[index].height} to ${blocks[index + 1].height})`;
-                    bar.dataset.index = index;
-                    output.appendChild(bar);
-                });
-
-                document.getElementById('play-button').onclick = () => playGame(intervals, blocks, timestamps);
+                for (let i = 1; i < timestamps.length; i++) intervals.push(timestamps[i] - timestamps[i - 1]);
+                currentData = { intervals, blocks, timestamps };
+                displayBlockData();
             } catch (error) {
                 document.getElementById('output').textContent = 'Error fetching data: ' + error.message;
                 document.getElementById('stats').textContent = 'Error loading stats';
             }
         }
 
-        // Game logic
+        function displayBlockData() {
+            const { intervals, blocks, timestamps } = currentData;
+            intervalsMin = Math.min(...intervals);
+            intervalsMax = Math.max(...intervals);
+            intervalsAvg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+            const median = calculateMedian(intervals);
+
+            document.getElementById('stats').textContent = 
+                `Min: ${secondsToHMS(intervalsMin)} | Max: ${secondsToHMS(intervalsMax)} | Avg: ${secondsToHMS(Math.round(intervalsAvg))} | Median: ${secondsToHMS(Math.round(median))}`;
+
+            const output = document.getElementById('output');
+            output.innerHTML = '';
+            intervals.forEach((duration, index) => {
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                bar.style.backgroundColor = getColor(duration, intervalsMin, intervalsAvg, intervalsMax);
+                bar.style.width = `${(duration / intervalsMax) * 100}%`;
+                bar.title = `${secondsToHMS(duration)} (Block ${blocks[index].height} to ${blocks[index + 1].height})`;
+                bar.dataset.index = index;
+                output.appendChild(bar);
+            });
+
+            document.getElementById('play-button').onclick = () => playGame(intervals, blocks, timestamps);
+        }
+
         function playGame(intervals, blocks, timestamps) {
             const firstTimestamp = timestamps[0];
             const lastTimestamp = timestamps[timestamps.length - 1];
@@ -401,7 +404,6 @@
             const intervalEnd = timestamps[selectedIndex + 1];
             const playClickTime = Math.floor(Date.now() / 1000);
 
-            // DOM updates for marker and result
             document.querySelectorAll('.marker').forEach(marker => marker.remove());
             const resultDiv = document.getElementById('game-result');
             const bars = document.querySelectorAll('.bar');
@@ -414,27 +416,82 @@
 
             resultDiv.textContent = `Random Timestamp: ${secondsToHMS(randomTimestamp - firstTimestamp)} | Selected Interval: ${secondsToHMS(intervalDuration)} (Block ${blocks[selectedIndex].height} to ${blocks[selectedIndex + 1].height}) | Time to End: ${secondsToHMS(timeToEnd)}`;
 
-            // Start the timer immediately
             startTimer(playClickTime, randomTimestamp, intervalStart, intervalEnd, selectedBar);
-
-            // Update log after timer starts
             requestAnimationFrame(() => updateLog(timeToEnd, intervalDuration));
         }
 
-        // Handle date selection
+        function toggleMode() {
+            const datePickerContainer = document.getElementById('date-picker-container');
+            const targetTimeContainer = document.getElementById('target-time-container');
+            const subtitle = document.getElementById('subtitle');
+            const dataSourceLabel = document.getElementById('data-source-label');
+
+            // Save the mode to localStorage
+            localStorage.setItem('mode', mode);
+
+            if (mode === 'historical') {
+                datePickerContainer.classList.remove('hidden');
+                targetTimeContainer.classList.add('hidden');
+                subtitle.textContent = 'This is a demonstration in support of ongoing research on lower block times for Bitcoin Cash.';
+                dataSourceLabel.textContent = 'Using historical Bitcoin Cash block for the selected date.';
+                initialHistoricalLoad();
+            } else {
+                datePickerContainer.classList.add('hidden');
+                targetTimeContainer.classList.remove('hidden');
+                subtitle.textContent = 'This is a demonstration in support of ongoing research on lower block times for Bitcoin Cash.';
+                dataSourceLabel.textContent = 'Using simulated block intervals for the set target interval time, based on Poisson distribution.';
+                generateAndDisplayData();
+            }
+        }
+
+        function initialHistoricalLoad() {
+            const today = new Date();
+            document.getElementById('date-picker').value = today.toISOString().split('T')[0];
+            const now = new Date();
+            const endTimestamp = Math.floor(now.getTime() / 1000);
+            const startTimestamp = endTimestamp - (24 * 60 * 60);
+            fetchBlockData(startTimestamp, endTimestamp);
+        }
+
+        function generateAndDisplayData() {
+            let targetTime = parseInt(document.getElementById('target-time').value) || 600;
+            targetTime = Math.max(6, Math.min(6000, targetTime));
+            document.getElementById('target-time').value = targetTime;
+            currentData = generateBlockData(targetTime);
+            displayBlockData();
+        }
+
+        function initializePage() {
+            // Get saved mode or default to 'historical'
+            const savedMode = localStorage.getItem('mode');
+            const radioButtons = document.querySelectorAll('input[name="mode"]');
+            
+            // Set the radio button state based on saved preference
+            if (savedMode) {
+                mode = savedMode;
+                radioButtons.forEach(radio => {
+                    radio.checked = radio.value === savedMode;
+                });
+            } else {
+                mode = 'historical'; // Default mode
+                document.querySelector('input[value="historical"]').checked = true;
+            }
+
+            // Initial render based on mode
+            toggleMode();
+        }
+
         document.getElementById('load-date').addEventListener('click', () => {
+            if (mode !== 'historical') return;
             const dateInput = document.getElementById('date-picker').value;
             if (!dateInput) {
                 alert('Please select a date');
                 return;
             }
-
             const selectedDate = new Date(dateInput);
             const now = new Date();
             let startTimestamp, endTimestamp;
-
             const isToday = selectedDate.toDateString() === now.toDateString();
-
             if (isToday) {
                 endTimestamp = Math.floor(now.getTime() / 1000);
                 startTimestamp = endTimestamp - (24 * 60 * 60);
@@ -442,26 +499,25 @@
                 startTimestamp = Math.floor(selectedDate.setHours(0, 0, 0, 0) / 1000);
                 endTimestamp = Math.floor(selectedDate.setHours(24, 0, 0, 0) / 1000);
             }
-
             fetchBlockData(startTimestamp, endTimestamp);
         });
 
-        // Clear log button
+        document.getElementById('generate-data').addEventListener('click', () => {
+            if (mode !== 'generated') return;
+            generateAndDisplayData();
+        });
+
         document.getElementById('clear-log').addEventListener('click', clearLog);
 
-        // Initial load (current date by default)
-        function initialLoad() {
-            const today = new Date();
-            document.getElementById('date-picker').value = today.toISOString().split('T')[0];
+        document.querySelectorAll('input[name="mode"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                mode = e.target.value;
+                clearLog();
+                toggleMode();
+            });
+        });
 
-            const now = new Date();
-            const endTimestamp = Math.floor(now.getTime() / 1000);
-            const startTimestamp = endTimestamp - (24 * 60 * 60);
-
-            fetchBlockData(startTimestamp, endTimestamp);
-        }
-
-        window.onload = initialLoad;
+        window.onload = initializePage;
     </script>
 </body>
 </html>
