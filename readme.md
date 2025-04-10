@@ -261,18 +261,19 @@ Initially, each block equals 600 ticks (representing a 10-minute target time):
 
 At activation height `H_a` (e.g., 900,000), the network shifts to 60 ticks per 1-minute target time block:
 
-    tick = H_a * 600 + (height - H_a) * 60
+    tick_a = H_a * 600
+    tick = tick_a + (height - H_a) * 60
 
 The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 900000)**  
+**Figure: Height vs Tick (Example H_a = 900000, tick_a = 54000000)**  
 *Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
     +--------+ height 900,002, tick 54,000,120
     |   60   |
     +--------+ height 900,001, tick 54,000,060
     |   60   |                                  <-- first post-activation block
-    +--------+ height 900,000, tick 54,000,000  <-- activation point H_a = 900000
+    +--------+ height 900,000, tick 54,000,000  <-- activation point
     |        |
     |        |
     |        |
@@ -288,6 +289,13 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
       ...  
     |        |
     +--------+ height 0, tick 0
+
+Some future change to 30-second target time at activation height `H_b` would simply change tick calculation:
+
+    tick_b = H_a * 600 + (H_b - H_a) * 60
+    tick = tick_b + (height - H_b) * 30
+
+and ticks would continue to progress at the new target interval durations.
 
 This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments (e.g., to 30 seconds) without breaking dependencies.
 It’s a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
@@ -368,34 +376,42 @@ This can be mitigated by introducing fractional satoshis before year 2044, a [fe
 
 ### Difficulty Adjustment Algorithm (DAA)
 
-Bitcoin Cash's ASERT DAA currently targets 10-minute blocks using the following formulae ([reference](https://read.cash/@jtoomim/bch-upgrade-proposal-use-asert-as-the-new-daa-1d875696)):
+Bitcoin Cash's ASERT DAA currently targets 10-minute blocks using the following formula ([reference](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation)):
 
-- `ideal_timestamp = (height + 1 - anchor_height) * TARGET_BLOCK_TIME`
-- `next_target = anchor_target * 2^((last_timestamp - ideal_timestamp) / tau)`
+    next_target = anchor_target * 2**((time_delta - ideal_block_time * (height_delta + 1)) / halflife)
 
-This assumes a fixed `TARGET_BLOCK_TIME` (600 seconds) and uses block height to estimate the ideal time elapsed since an anchor block.
-To support variable block times under the tick system, we adapt it as follows:
+where:
 
-- `ideal_timestamp = tick + target_block_time - anchor_tick`
-- `next_target = anchor_target * 2^((last_timestamp - ideal_timestamp) / tau)`
+- `anchor_target` is the unsigned 256 bit integer equivalent of the `nBits` value in
+  the header of the anchor block.
+- `time_delta` is the difference, in signed integer seconds, between the
+  timestamp in the header of the current block and the timestamp in the
+  parent of the anchor block.
+- `ideal_block_time` is a constant: 600 seconds, the targeted
+  average time between blocks.
+- `height_delta` is the difference in block height between the current
+  block and the anchor block.
+- `halflife` is a constant parameter sometimes referred to as
+  'tau', with a value of 172800 (seconds) on mainnet.
+- `next_target` is the integer value of the target computed for the block
+  after the current block.
 
-Here, `tick` replaces height-based elapsed time, and `target_block_time` (now variable, e.g., 60 seconds for 1-minute blocks) offsets the ideal timestamp by one block’s worth of ticks.
-The half-life (`tau`), specified in seconds, remains unchanged, ensuring ASERT’s responsiveness stays consistent: difficulty doubles if a block’s timestamp is 2 days ahead of schedule and halves if 2 days behind, regardless of block time.
+This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to estimate the ideal time elapsed since an anchor block.
 
-Simply updating `target_block_time` at activation (e.g., from 600 to 60 seconds) isn't enough.
-While difficulty would eventually stabilize at the new target (e.g., 1-minute intervals), the transition would be disruptive.
-At activation, the subsidy drops to 1/10th (e.g., 0.3125 BCH per block), but difficulty, still calibrated for 10-minute blocks, would remain at its prior level.
-Miners, facing 1/10th the reward at the same cost of production, would drastically reduce hash power, initially leading to 100-minute or slower block intervals.
-With ASERT halving difficulty every 2 days, it’d take roughly 3.3 days to adjust down to 1-minute intervals, causing days of slow confirmations and network disruption.
+To support variable block times under the tick system, we adapt ASERT formula as follows:
 
-To prevent this, we must reset the anchor when activating change in block time: set `anchor_target` to 1/10th its pre-activation value (matching the subsidy reduction).
-This will instantly scale difficulty with the new target time, ensuring block intervals stabilize at 1 minute from the first post-activation block.
+    next_target = anchor_target / (600 / next_ideal_block_time) * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
+
+Here, `tick_delta` replaces height-based elapsed ideal time, and `next_ideal_block_time` (now variable, e.g., 60 seconds for 1-minute blocks) scales the difficulty in order to make an immediate transition and align with change of block subsidy, thus ensuring hash-power continuity.
+The `+ 1` offset to account for use of anchor block's parent timestamp is replaced with `anchor_ideal_block_time`.
+Remaining parts (`time_delta` and `halflife`) were already specified in seconds and remain unchanged, ensuring ASERT’s responsiveness stays consistent: difficulty doubles if a block’s timestamp is 2 days ahead of schedule and halves if 2 days behind, regardless of block time.
 
 Notes:
 
-- The [exact specification](https://documentation.cash/protocol/forks/2020-11-15-asert.html) uses fixed-size integer operations to approximate the exponential function.
-Switching to ticks doesn't affect precision: ASERT already uses seconds for `time_delta`, aligning with tick granularity.
-- With 1-minute blocks, more frequent adjustments (every ~1 minute vs. ~10 minutes) improve smoothness and reduce lag in tracking hash rate changes.
+- The `next_ideal_block_time` must be chosen from factors of 600 so `(600 / next_ideal_block_time)` will always be a round number, a requirement shared by above block subsidy schedule alignment.
+- The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) uses fixed-size integer operations to approximate the exponential function.
+Switching to ticks doesn't affect precision: ASERT already used seconds in the exponent, aligning with tick granularity.
+- With 1-minute blocks, more frequent block sampling (every ~1 minute vs. ~10 minutes) will improve smoothness and reduce lag in tracking hash rate changes.
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
