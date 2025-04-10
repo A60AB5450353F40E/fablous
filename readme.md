@@ -301,25 +301,15 @@ It’s a one-time change for long-term adaptability, with ticks serving as a con
 ### Block Subsidy
 
 Using the tick-based system, we maintain block subsidy schedule in alignment with Satoshi Nakamoto’s original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
+The below pseudo-code shows how subsidy is calculated agnostic of block height.
 
-    // Specify in ticks instead of height
-    consensusParams.nSubsidyHalvingInterval = 126000000 // equivalent to 210,000 10-minute target intervals
-
-    ...
-
-    Amount GetBlockSubsidy(int nTick, const Consensus::Params &consensusParams) {
-        // Calculate based on ticks instead of height
-        int halvings = nTick / consensusParams.nSubsidyHalvingInterval;
-        // Force block reward to zero when right shift is undefined.
-        if (halvings >= 64) {
-            return Amount::zero();
-        }
-
-        Amount nSubsidy = 50 * COIN * 
-                            consensusParams.nTargetBlockTime / 600; // Scale by target block time
+    SUBSIDY_HALVING_INTERVAL = 126000000 // ticks equivalent to 210,000 10-minute target intervals
+    int GetBlockSubsidy(int tick, int targetBlockTime) {
+        int halvings = tick / SUBSIDY_HALVING_INTERVAL;
+        Amount subsidy = 5000000000 * targetBlockTime / 600; // Scale by target block time
         // Subsidy is cut in half every 126,000,000 ticks which will occur
         // approximately every 4 years.
-        return ((nSubsidy / SATOSHI) >> halvings) * SATOSHI;
+        return (subsidy >> halvings);
     }
 
 Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
