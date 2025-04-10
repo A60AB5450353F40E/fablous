@@ -370,7 +370,7 @@ Target Time (s) | First Affected Era<sup>1</sup> | First Affected Year | Total M
 2 | 1 | 2009 | 20,999,993.2800 | 6.6969 | 2104
 1 | 1 | 2009 | 20,999,986.9800 | 12.9969 | 2100
 
-<sup>1</sup>First Affected Era: Halving era where integer division first reduces the subsidy.
+<sup>1</sup> First Affected Era: Halving era where integer division first reduces the subsidy.
 
 This can be mitigated by introducing fractional satoshis before year 2044, a [feasible future upgrade](https://bitcoincashresearch.org/t/chip-2025-01-txv5-transaction-version-5/1490).
 
@@ -396,22 +396,23 @@ where:
 - `next_target` is the integer value of the target computed for the block
   after the current block.
 
-This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to estimate the ideal time elapsed since an anchor block.
+This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to estimate ideal elapsed time since the anchor.
+To support variable block times with the tick system, we adapt ASERT as follows:
 
-To support variable block times under the tick system, we adapt ASERT formula as follows:
+    next_target = anchor_target / (600 / next_ideal_block_time) *
+                    2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
 
-    next_target = anchor_target / (600 / next_ideal_block_time) * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
-
-Here, `tick_delta` replaces height-based elapsed ideal time, and `next_ideal_block_time` (now variable, e.g., 60 seconds for 1-minute blocks) scales the difficulty in order to make an immediate transition and align with change of block subsidy, thus ensuring hash-power continuity.
-The `+ 1` offset to account for use of anchor block's parent timestamp is replaced with `anchor_ideal_block_time`.
-Remaining parts (`time_delta` and `halflife`) were already specified in seconds and remain unchanged, ensuring ASERT’s responsiveness stays consistent: difficulty doubles if a block’s timestamp is 2 days ahead of schedule and halves if 2 days behind, regardless of block time.
+The factor `600 / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales difficulty to match the new target time and subsidy reduction (e.g., 1/10th at activation).
+This ensures hash power remains stable across the transition, avoiding disruptions like slow blocks.
+The exponent uses `tick_delta` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
+The `time_delta` and `halflife` terms, already in seconds, stay unchanged—keeping ASERT’s responsiveness intact: difficulty doubles if 2 days ahead, halves if 2 days behind, regardless of block time.
 
 Notes:
 
-- The `next_ideal_block_time` must be chosen from factors of 600 so `(600 / next_ideal_block_time)` will always be a round number, a requirement shared by above block subsidy schedule alignment.
-- The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) uses fixed-size integer operations to approximate the exponential function.
-Switching to ticks doesn't affect precision: ASERT already used seconds in the exponent, aligning with tick granularity.
-- With 1-minute blocks, more frequent block sampling (every ~1 minute vs. ~10 minutes) will improve smoothness and reduce lag in tracking hash rate changes.
+- `next_ideal_block_time` must be a factor of 600 (e.g., 60, 30) so `600 / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
+- The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) approximates the exponential with fixed-size integer operations.
+Switching to ticks maintains precision, as ASERT’s exponent already uses seconds, matching tick granularity.
+- With 1-minute blocks, sampling every ~1 minute (vs. ~10 minutes) smooths adjustments and reduces hash rate tracking lag.
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
