@@ -387,17 +387,17 @@ where:
 This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to estimate ideal elapsed time since the anchor.
 To support variable block times with the tick system, we adapt ASERT as follows:
 
-    next_target = anchor_target / (600 / next_ideal_block_time) *
+    next_target = anchor_target / (anchor_ideal_block_time / next_ideal_block_time) *
                     2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
 
-The factor `600 / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales difficulty to match the new target time and subsidy reduction (e.g., 1/10th at activation).
+The factor `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales difficulty to match the new target time and subsidy reduction (e.g., 1/10th at activation).
 This ensures hash power remains stable across the transition, avoiding disruptions like slow blocks.
 The exponent uses `tick_delta` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
 The `time_delta` and `halflife` terms, already in seconds, stay unchanged—keeping ASERT’s responsiveness intact: difficulty doubles if 2 days ahead, halves if 2 days behind, regardless of block time.
 
 Notes:
 
-- `next_ideal_block_time` must be a factor of 600 (e.g., 60, 30) so `600 / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
+- `next_ideal_block_time` must be a factor of `anchor_ideal_block_time` (e.g., 60, 30) so `anchor_ideal_block_time / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
 - The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) approximates the exponential with fixed-size integer operations.
 Switching to ticks maintains precision, as ASERT’s exponent already uses seconds, matching tick granularity.
 - With 1-minute blocks, sampling every ~1 minute (vs. ~10 minutes) smooths adjustments and reduces hash rate tracking lag.
