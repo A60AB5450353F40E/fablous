@@ -65,13 +65,19 @@ With every 4th confirmation exceeding 14 minutes, BCH's user experience stumbles
 Variance is baked into PoW, but cutting the target to 1 minute scales the extremes, too: every 7th transaction over 20 minutes becomes every 7th over 2 minutes, with only a 0.0002% chance of topping 13 minutes.
 This keeps even rarest outliers tolerable.
 
+**Table: Probabilities of a 1-conf Transaction Confirming Before Given Time**
+<p align="center"><img src="img/1conf-wait-p_by_time.png"></img></p>
+
 Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
 Multi-confirmation cases feel it too:
 
-- A 6-conf target of 60 minutes stretches past 80 minutes 1 out of 6 times, slowing high-value transfers.
-- Progress stalls due to 1-conf variance, leaving users guessing, especially with services that don’t show updates until a block lands.
+- A 6-conf target of 60 minutes stretches past 80 minutes 1 out of 5 times, slowing high-value transfers.
+- Progress stalls due to 1-conf variance, leaving users guessing, especially with services that don't even recognize transfers as ongoing until the 1st confirmation arrives.
 
 A 1-minute target fixes this as well: a 60-conf wait aligns closer to 60 minutes, with just a 0.86% chance of exceeding 80 minutes, making multi-conf more reliable and predictable.
+
+**Table: Probabilities of a Multi-conf Target Transaction Wait Time Completing Before Given Time**
+<p align="center"><img src="img/Nconf-wait-p_by_time.png"></img></p>
 
 ### Perceived Blockchain Slowness
 
@@ -89,12 +95,12 @@ A 1-minute target softens this: 50% of intervals exceed 1.7 minutes, still feeli
 
 ### Block Interval Game
 
-To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) which loads last 24h of real Bitcoin Cash block intervals, and lets players pick a random point on the timeline to simulate making a transaction.
+To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) which loads 24h of real Bitcoin Cash block intervals, and lets players pick a random point on the timeline to simulate making a transaction.
 
 **Figure: Block Interval Game**
 <p align="center"><img src="img/game1.png" width="50%"></img></p>
 
-Alternatively, the game can generate random intervals for chosen target block time so users can experience how it would play out with proposed 1-minute target time.
+Alternatively, the game can generate 24h of random intervals for chosen target block time so users can experience how it would play out with the proposed 1-minute target time.
 
 ### The 0-Conf Adoption Challenge
 
