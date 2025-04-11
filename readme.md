@@ -402,6 +402,11 @@ Notes:
 Switching to ticks maintains precision, as ASERT’s exponent already uses seconds, matching tick granularity.
 - With 1-minute blocks, sampling every ~1 minute (vs. ~10 minutes) smooths adjustments and reduces hash rate tracking lag.
 
+In the below table, we give example changes in block time (to 60s, then to 30s) to show how halving schedule would be preserved throughout and how subsidy would match changes in target block time and difficulty.
+
+**Table: Example Block Time Changes Schedule**
+<p align="center"><img src="img/tab-halvings-daa.png"></img></p>
+
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
 ABLA dynamically adjusts the block size limit based on mined block sizes, using a control function (ε) and an elastic buffer (β).
