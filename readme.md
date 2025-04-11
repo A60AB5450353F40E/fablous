@@ -465,8 +465,6 @@ where t<sub>n-1</sub> is the target block time of the previous block and t<sub>n
 
 With that, the algorithm becomes:
 
-&sdot; (t<sub>n-1</sub>/600)
-
 - y<sub>n</sub> = (&epsilon;<sub>n</sub> + &beta;<sub>n</sub>) &sdot; (t<sub>n</sub>/600);
 - &epsilon;<sub>n</sub> = &epsilon;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
 - &epsilon;<sub>n</sub> = &epsilon;<sub>n-1</sub> + &gamma; &sdot; (t<sub>n-1</sub>/600) &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub> - &zeta; &sdot; &beta;<sub>n-1</sub> &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub>) / (&zeta; &sdot; y<sub>n-1</sub> - &epsilon;<sub>n-1</sub>)) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) > &epsilon;<sub>n-1</sub> ;
