@@ -124,6 +124,11 @@ Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-con
 Users looking to spend DeFi proceeds face a 1-conf delay, currently 14+ minutes on every 4th transaction, or merchants accepting 0-conf take on added risk.
 A 1-minute target block time cuts this wait to 1.4 minutes, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
 
+#### 0-Conf Risk Accumulation
+
+With the current 10-minute block target, transactions can linger in the mempool for 14 minutes or more in 25% of cases, raising the risk of disruptions due to unpredictable [mempool evictions](https://documentation.cash/protocol/blockchain/memory-pool.html#removal-of-transactions-from-the-mempool).
+A 1-minute block target shrinks this window, with 95% of transactions confirming in under 3 minutes, limiting the time such issues can arise.
+
 #### DeFi-to-Commerce Transition Friction
 
 A specific pain point emerges when users move from DeFi 0-conf to commerce 0-conf transactions.
