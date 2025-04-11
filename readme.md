@@ -12,10 +12,13 @@
 
 ## Summary
 
-This CHIP proposes cutting Bitcoin Cash’s block target time from 10 minutes to 1 minute.
-It aims to boost transaction speed and reliability, improve DeFi precision, smooth miner rewards, and ease 0-conf onboarding.
-Modern networking keeps orphan rates manageable, preserving scalability, security, and decentralization.
-To future-proof Bitcoin Cash, this CHIP eases tweaking the block target time, paving the way for future refinements.
+The CHIP proposes reducing Bitcoin Cash's block target time from 10 minutes to 1 minute to enhance transaction speed, reliability, and user experience.
+It delivers faster confirmations, with 95% of single-confirmation transactions clearing in under 3 minutes, compared to 25% exceeding 14 minutes today.
+By shortening confirmation times, it reduces risks for zero-confirmation (0-conf) transactions, promoting wider 0-conf adoption.
+It improves multi-confirmation reliability, providing frequent progress updates and lower completion time variance, with a 60-minute target (60 x 1-minute confirmations) completing in under 73 minutes 95% of the time, versus a 20% chance of exceeding 79 minutes for a 60-minute target (6 x 10-minute confirmations) today.
+Modern networking ensures orphan rates stay below a tolerable 2%, maintaining scalability, security, and decentralization.
+The proposal introduces a "tick" system to abstract block height, enabling future block time adjustments while ensuring forward compatibility with consensus rules, such as the 21M halving schedule and transaction locktime.
+This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain for cash and DeFi applications.
 
 ## Introduction
 
