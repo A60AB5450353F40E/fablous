@@ -65,6 +65,8 @@ Users expect confirmations in 10 minutes based on knowing BCH's target block tim
 Real-world wait tolerance backs this up: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
 With every 4th confirmation exceeding 14 minutes, BCH's user experience stumbles whenever confirmations are required, risking user retention and adoption.
 
+### 1-Conf Variance
+
 Variance is baked into PoW, but cutting the target to 1 minute scales the extremes, too: every 7th transaction over 20 minutes becomes every 7th over 2 minutes, with only a 0.0002% chance of topping 13 minutes.
 This keeps even rarest outliers tolerable.
 
@@ -72,7 +74,10 @@ This keeps even rarest outliers tolerable.
 <p align="center"><img src="img/1conf-wait-p_by_time.png"></img></p>
 
 Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
-Multi-confirmation cases feel it too:
+
+### Multi-conf Variance
+
+Variance affects multi-confirmation cases, too, albeit to a lesser extent:
 
 - A 6-conf target of 60 minutes stretches past 80 minutes 1 out of 5 times, slowing high-value transfers.
 - Progress stalls due to 1-conf variance, leaving users guessing, especially with services that don't even recognize transfers as ongoing until the 1st confirmation arrives.
