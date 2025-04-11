@@ -427,29 +427,55 @@ In the below table, we give example changes in block time (to 60s, then to 30s) 
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
-ABLA dynamically adjusts the block size limit based on mined block sizes, using a control function (ε) and an elastic buffer (β).
-Its current tuning assumes 10-minute blocks through parameters like the forget factor (γ) and decay rate (θ), which control adjustment speed over time.
-With 1-minute blocks (10x faster), we scale these time-sensitive parameters to preserve responsiveness over real-world time, not just block height.
-Additionally, we scale the overall limit to maintain network bandwidth proportional to the original design.
+Recall that the the full algorithm is defined as follows:
 
-Using the "blockchain time" abstraction, the block size limit becomes:
+- y<sub>n</sub> = &epsilon;<sub>n</sub> + &beta;<sub>n</sub> ;
+- &epsilon;<sub>n</sub> = &epsilon;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
+- &epsilon;<sub>n</sub> = &epsilon;<sub>n-1</sub> + &gamma; &sdot; (&zeta; &sdot; x<sub>n-1</sub> - &epsilon;<sub>n-1</sub> - &zeta; &sdot; &beta;<sub>n-1</sub> &sdot; (&zeta; &sdot; x<sub>n-1</sub> - &epsilon;<sub>n-1</sub>) / (&zeta; &sdot; y<sub>n-1</sub> - &epsilon;<sub>n-1</sub>)) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> > &epsilon;<sub>n-1</sub> ;
+- &epsilon;<sub>n</sub> = max(&epsilon;<sub>n-1</sub> + &gamma; &sdot; (&zeta; &sdot; x<sub>n-1</sub> - &epsilon;<sub>n-1</sub>), &epsilon;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &leq; &epsilon;<sub>n-1</sub> ;
+- &beta;<sub>n</sub> = &beta;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
+- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; &beta;<sub>n-1</sub> + &delta; &sdot; (&epsilon;<sub>n</sub> - &epsilon;<sub>n-1</sub>), &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> > &epsilon;<sub>n-1</sub> ;
+- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; &beta;<sub>n-1</sub>, &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &leq; &epsilon;<sub>n-1</sub> .
 
-- y_n = (ε_n + β_n) * target_block_time / 600
+where:
 
-{todo: input to e_m and b_n must be scaled * 600}
+- y stands for block size limit;
+- n stands for block height;
+- &epsilon; (epsilon) is the "control function";
+- &beta; (beta) is the "elastic buffer function";
+- n<sub>0</sub>, &epsilon;<sub>0</sub>, and &beta;<sub>0</sub> are initialization values;
+- x stands for mined block size;
+- &gamma; (gamma) is the control function's "forget factor".
+This controls the maximum per-block rate of the adjustment.
+The greater the value the greater the response to a single block's size;
+- &zeta; (zeta) is the control function's "asymmetry factor".
+This controls the difference between maximum increase and decrease rates;
+- &theta; (theta) is the elastic buffer decay rate.
+With this, the buffer will be reduced with each step when geared growth rate of the control function is less than the decay rate;
+- &delta; (delta) is the elastic buffer "gearing ratio".
+With this, growth rate of the elastic buffer is geared to growth rate of the control function.
 
-For 1-minute blocks (target_block_time = 60 seconds), this reduces the initial 32 MB limit (ε0 + β0 = 32,000,000) to 3.2 MB, keeping bandwidth in check as blocks arrive 10x more often.
+We can maintain internal state based on 10-minute blocks and simply scale:
 
-Time-sensitive parameters are scaled similarly:
+- input (x) by (600/t<sub>n-1</sub>),
+- forget factor (&gamma;) and decay rate (&theta;) by (t<sub>n-1</sub>/600),
+- and the output (y) by (t<sub>n</sub>/600),
 
-- γ' = γ · (target_block_time / 600) = 1/37938 · 120/600 = 1/189690
-- θ' = θ · (target_block_time / 600) = 1/37938 · 120/600 = 1/189690
+where t<sub>n-1</sub> is the target block time of the previous block and t<sub>n</sub> is the target block time of this block.
 
-Other constants (ζ = 1.5, δ = 10, ε0 = 16,000,000, β0 = 16,000,000) remain unchanged, as they govern asymmetry, gearing, and initial values, not time directly.
+With that, the algorithm becomes:
 
-This ensures ABLA adapts smoothly to 1-minute blocks, maintaining its intended adjustment pace while capping bandwidth growth.
+&sdot; (t<sub>n-1</sub>/600)
 
-{todo: check what's the shortest block time feasible for abla, integer division may round adjustment to 0}
+- y<sub>n</sub> = (&epsilon;<sub>n</sub> + &beta;<sub>n</sub>) &sdot; (t<sub>n</sub>/600);
+- &epsilon;<sub>n</sub> = &epsilon;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
+- &epsilon;<sub>n</sub> = &epsilon;<sub>n-1</sub> + &gamma; &sdot; (t<sub>n-1</sub>/600) &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub> - &zeta; &sdot; &beta;<sub>n-1</sub> &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub>) / (&zeta; &sdot; y<sub>n-1</sub> - &epsilon;<sub>n-1</sub>)) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) > &epsilon;<sub>n-1</sub> ;
+- &epsilon;<sub>n</sub> = max(&epsilon;<sub>n-1</sub> + &gamma; &sdot; (t<sub>n-1</sub>/600) &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub>), &epsilon;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) &leq; &epsilon;<sub>n-1</sub> ;
+- &beta;<sub>n</sub> = &beta;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
+- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; (t<sub>n-1</sub>/600) &sdot; &beta;<sub>n-1</sub> + &delta; &sdot; (&epsilon;<sub>n</sub> - &epsilon;<sub>n-1</sub>), &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) > &epsilon;<sub>n-1</sub> ;
+- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; (t<sub>n-1</sub>/600) &sdot; &beta;<sub>n-1</sub>, &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) &leq; &epsilon;<sub>n-1</sub> .
+
+This way, both internal state precision and algorithm properties (e.g. rate-limit per unit of time) are maintained.
 
 ### Median Time Past (MTP)
 
