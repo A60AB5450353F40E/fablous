@@ -60,6 +60,7 @@ The CHIP is early stages so no activation timeline is proposed yet.
 
 The Bitcoin Cash network targets a 10-minute average block time, yet individual wait times vary due to the random nature of proof-of-work (PoW) mining.
 Even with steady hash power, about every 4th transaction a user makes waits over 14 minutes, and every 7th exceeds 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)).
+Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
 Users expect confirmations in 10 minutes based on knowing BCH's target block time, so these outliers regularly cause frustration.
 
 Real-world wait tolerance backs this up: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
@@ -72,8 +73,6 @@ This keeps even rarest outliers tolerable.
 
 **Table: Probabilities of a 1-conf Transaction Confirming Before Given Time**
 <p align="center"><img src="img/1conf-wait-p_by_time.png"></img></p>
-
-Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
 
 ### Multi-conf Variance
 
