@@ -256,7 +256,7 @@ Key areas include:
     - Per-Block Sigcheck Limits: Confirm current implementation would scale them proportionately.
 - Network & Clients:
     - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation—mitigation is critical.
-    - Block Header Overheads: SPV wallets face 10x more headers (~24 MB/year), testing low-bandwidth resilience.
+    - Block Header Overheads: SPV wallets face 10x more headers (~42 MB/year), testing low-bandwidth resilience.
     - Explorers/Indexers/SPV Clients: Tools assuming 10-minute blocks need updates.
     - P2P layer: any changes needed?
     - RPC API: how to expose info on height / target time in backward-compatible way?
@@ -265,9 +265,11 @@ Key areas include:
 
 For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage of client software, preserve security and decentralization while slashing those 20+ minute waits.
 
-### Adjustment vs Algorithm
+### Adjustable Target Block Time
 
-Note: this proposal makes block time more-easily-adjustable (if/when desired) and implements a first adjustment (from 10 minutes to 1 minute) but does NOT propose an automatically-adjusted floating value (as with ABLA or the DAA). Algorithmic determination is infeasible because there is no known way for the blockchain to intrinsically monitor orphan rates (like it can with blocksize or difficulty/block time). By definition, orphans did not make it into the blockchain so there is no accounting for them without an external oracle.
+Alongside changing the target block time from 10 minutes to 1 minute, this proposal makes future adjustment easier by re-specifying height-sensitive parts of the protocol to assume changeable target block time.
+This proposal does NOT implement an automatically-adjustable target block time (as with ABLA or DAA).
+Rather, this change reduces the burden of a future adjustment through a future CHIP.
 
 ### Blockchain Height Abstraction
 
@@ -477,14 +479,24 @@ This way, both internal state precision and algorithm properties (e.g. rate-limi
 
 ### Median Time Past (MTP)
 
-MTP definition remains that of the past 11 blocks.
-This means that MTP will lag less behind real time (6 minutes vs 60 minutes previously).
+The MTP definition remains the median timestamp of the past 11 blocks.
+With 1-minute blocks, MTP will trail real time by about 5.5 minutes on average, compared to 55 minutes with 10-minute blocks.
+During the transition, MTP will advance in steps as 1-minute blocks replace 10-minute blocks in the 11-block window, up to six shifts of roughly 9 minutes.
+These shifts are unlikely to cause issues, as larger timestamp jumps already occur due to natural block time variance.
 
-{todo: check if this should be scaled to median of 110 blocks or no}
+### UTXO Database
 
-### Legacy Transaction Locktime and Input Sequence
+The UTXO database stores block height to evaluate checksequence and coinbase maturity consensus rules.
+Switching to ticks is fully compatible, with two implementation options:
 
-To ensure backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600` when set in height mode, normalizing them to the original 10-minute block scale.
+1. Update the database to store tick values instead of height.
+2. Compute tick from height using the above formulae.
+
+The second approach mirrors how nodes currently derive median time past (MTP) by looking up height in block index rather than storing MTP directly.
+
+### Transaction Locktime and Input Sequence
+
+To ensure userspace backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600` when set in height mode, normalizing them to the original 10-minute block scale.
 This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
 Similarly, the `nSequence` field for transaction inputs is evaluated against the same normalized scale.
 
@@ -505,12 +517,12 @@ To reap additional benefits (tick-based locktime, increased granularity with nSe
 ### Coinbase Maturity
 
 Currently, coinbase matures after 100 block confirmations.
-To maintain the same amount of chainwork, we redefine that to 60,000 ticks.
+To maintain the same amount of chainwork, we redefine that to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
 
 ### Rolling Checkpoints
 
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they've received 10 confirmations.
-To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000 ticks.
+To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
 
 ### Coinbase Transaction Block Height Commitment
 
@@ -522,7 +534,7 @@ As a side-effect, this conveniently solves the problem of some pre-BIP-34 coinba
 
 ### Signature Check Limits
 
-Per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified ABLA without needing any change in specification.
+Per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
 
 ## Specification
 
