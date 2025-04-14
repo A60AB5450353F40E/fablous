@@ -550,7 +550,62 @@ Per-block signature check limit is already specified to scale with block size li
 
 ## Risk Assessment
 
-### Explorers, Exchanges and Miners Reaction
+### Bitcoin Cash Image Risks
+
+Bitcoin Cash, a direct fork of Bitcoin (blocks 0 to 478,558), draws much of its image from its link to the original Bitcoin genesis block.
+Would changing the target block time weaken its claim to the Bitcoin title?
+Would it harm Bitcoin Cash's reputation?
+Here, we address these community concerns.
+
+Social channel discussions show some view the 10-minute target time as central to Bitcoin Cash’s identity.
+One commenter asked, "Is it time to change the name then?"
+A long-standing developer countered: "uhm.. where I came from, in 2013 or so, we said that there will be multiple chains and bitcoin will learn from what works and implement it if that makes it better. changing names today because we're doing what we said we would do, doesn't sit right with me."
+
+Another commenter linked the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
+The CHIP author challenged this by highlighting block time variance:
+
+>20% of BCH blocks had durations shorter or equal than 2 minutes, are they soulless blocks? Nobody seems to complain about those when their TX happens to be in them.
+>20% of BCH blocks had durations longer or equal to 16 minutes, do those have more soul?
+>
+>Only about 8% of the blocks had durations of 10±1 minutes, do those have just the right amount of soul?
+
+These concerns aren't rooted in technical issues with block time, so technical arguments alone won't resolve them.
+Instead, we examine the social impact of protocol upgrades, particularly to the blockchain’s heartbeat: the difficulty adjustment algorithm (DAA).
+
+The DAA sits at the heart of Bitcoin Cash, governing block time and thus the protocol's rhythm.
+Its history offers lessons.
+The original DAA, specified in the whitepaper, seems more deliberately designed than the 10-minute block time we propose to change:
+
+>To compensate for increasing hardware speed and varying interest in running nodes over time, the proof-of-work difficulty is determined by a moving average targeting an average number of blocks per hour. If they're generated too fast, the difficulty increases.
+
+Circumstantial evidence suggests Satoshi designed the DAA to adjust slowly to hinder minority forks:
+
+- "There is only one global chain." -- [source](https://www.bitcoin.com/satoshi-archive/emails/mike-hearn/1/#selection-25.161-25.192)
+- "The nature of Bitcoin is such that once version 0.1 was released, the core design was set in stone for the rest of its lifetime." -- [source](https://satoshi.nakamotoinstitute.org/posts/bitcointalk/126/)
+- "This is a design where the majority version wins if there's any disagreement, and that can be pretty ugly for the minority version and I'd rather not go into it, and I don't have to as long as there's only one version." -- [source](https://satoshi.nakamotoinstitute.org/posts/bitcointalk/127/)
+- "There is no way for the software to automatically know if one chain is better than another except by the greatest proof-of-work.  In the design it was necessary for it to switch to a longer chain no matter how far back it has to go." -- [source](https://bitcointalk.org/index.php?topic=834)
+
+Yet, Bitcoin Cash has modified its DAA to survive as a minority fork, and refined it twice more.
+Poor changes in DAA damaged BCH's image in the past:
+
+- The Emergency DAA (2017) caused days of fast blocks (~2-minute daily averages) but also days of slow blocks (~30-minute averages) and accelerated emission (~131k BCH released ahead of schedule).
+- The CW-144 DAA (2017-2020) was less disruptive but still triggered hash-rate swings, causing periods of faster and slower blocks.
+Some still mistakenly attribute slow blocks to these swings rather than PoW’s natural variance.
+
+By contrast, the ASERT DAA (2020 onwards) earned praise, becoming a point of pride for the community.
+
+The lesson is clear: **core protocol changes don’t harm BCH’s image because they’re core changes, but because they’re poorly executed.**
+
+How do we avoid bad changes?
+Through a [rigorous evidence-based process](https://read.cash/@mtrycz/how-i-envision-decentralized-cooperation-on-bitcoin-cash-9876b9e9), as championed by [ASERT DAA](https://read.cash/@jtoomim/bch-upgrade-proposal-use-asert-as-the-new-daa-1d875696) and formalized in the [CHIP framework](https://gitlab.com/im_uname/cash-improvement-proposals/-/blob/master/CHIPs.md).
+
+This process has since delivered successes.
+Native tokens ("CashTokens," 2023) faced heated debates in lead-up to the proposal but activated smoothly, becoming a celebrated feature.
+The adaptive blocksize limit algorithm (“ABLA,” 2024) also overcame initial debates, activated cleanly, and boosted BCH's reputation.
+
+Why should this upgrade be any different?
+
+### Explorers, Exchanges and Miners Support
 
 {todo: write about precedents}
 
