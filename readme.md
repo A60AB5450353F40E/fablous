@@ -605,28 +605,58 @@ The adaptive blocksize limit algorithm (“ABLA,” 2024) also overcame initial 
 
 Why should this upgrade be any different?
 
-### Explorers, Exchanges and Miners Support
+#### What Will Bitcoin Cash Haters Say?
 
-{todo: write about precedents}
+Some worry that this change would give haters fresh ammunition to attack BCH's image.
+But how could an objective improvement damage BCH with any success?
+Would claiming "BCH now has better user experience due to faster blocks, but it's not Bitcoin, so it's bad despite being better!" really deter new users or drive away existing ones?
+Haters have never considered BCH legitimate Bitcoin anyway.
+In fact, some haters [used the 10-minute block time](https://x.com/TheSurvivalPodc/status/1768755881972322538) to dismiss BCH's claim of fast zero-confirmation (0-conf) transactions.
+One-minute blocks would position BCH to win public debates over speed among Bitcoin-tech coins (BTC, LTC, BCH).
+If BCH proponents need to defend the 1-minute target in public, this CHIP arms them with arguments to prevail.
 
-1- Beginning of 2016 Monero changed block time from 1 minute to 2 minutes (there was no compact block relay at the time, very unoptimized node and they feared they would break down if becoming popular:
+Besides, haters are now a disgruntled minority, remnants of battles from past forks (BTC in '17, BSV in '18, XEC in '20).
+Should their opinions dictate BCH's progress?
+Wouldn't it be absurd to let BCH's critics steer its upgrades?
 
-- https://bitinfocharts.com/comparison/monero-confirmationtime.html#alltime
-- https://monero.stackexchange.com/questions/5/why-was-the-block-time-changed-from-1-to-2-minutes
-- https://forum.getmonero.org/20/general-discussion/2401/increasing-the-block-time
+Meanwhile, relations between BTC and BCH communities have warmed recently.
+For example, BCH community members attended a BTC developer conference (OPNEXT 2025), [live-streaming with BTC guests](https://x.com/TheBCHPodcast/status/1910798157187096782), enjoying a positive exchange.
+This shift stems from BCH’s evolution, both technical and cultural:
 
-2- End of 2019 Zcash changed block time from 2.5 minutes to 75 seconds
+- Smart contract and native token upgrades, attracting interest from BTC developers seeking covenants.
+- Renewed BTC interest in blocksize limits, with neutral mention of BCH's algorithm in a recent [presentation](https://www.youtube.com/watch?v=REmsKPYyV_M&t=967s).
+- BCH's focus on growing its distinct Bitcoin Cash brand, pivoting to growth and competition in the crypto space rather than zero-sum fights with BTC.
 
-- https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
-- https://zips.z.cash/zip-0208
-- https://z.cash/upgrade/blossom/
-- major exchanges didn't drop it: https://coinmarketcap.com/currencies/zcash/#Markets
-- major miners still mine it: https://miningpoolstats.stream/zcash
-- it survived a blocksize peak: https://bitinfocharts.com/comparison/zcash-size.html#alltime
+Ultimately, the 1-minute block time strengthens BCH's position, aligning with its evolution and rendering haters' objections inconsequential.
 
-3- Blockchains with variable target block times are supported by wider crypto ecosystem
+### Explorers, Exchanges and Mining Pools Support
 
-4- PoW blockcains with even lower blocktimes are mined by major pools
+Some worry that neutral players like block explorers, exchanges, and mining pools who include Bitcoin Cash in their operations might face disruptions from a block time change, potentially leading them to drop support for BCH.
+However, several networks have shown such changes can occur without these issues:
+
+1. In early 2016, Monero increased its block time from 1 minute to 2 minutes due to concerns about network stability in context of unoptimized node software and no compact block relay.
+    - https://bitinfocharts.com/comparison/monero-confirmationtime.html#alltime
+    - https://monero.stackexchange.com/questions/5/why-was-the-block-time-changed-from-1-to-2-minutes
+    - https://forum.getmonero.org/20/general-discussion/2401/increasing-the-block-time
+2. In late 2019, Zcash reduced its block time from 2.5 minutes to 75 seconds.
+It continued to be supported by [major exchanges](https://coinmarketcap.com/currencies/zcash/#Markets) and [mining pools](https://miningpoolstats.stream/zcash).
+    - https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
+    - https://zips.z.cash/zip-0208
+    - https://z.cash/upgrade/blossom/
+3. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
+4. Kaspa, a blockDAG with block times as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
+
+These examples demonstrate there is no cause for concern in this regard.
+
+### Risk of Hampering 0-conf Adoption
+
+The proposal does NOT intend to replace 0-conf which, being nearly instantaneous, will always have superior user experience.
+However, concern is that cases where 1-minute is good enough lazily switch to requiring 1-conf rather than take on a little risk.
+
+To this we can give a counter-example of Litecoin supporters advocating for 0-conf ([1](https://x.com/seaoflite/status/1836913874924093488), [2](https://x.com/jonnylitecoin/status/1837273042529177646)) to improve user experience despite the network already having faster blocks (2.5 minutes target).
+This highlights the value of 0-conf even with faster block confirmations.
+
+For many use-cases, even lower target block time would result in worsened experience where payment is blocking the user, e.g. paying a taxi, supermarket cashier or self-service, vending machines, drive-ins, etc.
 
 ### Mining Centralization
 
