@@ -650,13 +650,15 @@ These examples demonstrate there is no cause for concern in this regard.
 
 ### Risk of Hampering 0-conf Adoption
 
-The proposal does NOT intend to replace 0-conf which, being nearly instantaneous, will always have superior user experience.
-However, concern is that cases where 1-minute is good enough lazily switch to requiring 1-conf rather than take on a little risk.
+The proposal does NOT intend to replace zero-confirmation (0-conf) transactions, which, being nearly instantaneous, will always offer a superior user experience.
+However, the concern is that in cases where 1-minute blocks are deemed sufficient, users might opt to require one-confirmation (1-conf) transactions rather than accept 0-conf's minimal risk.
 
-To this we can give a counter-example of Litecoin supporters advocating for 0-conf ([1](https://x.com/seaoflite/status/1836913874924093488), [2](https://x.com/jonnylitecoin/status/1837273042529177646)) to improve user experience despite the network already having faster blocks (2.5 minutes target).
-This highlights the value of 0-conf even with faster block confirmations.
+However, Litecoin provides a counterexample: despite its faster 2.5-minute target block time, Litecoin supporters advocate for 0-conf to enhance user experience, as seen in discussions by [seaoflite](https://x.com/seaoflite/status/1836913874924093488) and [jonnylitecoin](https://x.com/jonnylitecoin/status/1837273042529177646).
+This underscores 0-conf's value even with quicker confirmations.
 
-For many use-cases, even lower target block time would result in worsened experience where payment is blocking the user, e.g. paying a taxi, supermarket cashier or self-service, vending machines, drive-ins, etc.
+Moreover, for many use cases, even a lower target block time would worsen the experience if payment delays the user.
+For example, paying at a taxi, supermarket cashier, self-service checkouts, vending machines, drive-ins, and similar scenarios.
+Thus, 0-conf remains essential for seamless transactions, ensuring its adoption will persist alongside faster confirmations.
 
 ### Mining Centralization
 
