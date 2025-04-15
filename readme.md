@@ -557,11 +557,7 @@ Would changing the target block time weaken its claim to the Bitcoin title?
 Would it harm Bitcoin Cash's reputation?
 Here, we address these community concerns.
 
-Social channel discussions show some view the 10-minute target time as central to Bitcoin Cash’s identity.
-One commenter [asked](https://t.me/thebitcoincashpodcast_discussion/127560), "Is it time to change the name then?"
-A long-standing developer [countered](https://t.me/thebitcoincashpodcast_discussion/127569): "uhm.. where I came from, in 2013 or so, we said that there will be multiple chains and bitcoin will learn from what works and implement it if that makes it better. changing names today because we're doing what we said we would do, doesn't sit right with me."
-
-Another commenter [linked](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/14) the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
+Discussions have shown some view the 10-minute target time as central to Bitcoin Cash’s identity, concern illustrated by one commenter [linking](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/14) the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
 The CHIP author [challenged](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/15) this by highlighting block time variance:
 
 >20% of BCH blocks had durations shorter or equal than 2 minutes, are they soulless blocks? Nobody seems to complain about those when their TX happens to be in them.
@@ -636,6 +632,31 @@ This shift stems from BCH’s evolution, both technical and cultural:
 - BCH's focus on growing its distinct Bitcoin Cash brand, pivoting to growth and competition in the crypto space rather than zero-sum fights with BTC.
 
 Ultimately, the 1-minute block time strengthens BCH's position, aligning with its evolution and rendering haters' objections inconsequential.
+
+#### But Bitcoin Cash Always Had 10-minute Blocks, Will It Still be Bitcoin?
+
+Of course it will.
+Why should one parameter, like the target block time, be the demarcation line between Bitcoin and not-Bitcoin?
+Which promise would faster block times break?
+Bitcoin's core promises are a peer-to-peer electronic cash system, a fixed 21M supply, and liberation from centralized fiat control, as captured in the genesis block:
+
+>The Times 03/Jan/2009 Chancellor on brink of second bailout for banks
+
+The whitepaper further defines Bitcoin's mission:
+
+>What is needed is an electronic payment system based on cryptographic proof instead of trust, allowing any two willing parties to transact directly with each other without the need for a trusted third party. Transactions that are computationally impractical to reverse would protect sellers from fraud, and routine escrow mechanisms could easily be implemented to protect buyers. In this paper, we propose a solution to the double-spending problem using a peer-to-peer distributed timestamp server to generate computational proof of the chronological order of transactions. The system is secure as long as honest nodes collectively control more CPU power than any cooperating group of attacker nodes.
+
+Did Bitcoin promise to be slow forever?
+How would that serve its mission?
+As [shown earlier](#Introduction), Satoshi considered block time a practical matter, focused on header chain size and orphan rates, not a fundamental property.
+We've also shown that the existence of a minority fork contradicts his "one global chain" vision, yet Bitcoin Cash persists and thrives.
+Perhaps one day it could dominate, but it would still not be "one."
+
+Like the [Ship of Theseus](https://en.wikipedia.org/wiki/Ship_of_Theseus), Bitcoin Cash has evolved since the 2017 fork, making changes needed to advance its mission while staying true to its course.
+This perspective is shared by many in the community.
+One [comment](https://t.me/thebitcoincashpodcast_discussion/127569) by a long-standing developer captures this attitude: "uhm.. where I came from, in 2013 or so, we said that there will be multiple chains and bitcoin will learn from what works and implement it if that makes it better. changing names today because we're doing what we said we would do, doesn't sit right with me."
+
+Why should this change be any different from past successful changes?
 
 ### Explorers, Exchanges and Mining Pools Support
 
