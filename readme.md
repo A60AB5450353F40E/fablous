@@ -558,11 +558,11 @@ Would it harm Bitcoin Cash's reputation?
 Here, we address these community concerns.
 
 Social channel discussions show some view the 10-minute target time as central to Bitcoin Cash’s identity.
-One commenter asked, "Is it time to change the name then?"
-A long-standing developer countered: "uhm.. where I came from, in 2013 or so, we said that there will be multiple chains and bitcoin will learn from what works and implement it if that makes it better. changing names today because we're doing what we said we would do, doesn't sit right with me."
+One commenter [asked](https://t.me/thebitcoincashpodcast_discussion/127560), "Is it time to change the name then?"
+A long-standing developer [countered](https://t.me/thebitcoincashpodcast_discussion/127569): "uhm.. where I came from, in 2013 or so, we said that there will be multiple chains and bitcoin will learn from what works and implement it if that makes it better. changing names today because we're doing what we said we would do, doesn't sit right with me."
 
-Another commenter linked the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
-The CHIP author challenged this by highlighting block time variance:
+Another commenter [linked](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/14) the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
+The CHIP author [challenged](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/15) this by highlighting block time variance:
 
 >20% of BCH blocks had durations shorter or equal than 2 minutes, are they soulless blocks? Nobody seems to complain about those when their TX happens to be in them.
 >20% of BCH blocks had durations longer or equal to 16 minutes, do those have more soul?
@@ -589,6 +589,7 @@ Yet, Bitcoin Cash has modified its DAA to survive as a minority fork, and refine
 Poor changes in DAA damaged BCH's image in the past:
 
 - The Emergency DAA (2017) caused days of fast blocks (~2-minute daily averages) but also days of slow blocks (~30-minute averages) and accelerated emission (~131k BCH released ahead of schedule).
+It's still being used today as an example of a bad design ([OPNEXT 2025 presentation](https://x.com/blockspacepod/status/1911050474293166286?t=2465s)).
 - The CW-144 DAA (2017-2020) was less disruptive but still triggered hash-rate swings, causing periods of faster and slower blocks.
 Some still mistakenly attribute slow blocks to these swings rather than PoW’s natural variance.
 
@@ -607,10 +608,14 @@ Why should this upgrade be any different?
 
 #### What Will Bitcoin Cash Haters Say?
 
-Some worry that this change would give haters fresh ammunition to attack BCH's image.
+Some worry that this change would give haters fresh ammunition to attack BCH's image with.
+One commenter [wrote](https://t.me/bchchannel/394496):
+
+>Yes, but they use whatever they get as an argument. Once you change blocktime to 2min they say: "See BCH is not bitcoin anymore they changed blocktimes which is fundamental to bitcoin"
+
 But how could an objective improvement damage BCH with any success?
 Would claiming "BCH now has better user experience due to faster blocks, but it's not Bitcoin, so it's bad despite being better!" really deter new users or drive away existing ones?
-Haters have never considered BCH legitimate Bitcoin anyway.
+Haters have never considered BCH legitimate Bitcoin anyway, why should we give any credence to their criteria on what makes Bitcoin Cash Bitcoin?
 In fact, some haters [used the 10-minute block time](https://x.com/TheSurvivalPodc/status/1768755881972322538) to dismiss BCH's claim of fast zero-confirmation (0-conf) transactions.
 One-minute blocks would position BCH to win public debates over speed among Bitcoin-tech coins (BTC, LTC, BCH).
 If BCH proponents need to defend the 1-minute target in public, this CHIP arms them with arguments to prevail.
