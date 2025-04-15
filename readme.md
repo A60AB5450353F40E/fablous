@@ -608,10 +608,13 @@ Why should this upgrade be any different?
 
 #### What Will Bitcoin Cash Haters Say?
 
-Some worry that this change would give haters fresh ammunition to attack BCH's image with.
+Some worry that this change would give outsider haters fresh ammunition to attack BCH's image with.
 One commenter [wrote](https://t.me/bchchannel/394496):
 
 >Yes, but they use whatever they get as an argument. Once you change blocktime to 2min they say: "See BCH is not bitcoin anymore they changed blocktimes which is fundamental to bitcoin"
+>
+>Their assumption is:" BCH is a fraud and needs to die" and they will say anything that makes that happen. And the only way to convince them otherwise is success. So we should do what makes the coin succeed.  And I'm not sure if interCEX transfer is where BCH will succeed.
+>But maybe it is safe to do or even an improvement with todays hardware, idk.
 
 But how could an objective improvement damage BCH with any success?
 Would claiming "BCH now has better user experience due to faster blocks, but it's not Bitcoin, so it's bad despite being better!" really deter new users or drive away existing ones?
