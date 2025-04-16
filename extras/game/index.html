@@ -8,9 +8,12 @@
         /* General Layout */
         body {
             display: flex;
+            flex-direction: row;
             font-family: Arial, sans-serif;
             gap: 20px;
             padding: 20px;
+            margin: 0;
+            box-sizing: border-box;
         }
 
         .column {
@@ -68,6 +71,9 @@
         button {
             margin: 10px 0 0 0;
             padding: 5px 10px;
+            cursor: pointer;
+            z-index: 10;
+            position: relative;
         }
 
         #game-result {
@@ -98,12 +104,15 @@
             font-size: 14px;
             gap: 10px;
             margin: 10px 0;
+            flex-wrap: wrap;
         }
 
         .timer-box {
             border: 1px solid #ccc;
             border-radius: 3px;
             padding: 5px;
+            flex: 1;
+            min-width: 150px;
         }
 
         .timer-value {
@@ -126,6 +135,51 @@
             font-size: 14px;
             margin: 10px 0;
             white-space: pre-wrap;
+        }
+
+        /* Responsive Design for Mobile */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+                gap: 10px;
+                padding: 10px;
+            }
+
+            .column {
+                max-width: 100%;
+                width: 100%;
+            }
+
+            #timer-container {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .timer-box {
+                min-width: 100%;
+            }
+
+            button {
+                width: 100%;
+                margin: 10px 0;
+            }
+
+            #play-button {
+                padding: 10px;
+                font-size: 16px;
+            }
+
+            .bar-container {
+                flex-direction: row; /* Restore row direction for wrapping */
+                flex-wrap: wrap; /* Allow bars to wrap like text */
+                gap: 5px; /* Maintain small gap for wrapping */
+            }
+
+            .bar {
+                height: 20px;
+                max-width: 100%; /* Prevent overflow */
+                flex: 0 0 auto; /* Allow bars to size based on inline width */
+            }
         }
     </style>
 </head>
@@ -211,7 +265,8 @@
             intervalsAvg: 0,           // Average interval duration
             currentData: null,         // Current block data (intervals, blocks, timestamps)
             mode: 'historical',        // 'historical' or 'generated' mode
-            cache: {}                  // Cache for historical data
+            cache: {},                 // Cache for historical data
+            lastSelectedDate: null     // Store last selected date in-memory (clears on reload)
         };
 
         // Utility Functions
@@ -473,9 +528,15 @@
          * @param {number} endTimestamp - End timestamp in seconds.
          */
         const fetchBlockData = async (startTimestamp, endTimestamp) => {
-            const dateKey = new Date(startTimestamp * 1000).toISOString().split('T')[0];
+            // Determine if the query is for "today" based on endTimestamp
             const now = new Date();
-            const isToday = dateKey === now.toISOString().split('T')[0];
+            const endDate = new Date(endTimestamp * 1000);
+            const isToday = endDate.toDateString() === now.toDateString();
+            
+            // Use endDate for cache key if today, otherwise use startDate
+            const dateKey = isToday 
+                ? endDate.toISOString().split('T')[0]
+                : new Date(startTimestamp * 1000).toISOString().split('T')[0];
 
             // Check cache
             if (state.cache[dateKey]) {
@@ -697,10 +758,15 @@
             const today = new Date();
             const maxDate = today.toISOString().split('T')[0];
 
-            if (selectedDate && isValidDate(selectedDate)) {
+            // Use last selected date (if switching modes), then URL date, then today
+            if (state.lastSelectedDate && isValidDate(state.lastSelectedDate)) {
+                datePicker.value = state.lastSelectedDate;
+            } else if (selectedDate && isValidDate(selectedDate)) {
                 datePicker.value = selectedDate;
+                state.lastSelectedDate = selectedDate; // Store for mode switches
             } else {
                 datePicker.value = maxDate;
+                state.lastSelectedDate = maxDate; // Store for mode switches
             }
 
             datePicker.max = maxDate;
@@ -736,8 +802,8 @@
          */
         const generateAndDisplayData = () => {
             let targetTime = parseInt(document.getElementById('target-time').value) || 600;
-            targetTime = Math.max(MIN_TARGET_TIME, Math.min(MAX_TARGET_TIME, targetTime));
-            document.getElementById('target-time').value = targetTime;
+            targetTime = Math.max(MIN_TARGET_TIME, Math.min(MAX_TARGET_TIME, targetTime)); // Clip to [6, 6000]
+            document.getElementById('target-time').value = targetTime; // Update input to reflect clipped value
             state.currentData = generateBlockData(targetTime);
             displayBlockData();
         };
@@ -754,14 +820,16 @@
 
             if (targetInterval) {
                 state.mode = 'generated';
-                const interval = parseInt(targetInterval);
-                if (!isNaN(interval) && interval >= MIN_TARGET_TIME && interval <= MAX_TARGET_TIME) {
-                    document.getElementById('target-time').value = interval;
+                let interval = parseInt(targetInterval);
+                if (isNaN(interval)) {
+                    interval = 600;
                 } else {
-                    document.getElementById('target-time').value = 600;
+                    interval = Math.max(MIN_TARGET_TIME, Math.min(MAX_TARGET_TIME, interval)); // Clip to [6, 6000]
                 }
+                document.getElementById('target-time').value = interval;
             } else if (selectedDate && isValidDate(selectedDate)) {
                 state.mode = 'historical';
+                state.lastSelectedDate = selectedDate; // Store for mode switches
                 document.getElementById('date-picker').value = selectedDate;
             } else {
                 state.mode = savedMode || 'historical';
@@ -791,6 +859,7 @@
                     alert('Please select a valid date');
                     return;
                 }
+                state.lastSelectedDate = dateInput; // Store in-memory
                 clearLog();
                 const selectedDate = new Date(dateInput);
                 const now = new Date();
@@ -811,6 +880,7 @@
                 if (state.mode !== 'historical') return;
                 const dateInput = datePicker.value;
                 if (dateInput && isValidDate(dateInput)) {
+                    state.lastSelectedDate = dateInput; // Store in-memory
                     clearLog();
                     const selectedDate = new Date(dateInput);
                     const now = new Date();
@@ -837,16 +907,16 @@
 
             targetTimeInput.addEventListener('change', () => {
                 if (state.mode !== 'generated') return;
-                const targetTime = parseInt(targetTimeInput.value);
-                if (!isNaN(targetTime) && targetTime >= MIN_TARGET_TIME && targetTime <= MAX_TARGET_TIME) {
-                    clearLog();
-                    generateAndDisplayData();
-                    updateURL();
+                let targetTime = parseInt(targetTimeInput.value);
+                if (isNaN(targetTime)) {
+                    targetTime = 600; // Default to 600 if input is invalid
                 } else {
-                    targetTimeInput.value = 600;
-                    generateAndDisplayData();
-                    updateURL();
+                    targetTime = Math.max(MIN_TARGET_TIME, Math.min(MAX_TARGET_TIME, targetTime)); // Clip to [6, 6000]
                 }
+                targetTimeInput.value = targetTime; // Update input to reflect clipped value
+                clearLog();
+                generateAndDisplayData();
+                updateURL();
             });
 
             document.getElementById('clear-log').addEventListener('click', clearLog);
