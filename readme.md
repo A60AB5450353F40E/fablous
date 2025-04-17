@@ -640,6 +640,14 @@ This confirms that even resource-constrained devices can trustlessly verify head
 
 ### Increased Orphan Rate
 
+As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hash rate by making low-margin hardware unprofitable, prompting miners to shut it down.
+In [Expected Propagation](#expected-propagation), we estimate orphan rates will increase to between 0.2% and 0.6% with 1-minute blocks.
+From the network's perspective, this translates to purchasing 0.2% to 0.6% fewer hashes for the offered block reward (assuming constant transaction fee volume and price).
+Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
+
+Even a small increase in price would offset this modest orphan rate impact.
+Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
+
 ## Risk Assessment
 
 ### Bitcoin Cash Image Risks
