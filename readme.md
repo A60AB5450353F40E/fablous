@@ -59,7 +59,7 @@ The CHIP is early stages so no activation timeline is proposed yet.
 There are preparatory actions that can be done at any time, ahead of changing consensus rules:
 
 - Implement use of `tick` instead of `height` in APIs: see [Blockchain Height Abstraction](#blockchain-height-abstraction) and [Recommended API Changes](#recommended-api-changes)
-- Extend P2P network messages with header chain roots and merkle proofs: see [Impact on Simplified Payment Verification (SPV) Clients](#impact-on-simplified-payment-verification--spv--clients]
+- Extend P2P network messages with header chain roots and merkle proofs: see [Impact on Simplified Payment Verification \(SPV\) Clients](#impact-on-simplified-payment-verification-spv-clients)
 
 ## Motivation
 
