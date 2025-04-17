@@ -56,6 +56,11 @@ We will lean on the same reasoning as Satoshi's, and use a more conservative orp
 
 The CHIP is early stages so no activation timeline is proposed yet.
 
+There are preparatory actions that can be done at any time, ahead of changing consensus rules:
+
+- Implement use of `tick` instead of `height` in APIs: see [Blockchain Height Abstraction](#blockchain-height-abstraction) and [Recommended API Changes](#recommended-api-changes)
+- Extend P2P network messages with header chain roots and merkle proofs: see [Impact on Simplified Payment Verification (SPV) Clients](#impact-on-simplified-payment-verification--spv--clients]
+
 ## Motivation
 
 The Bitcoin Cash network targets a 10-minute average block time, yet individual wait times vary due to the random nature of proof-of-work (PoW) mining.
@@ -644,8 +649,8 @@ As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are ak
 In [Expected Propagation](#expected-propagation), we estimate orphan rates will increase to between 0.2% and 0.6% with 1-minute blocks.
 From the network's perspective, this translates to purchasing 0.2% to 0.6% fewer hashes for the offered block reward (assuming constant transaction fee volume and price).
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
-
 Even a small increase in price would offset this modest orphan rate impact.
+
 Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
 
 ## Risk Assessment
