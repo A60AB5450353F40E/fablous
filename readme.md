@@ -285,7 +285,7 @@ At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shif
 
 The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 1003670)**  
+**Figure: Height vs Tick (Example H_a = 1003670)**\
 *Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
     +--------+ height 1,003,672, tick 602,202,120
@@ -305,7 +305,7 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
     |        |
     +--------+ height 1,003,669, tick 602,201,400
     |        |
-      ...  
+      ...
     |        |
     +--------+ height 0, tick 0
 
@@ -566,6 +566,79 @@ With this, users can gradually switch to ticks and become agnostic of target blo
 ## Activation Costs
 
 ## Ongoing Costs
+
+### Header Chain Growth
+
+The header chain is currently ~72 MB, growing at ~4.2 MB per year.
+Post-activation with 1-minute blocks, the growth rate will increase to ~42 MB per year.
+If this CHIP activates in 2026, headers will reach ~244 MB by 2030 and ~412 MB by 2034.
+
+#### Impact on Nodes
+
+In 2009, Satoshi compared header storage to 2 GB of RAM and a 1.2 GB per year growth in typical system RAM capacities.
+His predictions held up: modern systems commonly have 16 GB or more.
+With 1-minute blocks and RAM growth continuing at ~1.2 GB per year, header storage will remain trivial for nodes, even if stored entirely in RAM.
+
+#### Impact on Simplified Payment Verification (SPV) Clients
+
+Bitcoin's architecture supports trustless transaction verification via simplified payment verification (SPV), as described in the whitepaper:
+
+>It is possible to verify payments without running a full network node. A user only needs to keep a copy of the block headers of the longest proof-of-work chain, which he can get by querying network nodes until he's convinced he has the longest chain, and obtain the Merkle branch linking the transaction to the block it's timestamped in. He can't check the transaction for himself, but by linking it to a place in the chain, he can see that a network node has accepted it, and blocks added after it further confirm the network has accepted it.
+
+SPV clients verifying transaction Merkle proofs must download, verify, and store at least the tip header segment from the oldest transaction they need to verify.
+
+##### SPV Client Storage Requirements
+
+Header storage (~72 MB today) is significant for mobile apps, where storage is typically measured in hundreds of megabytes.
+To mitigate this, solutions already exist:
+
+- Electrum servers [provide Merkle proofs](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-header) against a Merkle root of all headers up to a desired height.
+- Clients can store an up-to-date root instead of headers, making storage requirements fixed-size.
+
+This approach eliminates the storage burden but relies on Electrum server availability.
+Fortunately, many public Electrum servers exist, as much of the BCH wallet ecosystem already depends on and maintains this infrastructure.
+
+For clients aiming to avoid middleware and rely solely on the [node network protocol](https://documentation.cash/protocol/network/messages.html), adding header Merkle proofs to the protocol could eliminate storage needs entirely.
+
+##### SPV Client Bandwidth Requirements
+
+Even with storage mitigation, clients must download the full header chain once to compute the headers' Merkle root independently.
+This requires:
+
+- ~72 MB in 2025
+- ~244 MB in 2030
+- ~412 MB in 2034
+
+Per the GSMA's ["The State of Mobile Internet Connectivity Report 2024"](https://www.gsma.com/r/somic/), Sub-Saharan Africa, the region with the lowest bandwidth, averages 15 Mb/s mobile broadband download speeds, with global trends showing further increases.
+At 15 Mb/s, downloading 72 MB takes ~40 seconds, so apps must process headers in the background to avoid blocking user activity.
+
+To enable this, apps can temporarily trust a Merkle root from third parties.
+Electrum servers [offer this](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-headers), allowing clients to query multiple servers for a root with minimal bandwidth and delay.
+Once background header verification completes, trust becomes fully independent.
+Extending the node network protocol to serve header roots could remove Electrum dependency.
+
+After initial sync, clients only download new headers since the last root to update it.
+The table below shows update times at 15 Mb/s with 1-minute blocks:
+
+**Table: Headers Root Updating (1-minute block time, 15 Mb/s download speed)**
+
+Usage Frequency | Download Duration per Startup (seconds)
+----------------|----------------------------------------
+Once a year     | 2.81
+Once a month    | 0.23
+Once a week     | 0.05
+Once a day      | 0.01
+
+After initial sync, clients can easily maintain an up-to-date root on each startup.
+
+##### SPV Client CPU Requirements
+
+Initial header sync must complete in reasonable time without CPU bottlenecks.
+Even low-power 32-bit embedded CPUs handle SHA256 efficiently.
+Per Cuellar's ["Performance Analysis of Cryptographic Hash Function on 32-Bits Embedded Systems" (2023)](https://www.ripublication.com/ijde23/v18n1p07.pdf), 100,000 SHA256 iterations take 19 seconds on a 48 MHz, 128 KB RAM chip.
+This confirms that even resource-constrained devices can trustlessly verify header roots in the background.
+
+### Increased Orphan Rate
 
 ## Risk Assessment
 
@@ -924,7 +997,7 @@ target block interval time, s |  max. block size, MB |  propagation time, s |  o
 In that scenario, orphan rate for 1-minute target time is just under the 2% threshold.
 
 Propagation improves with increasing overlap but gives diminishing returns as latency takes full dominance.
-Beyond 99%, only achieving full overlap can give a meaningful improvement as latency drops to 1/3.
+Beyond 99%, only achieving full overlap can give a meaningful improvement as latency drops to 1/3 in a step change.
 
 **Table: Block Propagation With Mempool Overlap (1 minute, 3.2 MB)**
 
