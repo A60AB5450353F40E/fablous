@@ -107,7 +107,7 @@ To better illustrate just how much variance there is, we have created a game ([p
 **Figure: Block Interval Game**
 <p align="center"><img src="img/game1.png" width="50%"></img></p>
 
-Alternatively, the game can generate 24h of random intervals for chosen target block time so users can experience how it would play out with the proposed 1-minute target time.
+Alternatively, the game can generate 24h of random intervals for chosen target block time so users can experience how it would play out with the proposed 1-minute target time ([play](https://fablous-18ff29.gitlab.io/?t=60)).
 
 ### The 0-Conf Adoption Challenge
 
@@ -535,6 +535,25 @@ As a side-effect, this conveniently solves the problem of some pre-BIP-34 coinba
 ### Signature Check Limits
 
 Per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
+
+### Recommended API Changes
+
+Any API query (e.g. BCHN RPC, Electrum API) that takes in `height` as argument should be extended to optionally take in `tick` as argument instead of height.
+If input argument is not an exact match then it will return the highest block underneath, e.g. tick argument of 1799 will return block reaching height 2 and tick 1200, while argument of 1800 will return block reaching height 3 with tick 1800.
+
+Any response that returns `height` should also additionally return:
+
+- `"tick": n,           (numeric) the returned block's tick`.
+
+Any response that returns `confirmations` should also additionally return:
+
+- `"tick_confirmations": n      (numeric) confirmations measured in ticks`.
+
+Any response that returns `difficulty` should also additionally return:
+
+- `"target_time": n     (numeric) target time in seconds for this block`
+
+With this, users can gradually switch to ticks and become agnostic of target block times.
 
 ## Specification
 
