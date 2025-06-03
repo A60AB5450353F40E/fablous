@@ -777,7 +777,7 @@ It continued to be supported by [major exchanges](https://coinmarketcap.com/curr
     - https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
     - https://zips.z.cash/zip-0208
     - https://z.cash/upgrade/blossom/
-3. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
+3. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) targeting [2.5% average network orphan rate](https://explorer.nervos.org/charts/uncle-rate), and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
 4. Kaspa, a blockDAG with block times as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
 
 These examples demonstrate there is no cause for concern in this regard.
@@ -787,21 +787,69 @@ These examples demonstrate there is no cause for concern in this regard.
 The proposal does NOT intend to replace zero-confirmation (0-conf) transactions, which, being nearly instantaneous, will always offer a superior user experience.
 However, the concern is that in cases where 1-minute blocks are deemed sufficient, users might opt to require one-confirmation (1-conf) transactions rather than accept 0-conf's minimal risk.
 
-However, Litecoin provides a counterexample: despite its faster 2.5-minute target block time, Litecoin supporters advocate for 0-conf to enhance user experience, as seen in discussions by [seaoflite](https://x.com/seaoflite/status/1836913874924093488) and [jonnylitecoin](https://x.com/jonnylitecoin/status/1837273042529177646).
+However, Litecoin provides a counterexample: despite its faster 2.5-minute target block time, Litecoin supporters advocate for 0-conf to further enhance user experience, as seen in discussions by [seaoflite](https://x.com/seaoflite/status/1836913874924093488) and [jonnylitecoin](https://x.com/jonnylitecoin/status/1837273042529177646).
 This underscores 0-conf's value even with quicker confirmations.
 
 Moreover, for many use cases, even a lower target block time would worsen the experience if payment delays the user.
 For example, paying at a taxi, supermarket cashier, self-service checkouts, vending machines, drive-ins, and similar scenarios.
 Thus, 0-conf remains essential for seamless transactions, ensuring its adoption will persist alongside faster confirmations.
 
-### Mining Centralization
+### Mining Centralization Risk
 
-Faster blocks could increase orphan rates unevenly across mining pools.
-This risks giving well-connected pools an advantage in profitability.
-Advantaged pools could offer better payouts, drawing in more miners and potentially centralizing hash power.
+Reducing a blockchain’s target block time increases its orphan rate, where normal network delays cause competing blocks to be mined and one is discarded (“orphaned”).
+This impact varies across mining pools, creating uneven consequences.
+Larger pools experience lower orphan rates, enhancing their profitability relative to smaller pools.
+This advantage can attract a disproportionate hash rate, risking a centralization spiral that concentrates mining power and creates a larger moat against new entrants.
 
-To assess this, we must first define a tolerable orphan rate that preserves network decentralization.
-This hinges on its impact on mining profitability across diverse operations.
+This analysis will explore the technical mechanism, determine the impact of orphan rates on miner profitability, and establish a tolerable orphan rate.
+Then, we will analyze the current state of networking to determine limit conditions under which the tolerable orphan rate must not be exceeded.
+Finally, we will show how reducing block time influences orphan rates under those conditions and verify that our proposed block time reduction remains within safe operational limits.
+
+#### Orphan Rate Calculation Method
+
+The likelihood that the network mines a competing block before our observed pool's block propagates fully is given by:
+
+`p_orphan = 1 - e^(-block_propagation_time / block_interval)`
+
+The formula assumes an edge case with the following conditions:
+
+- Our pool has negligible hash rate (~0% chance of mining the next block).
+- The network’s hash rate matches the difficulty and target time.
+- The network’s hash rate remains constant during the propagation window (`block_propagation_time`).
+- All other pools receive our pool’s block simultaneously and immediately switch to mining on top of it.
+- All other pools have zero propagation time when announcing blocks to each other.
+
+In practice, an observed pool's orphan rate will be lower than this formula predicts because:
+
+- If the pool has non-negligible hash rate, then the probability is reduced, because only the *remaining*  hash power could mine a competing block.
+- The pool favors its own block and can win the orphan race if it finds the next block before the rest of the network.
+- Other block producers receive the pool’s block at different times.
+  Those receiving it sooner may mine on top of it, boosting our pool’s chances of winning the race.
+- Competing blocks face their own propagation delays, affecting race outcomes.
+  Delays in a competitor’s block propagation improve our pool’s chances.
+
+Thus, this formula provides a conservative upper bound for a pool’s expected orphan rate.
+
+We can easily account for pool having non-negligible hash rate to get a better approximation:
+
+`p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))`
+
+This gives us the probability that an orphan race will happen, and if our pool had negligible hash rate it would match the probability of our pool losing its mined block to an orphan race.
+
+Even if the rest of the network would find a competing block and start an orphan race, our pool will favor its own block until the next block is mined.
+We can further refine the expression to include the probability of an orphan race happening AND our pool losing it because the rest of the network finds the next block first:
+
+`p_orphan_loss = (1 - pool_relative_hash_rate) * (1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval)))`
+
+With this, we can show skewness of orphan loss rates which favors bigger pools.
+
+Table: Impact of Hash Rate Orphan Loss Rate
+
+{table}
+
+Above we model both the current state of Bitcoin network, and hypothetical scenario showing how increasing the `block_propagation_time / block_interval` ratio too much could drastically increase orphan rates and the gap between the biggest and smallest pool.
+
+Question is, how much of a gap is tolerable?
 
 #### Tolerable Orphan Rate
 
@@ -846,7 +894,7 @@ For example:
 
 Orphan rates hit low-profit miners hardest, akin to a uniform price drop.
 Unlike market price, however, orphan rates vary by miner, further exacerbating the difference.
-Equal orphan rates across all miners would balance out—no centralization pressure.
+Equal orphan rates across all miners would balance out and not create any centralization pressure.
 The risk lies in asymmetry: one miner’s orphan is another’s gain.
 
 We analyze this via an edge case: some miners face orphans while others optimize to avoid them.
@@ -883,7 +931,7 @@ Base case observations:
 - Highest-margin producer (CleanSpark, 50.11% margin and 12.40% market share) wasn’t the largest producer (Marathon, 31.82% margin and 20.60% market share).
 - All but Bitdeer were profitable.
 
-Assume the top 50% by production (CleanSpark to Riot, 56% share) cluster for mutual benefit (e.g., via low-latency networks like FIBRE), achieving near-0% orphans.
+Assume the top 50% by production (CleanSpark to Riot, 56% share) cluster for mutual benefit, achieving near-0% orphans.
 Others face orphans, widening Bitdeer's gap by 2.43%, 6.27%, or 13.24% instead of 1.41%, 3.64%, or 7.69%.
 
 What is tolerable?
@@ -891,25 +939,161 @@ What is tolerable?
 A 2% orphan rate on a 20.99% base margin cuts it by 1.61% (8% relative drop).
 The top 85% see ≤1.61% hits; the next 10% take up to 1.95% (44% relative drop) but stay positive; Bitdeer’s -19.14% worsens to -21.57%.
 Bitcoin’s [>2% daily volatility](https://bitbo.io/volatility/) routinely exceeds this, with miners adapting to swings that dwarf a 2% revenue hit.
-Thus, 2% is a tolerable threshold—within operational norms and unlikely to have meaningful impact on centralization.
+Thus, 2% is a tolerable threshold as it is within operational norms and unlikely to have meaningful impact on centralization.
 
 Other factors like ASIC hardware accessibility, logistics, energy prices, workforce and regulatory environment, legacy money friction (costs are still paid in local currencies) play a much larger role in miners' profitability, as evidenced by current margin differences.
 
 We conclude a 2% orphan rate is tolerable.
 
-Further analysis of latency and bandwidth will compare against this threshold.
+Further analysis will use this as the threshold value, and specify limiting conditions under which it must not be exceeded.
 
-#### Orphan Rate Calculation
+#### Block Propagation Time
 
-The block propagation time is given by:
+Propagation time depends on the propagation method used, network characteristics (network ping, speed, topology, route), and any internal delays or overlap between receiving a block and sending it to other peers.
 
-`block_propagation_time = (first_byte_latency + block_size / effective_bandwidth) * number_of_hops`
+Bitcoin Cash nodes currently support two types of block announcements:
 
-The orphan rate is given by:
+- Legacy ([`block`](https://documentation.cash/protocol/network/messages/block.html)) method.
+- Compact Block Relay ([`cmpctblock`](https://documentation.cash/protocol/network/messages/cmpctblock.html), [BIP-152](https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki)) method.
 
-`orphan_rate = 1 - e^(-block_propagation_time / block_interval)`
+The `block` method simply transmits the whole block.
+The `cmpctblock` method is more involved and consists of the following steps:
 
-We will analyze multiple cases and estimate impact.
+1. Transmits the block header, a list of shortened transaction identifiers (6 bytes each), and a few full transactions ([`prefilled_transactions`](https://documentation.cash/protocol/network/messages/cmpctblock.html#prefilled-transactions), typically just the coinbase transaction).
+2. The receiving peer requests missing transactions using [`getblocktxn`](https://documentation.cash/protocol/network/messages/getblocktxn.html).
+3. The missing transactions are sent in a single batch using [`blocktxn`](https://documentation.cash/protocol/network/messages/blocktxn.html).
+
+If the receiver already has all the transactions, the announcement completes in step 1.
+If not, the receiver must request missing transactions in step 2 and receive them in step 3.
+In the worst case, where the receiver must request *all* transactions in a block, the `cmpctblock` method is slightly slower than the `block` method.
+This scenario is rare, occurring, for example, when a node is in a synced state but has cleared its mempool and receives a `cmpctblock` shortly after.
+
+For the `block` message, the time to transmit the block to a peer can be estimated as:
+
+    0.5 * round_trip_time + block_size / peer_bandwidth
+
+For the `cmpctblock` best case (receiver already has all transactions), the time can be estimated as:
+
+    0.5 * round_trip_time + (block_transaction_count * 6) / peer_bandwidth
+
+For the `cmpctblock` general case, the time can be estimated as:
+
+    1.5 * round_trip_time + (block_transaction_count * 6 + missing_transactions_size) / peer_bandwidth
+
+In the worst case for `cmpctblock`, where all transactions are missing, `missing_transactions_size = block_size`, so the time is:
+
+    1.5 * round_trip_time + (block_transaction_count * 6 + block_size) / peer_bandwidth
+
+To simplify calculations, we assume an average transaction size of 200 bytes, so `block_transaction_count = block_size / 200`.
+The `block_transaction_count * 6` term accounts for the 6-byte shortened transaction IDs, which add approximately `6 / 200 = 0.03` (3%) to the block size.
+The mempool sync state is expressed as a factor (`missing_transactions_factor`, 0 to 1, where 0 means all transactions are present and 1 means all are missing), yielding:
+
+    1.5 * round_trip_time + block_size * (0.03 + missing_transactions_factor) / peer_bandwidth
+
+The above expressions give us estimated time to transfer to direct peers.
+Normally, reaching other mining nodes will take more than one hop.
+When considering propagation beyond direct peers, we can simply sum individual hop times, and add delays between to account for node internal delays between receiving from one peer and sending to other peers:
+
+    1.5 * round_trip_time_0 + block_size * (0.03 + missing_transactions_factor_0) / peer_bandwidth_0 +
+    internal_delay_0 +
+    1.5 * round_trip_time_1 + block_size * (0.03 + missing_transactions_factor_1) / peer_bandwidth_1 +
+    internal_delay_1 +
+    1.5 * round_trip_time_2 + block_size * (0.03 + missing_transactions_factor_2) / peer_bandwidth_2 +
+    ...
+
+If we assume constant `missing_transactions_factor` and `internal_delay`, we can simplify the expression:
+
+    1.5 * path_round_trip_time + n * block_size * (0.03 + missing_transactions_factor) / effective_bandwidth +
+    (n - 1) * internal_delay
+
+where `path_round_trip_time = round_trip_time_0 + round_trip_time_1 + ...`, and
+`effective_bandwidth = 1 / (1 / peer_bandwidth_0 + 1 / peer_bandwidth_1 + ...)`.
+
+Note the above is assuming unsolicited `block` or `cmpctblock` pushes.
+If the block has to be first requested by peers, then that adds an additional round-trip time (send `header` or `inv` first, receive `getdata`, and then send `block` or `cmctblock`).
+BIP-152 requires peers to opt-in to receiving unsolicited `cmptblock` messages, by sending `sendcmpct(1)` first.
+Also, BIP-152 suggests to send unsolicited `cmptblock` messages to maximum 3 peers, and only send `header` or `inv` to others.
+
+To actually estimate propagation time and orphan rates, and estimate impact of changing the target block time, we must first determine all the unknowns in above expressions, which we will do in following sections.
+
+#### Current State of Networking and Mining
+
+To support the proposal for reducing block times to 1 minute while keeping orphan rates below 2%, we must establish the network connectivity required for efficient block propagation.
+A mining pool's orphan rate depends on its connectivity to other pools, not solely on block size or target time.
+Better connectivity, such as well-connected VPS nodes, can be purchased as part of mining costs, far outperforming a solo miner's home broadband announcing blocks to random peers.
+To determine the connectivity baseline for our analysis, this section examines Bitcoin's network performance through key factors: latency, bandwidth, topology, and block propagation methods.
+These ground truths will help us assess whether the Bitcoin Cash network can support 1-minute blocks while still having a low enough barrier to entry for new miners.
+
+##### Network Latency
+
+Global ping times ([WonderNetwork, 2025-05-31](https://wondernetwork.com/pings)) remain under 320 ms for ~20,000 km antipodal routes (e.g., Spain to New Zealand), dropping below 160 ms for ~10,000 km routes (e.g., Spain to Singapore), 80 ms for ~5,000 km routes (e.g., Spain to Saudi Arabia), and 60 ms for ~2,500 km routes (e.g., Spain to Finland).
+
+Ping data on Bitcoin nodes is available from [KIT Institute](https://www.kit.edu/english/index.php), which has been gathering and analyzing Bitcoin network data since 2015 (["Characterization of the Bitcoin Peer-to-Peer Network (2015-2018)", KIT](https://publikationen.bibliothek.kit.edu/1000091933)).
+Page 18 features an interesting plot showing both ping and geographical distance (data from 2017-07-01), reproduced below.
+
+{fig-geo-distance}
+
+Interestingly, it reveals clusters of nodes with better pings than our more recent WonderNetwork sampling suggests.
+
+Up-to-date data is provided on the KIT Institute [live stats page](https://www.dsn.kastel.kit.edu/bitcoin/index.html#latency).
+
+{fig-ping-distribution}
+
+From the data, we find that 50% of their peers have pings better than 48 ms, 95% of peers better than 143 ms, 98% of peers better than 265 ms, and 99% of peers better than 727 ms, with an average of 56 ms for all peers.
+This suggests most of their peers are within a ~5,000 km geographical distance.
+
+##### Network Speed
+
+According to [VPS Benchmarks (2025-05-29)](https://www.vpsbenchmarks.com/plan_grades/all_values/upload_speed), 80% of VPS plans provide upload speeds of ≥450 Mbps, 50% provide ≥1013 Mbps, and 20% provide ≥1824 Mbps.
+
+According to [Bitnodes (2025-05-31)](https://bitnodes.io/nodes/#network-snapshot), the greatest number of Bitcoin nodes is hidden behind the Tor network, while cloud providers dominate among clearnet nodes.
+
+{fig-bitnodes-network-snapshot}
+
+Bitnodes performs daily sampling of their peers' upload speeds ([Bitnodes, 2025-05-31](https://bitnodes.io/dashboard/1y/#speed)).
+
+{fig-upload-speed-by-day}
+
+The average and median speeds are very low (about 20 Mbps and 10 Mbps, respectively), likely skewed by the large number of Tor nodes (63.48% of peers are Tor nodes, meaning the median node is a Tor node).
+The top 1% have speeds exceeding 100 Mbps or 150 Mbps, more in line with expectations for VPS nodes.
+
+##### Network Topology
+
+Not all nodes are equal.
+[Miller A., et al., "Discovering Bitcoin’s Public Topology and Influential Nodes", 2015](https://www.cs.umd.edu/projects/coinscope/coinscope.pdf), found a subset of nodes closely tied to hash power:
+
+>Interestingly, the set of influential nodes have entirely benign topological and protocol features: they don't have exceptionally high degree, don't form an exclusive community, don’t have a unique version string, or are even particularly long lived in the network, making it difficult to find and track these nodes.
+>However, these nodes provide an exceptional network advantage for broadcast: as long as a transaction (block) reaches these nodes, it is far more likely to be included in a block (extended in the block chain).
+
+At the time, they found ~100 influential nodes accounted for over 75% of the network’s hash power.
+
+This finding has been recently replicated.
+[Crypt-iQ, "Mempool Partitioning and Identifying Mining Nodes", 2025](https://github.com/Crypt-iQ/crypt-iq.github.io/blob/master/coinscope-post.md#mempool-partitioning-and-identifying-mining-nodes) used the same method (albeit with fewer trials) and identified a set of ~200 influential nodes accounting for about 50% of the network’s hash power.
+
+##### Block Propagation
+
+Compact Block Relay (CBR) ([BIP-152](https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki)) technology was released in November 2016 ([Bitcoin v0.13.0](https://github.com/bitcoin/bitcoin/releases/tag/v0.13.0)) and is now widely adopted, to the extent that Bitcoin's public [Fast Internet Bitcoin Relay Engine (FIBRE)](https://bitcoin.stackexchange.com/questions/56485/can-someone-please-explain-fibre-to-me-like-im-5-and-why-is-it-useful) network [was shut down in 2022](https://bitcoin.stackexchange.com/questions/118059/is-fibre-still-in-use-in-2023).
+
+The impact of CBR is evident in block propagation stats ([KIT](https://www.dsn.kastel.kit.edu/bitcoin/index.html#propagation)), which improved rapidly from 2015 to 2019 and later stabilized despite network bandwidth advancements.
+
+This stability arises because, with CBR, good mempool synchronization, and flat block sizes, block propagation primarily depends on network latency, with bandwidth increases yielding diminishing returns.
+Analysis by Chin et al. (2024) ([Springer](https://link.springer.com/article/10.1007/s11227-024-06468-0)) confirms that mempool synchronization in Bitcoin typically exceeds 99%.
+Over 95% of requests involve 19 or fewer missing transactions (≤4 kB total), and over 59% of blocks propagate without requiring an additional round-trip to fetch missing transactions.
+
+Bitcoin mining is geographically divided into two major clusters with nearly equal hash rates ([World Population Review, 2025-05-31](https://worldpopulationreview.com/country-rankings/bitcoin-mining-by-country)): North America (USA and Canada, 44.32%) and Asia (Russia, Kazakhstan, and China, 38.99%).
+
+The KIT Institute, located in Germany, is conveniently roughly equidistant from both North America and Asia.
+Based on this distance, ping times to German nodes should be under 150 ms, and a block originating from either region, propagating through an efficient route, is expected to reach some German nodes within 75 ms (0.5 * RTT) or 225 ms (1.5 * RTT), depending on mempool synchronization.
+Recall that CBR limits "high-bandwidth" push announcements to the three best peers, while other peers require an additional round-trip, so only the fastest nodes receive the announcement this way.
+Other nodes require an additional round-trip, resulting in 225 ms (1.5 * RTT) for synced mempools or 375 ms (2.5 * RTT) if transactions are missing.
+Based on this, we expect the median propagation time to 50% of nodes to be 225 ms, as mempools are typically synchronized, and most nodes require the additional round-trip.
+
+Current propagation stats ([KIT](https://www.dsn.kastel.kit.edu/bitcoin/index.html#propagation)) show that blocks propagate to 50% of peers faster than 109 ms in 20% of cases, faster than 250 ms in 50% of cases, faster than 507 ms in 80% of cases, faster than 786 ms in 90% of cases, and faster than 1322 ms in 95% of cases.
+The median propagation time of 250 ms is close to our predicted 225 ms, suggesting a median round-trip time of 167 ms along propagation routes reaching 50% of nodes geographically near Germany.
+
+Orphan rates depend solely on reaching other mining nodes, and we assume most mining pools are connected via "high-bandwidth" routes, yielding an average propagation time of 152 ms based on a 59:41 split between 0.5 * RTT and 1.5 * RTT cases.
+This results in an expected average orphan rate of 0.025%.
+This aligns closely with the 0.03% [reported by ViaBTC](https://www.viabtc.com/statistics), validating that our estimated RTT is reasonably accurate, and suggesting that any internal delays are typically minimal.
 
 #### Hard Physical Limit
 
@@ -973,53 +1157,70 @@ With Bitcoin mining matured into a consolidated industry, a new entrant’s orph
 Optimizing this can minimize orphans, weakening any connectivity moat that established pools may have.
 Below we will assess a few networking scenarios and discuss the implications.
 
-##### Networking Reality
-
-Today’s networking landscape (2025) offers robust speeds and low latency: over 80% of VPS hosts provide ≥436 Mbps upload ([VPS Benchmarks, 2025-03-30](https://www.vpsbenchmarks.com/plan_grades/all_values/upload_speed)).
-Global pings ([WonderNetwork, 2025-03-30](https://wondernetwork.com/pings)) stay under 300 ms even for antipodes (e.g., Auckland-Barcelona, ~20,000 km), dropping below 100 ms within 5 km and 50 ms within 1 km.
-
-Compact Block Relay (BIP-152) slashes block propagation time: with full mempool overlap, it’s just 0.5 * RTT (e.g., 150 ms at 300 ms RTT) to relay a block.
-With partial overlap, it’s 1.5 * RTT plus the time to send missing transactions.
-Without overlap, the full block must be transferred, meaning 1.5 * RTT + block_size / peer_bandwidth.
-
-Analysis from Chin et al. (2024) ([Springer](https://link.springer.com/article/10.1007/s11227-024-06468-0)) reveals mempool overlap often exceeds 99%: over 95% of requests involve 19 or fewer missing transactions (4 kB total).
-Thus, latency drives propagation: 0.5 * RTT in the best case, ~1.5 * RTT for 95% of cases due to tiny transfer times, and slightly higher with more missing transactions in the rare remainder.
-
 ##### Worst Case Propagation
 
-Consider a new pool broadcasting a full block to 3 peers (per BIP-152 limits) each sequentially relaying to 3 more across 3 hops to reach major pools, all with 436 Mbps upload (and equal or better download).
-Initial pings are 300 ms (e.g., antipodal, New Zealand to US), reducing to 100 ms and 50 ms as hops approach local clusters.
-This assumes no mempool overlaps, forcing full block transfers at each step with bandwidth split evenly across peers.
+Consider a new pool broadcasting a full block to 3 peers (per BIP-152 limits) each sequentially relaying to 3 more across 3 hops to reach major pools, all with 450 Mbps upload (and equal or better download).
+Initial pings are 300 ms (e.g., antipodal, New Zealand to Spain), reducing to 100 ms and 50 ms as hops approach local clusters.
+This assumes no mempool overlaps, forcing full block and TX list transfer at each step with bandwidth split evenly across peers.
 
 We can calculate propagation time with:
 
-    1.5 * (RTT_1 + RTT_2 + RTT_3) + 3 * block_size / peer_bandwidth
+    1.5 * (RTT_1 + RTT_2 + RTT_3) + 3 * (block_size * 1.03) / peer_bandwidth
 
-**Table: Worst Case Orphan Rate Calculation (0% mempol overlap)**
+**Table: Worst Case Propagation Time**
 
-target block interval time, s |  max. block size, MB |  propagation time, s |  orphan rate
--- |  -- |  -- |  --
-600 |  32.00 |  5.96 |  0.99%
-120 |  6.40 |  1.73 |  1.43%
-90 |  4.80 |  1.47 |  1.62%
-60 |  3.20 |  1.20 |  1.99%
-30 |  1.60 |  0.94 |  3.08%
-20 |  1.07 |  0.85 |  4.17%
-10 |  0.53 |  0.76 |  7.35%
+Target Block Interval Time, s | Block Size, MB | Propagation Time, s | Orphan Rate
+-- | -- | -- | --
+600 | 32.00 | 5.95 | 0.99%
+300 | 16.00 | 3.31 | 1.10%
+200 | 10.67 | 2.43 | 1.21%
+150 | 8.00 | 1.99 | 1.32%
+120 | 6.40 | 1.73 | 1.43%
+100 | 5.33 | 1.55 | 1.54%
+75 | 4.00 | 1.33 | 1.76%
+60 | 3.20 | 1.20 | 1.98%
+50 | 2.67 | 1.11 | 2.20%
+40 | 2.13 | 1.03 | 2.53%
+30 | 1.60 | 0.94 | 3.08%
 
-In that scenario, orphan rate for 1-minute target time is just under the 2% threshold.
+In that scenario, orphan rate for 60-second target block time is the first under the 2% threshold.
 
 Propagation improves with increasing overlap but gives diminishing returns as latency takes full dominance.
-Beyond 99%, only achieving full overlap can give a meaningful improvement as latency drops to 1/3 in a step change.
+Beyond 99%, only achieving full mempool sync can give a meaningful improvement as latency drops to 1/3 in a step change.
 
-**Table: Block Propagation With Mempool Overlap (1 minute, 3.2 MB)**
+**Table: Block Propagation Depending on Mempool Sync (60 s Target Block Time, 3.2 MB Block Size)**
 
-overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
--- |  -- |  -- |  --
-0% |  675 |  1.20 |  1.99%
-90% |  675 |  0.73 |  1.21%
-99% |  675 |  0.68 |  1.13%
-100% |  225 |  0.23 |  0.37%
+Missing Transactions Factor | Cumulative Latency, s | Propagation Time, s | Orphan Rate
+-- | -- | -- | --
+0% | 0.225 | 0.24 | 0.40%
+1% | 0.675 | 0.70 | 1.15%
+10% | 0.675 | 0.74 | 1.23%
+20% | 0.675 | 0.79 | 1.31%
+30% | 0.675 | 0.84 | 1.40%
+40% | 0.675 | 0.90 | 1.48%
+50% | 0.675 | 0.95 | 1.56%
+60% | 0.675 | 1.00 | 1.65%
+70% | 0.675 | 1.05 | 1.73%
+80% | 0.675 | 1.10 | 1.82%
+90% | 0.675 | 1.15 | 1.90%
+100% | 0.675 | 1.20 | 1.98%
+
+**Table: Block Propagation With Mempool Overlap (600 seconds, 32 MB)**
+
+Missing Transactions Factor | Cumulative Latency, s | Propagation Time, s | Orphan Rate
+-- | -- | -- | --
+0% | 0.225 | 0.38 | 0.06%
+1% | 0.675 | 0.88 | 0.15%
+10% | 0.675 | 1.34 | 0.22%
+20% | 0.675 | 1.85 | 0.31%
+30% | 0.675 | 2.36 | 0.39%
+40% | 0.675 | 2.88 | 0.48%
+50% | 0.675 | 3.39 | 0.56%
+60% | 0.675 | 3.90 | 0.65%
+70% | 0.675 | 4.41 | 0.73%
+80% | 0.675 | 4.92 | 0.82%
+90% | 0.675 | 5.44 | 0.90%
+100% | 0.675 | 5.95 | 0.99%
 
 ##### Expected Propagation
 
@@ -1034,26 +1235,43 @@ We can repeat the above calculations but with 3 hops of: 150 ms, 50 ms, 50 ms, a
 
 **Table: Expected Block Propagation (10 minute, 32 MB)**
 
-overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
--- |  -- |  -- |  --
-0% |  375 |  5.66 |  0.94%
-90% |  375 |  0.90 |  0.15%
-99% |  375 |  0.43 |  0.07%
-100% |  125 |  0.13 |  0.02%
+missing transactions factor | cumulative latency, s | propagation time, s | orphan rate
+-- | -- | -- | --
+0.00% | 0.125 | 0.28 | 0.05%
+1.00% | 0.375 | 0.58 | 0.10%
+10.00% | 0.375 | 1.04 | 0.17%
+20.00% | 0.375 | 1.55 | 0.26%
+30.00% | 0.375 | 2.06 | 0.34%
+40.00% | 0.375 | 2.58 | 0.43%
+50.00% | 0.375 | 3.09 | 0.51%
+60.00% | 0.375 | 3.60 | 0.60%
+70.00% | 0.375 | 4.11 | 0.68%
+80.00% | 0.375 | 4.62 | 0.77%
+90.00% | 0.375 | 5.14 | 0.85%
+100.00% | 0.375 | 5.65 | 0.94%
 
-We can observe that the 99% case overestimates average propagation time reported by Bitnodes (~250 ms), making our estimate slightly conservative.
+We can observe that even best case overestimates average propagation time reported by Bitnodes (0.25 s), making our estimate slightly conservative, and indicating most block announcements don't require a follow-up missing transactions transfer.
+
 
 **Table: Expected Block Propagation (1 minute, 3.2 MB)**
 
-overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
--- |  -- |  -- |  --
-0% |  375 |  0.90 |  1.49%
-90% |  375 |  0.43 |  0.71%
-99% |  375 |  0.38 |  0.63%
-100% |  125 |  0.13 |  0.21%
+missing transactions factor | cumulative latency, s | propagation time, s | orphan rate
+-- | -- | -- | --
+0.00% | 0.125 | 0.14 | 0.23%
+1.00% | 0.375 | 0.40 | 0.66%
+10.00% | 0.375 | 0.44 | 0.73%
+20.00% | 0.375 | 0.49 | 0.82%
+30.00% | 0.375 | 0.54 | 0.90%
+40.00% | 0.375 | 0.60 | 0.99%
+50.00% | 0.375 | 0.65 | 1.07%
+60.00% | 0.375 | 0.70 | 1.16%
+70.00% | 0.375 | 0.75 | 1.24%
+80.00% | 0.375 | 0.80 | 1.32%
+90.00% | 0.375 | 0.85 | 1.41%
+100.00% | 0.375 | 0.90 | 1.49%
 
 Because latency dominates with high mempool overlaps, a 10x reduction of block time to 1 minute results in about 10x increase in orphan rates.
-But at 0.63%, even the increased orphan rate will be comfortably below 2%.
+But at 0.66%, even the increased orphan rate will be comfortably below 2%.
 
 ### Viability of Space Mining
 
