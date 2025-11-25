@@ -291,37 +291,37 @@ Rather, this change reduces the burden of a future adjustment through a future C
 
 ### Blockchain Height Abstraction
 
-To support future block time adjustments, we introduce "tick", a height-based unit tied to idealized *target time* (e.g., 600 ticks per 10-minute block), distinct from variable real-world time.
+To support future block time adjustments, we introduce "tick", a height-based unit tied to idealized *target time* (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
 This abstraction ensures consensus rules will remain robust to potential future changes of target time, avoiding disruptions to blockchain-progression-sensitive features.
-Initially, each block equals 600 ticks (representing a 10-minute target time):
+Initially, each block equals 600,000 ticks (representing a 10-minute target time):
 
-    tick = height * 600
+    tick = height * 600,000
 
-At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60 ticks per 1-minute target time block:
+At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60,000 ticks per 1-minute target time block:
 
-    tick = H_a * 600 + (height - H_a) * 60
+    tick = H_a * 600,000 + (height - H_a) * 60,000
 
-The shift from 600 to 60 ticks per block is shown in the figure below.
+The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
 
 **Figure: Height vs Tick (Example H_a = 1003670)**\
-*Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
+*Ticks represent idealized target time, shifting from 600,000 ticks (10 minutes) to 60,000 ticks (1 minute) at activation.*
 
-    +--------+ height 1,003,672, tick 602,202,120
+    +--------+ height 1,003,672, tick 602,202,120,000
     |   60   |
-    +--------+ height 1,003,671, tick 602,202,060
-    |   60   |                                     <-- first post-activation block interval (#1,003,671)
-    +--------+ height 1,003,670, tick 602,202,000  <-- activation point
+    +--------+ height 1,003,671, tick 602,202,060,000
+    |   60   |                                         <-- first post-activation block interval (#1,003,671)
+    +--------+ height 1,003,670, tick 602,202,000,000  <-- activation point
     |        |
     |        |
     |        |
     |        |
-    |  600   |                                     <-- last pre-activation block interval (#1,003,670)
+    |  600   |                                         <-- last pre-activation block interval (#1,003,670)
     |        |
     |        |
     |        |
     |        |
     |        |
-    +--------+ height 1,003,669, tick 602,201,400
+    +--------+ height 1,003,669, tick 602,201,400,000
     |        |
       ...
     |        |
@@ -329,7 +329,7 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
 
 Some future change to 30-second target time at activation height `H_b` would simply change tick calculation:
 
-    tick = H_a * 600 + (H_b - H_a) * 60 + (height - H_b) * 30
+    tick = H_a * 600,000 + (H_b - H_a) * 60,000 + (height - H_b) * 30,000
 
 and ticks would continue to progress at the new target interval durations.
 
@@ -341,20 +341,20 @@ It’s a one-time change for long-term adaptability, with ticks serving as a con
 Using the tick-based system, we maintain block subsidy schedule in alignment with Satoshi Nakamoto’s original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
 The below pseudo-code shows how subsidy is calculated agnostic of block height.
 
-    SUBSIDY_HALVING_INTERVAL = 126000000 // ticks equivalent to 210,000 10-minute target intervals
+    SUBSIDY_HALVING_INTERVAL = 126'000'000'000 // ticks equivalent to 210,000 10-minute target intervals
     int GetBlockSubsidy(int tick, int targetBlockTime) {
         int halvings = tick / SUBSIDY_HALVING_INTERVAL;
-        Amount subsidy = 5000000000 * targetBlockTime / 600; // Scale by target block time
-        // Subsidy is cut in half every 126,000,000 ticks which will occur
+        Amount subsidy = 5'000'000'000 * targetBlockTime / 600'000; // Scale by target block time expressed in ticks
+        // Subsidy is cut in half every 126,000,000,000 ticks which will occur
         // approximately every 4 years.
         return (subsidy >> halvings);
     }
 
-Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
+Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000,000 ticks pre-activation).
 To maintain perfect alignment, future target time changes must:
 
-- Use factors of the original 600-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
-- Activation point chosen at a tick value that’s multiple of 600 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400 and continue to perfectly match original halving points).
+- Use factors of the original 600,000-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
+- Activation point chosen at a tick value that’s multiple of 600,000 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400,000 and continue to perfectly match original halving points).
 
 This will guarantee halving's timing exactly matches the original plan.
 
