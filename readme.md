@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Draft
-        Last Edit Date: 2025-04-04
+        Last Edit Date: 2025-12-09
 
 ## Contents
 
@@ -17,8 +17,8 @@ It delivers faster confirmations, with 95% of single-confirmation transactions c
 By shortening confirmation times, it reduces risks for zero-confirmation (0-conf) transactions, promoting wider 0-conf adoption.
 It improves multi-confirmation reliability, providing frequent progress updates and lower completion time variance, with a 60-minute target (60 x 1-minute confirmations) completing in under 73 minutes 95% of the time, versus a 20% chance of exceeding 79 minutes for a 60-minute target (6 x 10-minute confirmations) today.
 Modern networking ensures orphan rates stay below a tolerable 2%, maintaining scalability, security, and decentralization.
-The proposal introduces a "tick" system to abstract block height, enabling future block time adjustments while ensuring forward compatibility with consensus rules, such as the 21M halving schedule and transaction locktime.
-This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain for cash and DeFi applications.
+The proposal introduces a "tick" system to measure block height with fine-grained units, enabling easy future target block time adjustments while ensuring forward compatibility with consensus rules, such as the original 21M halving schedule, transaction locktimes, difficulty adjustment algorithm, and adaptive blocksize limit algorithm.
+This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain for both cash and DeFi applications.
 
 ## Introduction
 
@@ -55,6 +55,8 @@ We will lean on the same reasoning as Satoshi's, and use a more conservative orp
 ## Deployment
 
 The CHIP is early stages so no activation timeline is proposed yet.
+Final proposed target block time may change depending on testing outcomes.
+In any case the proposal is to reduce the target block time as much as safely feasible now, and enable easy future reductions as technological progress will later allow.
 
 There are preparatory actions that can be done at any time, ahead of changing consensus rules:
 
@@ -111,7 +113,7 @@ A 1-minute target softens this: 50% of intervals exceed 1.7 minutes, still feeli
 
 ### Block Interval Game
 
-To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) which loads 24h of real Bitcoin Cash block intervals, and lets players pick a random point on the timeline to simulate making a transaction.
+To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/?d=2025-12-09), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) which loads 24h of real Bitcoin Cash block intervals, and lets players pick a random point on the timeline to simulate making a transaction.
 
 **Figure: Block Interval Game**
 <p align="center"><img src="img/game1.png" width="50%"></img></p>
@@ -133,9 +135,34 @@ As faster confirmations draw in users and merchants, the expanded ecosystem coul
 This CHIP doesn’t abandon 0-conf advocacy; instead, it strengthens it by easing the on-ramping friction that holds adoption back.
 
 Similarly, zero-confirmation (0-conf) DeFi transactions excel within their ecosystem, enabling seamless on-chain trades and smart contract interactions.
-Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions can’t leverage double-spend proofs (DSPs) or zero-confirmation escrows (ZCEs).
+Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions can’t leverage [double-spend proofs (DSPs)](https://upgradespecs.bitcoincashnode.org/dsproof/) or [zero-confirmation escrows (ZCEs)](https://github.com/bitjson/bch-zce).
 Users looking to spend DeFi proceeds face a 1-conf delay, currently 14+ minutes on every 4th transaction, or merchants accepting 0-conf take on added risk.
 A 1-minute target block time cuts this wait to 1.4 minutes, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
+
+<details>
+<summary>DSP Notes</summary>
+
+If there is non-P2PKH ancestor, the DSP score will be 0.
+
+The [DSP specification](https://upgradespecs.bitcoincashnode.org/dsproof/) is explicit about coverage:
+
+> 
+> If the transaction does not fit any of the following criteria, do not rely on double-spend-proof, and instead either wait for confirmation or apply more stringent risk management:
+> 
+> The transaction must contain all P2PKH.
+> The transaction must either be spending only from confirmed UTXOs, or all of its ancestors in mempool must also be all-P2PKH transactions (Optional, requires BIP62).
+> All of the inputs in the relevant transaction, and its mempool ancestor chain (Optional, requires BIP62), must be signed SIGHASH_ALL without ANYONECANPAY.
+
+And the [`getdsproofscore`](https://docs.bitcoincashnode.org/doc/json-rpc/getdsproofscore/) will return 0 in non-covered cases:
+
+>```
+>A value of 0.0 indicates that the tx in question or one of its
+>mempool ancestors has a dsproof, or that it or one of its mempool
+>ancestors does not support dsproofs (not P2PKH), so confidence in
+>this tx should be low.
+>```
+
+</details>
 
 #### 0-Conf Risk Accumulation
 
@@ -157,6 +184,12 @@ This combined transaction cannot leverage DSPs or ZCEs due to its DeFi component
 A risk-averse merchant would then demand 1 confirmation, delaying the process.
 With 10-minute blocks, this means cases of 20+ minute waits, while 1-minute blocks reduces it to under 3 minutes.
 Faster confirmations thus enhance the user experience for these hybrid DeFi-commerce transactions.
+
+Recent on-chain shows an increasing thread of single-pub-key (SPK) outputs being created from non-single-pub-key (nonSPK) inputs.
+With increasing DeFi adoption, we expect this trend to continue.
+
+**Figure: BCH Outputs by Type and Immediate Ancestry Type**
+<p align="center"><img src="img/outs-ancestry.png" width="50%"></img></p>
 
 ### DeFi UTXO Contention
 
@@ -237,9 +270,9 @@ Main beneficiaries:
 
 ### Blockchain Time Granularity
 
-BCH's clock only ticks when a block is mined, meaning our clock precision is tied to target block time.
+BCH's "clock" only ticks when a block is mined, meaning our clock precision is tied to target block time.
 Shortening the target block time would improve granularity for smart contract applications that use locktime, meaning time could be handled with better precision, e.g., a smart contract locking funds for 1 hour shifts from ~6 blocks (10% chance of exceeding 90 minutes) to ~60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
-Similarly, block reward payouts would happen more often, where small pools might see payout gaps shrink from hours to minutes, leveling the field with big players.
+Similarly, block reward payouts would happen more often, where small pools might see payout gaps shrink from hours to minutes, leveling the field with big players and making smaller pools feasible.
 
 Main beneficiaries:
 
@@ -286,13 +319,15 @@ For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage o
 ### Adjustable Target Block Time
 
 Alongside changing the target block time from 10 minutes to 1 minute, this proposal makes future adjustment easier by re-specifying height-sensitive parts of the protocol to assume changeable target block time.
-This proposal does NOT implement an automatically-adjustable target block time (as with ABLA or DAA).
+This proposal does NOT implement an automatically adjustable target block time (as with ABLA or DAA).
 Rather, this change reduces the burden of a future adjustment through a future CHIP.
 
 ### Blockchain Height Abstraction
 
 To support future block time adjustments, we introduce "tick", a height-based unit tied to idealized *target time* (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
 This abstraction ensures consensus rules will remain robust to potential future changes of target time, avoiding disruptions to blockchain-progression-sensitive features.
+Think of "ticks" as tick marks on a block height measuring tape, that uses uniform units to measure total height of some stack of blocks, independent of individual block target times.
+
 Initially, each block equals 600,000 ticks (representing a 10-minute target time):
 
     tick = height * 600,000
@@ -307,15 +342,15 @@ The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
 *Ticks represent idealized target time, shifting from 600,000 ticks (10 minutes) to 60,000 ticks (1 minute) at activation.*
 
     +--------+ height 1,003,672, tick 602,202,120,000
-    |   60   |
+    |   60k  |
     +--------+ height 1,003,671, tick 602,202,060,000
-    |   60   |                                         <-- first post-activation block interval (#1,003,671)
+    |   60k  |                                         <-- first post-activation block interval (#1,003,671)
     +--------+ height 1,003,670, tick 602,202,000,000  <-- activation point
     |        |
     |        |
     |        |
     |        |
-    |  600   |                                         <-- last pre-activation block interval (#1,003,670)
+    |  600k  |                                         <-- last pre-activation block interval (#1,003,670)
     |        |
     |        |
     |        |
@@ -327,7 +362,7 @@ The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
     |        |
     +--------+ height 0, tick 0
 
-Some future change to 30-second target time at activation height `H_b` would simply change tick calculation:
+Some future change to 30-second target time at activation height `H_b` would simply change the tick calculation:
 
     tick = H_a * 600,000 + (H_b - H_a) * 60,000 + (height - H_b) * 30,000
 
@@ -353,7 +388,7 @@ The below pseudo-code shows how subsidy is calculated agnostic of block height.
 Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000,000 ticks pre-activation).
 To maintain perfect alignment, future target time changes must:
 
-- Use factors of the original 600,000-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
+- Use factors of the original 600,000-tick target time (600k, 300k, 200k, 150k, 120k, 100k, 75k, 60k, 50k, 40k, 30k, 25k, 24k, 20k, 15k, 12k, 10k, 8k, 6k, 5k, 4k, 3k, 2k, 1k).
 - Activation point chosen at a tick value that’s multiple of 600,000 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400,000 and continue to perfectly match original halving points).
 
 This will guarantee halving's timing exactly matches the original plan.
@@ -426,18 +461,18 @@ This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to e
 To support variable block times with the tick system, we adapt ASERT as follows:
 
     next_target = anchor_target / (anchor_ideal_block_time / next_ideal_block_time) *
-                    2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
+                    2**((time_delta - (tick_delta / 1000 + anchor_ideal_block_time)) / halflife)
 
 The factor `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales difficulty to match the new target time and subsidy reduction (e.g., 1/10th at activation).
 This ensures hash power remains stable across the transition, avoiding disruptions like slow blocks.
-The exponent uses `tick_delta` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
+The exponent uses `tick_delta / 1000` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
 The `time_delta` and `halflife` terms, already in seconds, stay unchanged—keeping ASERT’s responsiveness intact: difficulty doubles if 2 days ahead, halves if 2 days behind, regardless of block time.
 
 Notes:
 
-- `next_ideal_block_time` must be a factor of `anchor_ideal_block_time` (e.g., 60, 30) so `anchor_ideal_block_time / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
+- `next_ideal_block_time` must be a factor (e.g., 60, 30) of `anchor_ideal_block_time` (600) so `anchor_ideal_block_time / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
 - The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) approximates the exponential with fixed-size integer operations.
-Switching to ticks maintains precision, as ASERT’s exponent already uses seconds, matching tick granularity.
+Switching to ticks maintains precision, as ASERT's exponent already uses seconds and our proposed target time is a multiple of 1000 ticks (60s).
 - With 1-minute blocks, sampling every ~1 minute (vs. ~10 minutes) smooths adjustments and reduces hash rate tracking lag.
 
 In the below table, we give example changes in block time (to 60s, then to 30s) to show how halving schedule would be preserved throughout and how subsidy would match changes in target block time and difficulty.
@@ -514,15 +549,15 @@ The second approach mirrors how nodes currently derive median time past (MTP) by
 
 ### Transaction Locktime and Input Sequence
 
-To ensure userspace backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600` when set in height mode, normalizing them to the original 10-minute block scale.
+To ensure userspace backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600'000` when set in height mode, normalizing them to the original 10-minute block scale.
 This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
 Similarly, the `nSequence` field for transaction inputs is evaluated against the same normalized scale.
 
 Affected script opcodes:
 
-- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn evaluate against normalized height scale (`tick / 600`), ensuring legacy contracts function as intended.
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn evaluate against normalized height scale (`tick / 600'000`), ensuring legacy contracts function as intended.
 - OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
-Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules will still evaluate the fields against normalized height scale (`tick / 600`).
+Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules will still evaluate the fields against normalized height scale (`tick / 600'000`).
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
@@ -530,17 +565,17 @@ It also means that legacy locktime, sequence, and related opcodes won't benefit 
 Locktime will still benefit when used in MTP mode, because MTP will get updated more often and with higher fidelity.
 Sequence (in MTP mode) will only slightly benefit because it can only be set to multiples of 512 seconds (8 min 32 sec).
 
-To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields.
+To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, which are outside the scope of this proposal.
 
 ### Coinbase Maturity
 
 Currently, coinbase matures after 100 block confirmations.
-To maintain the same amount of chainwork, we redefine that to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
+To maintain the same amount of chainwork, we redefine that to 60,000,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
 
 ### Rolling Checkpoints
 
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they've received 10 confirmations.
-To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
+To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
 
 ### Coinbase Transaction Block Height Commitment
 
