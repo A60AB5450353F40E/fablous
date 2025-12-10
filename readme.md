@@ -577,13 +577,29 @@ To maintain the same amount of chainwork, we redefine that to 60,000,000 ticks (
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they've received 10 confirmations.
 To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
 
-### Coinbase Transaction Block Height Commitment
+### Coinbase Transaction Block Height Commitment (BIP-34)
+
+Recall that [BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) introduced a mandatory height commitment in coinbase transactions that was intended to prevent miners from creating duplicate coinbase transactions (having same TXID as some historical coinbase transaction).
 
 We will simply replace block height with tick, and coinbase input script will be specified as:
 
 `<tick> [anything]`
 
-As a side-effect, this conveniently solves the problem of some pre-BIP-34 coinbase transactions matching the commitment of future transactions. {todo: pull historical coinbases and verify this}
+There is a great number of pre-BIP-34 coinbase transactions that encode some script number as the first push.
+This means that eventually the BIP-34 `<height>` or `<tick>` push will match with one of those historical transactions, which gives the miner an opportunity to create a coinbase transaction with exact same TXID as the historical one.
+One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#bip30-verification-12), was to enforce `locktime == height` for coinbase transactions.
+However, this may interfere with existing miner setups.
+
+We can address the problem in a non-breaking way.
+Our analysis of coinbase transactions found that all potentially colliding historical transactions had locktime set to 0 AND the sum of coinbase outputs greater than or equal to 50 BCH AND were version 1.
+Note that since block 470189 there were 0 coinbase transactions that had sum of coinbase outputs greater than or equal to 50 BCH.
+
+To guarantee that it will be impossible to create a duplicate coinbase TX we propose this rule:
+
+- If coinbase transaction has block height greater than 470189 AND locktime 0 AND version 1 AND sum of coinbase outputs greater or equal than 50 BCH then it will be considered invalid by consensus rules.
+
+This will prevent a malicious miner from paying himself enough fees to create a duplicate.
+If for some reason he still wants to mine a coinbase transaction with >50 BCH worth of coinbase outputs (extremely unlikely that that much fees comes from users) then he can simply set coinbase TX version to 2 or locktime to any value greater than 0.
 
 ### Signature Check Limits
 
