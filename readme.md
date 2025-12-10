@@ -338,35 +338,49 @@ At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shif
 
 The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 1003670)**\
+**Figure: Height vs Tick (Example H_a = 1'003'670)**\
 *Ticks represent idealized target time, shifting from 600,000 ticks (10 minutes) to 60,000 ticks (1 minute) at activation.*
 
-    +--------+ height 1,003,672, tick 602,202,120,000
-    |   60k  |
-    +--------+ height 1,003,671, tick 602,202,060,000
-    |   60k  |                                         <-- first post-activation block interval (#1,003,671)
-    +--------+ height 1,003,670, tick 602,202,000,000  <-- activation point
-    |        |
-    |        |
-    |        |
-    |        |
-    |  600k  |                                         <-- last pre-activation block interval (#1,003,670)
-    |        |
-    |        |
-    |        |
-    |        |
-    |        |
-    +--------+ height 1,003,669, tick 602,201,400,000
-    |        |
-      ...
-    |        |
-    +--------+ height 0, tick 0
+        +-------+ height 1,003,672, tick 602,202,120,000
+        |  +60k |
+        +-------+ height 1,003,671, tick 602,202,060,000
+        |  +60k |                                         <-- first post-activation block interval (#1,003,671)
+        +-------+ height 1,003,670, tick 602,202,000,000  <-- activation point
+        |       |
+        |       |
+        |       |
+        |       |
+        | +600k |                                         <-- last pre-activation block interval (#1,003,670)
+        |       |
+        |       |
+        |       |
+        |       |
+        |       |
+        +-------+ height 1,003,669, tick 602,201,400,000
+        |       |
+            ...
+        |       |
+        +-------+ height 1, tick 600,000
+        |       |
+        |       |
+        |       |
+        |       |
+        | +600k | block 1, adds 600k ticks to blockchain height
+        |       |
+        |       |
+        |       |
+        |       |
+        |       |
+    ----+-------+---- height 0, tick 0                    <-- height is the blockchain height after the block is added
+        |   0   |                                         <-- genesis block reaches height 0, tick 0
+        +-------+
 
 Some future change to 30-second target time at activation height `H_b` would simply change the tick calculation:
 
     tick = H_a * 600,000 + (H_b - H_a) * 60,000 + (height - H_b) * 30,000
 
 and ticks would continue to progress at the new target interval durations.
+Alternatively, ticks could be implemented as per-block state, but that is not really necessary since this change and future changes are expected to be stateless and depend on pre-scheduled and hard-coded switching points.
 
 This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments without breaking dependencies.
 It’s a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
