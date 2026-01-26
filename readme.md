@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Draft
-        Last Edit Date: 2025-12-09
+        Last Edit Date: 2026-01-26
 
 ## Contents
 
@@ -216,6 +216,9 @@ This enhances DeFi reliability and user trust, supporting broader adoption.
 
 ## Benefits
 
+In this section, all 1-confirmation analyses are predicated on services that previously required 1 confirmation continuing to require 1 confirmation after a change to 1-minute target.
+All the n-confirmation analyses are predicated on worst case situation that services increase their confirmation requirements 10x.
+
 ### Instant Improvement in 1-Confirmation Experience
 
 Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 37% of BCH waits exceed 10 minutes, and 27% surpass 13 minutes: beyond most users' tolerance.
@@ -291,7 +294,7 @@ With reduced target block time to 1 minute, the current maximum block size limit
 
 ## Technical Description
 
-Changing the block time target from 10 minutes to 1 minutes touches core protocol mechanics, presenting challenges we must solve to deliver faster confirmations without breaking BCH’s backbone.
+Changing the block time target from 10 minutes to 1 minute touches core protocol mechanics, presenting challenges we must solve to deliver faster confirmations with no real negative impact.
 
 Key areas include:
 
@@ -306,7 +309,7 @@ Key areas include:
     - Coinbase Block Height Commitments: Height-based references need redefinition.
     - Per-Block Sigcheck Limits: Confirm current implementation would scale them proportionately.
 - Network & Clients:
-    - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation—mitigation is critical.
+    - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation. Mitigation is critical.
     - Block Header Overheads: SPV wallets face 10x more headers (~42 MB/year), testing low-bandwidth resilience.
     - Explorers/Indexers/SPV Clients: Tools assuming 10-minute blocks need updates.
     - P2P layer: any changes needed?
@@ -324,21 +327,20 @@ Rather, this change reduces the burden of a future adjustment through a future C
 
 ### Blockchain Height Abstraction
 
-To support future block time adjustments, we introduce "tick", a height-based unit tied to idealized *target time* (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
-This abstraction ensures consensus rules will remain robust to potential future changes of target time, avoiding disruptions to blockchain-progression-sensitive features.
-Think of "ticks" as tick marks on a block height measuring tape, that uses uniform units to measure total height of some stack of blocks, independent of individual block target times.
-
-Initially, each block equals 600,000 ticks (representing a 10-minute target time):
+To support future block time adjustments, we introduce 1-millisecond "ticks", a height-based unit tied to idealized *target time* (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
+The new ticks unit is paired with a "tick" height, similar to usage of "blocks" as both a unit and height.
+This abstraction allows not only this upgrade, but also potential future target block time changes to be simple, consistent, and backwards compatible with existing users of the related mechanics.
+Initially, each block equals 600,000 ticks, representing a 10-minute target time:
 
     tick = height * 600,000
 
-At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60,000 ticks per 1-minute target time block:
+At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60,000 ticks per block, representing a 1-minute target time:
 
     tick = H_a * 600,000 + (height - H_a) * 60,000
 
 The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
 
-**Figure: Height vs Tick (Example H_a = 1'003'670)**\
+**Figure: Block Height vs Tick Height (Example H_a = 1'003'670)**\
 *Ticks represent idealized target time, shifting from 600,000 ticks (10 minutes) to 60,000 ticks (1 minute) at activation.*
 
         +-------+ height 1,003,672, tick 602,202,120,000
@@ -375,11 +377,11 @@ The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
         |   0   |                                         <-- genesis block reaches height 0, tick 0
         +-------+
 
-Some future change to 30-second target time at activation height `H_b` would simply change the tick calculation:
+Some future change to 30-second target time at activation height `H_b` would simply change the tick height calculation:
 
     tick = H_a * 600,000 + (H_b - H_a) * 60,000 + (height - H_b) * 30,000
 
-and ticks would continue to progress at the new target interval durations.
+and tick height would continue to progress at the new target interval durations.
 Alternatively, ticks could be implemented as per-block state, but that is not really necessary since this change and future changes are expected to be stateless and depend on pre-scheduled and hard-coded switching points.
 
 This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments without breaking dependencies.
@@ -388,8 +390,9 @@ It’s a one-time change for long-term adaptability, with ticks serving as a con
 ### Block Subsidy
 
 Using the tick-based system, we maintain block subsidy schedule in alignment with Satoshi Nakamoto’s original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
-The below pseudo-code shows how subsidy is calculated agnostic of block height.
+The below example code shows how subsidy is calculated agnostic of block height.
 
+    // Subsidy is cut in half every 126,000,000,000 ticks which will occur approximately every 4 years.
     SUBSIDY_HALVING_INTERVAL = 126'000'000'000 // ticks equivalent to 210,000 10-minute target intervals
     int GetBlockSubsidy(int tick, int targetBlockTime) {
         int halvings = tick / SUBSIDY_HALVING_INTERVAL;
@@ -403,7 +406,7 @@ Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the or
 To maintain perfect alignment, future target time changes must:
 
 - Use factors of the original 600,000-tick target time (600k, 300k, 200k, 150k, 120k, 100k, 75k, 60k, 50k, 40k, 30k, 25k, 24k, 20k, 15k, 12k, 10k, 8k, 6k, 5k, 4k, 3k, 2k, 1k).
-- Activation point chosen at a tick value that’s multiple of 600,000 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400,000 and continue to perfectly match original halving points).
+- Activation point chosen at a tick value that’s a multiple of 600,000 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400,000 and continue to perfectly match original halving points).
 
 This will guarantee halving's timing exactly matches the original plan.
 
@@ -496,7 +499,7 @@ In the below table, we give example changes in block time (to 60s, then to 30s) 
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
-Recall that the the full algorithm is defined as follows:
+Recall that the full algorithm is defined as follows:
 
 - y<sub>n</sub> = &epsilon;<sub>n</sub> + &beta;<sub>n</sub> ;
 - &epsilon;<sub>n</sub> = &epsilon;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
@@ -622,7 +625,7 @@ Per-block signature check limit is already specified to scale with block size li
 ### Recommended API Changes
 
 Any API query (e.g. BCHN RPC, Electrum API) that takes in `height` as argument should be extended to optionally take in `tick` as argument instead of height.
-If input argument is not an exact match then it will return the highest block underneath, e.g. tick argument of 1799 will return block reaching height 2 and tick 1200, while argument of 1800 will return block reaching height 3 with tick 1800.
+If input argument is not an exact match then it will return the highest block underneath, e.g. tick argument of 1799 will return the block at height 2 and tick 1200, while argument of 1800 will return the block at height 3 and tick 1800.
 
 Any response that returns `height` should also additionally return:
 
@@ -724,8 +727,8 @@ This confirms that even resource-constrained devices can trustlessly verify head
 ### Increased Orphan Rate
 
 As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hash rate by making low-margin hardware unprofitable, prompting miners to shut it down.
-In [Expected Propagation](#expected-propagation), we estimate orphan rates will increase to between 0.2% and 0.6% with 1-minute blocks.
-From the network's perspective, this translates to purchasing 0.2% to 0.6% fewer hashes for the offered block reward (assuming constant transaction fee volume and price).
+In [Impact Assessment](#impact-assessment), we estimate orphan rates will increase to between 0.5% and 1.3% with 1-minute blocks.
+From the network's perspective, this translates to purchasing 0.5% to 1.3% fewer hashes for the offered block reward (assuming constant transaction fee volume and price).
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
 Even a small increase in price would offset this modest orphan rate impact.
 
