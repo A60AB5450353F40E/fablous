@@ -645,6 +645,54 @@ With this, users can gradually switch to ticks and become agnostic of target blo
 
 ## Security Analysis
 
+Full analysis is [provided as a stand-alone document](./security.md), and executive summary is provided below.
+
+#### Executive Summary: Security Analysis
+
+This proposal preserves Bitcoin Cash's fundamental security model while adjusting operational parameters to accommodate 1-minute blocks.
+
+**What Remains Unchanged**
+
+The core security properties of Nakamoto Consensus are preserved:
+
+- Chainwork accumulation rate per unit time
+- Hashpower scarcity dynamics and attacker cost calculations
+- Whitepaper probabilistic finality calculations (per confirmation)
+- Difficulty-to-coinbase ratio
+- Security purchasing power (coinbase per hour)
+
+**What Changes**
+
+The granularity of work changes: the network adds transactions and purchases chainwork in smaller, more frequent increments.
+
+- Block difficulty and reward reduce to 1/10th per block (same per hour)
+- Parking lock-in occurs at 4 minutes instead of 40 minutes
+- Finalization scales to 100 blocks to preserve the ~100 minute wall-clock threshold
+- MTP spans ~11 minutes instead of ~110 minutes
+- Orphan rate increases modestly due to ping becoming a larger fraction of block interval
+
+**Attack Scenario Summary**
+
+| Attack | Current Security | Impact of Faster Blocks |
+|--------|------------------|-------------------------|
+| 51% censorship | Defenders can sprint for parking with peak power | Defenders risk 1/10th chainwork per attempt, more opportunities per hour |
+| Finalization chain split | Requires ~67% hashpower, split-second timing | Unchanged; ~201 blocks required instead of ~21, same wall-clock cost |
+| Parking chain split | Requires ~33% hashpower to reach finalization | Earlier detection (4 min vs 40 min), longer response window (97 min vs 70 min) |
+| Sniping (tip rewrite) | Resolves by 4 confirmations due to parking | Same hashpower requirements, lower absolute fee threshold (1/10th) but same ratio |
+| Double-spend | Probabilistic security per confirmation, hard cutoff at finalization | Same probabilities per confirmation, 10x more confirmations to finalization |
+| Selfish mining | Profitability depends on connectivity (gamma) and hashpower fraction | Modest increase in gamma for well-connected attackers; minimal overall impact |
+| Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.14% vs +1.45% lower bound); no new vectors |
+
+**Key Findings**
+
+1. **Economic security scales with chainwork, not block count.** For equivalent wall-clock time, faster blocks provide equivalent security against hashpower attacks.
+2. **Parking and finalization interact favorably with faster blocks.** Earlier parking detection (4 minutes) provides a longer window for coordinated response before finalization (97 minutes vs 70 minutes).
+3. **Attack thresholds remain unchanged.** The ~33% threshold for parking chain split and ~67% threshold for finalization chain split are independent of block time.
+4. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above 3.4 BCH fees since height 500,000.
+5. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
+6. **ASERT DAA handles faster blocks without modification.** Its absolute scheduling approach is independent of block count; only timestamps matter.
+7. **The fundamental defense remains economic.** Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
+
 ## Implementations
 
 ## Test Cases
