@@ -23,11 +23,11 @@ This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain f
 ## Introduction
 
 Bitcoin's 10 minute block time has been an ingrained and mostly unquestioned part of its design since inception.
-In Bitcoin whitepaper ([Section 7. Reclaiming Disk Space](https://github.com/ibz/bitcoin-whitepaper-markdown/blob/master/bitcoin-whitepaper.md#7-reclaiming-disk-space)), it was only mentioned once, when discussing node memory requirements:
+In the Bitcoin whitepaper ([Section 7. Reclaiming Disk Space](https://github.com/ibz/bitcoin-whitepaper-markdown/blob/master/bitcoin-whitepaper.md#7-reclaiming-disk-space)), it was only mentioned once, when discussing node memory requirements:
 
 >A block header with no transactions would be about 80 bytes. If we suppose blocks are generated every 10 minutes, 80 bytes * 6 * 24 * 365 = 4.2MB per year. With computer systems typically selling with 2GB of RAM as of 2008, and Moore's Law predicting current growth of 1.2GB per year, storage should not be a problem even if the block headers must be kept in memory.
 
-When paper was first revealed on Cryptography Mailing List, it was also mentioned only once, alongside with explanation of Bitcoin's difficulty adjustment algorithm (DAA):
+When the paper was first revealed on Cryptography Mailing List, it was also mentioned only once, alongside an explanation of Bitcoin's difficulty adjustment algorithm (DAA):
 
 >> Further, your description of events implies restrictions
 >> on timing and coin generation - that the entire network
@@ -38,7 +38,7 @@ When paper was first revealed on Cryptography Mailing List, it was also mentione
 >
 >Every block includes its creation time. If the time is off by more than 36 hours, other nodes won't work on it. If the timespan over the last 6*24*30 blocks is less than 15 days, blocks are being generated too fast and the proof-of-work difficulty doubles. Everyone does the same calculation with the same chain data, so they all get the same result at the same link in the chain.
 
-Only later, in [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi-archive/emails/mike-hearn/9/#selection-25.3372-25.4009), did Satoshi give a hint about reasoning, to describe what we now call orphan races and selfish mining:
+Only later, in [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi-archive/emails/mike-hearn/9/#selection-25.3372-25.4009), did Satoshi hint at his reasoning, to describe what we now call orphan races and selfish mining:
 
 >>Another is the 10 minute block target. I understand this was chosen to
 >>allow transactions to propagate through the network. However existing
@@ -47,10 +47,10 @@ Only later, in [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi
 >
 >If propagation is 1 minute, then 10 minutes was a good guess.  Then nodes are only losing 10% of their work (1 minute/10 minutes).  If the CPU time wasted by latency was a more significant share, there may be weaknesses I haven't thought of.  An attacker would not be affected by latency, since he's chaining his own blocks, so he would have an advantage.  The chain would temporarily fork more often due to latency.
 
-Since then, technology has progressed immensely and a thriving industry of Bitcoin competitors ("altcoins", near-universally preferring lower block times) has emerged demonstrating viability of shorter block times.
-Bitcoin Cash can now follow suit, leveraging today's tech to rethink that 10-minute legacy.
+Since then, technology has progressed immensely and a thriving altcoin industry has emerged, with competitors near-universally preferring shorter block times and demonstrating their viability.
+Bitcoin Cash can now follow suit, leveraging modern technology to rethink that 10-minute legacy.
 
-We will lean on the same reasoning as Satoshi's, and use a more conservative orphan rate threshold (2%), to show that Bitcoin Cash can safely upgrade to 1-minute target block time and reap 10x improvement in confirmation speed.
+We will lean on the same reasoning as Satoshi and use a more conservative orphan rate threshold (2%) to show that Bitcoin Cash can safely upgrade to a 1-minute target block time and reap a 10x improvement in confirmation speed.
 
 ## Deployment
 
@@ -70,16 +70,16 @@ There is a dependency in resolving a block propagation bottle-neck:
 ## Motivation
 
 The Bitcoin Cash network targets a 10-minute average block time, yet individual wait times vary due to the random nature of proof-of-work (PoW) mining.
-Even with steady hash power, about every 4th transaction a user makes waits over 14 minutes, and every 7th exceeds 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)).
+Even with steady hash power, about every 4th transaction waits over 14 minutes, and every 7th exceeds 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)).
 Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
 Users expect confirmations in 10 minutes based on knowing BCH's target block time, so these outliers regularly cause frustration.
 
-Real-world wait tolerance backs this up: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
+Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
 With every 4th confirmation exceeding 14 minutes, BCH's user experience stumbles whenever confirmations are required, risking user retention and adoption.
 
 ### 1-Conf Variance
 
-Variance is baked into PoW, but cutting the target to 1 minute scales the extremes, too: every 7th transaction over 20 minutes becomes every 7th over 2 minutes, with only a 0.0002% chance of topping 13 minutes.
+Variance is baked into PoW, but cutting the target to 1 minute scales the extremes proportionally: every 7th transaction waiting over 20 minutes becomes every 7th over 2 minutes, with only a 0.0002% chance of exceeding 13 minutes.
 This keeps even rarest outliers tolerable.
 
 **Table: Probabilities of a 1-conf Transaction Confirming Before Given Time**
@@ -90,7 +90,7 @@ This keeps even rarest outliers tolerable.
 Variance affects multi-confirmation cases, too, albeit to a lesser extent:
 
 - A 6-conf target of 60 minutes stretches past 80 minutes 1 out of 5 times, slowing high-value transfers.
-- Progress stalls due to 1-conf variance, leaving users guessing, especially with services that don't even recognize transfers as ongoing until the 1st confirmation arrives.
+- Progress stalls due to 1-conf variance, leaving users guessing; this is especially problematic with services that do not recognize transfers as pending until the first confirmation arrives.
 
 A 1-minute target fixes this as well: a 60-conf wait aligns closer to 60 minutes, with just a 0.86% chance of exceeding 80 minutes, making multi-conf more reliable and predictable.
 
@@ -100,20 +100,20 @@ A 1-minute target fixes this as well: a 60-conf wait aligns closer to 60 minutes
 ### Perceived Blockchain Slowness
 
 Beyond actual waits, the blockchain’s pace feels slow because longer intervals dominate the timeline.
-When a user opens a block explorer, there’s a 50% chance the current interval exceeds 17 minutes ([Erlang distribution](https://en.wikipedia.org/wiki/Erlang_distribution)), a phenomenon known as [the hitchhiker's paradox](https://r6.ca/blog/20180225T160548Z.html).
+When a user opens a block explorer, there is a 50% chance the current interval exceeds 17 minutes ([Erlang distribution](https://en.wikipedia.org/wiki/Erlang_distribution)), a phenomenon known as [the hitchhiker's paradox](https://r6.ca/blog/20180225T160548Z.html).
 The figure below illustrates this.
 
 **Figure 1: Example Random Durations with 10-Minute Average**
 <p align="center"><img src="img/fig1.png"></img></p>
 
-In this example, the average is 10 minutes (70 minutes total over 7 block intervals), with five short ones, yet 46 of the 70 minutes belong to longer intervals.
+In this example, the average is 10 minutes (70 minutes total over 7 block intervals), with five short intervals, yet 46 of the 70 minutes belong to longer ones.
 Users starting transactions are more likely to hit the longer ones, spawning sayings like "A watched block never confirms."
 
 A 1-minute target softens this: 50% of intervals exceed 1.7 minutes, still feeling short to most.
 
 ### Block Interval Game
 
-To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/?d=2025-12-09), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) which loads 24h of real Bitcoin Cash block intervals, and lets players pick a random point on the timeline to simulate making a transaction.
+To better illustrate just how much variance there is, we have created a game ([play](https://fablous-18ff29.gitlab.io/?d=2025-12-09), [source](https://gitlab.com/0353F40E/fablous/-/blob/master/extras/game/index.html)) that loads 24 hours of real Bitcoin Cash block intervals and lets players pick a random point on the timeline to simulate making a transaction.
 
 **Figure: Block Interval Game**
 <p align="center"><img src="img/game1.png" width="50%"></img></p>
@@ -130,12 +130,12 @@ Adoption strategies have included:
 - **Growing The 0-Conf Ecosystem**: Progress is steady but limited by developer bandwidth and competition from other chains.
 
 New users often onboard via established services, where confirmation delays can sour their first BCH experience.
-Reducing block times to 1 minute offers a practical workaround: it slashes 1-conf waits into the realm of user tolerance (e.g., 95% confirm under 3 minutes), making BCH instantly more competitive without requiring widespread 0-conf buy-in upfront.
+Reducing block times to 1 minute offers a practical workaround: it slashes 1-conf waits to within user tolerance (e.g., 95% confirm under 3 minutes), making BCH instantly more competitive without requiring widespread 0-conf buy-in upfront.
 As faster confirmations draw in users and merchants, the expanded ecosystem could naturally tip the scales toward 0-conf acceptance: more players mean more opportunities for instant payments.
 This CHIP doesn’t abandon 0-conf advocacy; instead, it strengthens it by easing the on-ramping friction that holds adoption back.
 
-Similarly, zero-confirmation (0-conf) DeFi transactions excel within their ecosystem, enabling seamless on-chain trades and smart contract interactions.
-Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions can’t leverage [double-spend proofs (DSPs)](https://upgradespecs.bitcoincashnode.org/dsproof/) or [zero-confirmation escrows (ZCEs)](https://github.com/bitjson/bch-zce).
+Similarly, 0-conf DeFi transactions excel within their ecosystem, enabling seamless on-chain trades and smart contract interactions.
+Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions cannot leverage [double-spend proofs (DSPs)](https://upgradespecs.bitcoincashnode.org/dsproof/) or [zero-confirmation escrows (ZCEs)](https://github.com/bitjson/bch-zce).
 Users looking to spend DeFi proceeds face a 1-conf delay, currently 14+ minutes on every 4th transaction, or merchants accepting 0-conf take on added risk.
 A 1-minute target block time cuts this wait to 1.4 minutes, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
 
@@ -174,18 +174,18 @@ A 1-minute block target shrinks this window, with 95% of transactions confirming
 A specific pain point emerges when users move from DeFi 0-conf to commerce 0-conf transactions.
 Consider a user completing a DeFi trade with P2SH outputs, building a chain of unconfirmed transactions.
 They then attempt to pay a merchant with a P2PKH output using those proceeds, after a typical 1-minute delay to navigate the merchant’s checkout process.
-With 10-minute blocks, there’s only a 10% chance the DeFi chain confirms within that minute, leaving the P2PKH transaction with unconfirmed P2SH ancestors.
+With 10-minute blocks, there is only a 10% chance the DeFi chain confirms within that minute, leaving the P2PKH transaction with unconfirmed P2SH ancestors.
 This drops its double-spend proof (DSP) score to 0, prompting the merchant to demand 1 confirmation, resulting in a 14-minute wait in 25% of cases.
 With 1-minute blocks, the chance of confirmation during that 1-minute gap rises to 63%, often allowing the DeFi chain to confirm and the merchant to accept the 0-conf payment instantly with a DSP score of 1.0.
 Even if confirmation is missed, the 1-conf wait reliably drops to under 3 minutes (95% of the time), bridging the DeFi-commerce gap seamlessly.
 
-In some cases, wallets may combine a DeFi interaction and merchant payment into a single transaction, such as converting to another asset on-the-fly while paying.
+In some cases, wallets may combine a DeFi interaction and merchant payment into a single transaction, such as converting to another asset on the fly while paying.
 This combined transaction cannot leverage DSPs or ZCEs due to its DeFi component.
 A risk-averse merchant would then demand 1 confirmation, delaying the process.
 With 10-minute blocks, this means cases of 20+ minute waits, while 1-minute blocks reduces it to under 3 minutes.
 Faster confirmations thus enhance the user experience for these hybrid DeFi-commerce transactions.
 
-Recent on-chain shows an increasing thread of single-pub-key (SPK) outputs being created from non-single-pub-key (nonSPK) inputs.
+Recent on-chain data shows an increasing trend of single-pub-key (SPK) outputs being created from non-single-pub-key (nonSPK) inputs.
 With increasing DeFi adoption, we expect this trend to continue.
 
 **Figure: BCH Outputs by Type and Immediate Ancestry Type**
@@ -195,7 +195,7 @@ With increasing DeFi adoption, we expect this trend to continue.
 
 DeFi functions well with 0-conf, where user actions create long unconfirmed chains of transactions.
 Due to the asynchronous nature of user actions and the public mempool, two users may attempt to act on the same UTXO simultaneously.
-Until a block is mined, neither knows for certain which transaction will be rejected.
+Until a block is mined, neither user knows for certain which transaction will be rejected.
 From one user’s perspective, their entire chain of actions could be rolled back once a block confirms—often preventing immediate replay in the next block if another user has spent a dependency UTXO.
 This risk grows as DeFi adoption on BCH increases, threatening reliability for an expanding user base.
 Beyond the cash-to-DeFi friction noted earlier, block times also affect DeFi’s internal consistency.
@@ -204,12 +204,12 @@ Reducing block times from 10 minutes to 1 minute wouldn't eliminate mempool cont
 ### Miner Extractable Value (MEV)
 
 Smart contract UTXOs, depending on their design, may allow miners to reorder 0-conf transactions for profit—a phenomenon known as Miner Extractable Value (MEV).
-For example, miners could rearrange blind buy or sell offers to maximize their own gains (e.g., by pairing orders to widen the spread).
+For example, miners could rearrange blind buy or sell offers to maximize their own gains, e.g. by pairing orders to widen the spread.
 If a chain of such transactions is reordered, it could break dependent transactions, similar to the UTXO contention issue above.
 Reducing block times from 10 minutes to 1 minutes wouldn’t eliminate this problem, but it would shorten the average recovery wait to just few minutes, allowing users to retry faster.
 
 Additionally, shorter block intervals could reduce the incentive for MEV extraction.
-With less time between blocks, fewer transactions accumulate in the mempool, limiting opportunities for miners to manipulate orderings profitably.
+With less time between blocks, fewer transactions accumulate in the mempool, limiting opportunities for miners to manipulate ordering profitably.
 Consider a 40-minute outlier interval under the current system: the mempool could fill with MEV-rich transactions, and when a block finally confirms, many frustrated users might discover, after a long wait, that their transactions failed.
 With 1-minute blocks, users would learn of failures sooner, and the lower accumulation of transactions per interval would decrease the likelihood of such disruptions.
 This enhances DeFi reliability and user trust, supporting broader adoption.
@@ -217,20 +217,20 @@ This enhances DeFi reliability and user trust, supporting broader adoption.
 ## Benefits
 
 In this section, all 1-confirmation analyses are predicated on services that previously required 1 confirmation continuing to require 1 confirmation after a change to 1-minute target.
-All the n-confirmation analyses are predicated on worst case situation that services increase their confirmation requirements 10x.
+All the n-confirmation analyses are predicated on the worst-case situation where services increase their confirmation requirements 10x.
 
 ### Instant Improvement in 1-Confirmation Experience
 
-Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 37% of BCH waits exceed 10 minutes, and 27% surpass 13 minutes: beyond most users' tolerance.
+Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 37% of waits exceed 10 minutes and 27% surpass 13 minutes, beyond most users' tolerance.
 A 1-minute target flips this: less than 0.1% of waits exceed 7 minutes, and 95% fall within 3 minutes, delivering an immediate UX upgrade without needing external cooperation.
-Compare this to Litecoin’s 2.5-minute blocks (where wait times will still exceed 3 minutes 30% of the time): BCH would leap ahead, offering a snappier experience than a key competitor.
+Compare this to Litecoin's 2.5-minute blocks, where wait times still exceed 3 minutes 30% of the time: BCH would leap ahead, offering a snappier experience than a key competitor.
 As users and merchants get used to faster confirmations, it could reinforce 0-conf adoption as a byproduct.
 
 **Table 3: Updated Likelihood of 1-Conf Wait Time Exceeding Listed Durations**
 <p align="center"><img src="img/1conf-wait.png"></img></p>
 
 Take a practical example: A user swaps tokens on a BCH DeFi app for $1000 in BCH, then wants to buy a laptop from an online store requiring 1-conf.
-Today, there's 25% chance they get "lucky" and wait 20+ minutes for that confirmation, long enough to get annoyed and complain on social media.
+Today, there is a 25% chance they get "lucky" and wait 20+ minutes for that confirmation, long enough to get annoyed and complain on social media.
 With 1-minute blocks, wait times under 3 minutes become the norm, fast enough to keep the transaction seamless.
 This fluidity between DeFi and cash not only retains users but also attracts merchants, who see BCH as both quick and reliable.
 
@@ -244,7 +244,7 @@ Main beneficiaries:
 
 ### Enhanced Multi-Confirmation Experience
 
-Exchanges targeting a 1-hour wait (e.g., 6 confs at 10 min, 60 at 1 min) benefit from reduced variance and frequent updates with 1-minute blocks, improving perceived progress.
+Exchanges targeting a 1-hour wait (e.g., 6 confirmations at 10 minutes, 60 at 1 minute) benefit from reduced variance and frequent updates with 1-minute blocks, improving perceived progress.
 
 **Table 4: Updated Likelihood of 1-Hour Target Wait Time Exceeding Listed Durations**
 <p align="center"><img src="img/Nconf-wait.png"></img></p>
@@ -260,37 +260,37 @@ Main beneficiaries:
 ### Potential 0-Conf Adoption Benefits
 
 By reducing block times to 1 minute, BCH becomes more appealing to new users and services that currently shy away from 0-conf due to first confirmation delays.
-A larger, more active user base creates a virtuous cycle: more merchants adopt BCH, increasing the opportunities for instant 0-conf transactions.
+A larger, more active user base creates a virtuous cycle: more merchants adopt BCH, increasing opportunities for instant 0-conf transactions.
 Additionally, faster confirmations lower the perceived risk of accepting 0-conf payments, as merchants can fall back to 1-conf with minimal delay if needed.
-This bridges the gap between 0-conf’s speed and the security of confirmations, making BCH an everyday cash and DeFi powerhouse.
+This bridges the gap between 0-conf speed and confirmation security, making BCH an everyday cash and DeFi powerhouse.
 
 Main beneficiaries:
 
 - Hesitant Merchants: Businesses wary of 0-conf risks can rely on fast 1-conf as a fallback, gradually building trust in instant payments.
-- DeFi Users: Participants in 0-conf DeFi transactions face fewer disruptions from UTXO contention and miner value extraction (MEV), thanks to faster block resolutions.
+- DeFi Users: Participants in 0-conf DeFi transactions face fewer disruptions from UTXO contention and miner extractable value (MEV), thanks to faster block resolutions.
 - App Developers: Creators of wallets and payment apps can more convincingly promote BCH as both fast and secure, appealing to a wider audience.
 - Casual Users: Everyday spenders (e.g., buying coffee) benefit from an expanding 0-conf ecosystem as merchant adoption grows.
 
 ### Blockchain Time Granularity
 
-BCH's "clock" only ticks when a block is mined, meaning our clock precision is tied to target block time.
-Shortening the target block time would improve granularity for smart contract applications that use locktime, meaning time could be handled with better precision, e.g., a smart contract locking funds for 1 hour shifts from ~6 blocks (10% chance of exceeding 90 minutes) to ~60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
-Similarly, block reward payouts would happen more often, where small pools might see payout gaps shrink from hours to minutes, leveling the field with big players and making smaller pools feasible.
+BCH's "clock" only ticks when a block is mined, meaning clock precision is tied to target block time.
+Shortening the target block time would improve granularity for smart contract applications that use locktime; for example, a smart contract locking funds for 1 hour shifts from approximately 6 blocks (10% chance of exceeding 90 minutes) to approximately 60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
+Similarly, block reward payouts would occur more often; small pools might see payout gaps shrink from hours to minutes, leveling the field with larger players and making smaller pools more viable.
 
 Main beneficiaries:
 
-- Smart contract developers: able to specify lock times with more precision (blocks height increments more often, median-time-past jumps for less seconds with each block)
-- DeFi Users: contracts that use locktimes would be more lively
+- Smart Contract Developers: Able to specify lock times with more precision, as block height increments more often and median-time-past advances by fewer seconds with each block.
+- DeFi Users: Contracts that use locktimes would behave more responsively.
 - Miners: Smaller mining pools experience less reward variance over time, improving operational predictability.
 
 ### Reduced Memory Requirements
 
 Typically, nodes and other software will keep the whole block in memory while processing it or serving it.
-Current block size limit of 32 MB seems negligible compared to amount of RAM typically available in today's devices.
+Current block size limit of 32 MB seems negligible compared to the amount of RAM typically available in today's devices.
 However, nodes may want to serve clients requesting whole blocks as JSON, which amplifies the memory footprint 3-4x.
-Then, if multiple clients are simultaneously asking for different blocks, the RAM requirement will grow with number of simultaneous requests.
+Then, if multiple clients simultaneously request different blocks, the RAM requirement grows with the number of simultaneous requests.
 
-With reduced target block time to 1 minute, the current maximum block size limit would be reduced to 3.2 MB, making it easier to concurrently serve a greater number of clients with the same available RAM.
+With a reduced target block time of 1 minute, the current maximum block size limit would be reduced to 3.2 MB, making it easier to concurrently serve a greater number of clients with the same available RAM.
 
 ## Technical Description
 
@@ -321,15 +321,15 @@ For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage o
 
 ### Adjustable Target Block Time
 
-Alongside changing the target block time from 10 minutes to 1 minute, this proposal makes future adjustment easier by re-specifying height-sensitive parts of the protocol to assume changeable target block time.
+Alongside changing the target block time from 10 minutes to 1 minute, this proposal makes future adjustments easier by re-specifying height-sensitive parts of the protocol to assume a changeable target block time.
 This proposal does NOT implement an automatically adjustable target block time (as with ABLA or DAA).
 Rather, this change reduces the burden of a future adjustment through a future CHIP.
 
 ### Blockchain Height Abstraction
 
-To support future block time adjustments, we introduce 1-millisecond "ticks", a height-based unit tied to idealized *target time* (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
-The new ticks unit is paired with a "tick" height, similar to usage of "blocks" as both a unit and height.
-This abstraction allows not only this upgrade, but also potential future target block time changes to be simple, consistent, and backwards compatible with existing users of the related mechanics.
+To support future block time adjustments, we introduce 1-millisecond "ticks": a height-based unit tied to idealized target time (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
+The new tick unit is paired with a "tick" height, similar to the usage of "blocks" as both a unit and a height.
+This abstraction allows not only this upgrade but also potential future target block time changes to be simple, consistent, and backwards compatible with existing users of the related mechanics.
 Initially, each block equals 600,000 ticks, representing a 10-minute target time:
 
     tick = height * 600,000
@@ -377,25 +377,26 @@ The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
         |   0   |                                         <-- genesis block reaches height 0, tick 0
         +-------+
 
-Some future change to 30-second target time at activation height `H_b` would simply change the tick height calculation:
+Some future change to a 30-second target time at activation height `H_b` would simply change the tick height calculation:
 
     tick = H_a * 600,000 + (H_b - H_a) * 60,000 + (height - H_b) * 30,000
 
 and tick height would continue to progress at the new target interval durations.
-Alternatively, ticks could be implemented as per-block state, but that is not really necessary since this change and future changes are expected to be stateless and depend on pre-scheduled and hard-coded switching points.
+Alternatively, ticks could be implemented as per-block state, but that is not necessary since this change and future changes are expected to be stateless and depend on pre-scheduled, hard-coded switching points.
 
 This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments without breaking dependencies.
-It’s a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
+It is a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
 ### Block Subsidy
 
-Using the tick-based system, we maintain block subsidy schedule in alignment with Satoshi Nakamoto’s original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
+Using the tick-based system, we maintain the block subsidy schedule in alignment with Satoshi Nakamoto's original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
 The below example code shows how subsidy is calculated agnostic of block height.
 
     // Subsidy is cut in half every 126,000,000,000 ticks which will occur approximately every 4 years.
     SUBSIDY_HALVING_INTERVAL = 126'000'000'000 // ticks equivalent to 210,000 10-minute target intervals
     int GetBlockSubsidy(int tick, int targetBlockTime) {
         int halvings = tick / SUBSIDY_HALVING_INTERVAL;
+        // Base subsidy: 50 BCH = 5,000,000,000 satoshis
         Amount subsidy = 5'000'000'000 * targetBlockTime / 600'000; // Scale by target block time expressed in ticks
         // Subsidy is cut in half every 126,000,000,000 ticks which will occur
         // approximately every 4 years.
@@ -403,18 +404,18 @@ The below example code shows how subsidy is calculated agnostic of block height.
     }
 
 Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000,000 ticks pre-activation).
-To maintain perfect alignment, future target time changes must:
+To maintain perfect alignment, future target time changes must satisfy the following:
 
 - Use factors of the original 600,000-tick target time (600k, 300k, 200k, 150k, 120k, 100k, 75k, 60k, 50k, 40k, 30k, 25k, 24k, 20k, 15k, 12k, 10k, 8k, 6k, 5k, 4k, 3k, 2k, 1k).
 - Activation point chosen at a tick value that’s a multiple of 600,000 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400,000 and continue to perfectly match original halving points).
 
-This will guarantee halving's timing exactly matches the original plan.
+This guarantees that halving timing exactly matches the original plan.
 
 #### Block Subsidy Shortfall
 
-With 1-minute blocks (60 ticks per block), integer division reduces the subsidy by 1–9 satoshis per original 10-minute period after the 9th halving, depending on the era.
+With 1-minute blocks (60,000 ticks per block), integer division reduces the subsidy by 1 to 9 satoshis per original 10-minute period after the 9th halving, depending on the era.
 This creates a total shortfall of 0.2499 BCH (24,990,000 satoshis) over all remaining halvings.
-It also cuts the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
+It also reduces the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
 These differences are negligible relative to losses from miner burns ([unclaimed rewards](https://bitcoin.stackexchange.com/questions/38994/will-there-be-21-million-bitcoins-eventually/38998#38998)) and are documented for completeness.
 
 Further block time reductions would increase the shortfall and end the block subsidy earlier, as shown below.
@@ -450,7 +451,7 @@ Target Time (s) | First Affected Era<sup>1</sup> | First Affected Year | Total M
 
 <sup>1</sup> First Affected Era: Halving era where integer division first reduces the subsidy.
 
-This can be mitigated by introducing fractional satoshis before year 2044, a [feasible future upgrade](https://bitcoincashresearch.org/t/chip-2025-01-txv5-transaction-version-5/1490).
+This can be mitigated by introducing fractional satoshis before the year 2044, a [feasible future upgrade](https://bitcoincashresearch.org/t/chip-2025-01-txv5-transaction-version-5/1490).
 
 ### Difficulty Adjustment Algorithm (DAA)
 
@@ -489,10 +490,10 @@ Notes:
 
 - `next_ideal_block_time` must be a factor (e.g., 60, 30) of `anchor_ideal_block_time` (600) so `anchor_ideal_block_time / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
 - The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) approximates the exponential with fixed-size integer operations.
-Switching to ticks maintains precision, as ASERT's exponent already uses seconds and our proposed target time is a multiple of 1000 ticks (60s).
-- With 1-minute blocks, sampling every ~1 minute (vs. ~10 minutes) smooths adjustments and reduces hash rate tracking lag.
+Switching to ticks maintains precision, as ASERT's exponent already uses seconds and our proposed target time is a multiple of 1,000 ticks (60 seconds).
+- With 1-minute blocks, sampling approximately every 1 minute (versus 10 minutes) smooths adjustments and reduces hash rate tracking lag.
 
-In the below table, we give example changes in block time (to 60s, then to 30s) to show how halving schedule would be preserved throughout and how subsidy would match changes in target block time and difficulty.
+In the table below, we give example changes in block time (to 60 seconds, then to 30 seconds) to show how the halving schedule would be preserved throughout and how subsidy would match changes in target block time and difficulty.
 
 **Table: Example Block Time Changes Schedule**
 <p align="center"><img src="img/tab-halvings-daa.png"></img></p>
@@ -519,7 +520,7 @@ where:
 - x stands for mined block size;
 - &gamma; (gamma) is the control function's "forget factor".
 This controls the maximum per-block rate of the adjustment.
-The greater the value the greater the response to a single block's size;
+The greater the value, the greater the response to a single block's size.
 - &zeta; (zeta) is the control function's "asymmetry factor".
 This controls the difference between maximum increase and decrease rates;
 - &theta; (theta) is the elastic buffer decay rate.
@@ -527,11 +528,11 @@ With this, the buffer will be reduced with each step when geared growth rate of 
 - &delta; (delta) is the elastic buffer "gearing ratio".
 With this, growth rate of the elastic buffer is geared to growth rate of the control function.
 
-We can maintain internal state based on 10-minute blocks and simply scale:
+We can maintain internal state based on 10-minute blocks and simply scale the following:
 
 - input (x) by (600/t<sub>n-1</sub>),
 - forget factor (&gamma;) and decay rate (&theta;) by (t<sub>n-1</sub>/600),
-- and the output (y) by (t<sub>n</sub>/600),
+- output (y) by (t<sub>n</sub>/600),
 
 where t<sub>n-1</sub> is the target block time of the previous block and t<sub>n</sub> is the target block time of this block.
 
@@ -545,13 +546,13 @@ With that, the algorithm becomes:
 - &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; (t<sub>n-1</sub>/600) &sdot; &beta;<sub>n-1</sub> + &delta; &sdot; (&epsilon;<sub>n</sub> - &epsilon;<sub>n-1</sub>), &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) > &epsilon;<sub>n-1</sub> ;
 - &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; (t<sub>n-1</sub>/600) &sdot; &beta;<sub>n-1</sub>, &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) &leq; &epsilon;<sub>n-1</sub> .
 
-This way, both internal state precision and algorithm properties (e.g. rate-limit per unit of time) are maintained.
+This way, both internal state precision and algorithm properties (e.g., rate limit per unit of time) are maintained.
 
 ### Median Time Past (MTP)
 
 The MTP definition remains the median timestamp of the past 11 blocks.
-With 1-minute blocks, MTP will trail real time by about 5.5 minutes on average, compared to 55 minutes with 10-minute blocks.
-During the transition, MTP will advance in steps as 1-minute blocks replace 10-minute blocks in the 11-block window, up to six shifts of roughly 9 minutes.
+With 1-minute blocks, MTP will trail real time by about 6 minutes on average, compared to about 60 minutes with 10-minute blocks.
+During the transition, MTP will advance in steps as 1-minute blocks replace 10-minute blocks in the 11-block window, with up to six shifts of roughly 9 minutes each.
 These shifts are unlikely to cause issues, as larger timestamp jumps already occur due to natural block time variance.
 
 ### UTXO Database
@@ -560,9 +561,9 @@ The UTXO database stores block height to evaluate checksequence and coinbase mat
 Switching to ticks is fully compatible, with two implementation options:
 
 1. Update the database to store tick values instead of height.
-2. Compute tick from height using the above formulae.
+2. Compute tick from height using the formulae above.
 
-The second approach mirrors how nodes currently derive median time past (MTP) by looking up height in block index rather than storing MTP directly.
+The second approach mirrors how nodes currently derive median time past (MTP) by looking up height in the block index rather than storing MTP directly.
 
 ### Transaction Locktime and Input Sequence
 
@@ -572,60 +573,60 @@ Similarly, the `nSequence` field for transaction inputs is evaluated against the
 
 Affected script opcodes:
 
-- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn evaluate against normalized height scale (`tick / 600'000`), ensuring legacy contracts function as intended.
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn are evaluated against the normalized height scale (`tick / 600'000`), ensuring legacy contracts function as intended.
 - OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
-Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules will still evaluate the fields against normalized height scale (`tick / 600'000`).
+Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules still evaluate the fields against normalized height scale (`tick / 600'000`).
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
 
-Locktime will still benefit when used in MTP mode, because MTP will get updated more often and with higher fidelity.
-Sequence (in MTP mode) will only slightly benefit because it can only be set to multiples of 512 seconds (8 min 32 sec).
+Locktime will still benefit when used in MTP mode because MTP will be updated more often and with higher fidelity.
+Sequence in MTP mode will only slightly benefit because it can only be set to multiples of 512 seconds (8 minutes 32 seconds).
 
 To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, which are outside the scope of this proposal.
 
 ### Coinbase Maturity
 
 Currently, coinbase matures after 100 block confirmations.
-To maintain the same amount of chainwork, we redefine that to 60,000,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
+To maintain the same amount of chainwork, we redefine this to 60,000,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
 
 ### Rolling Checkpoints
 
-Currently, the rolling checkpoints mechanism automatically finalizes blocks once they've received 10 confirmations.
-To maintain the same amount of chainwork, we redefine that to finalize blocks once they've received 6,000,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
+Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have received 10 confirmations.
+To maintain the same amount of chainwork, we redefine that to finalize blocks once they have received 6,000,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
 
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
 Recall that [BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) introduced a mandatory height commitment in coinbase transactions that was intended to prevent miners from creating duplicate coinbase transactions (having same TXID as some historical coinbase transaction).
 
-We will simply replace block height with tick, and coinbase input script will be specified as:
+We will simply replace block height with tick, and the coinbase input script will be specified as:
 
 `<tick> [anything]`
 
-There is a great number of pre-BIP-34 coinbase transactions that encode some script number as the first push.
+There are a great many pre-BIP-34 coinbase transactions that encode some script number as the first push.
 This means that eventually the BIP-34 `<height>` or `<tick>` push will match with one of those historical transactions, which gives the miner an opportunity to create a coinbase transaction with exact same TXID as the historical one.
 One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#bip30-verification-12), was to enforce `locktime == height` for coinbase transactions.
 However, this may interfere with existing miner setups.
 
 We can address the problem in a non-breaking way.
-Our analysis of coinbase transactions found that all potentially colliding historical transactions had locktime set to 0 AND the sum of coinbase outputs greater than or equal to 50 BCH AND were version 1.
-Note that since block 470189 there were 0 coinbase transactions that had sum of coinbase outputs greater than or equal to 50 BCH.
+Our analysis of coinbase transactions found that all potentially colliding historical transactions had locktime set to 0, a sum of coinbase outputs greater than or equal to 50 BCH, and were version 1.
+Note that since block 470,189 there have been zero coinbase transactions that had sum of coinbase outputs greater than or equal to 50 BCH.
 
-To guarantee that it will be impossible to create a duplicate coinbase TX we propose this rule:
+To guarantee that it will be impossible to create a duplicate coinbase transaction we propose this rule:
 
-- If coinbase transaction has block height greater than 470189 AND locktime 0 AND version 1 AND sum of coinbase outputs greater or equal than 50 BCH then it will be considered invalid by consensus rules.
+- If a coinbase transaction has block height greater than 470,189 AND locktime 0 AND version 1 AND sum of coinbase outputs greater or equal than 50 BCH, then it will be considered invalid by consensus rules.
 
 This will prevent a malicious miner from paying himself enough fees to create a duplicate.
-If for some reason he still wants to mine a coinbase transaction with >50 BCH worth of coinbase outputs (extremely unlikely that that much fees comes from users) then he can simply set coinbase TX version to 2 or locktime to any value greater than 0.
+If for some reason he still wants to mine a coinbase transaction with more than 50 BCH worth of coinbase outputs (extremely unlikely given that fees from users would need to reach that level), then he can simply set the coinbase transaction version to 2 or locktime to any value greater than 0.
 
 ### Signature Check Limits
 
-Per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
+The per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
 
 ### Recommended API Changes
 
-Any API query (e.g. BCHN RPC, Electrum API) that takes in `height` as argument should be extended to optionally take in `tick` as argument instead of height.
-If input argument is not an exact match then it will return the highest block underneath, e.g. tick argument of 1799 will return the block at height 2 and tick 1200, while argument of 1800 will return the block at height 3 and tick 1800.
+Any API query (e.g., BCHN RPC, Electrum API) that takes `height` as an argument should be extended to optionally take `tick` as an argument instead.
+If the input argument is not an exact match, the API will return the highest block underneath; for example, a tick argument of 1,799 will return the block at height 2 and tick 1,200, while an argument of 1,800 will return the block at height 3 and tick 1,800.
 
 Any response that returns `height` should also additionally return:
 
