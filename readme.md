@@ -646,7 +646,7 @@ With this, users can gradually switch to ticks and become agnostic of target blo
 
 ## Security Analysis
 
-Full analysis is [provided as a stand-alone document](./security.md), and executive summary is provided below.
+Full analysis is [provided as a stand-alone document](./security.md), and an executive summary is provided below.
 
 #### Executive Summary: Security Analysis
 
@@ -658,7 +658,7 @@ The core security properties of Nakamoto Consensus are preserved:
 
 - Chainwork accumulation rate per unit time
 - Hashpower scarcity dynamics and attacker cost calculations
-- Whitepaper probabilistic finality calculations (per confirmation)
+- Probabilistic security per confirmation
 - Difficulty-to-coinbase ratio
 - Security purchasing power (coinbase per hour)
 
@@ -670,17 +670,17 @@ The granularity of work changes: the network adds transactions and purchases cha
 - Parking lock-in occurs at 4 minutes instead of 40 minutes
 - Finalization scales to 100 blocks to preserve the ~100 minute wall-clock threshold
 - MTP spans ~11 minutes instead of ~110 minutes
-- Orphan rate increases modestly due to ping becoming a larger fraction of block interval
+- Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval
 
 **Attack Scenario Summary**
 
 | Attack | Current Security | Impact of Faster Blocks |
 |--------|------------------|-------------------------|
-| 51% censorship | Defenders can sprint for parking with peak power | Defenders risk 1/10th chainwork per attempt, more opportunities per hour |
+| 51% censorship | Defenders can sprint for parking with peak power | Defenders risk 1/10th chainwork per attempt; more opportunities per hour |
 | Finalization chain split | Requires ~67% hashpower, split-second timing | Unchanged; ~201 blocks required instead of ~21, same wall-clock cost |
-| Parking chain split | Requires ~33% hashpower to reach finalization | Earlier detection (4 min vs 40 min), longer response window (97 min vs 70 min) |
-| Sniping (tip rewrite) | Resolves by 4 confirmations due to parking | Same hashpower requirements, lower absolute fee threshold (1/10th) but same ratio |
-| Double-spend | Probabilistic security per confirmation, hard cutoff at finalization | Same probabilities per confirmation; against majority attackers 10x more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time |
+| Parking chain split | Requires ~33% hashpower to reach finalization | Earlier detection (4 min vs 40 min); longer response window (97 min vs 70 min) |
+| Sniping (tip rewrite) | Resolves by 4 confirmations due to parking | Same hashpower requirements; lower absolute fee threshold (1/10th) but same ratio |
+| Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Same probabilities per confirmation; against majority attackers, 10x more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time |
 | Selfish mining | Profitability depends on connectivity (gamma) and hashpower fraction | Modest increase in gamma for well-connected attackers; minimal overall impact |
 | Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.14% vs +1.45% lower bound); no new vectors |
 
@@ -690,7 +690,7 @@ The granularity of work changes: the network adds transactions and purchases cha
 2. **Security against minority attackers is reached faster.** Probabilistic security grows exponentially with confirmation count. With 10x more confirmations per hour, minority attackers face prohibitive odds sooner in wall-clock time.
 3. **Parking and finalization interact favorably with faster blocks.** Earlier parking detection (4 minutes) provides a longer window for coordinated response before finalization (97 minutes vs 70 minutes).
 4. **Attack thresholds remain unchanged.** The ~33% threshold for parking chain split and ~67% threshold for finalization chain split are independent of block time.
-5. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above 3.4 BCH fees since height 500,000.
+5. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH threshold (break-even for a 40% attacker) since height 500,000.
 6. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
 7. **ASERT DAA handles faster blocks without modification.** Its absolute scheduling approach is independent of block count; only timestamps matter.
 8. **The fundamental defense remains economic.** Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
@@ -711,7 +711,7 @@ If this CHIP activates in 2026, headers will reach ~244 MB by 2030 and ~412 MB b
 
 #### Impact on Nodes
 
-In 2009, Satoshi compared header storage to 2 GB of RAM and a 1.2 GB per year growth in typical system RAM capacities.
+In 2009, Satoshi compared header storage to 2 GB of RAM and projected a 1.2 GB per year growth in typical system RAM capacities.
 His predictions held up: modern systems commonly have 16 GB or more.
 With 1-minute blocks and RAM growth continuing at ~1.2 GB per year, header storage will remain trivial for nodes, even if stored entirely in RAM.
 
@@ -728,8 +728,8 @@ SPV clients verifying transaction Merkle proofs must download, verify, and store
 Header storage (~72 MB today) is significant for mobile apps, where storage is typically measured in hundreds of megabytes.
 To mitigate this, solutions already exist:
 
-- Electrum servers [provide Merkle proofs](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-header) against a Merkle root of all headers up to a desired height.
-- Clients can store an up-to-date root instead of headers, making storage requirements fixed-size.
+- Electrum servers [provide header Merkle proofs](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-header) against a Merkle root of all headers up to a desired height.
+- Clients can store an up-to-date root instead of the full header chain, making storage requirements fixed-size.
 
 This approach eliminates the storage burden but relies on Electrum server availability.
 Fortunately, many public Electrum servers exist, as much of the BCH wallet ecosystem already depends on and maintains this infrastructure.
@@ -738,7 +738,7 @@ For clients aiming to avoid middleware and rely solely on the [node network prot
 
 ##### SPV Client Bandwidth Requirements
 
-Even with storage mitigation, clients must download the full header chain once to compute the headers' Merkle root independently.
+Even with storage mitigation, clients must download the full header chain once to compute the headers Merkle root independently.
 This requires:
 
 - ~72 MB in 2025
@@ -746,12 +746,13 @@ This requires:
 - ~412 MB in 2034
 
 Per the GSMA's ["The State of Mobile Internet Connectivity Report 2024"](https://www.gsma.com/r/somic/), Sub-Saharan Africa, the region with the lowest bandwidth, averages 15 Mb/s mobile broadband download speeds, with global trends showing further increases.
-At 15 Mb/s, downloading 72 MB takes ~40 seconds, so apps must process headers in the background to avoid blocking user activity.
+At 15 Mb/s, downloading 72 MB takes approximately 40 seconds, and downloading 412 MB of headers (by 2034) would take approximately 4 minutes.
+This means that during initial sync, apps must process headers in the background to avoid blocking user activity.
 
 To enable this, apps can temporarily trust a Merkle root from third parties.
 Electrum servers [offer this](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-headers), allowing clients to query multiple servers for a root with minimal bandwidth and delay.
 Once background header verification completes, trust becomes fully independent.
-Extending the node network protocol to serve header roots could remove Electrum dependency.
+Extending the node network protocol to serve header roots could remove Electrum dependency entirely.
 
 After initial sync, clients only download new headers since the last root to update it.
 The table below shows update times at 15 Mb/s with 1-minute blocks:
@@ -772,15 +773,18 @@ After initial sync, clients can easily maintain an up-to-date root on each start
 Initial header sync must complete in reasonable time without CPU bottlenecks.
 Even low-power 32-bit embedded CPUs handle SHA256 efficiently.
 Per Cuellar's ["Performance Analysis of Cryptographic Hash Function on 32-Bits Embedded Systems" (2023)](https://www.ripublication.com/ijde23/v18n1p07.pdf), 100,000 SHA256 iterations take 19 seconds on a 48 MHz, 128 KB RAM chip.
+For approximately 1 million headers (by 2030), that is approximately 2 million SHA256 operations.
+At 100,000 per 19 seconds, this would take approximately 380 seconds (~6 minutes) on the referenced 48 MHz chip.
 This confirms that even resource-constrained devices can trustlessly verify header roots in the background.
 
 ### Increased Orphan Rate
 
 As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hash rate by making low-margin hardware unprofitable, prompting miners to shut it down.
-In [Impact Assessment](#impact-assessment), we estimate orphan rates will increase to between 0.5% and 1.3% with 1-minute blocks.
-From the network's perspective, this translates to purchasing 0.5% to 1.3% fewer hashes for the offered block reward (assuming constant transaction fee volume and price).
+In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.5% and 1.3% with 1-minute blocks.
+From the network's perspective, this translates to purchasing 0.5% to 1.3% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
 Even a small increase in price would offset this modest orphan rate impact.
+For example, if the orphan rate increases from approximately 0.1% to approximately 1% and the BCH price is 40,000 USD, a 1% price increase (to 40,400 USD) would offset the impact: the higher price attracts proportionally more mining, but the network receives proportionally less due to orphaning, yielding similar chainwork either way.
 
 Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
 
@@ -788,7 +792,7 @@ Given these dynamics, the orphan rate increase is unlikely to meaningfully affec
 
 ### Bitcoin Cash Image Risks
 
-Bitcoin Cash, a direct fork of Bitcoin (blocks 0 to 478,558), draws much of its image from its link to the original Bitcoin genesis block.
+Bitcoin Cash, a direct fork of Bitcoin (blocks 0 through 478,558), draws much of its image from its link to the original Bitcoin genesis block.
 Would changing the target block time weaken its claim to the Bitcoin title?
 Would it harm Bitcoin Cash's reputation?
 Here, we address these community concerns.
@@ -801,7 +805,7 @@ The CHIP author [challenged](https://bitcoincashresearch.org/t/chip-2025-03-fast
 >
 >Only about 8% of the blocks had durations of 10±1 minutes, do those have just the right amount of soul?
 
-These concerns aren't rooted in technical issues with block time, so technical arguments alone won't resolve them.
+These concerns are not rooted in technical issues with block time, so technical arguments alone will not resolve them.
 Instead, we examine the social impact of protocol upgrades, particularly to the blockchain’s heartbeat: the difficulty adjustment algorithm (DAA).
 
 The DAA sits at the heart of Bitcoin Cash, governing block time and thus the protocol's rhythm.
@@ -817,17 +821,17 @@ Circumstantial evidence suggests Satoshi designed the DAA to adjust slowly to hi
 - "This is a design where the majority version wins if there's any disagreement, and that can be pretty ugly for the minority version and I'd rather not go into it, and I don't have to as long as there's only one version." -- [source](https://satoshi.nakamotoinstitute.org/posts/bitcointalk/127/)
 - "There is no way for the software to automatically know if one chain is better than another except by the greatest proof-of-work.  In the design it was necessary for it to switch to a longer chain no matter how far back it has to go." -- [source](https://bitcointalk.org/index.php?topic=834)
 
-Yet, Bitcoin Cash has modified its DAA to survive as a minority fork, and refined it twice more.
+Yet, Bitcoin Cash has modified its DAA to survive as a minority fork and refined it twice more.
 Poor changes in DAA damaged BCH's image in the past:
 
 - The Emergency DAA (2017) caused days of fast blocks (~2-minute daily averages) but also days of slow blocks (~30-minute averages) and accelerated emission (~131k BCH released ahead of schedule).
-It's still being used today as an example of a bad design ([OPNEXT 2025 presentation](https://x.com/blockspacepod/status/1911050474293166286?t=2465s)).
+It is still being used today as an example of a poor design ([OPNEXT 2025 presentation](https://x.com/blockspacepod/status/1911050474293166286?t=2465s)).
 - The CW-144 DAA (2017-2020) was less disruptive but still triggered hash-rate swings, causing periods of faster and slower blocks.
 Some still mistakenly attribute slow blocks to these swings rather than PoW’s natural variance.
 
 By contrast, the ASERT DAA (2020 onwards) earned praise, becoming a point of pride for the community.
 
-The lesson is clear: **core protocol changes don’t harm BCH’s image because they’re core changes, but because they’re poorly executed.**
+The lesson is clear: **core protocol changes do not harm BCH's image because they are core changes, but because they are poorly executed.**
 
 How do we avoid bad changes?
 Through a [rigorous evidence-based process](https://read.cash/@mtrycz/how-i-envision-decentralized-cooperation-on-bitcoin-cash-9876b9e9), as championed by [ASERT DAA](https://read.cash/@jtoomim/bch-upgrade-proposal-use-asert-as-the-new-daa-1d875696) and formalized in the [CHIP framework](https://gitlab.com/im_uname/cash-improvement-proposals/-/blob/master/CHIPs.md).
@@ -849,8 +853,8 @@ One commenter [wrote](https://t.me/bchchannel/394496):
 >But maybe it is safe to do or even an improvement with todays hardware, idk.
 
 But how could an objective improvement damage BCH with any success?
-Would claiming "BCH now has better user experience due to faster blocks, but it's not Bitcoin, so it's bad despite being better!" really deter new users or drive away existing ones?
-Haters have never considered BCH legitimate Bitcoin anyway, why should we give any credence to their criteria on what makes Bitcoin Cash Bitcoin?
+Would claiming "BCH now has better user experience due to faster blocks, but it is not Bitcoin, so it is bad despite being better!" really deter new users or drive away existing ones?
+Haters have never considered BCH legitimate Bitcoin anyway; why should we give any credence to their criteria on what makes Bitcoin Cash Bitcoin?
 In fact, some haters [used the 10-minute block time](https://x.com/TheSurvivalPodc/status/1768755881972322538) to dismiss BCH's claim of fast zero-confirmation (0-conf) transactions.
 One-minute blocks would position BCH to win public debates over speed among Bitcoin-tech coins (BTC, LTC, BCH).
 If BCH proponents need to defend the 1-minute target in public, this CHIP arms them with arguments to prevail.
@@ -859,7 +863,7 @@ Besides, haters are now a disgruntled minority, remnants of battles from past fo
 Should their opinions dictate BCH's progress?
 Wouldn't it be absurd to let BCH's critics steer its upgrades?
 
-Meanwhile, relations between BTC and BCH communities have warmed recently.
+Meanwhile, relations between the BTC and BCH communities have warmed recently.
 For example, BCH community members attended a BTC developer conference (OPNEXT 2025), [live-streaming with BTC guests](https://x.com/TheBCHPodcast/status/1910798157187096782), enjoying a positive exchange.
 This shift stems from BCH’s evolution, both technical and cultural:
 
@@ -885,7 +889,7 @@ The whitepaper further defines Bitcoin's mission:
 Did Bitcoin promise to be slow forever?
 How would that serve its mission?
 As [shown earlier](#Introduction), Satoshi considered block time a practical matter, focused on header chain size and orphan rates, not a fundamental property.
-Interestingly, his 2008 pre-release code had 15 minutes as the target time ([source](https://x.com/raw_avocado/status/1916909449563811906), [source](https://github.com/0xMagnuz/Bitcoin-v0.1/blob/2c7a4c9bbb793c5029fc9363d504944b62f1ec4d/nov08/main.cpp#L663)).
+Interestingly, his 2008 pre-release code used 15 minutes as the target time ([source](https://x.com/raw_avocado/status/1916909449563811906), [source](https://github.com/0xMagnuz/Bitcoin-v0.1/blob/2c7a4c9bbb793c5029fc9363d504944b62f1ec4d/nov08/main.cpp#L663)).
 We've also shown that the existence of a minority fork contradicts his "one global chain" vision, yet Bitcoin Cash persists and thrives.
 Perhaps one day it could dominate, but it would still not be "one."
 
@@ -895,12 +899,12 @@ One [comment](https://t.me/thebitcoincashpodcast_discussion/127569) by a long-st
 
 Why should this change be any different from past successful changes?
 
-### Explorers, Exchanges and Mining Pools Support
+### Explorer, Exchange, and Mining Pool Support
 
 Some worry that neutral players like block explorers, exchanges, and mining pools who include Bitcoin Cash in their operations might face disruptions from a block time change, potentially leading them to drop support for BCH.
-However, several networks have shown such changes can occur without these issues:
+However, several networks have shown that such changes can occur without these issues:
 
-1. In early 2016, Monero increased its block time from 1 minute to 2 minutes due to concerns about network stability in context of unoptimized node software and no compact block relay.
+1. In early 2016, Monero increased its block time from 1 minute to 2 minutes due to concerns about network stability in the context of unoptimized node software and the absence of compact block relay.
     - https://bitinfocharts.com/comparison/monero-confirmationtime.html#alltime
     - https://monero.stackexchange.com/questions/5/why-was-the-block-time-changed-from-1-to-2-minutes
     - https://forum.getmonero.org/20/general-discussion/2401/increasing-the-block-time
@@ -909,21 +913,21 @@ It continued to be supported by [major exchanges](https://coinmarketcap.com/curr
     - https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
     - https://zips.z.cash/zip-0208
     - https://z.cash/upgrade/blossom/
-3. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) targeting [2.5% average network orphan rate](https://explorer.nervos.org/charts/uncle-rate), and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
-4. Kaspa, a blockDAG with block times as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
+3. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) targeting a [2.5% average network orphan rate](https://explorer.nervos.org/charts/uncle-rate) and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
+4. Kaspa, a blockDAG with variable block times that can be as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
 
 These examples demonstrate there is no cause for concern in this regard.
 
 ### Risk of Hampering 0-conf Adoption
 
 The proposal does NOT intend to replace zero-confirmation (0-conf) transactions, which, being nearly instantaneous, will always offer a superior user experience.
-However, the concern is that in cases where 1-minute blocks are deemed sufficient, users might opt to require one-confirmation (1-conf) transactions rather than accept 0-conf's minimal risk.
+However, the concern is that in cases where 1-minute blocks are deemed sufficient, users might opt to require 1-conf transactions rather than accept 0-conf's minimal risk.
 
 However, Litecoin provides a counterexample: despite its faster 2.5-minute target block time, Litecoin supporters advocate for 0-conf to further enhance user experience, as seen in discussions by [seaoflite](https://x.com/seaoflite/status/1836913874924093488) and [jonnylitecoin](https://x.com/jonnylitecoin/status/1837273042529177646).
 This underscores 0-conf's value even with quicker confirmations.
 
 Moreover, for many use cases, even a lower target block time would worsen the experience if payment delays the user.
-For example, paying at a taxi, supermarket cashier, self-service checkouts, vending machines, drive-ins, and similar scenarios.
+For example, paying at a taxi, supermarket cashier, self-service checkout, vending machine, drive-through, and similar scenarios.
 Thus, 0-conf remains essential for seamless transactions, ensuring its adoption will persist alongside faster confirmations.
 
 ### Mining Centralization Risk
@@ -962,13 +966,13 @@ In practice, an observed pool's orphan rate will be lower than this formula pred
 
 Thus, this formula provides a conservative upper bound for a pool’s expected orphan rate.
 
-We can easily account for pool having non-negligible hash rate to get a better approximation:
+We can easily account for a pool having non-negligible hash rate to get a better approximation:
 
 `p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))`
 
 This gives us the probability that an orphan race will happen, and if our pool had negligible hash rate it would match the probability of our pool losing its mined block to an orphan race.
 
-Even if the rest of the network would find a competing block and start an orphan race, our pool will favor its own block until the next block is mined.
+Even if the rest of the network finds a competing block and starts an orphan race, our pool will favor its own block until the next block is mined.
 We can further refine the expression to include the probability of an orphan race happening AND our pool losing it because the rest of the network finds the next block first:
 
 `p_orphan_loss = (1 - pool_relative_hash_rate) * (1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval)))`
@@ -986,7 +990,7 @@ Question is, how much of a gap is tolerable?
 #### Tolerable Orphan Rate
 
 We model the effect of orphan rates on mining profit margins.
-Assume a base block profit and margin (at 0% orphan rate):
+Assume a base block profit and margin at 0% orphan rate:
 
     base_block_profit = base_block_revenue - block_cost
     base_block_margin = 1 - block_cost / base_block_revenue
@@ -997,7 +1001,7 @@ Adjusted revenue becomes:
     block_revenue = base_block_revenue * (1 - orphan_rate)
 
 When changing block time, the reward per block is proportionally adjusted so block reward per unit time remains constant, meaning expected revenue over time is unchanged.
-Block processing costs (e.g., assembling transactions in block template) are negligible compared to hashing.
+Block processing costs (e.g., assembling transactions in a block template) are negligible compared to hashing.
 Thus, profitability shifts will depend solely on orphan rate variance.
 
 From this, we derive:
@@ -1013,8 +1017,8 @@ Substituting `block_cost / base_block_revenue = 1 - base_block_margin`, we get:
 This quantifies margin impacts for various base margins and orphan rates.
 For example:
 
-- A 4% base margin miner with a 2% orphan rate loses 1.96% (51% relative drop).
-- A 40% base margin miner loses 1.22% (3% relative drop).
+- A 4% base margin miner with a 2% orphan rate loses 1.96 percentage points (51% relative drop).
+- A 40% base margin miner loses 1.22 percentage points (3% relative drop).
 
 **Table: Adjusted Gross Margin as Function of Orphan Rate**
 
@@ -1059,8 +1063,8 @@ Bitdeer | 4.80% | 81,014 | 68000 | -19.14% | -21.57% | -2.43% | -25.41% | -6.27%
 Base case observations:
 
 - 85% of production (CleanSpark to IREN) had margins above 20%.
-- Margins varied widely with max-min gap of 69.25%.
-- Highest-margin producer (CleanSpark, 50.11% margin and 12.40% market share) wasn’t the largest producer (Marathon, 31.82% margin and 20.60% market share).
+- Margins varied widely, with a max-min gap of 69.25 percentage points.
+- The highest-margin producer (CleanSpark, 50.11% margin and 12.40% market share) was not the largest producer (Marathon, 31.82% margin and 20.60% market share).
 - All but Bitdeer were profitable.
 
 Assume the top 50% by production (CleanSpark to Riot, 56% share) cluster for mutual benefit, achieving near-0% orphans.
@@ -1068,21 +1072,21 @@ Others face orphans, widening Bitdeer's gap by 2.43%, 6.27%, or 13.24% instead o
 
 What is tolerable?
 
-A 2% orphan rate on a 20.99% base margin cuts it by 1.61% (8% relative drop).
+A 2% orphan rate on a 20.99% base margin reduces it by 1.61 percentage points (8% relative drop).
 The top 85% see ≤1.61% hits; the next 10% take up to 1.95% (44% relative drop) but stay positive; Bitdeer’s -19.14% worsens to -21.57%.
 Bitcoin’s [>2% daily volatility](https://bitbo.io/volatility/) routinely exceeds this, with miners adapting to swings that dwarf a 2% revenue hit.
-We conclude 2% is a tolerable threshold as it is within operational norms and unlikely to have meaningful impact on centralization.
+We conclude that 2% is a tolerable threshold, as it is within operational norms and unlikely to have meaningful impact on centralization.
 
 Bitcoin's orphan rates are typically below 0.05%, well under our 2% tolerable threshold.
-Yet, mining pool market shares remain uneven, with the top 8 pools controlling over 90% of hash rate ([Mempool](https://mempool.space/graphs/mining/pools), 2025-04-01).
+Yet mining pool market shares remain uneven, with the top 8 pools controlling over 90% of hash rate ([Mempool](https://mempool.space/graphs/mining/pools), 2025-04-01).
 This suggests that factors beyond orphan rates drive mining consolidation.
-Other factors like ASIC hardware accessibility, logistics, energy prices, workforce and regulatory environment, legacy money friction (costs are still paid in local currencies) must play a much larger role in miners' profitability, as evidenced by current margin differences.
+Other factors, such as ASIC hardware accessibility, logistics, energy prices, workforce, regulatory environment, and legacy money friction (costs are still paid in local currencies), must play a much larger role in miners' profitability, as evidenced by current margin differences.
 
 Further analysis will use 2% as the threshold value, and specify limiting conditions under which it must not be exceeded.
 
 #### Block Propagation Time
 
-Propagation time depends on the propagation method used, network characteristics (network ping, speed, topology, route), and any internal delays or overlap between receiving a block and sending it to other peers.
+Propagation time depends on the propagation method used, network characteristics (network ping, speed, topology, routing), and any internal delays or overlap between receiving a block and sending it to other peers.
 
 Bitcoin Cash nodes currently support two types of block announcements:
 
@@ -1134,7 +1138,7 @@ When considering propagation beyond direct peers, we can simply sum individual h
     (0.5 + isMissingTXs_2) * round_trip_time_2 + block_size * (0.03 + missing_transactions_factor_2) / peer_bandwidth_2 +
     ...
 
-If we assume the same `isMissingTXs`, `missing_transactions_factor` and `internal_delay` for all peers on the path, we can simplify the expression:
+If we assume the same `isMissingTXs`, `missing_transactions_factor`, and `internal_delay` for all peers on the path, we can simplify the expression:
 
     (0.5 + isMissingTXs) * path_round_trip_time + n * block_size * (0.03 + missing_transactions_factor) / effective_bandwidth +
     (n - 1) * internal_delay
@@ -1144,7 +1148,7 @@ where `path_round_trip_time = round_trip_time_0 + round_trip_time_1 + ...`, and
 
 Note the above is assuming unsolicited `block` or `cmpctblock` pushes.
 If the block has to be first requested by peers, then that adds an additional round-trip time (send `header` or `inv` first, receive `getdata`, and then send `block` or `cmctblock`).
-BIP-152 requires peers to opt-in to receiving unsolicited `cmptblock` messages, by sending `sendcmpct(1)` first.
+BIP-152 requires peers to opt in to receiving unsolicited `cmptblock` messages, by sending `sendcmpct(1)` first.
 Also, BIP-152 suggests to send unsolicited `cmptblock` messages to maximum 3 peers, and only send `header` or `inv` to others.
 
 To actually estimate propagation time and orphan rates, and estimate impact of changing the target block time, we must first determine all the unknowns in above expressions, which we will do in following sections.
@@ -1177,7 +1181,7 @@ This suggests most of their peers are within a ~5,000 km geographical distance.
 
 ##### Network Speed
 
-According to [VPS Benchmarks (2025-05-29)](https://www.vpsbenchmarks.com/plan_grades/all_values/upload_speed), 80% of VPS plans provide upload speeds of ≥450 Mbps, 50% provide ≥1013 Mbps, and 20% provide ≥1824 Mbps.
+According to [VPS Benchmarks (2025-05-29)](https://www.vpsbenchmarks.com/plan_grades/all_values/upload_speed), 80% of VPS plans provide upload speeds of 450 Mbps or greater, 50% provide 1,013 Mbps or greater, and 20% provide 1,824 Mbps or greater.
 
 According to [Bitnodes (2025-05-31)](https://bitnodes.io/nodes/#network-snapshot), the greatest number of Bitcoin nodes is hidden behind the Tor network, while cloud providers dominate among clearnet nodes.
 
@@ -1205,7 +1209,7 @@ This finding has been recently replicated.
 
 ##### Internal Delay
 
-Typically nodes first finish downloading the block and do some verification, and only then send it to other peers.
+Typically, nodes first finish downloading the block and perform some verification, and only then send it to other peers.
 As a minimum, to prevent DoS and wasting bandwidth on relaying corrupt data, they should at least verify PoW (block header), integrity of received transactions (TXIDs), and integrity of the assembled block (Merkle root).
 Assuming transactions in mempool were previously verified, integrity checking between block receiving and sending will require:
 
@@ -1235,7 +1239,7 @@ Available [benchmarks](https://pve.proxmox.com/wiki/PBS_Client_CPU_Benchmark#PBS
 Currently, both Bitcoin Core (BTC) and BCHN (BCH) implementations cache the latest block as soon as PoW and Merkle root checks are completed.
 Then, they can use the cached block to efficiently send `cmpctblock` and `blocktxn` to peers.
 However, relaying is still blocked by validation.
-Problem is that a [single thread processes all network messages](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/840173c825f6618d720d39f35bb83d76b1deae38/src/net.cpp#L1999), and block validation will block that thread.
+The problem is that a [single thread processes all network messages](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/840173c825f6618d720d39f35bb83d76b1deae38/src/net.cpp#L1999), and block validation will block that thread.
 The high bandwidth compact block relaying (`cmpctblok`) can still go through because that is [relayed as part of received block processing](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp?ref_type=heads#L4114), just before starting validation.
 But if peers have to request even just 1 transaction (`getblocktxns`), or have to request the block first (`getdata` after seeing an `inv`), then propagation will be slowed down by validation.
 
@@ -1309,16 +1313,16 @@ This aligns closely with the 0.03% [reported by ViaBTC](https://www.viabtc.com/s
 
 With Bitcoin and Bitcoin Cash mining matured into a consolidated industry, a new entrant's orphan rate hinges on fast propagation to the top pools, which control most of the hash rate.
 
-We will assume that a new pool can afford to set up 1 VPS node with 1 GB/s link (median VPS offering) and be 4 hops away from other pool nodes of same or better capability.
+We will assume that a new pool can afford to set up one VPS node with a 1 Gbps link (median VPS offering) and be 4 hops away from other pool nodes of same or better capability.
 With high bandwidth relaying to 3 peers, this would ideally reach 81 nodes, and we assume that enough of those will belong to big pools.
 
-Recall that Bitcoin mining is geographically divided to two big geographic clusters that are roughly equal in hashrate.
+Recall that Bitcoin mining is geographically divided into two large clusters that are roughly equal in hash rate.
 This conveniently makes orphan race outcomes between them even out on average, rather than give one side an advantage.
 This is also convenient for small miners at any location.
 A new miner closer to one of them could see 1st hop ping of 50 ms to one area and 250 ms to the other, or 150 ms to each if equidistant.
 Because hashrates of both clusters are roughly equal, the average orphan rate would be about the same in either case, making orphan rates for small miners invariant of their location.
 
-To be conservative and allow room for error, we will assume a typical path with pings of 250, 150, 80, and 50 ms, providing allowance for less efficient routes and mining from far locations like New Zealand.
+To be conservative and allow room for error, we will assume a typical path with pings of 250, 150, 80, and 50 ms, providing allowance for less efficient routes and mining from distant locations like New Zealand.
 
 We will use optimized propagation formula (async block validation, not in critical path for propagation).
 For the orphan rate formula, we will assume our new pool has ~0% hash rate.
@@ -1363,15 +1367,15 @@ Because latency dominates when mempools are synced, a reduction of block time to
 
 ### Censorship Resistance Risk
 
-By design, Bitcoin miners can not be identified from on-chain data.
-Mining pools typically self-identify by voluntarily writing pool tags into coinbase message, but they don't have to.
-Even though tags are commonly used to identify miners and produce mining stats, it is not a reliable way to identify blocks because any miner can mask as another miner.
+By design, Bitcoin miners cannot be identified from on-chain data.
+Mining pools typically self-identify by voluntarily writing pool tags into the coinbase message, but they do not have to.
+Even though tags are commonly used to identify miners and produce mining stats, it is not a reliable way to identify blocks because any miner can masquerade as another miner.
 This is because miners can freely write anything into coinbase messages, and they don't have to be honest about their identity.
 The other way to identify a miner by on-chain data is by tracing coinbase output addresses.
 If the miner uses a new address for every block, he can stay anonymous indefinitely, provided he can announce the block privately.
 
 However, being optimized for speed, block announcements are typically transparent.
-We have seen above that most blocks can be traced to about 100 IP addresses.
+We have seen above that most blocks can be traced to approximately 100 IP addresses.
 What if a mining pool wants to announce a block privately?
 He must announce it through a VPN or Tor network.
 We consider Tor network the most private option, but it typically has lower bandwidth and higher latency.
@@ -1386,13 +1390,13 @@ Launching hardware into space is a non-starter, with costs far outstripping mini
 But in a future with lunar colonization, on-Moon ASIC and solar panel production could make extraterrestrial mining viable.
 This section probes how 1-minute blocks hold up under space latency, using orphan rates to gauge feasibility.
 
-We build on the above expected propagation model (150ms-50ms RTTs, reflecting 2025's typical pings as a future baseline), adding 0.5 * RTT for space-to-Earth latency.
+We build on the above expected propagation model (150 ms to 50 ms RTTs, reflecting 2025's typical pings as a future baseline), adding 0.5 * RTT for space-to-Earth latency.
 Space miners sync mempools with an Earth node, mining only pre-overlapped transactions to guarantee 100% overlap on the first hop, capping it at 0.5 * RTT.
 Earth-side overlap varies (0% to 100%), driving propagation differences.
 
 #### Earth Orbits
 
-Geostationary orbit (35,786 km) [is the furthest Earth orbit in use](https://en.wikipedia.org/wiki/List_of_orbits) and has an RTT of about 240 ms.
+Geostationary orbit (35,786 km) [is the furthest Earth orbit in use](https://en.wikipedia.org/wiki/List_of_orbits) and has an RTT of approximately 240 ms.
 
 **Table: Earth Orbit Mining Expected Block Propagation (1 minute, 3.2 MB)**
 
@@ -1403,7 +1407,7 @@ overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
 99% |  375 + 120 |  0.50 |  0.83%
 100% |  125 + 120 |  0.25 |  0.41%
 
-Placing solar miners in furthest orbit will not only be viable but can still have tolerable orphan rates, likely between 0.41% and 0.83%.
+Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates, likely between 0.41% and 0.83%.
 
 #### Moon Mining
 
@@ -1418,18 +1422,18 @@ overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
 99% |  375 + 1350 |  1.73 |  2.84%
 100% |  125 + 1350 |  1.48 |  2.43%
 
-Placing miners on Moon will still be viable but will have orphan rates slightly above the 2% tolerable threshold.
+Placing miners on the Moon will still be viable but will have orphan rates slightly above the 2% tolerable threshold.
 
-Considering the complexities of space, expected profit would have to be so high to justify the whole endeavor, and a few % difference in expected revenue will not be an obstacle.
+Considering the complexities of space, expected profit would have to be so high to justify the whole endeavor, and a few percentage points difference in expected revenue will not be an obstacle.
 
 #### Implications
 
 Earth orbit mining thrives with 1-minute blocks, with GEO rates mirroring terrestrial expectations.
 Lunar mining caps at 2.43%, slightly above 2%, trimming margins.
-In a future with near-zero lunar energy costs, this might not faze miners as profit could still justify it.
+In a future with near-zero lunar energy costs, this might not deter miners, as profit could still justify it.
 For Bitcoin Cash with 1-minute blocks, space hash power integrates smoothly, with lunar orphans akin to a distant pool's lag.
 
-If block times would be reduced further, lunar latency (fixed at 1.35s) could cap the maximum reduction.
+If block times were reduced further, lunar latency (fixed at 1.35 seconds) could cap the minimum achievable block time.
 
 ## Evaluation of Alternatives
 

@@ -852,3 +852,58 @@ Overall, faster blocks preserve ASERT's timewarp resistance while modestly impro
 
 Note that [independent research](https://github.com/zawy12/difficulty-algorithms/issues/30) has suggested that these boundaries should be even tighter (monotonic block time, FTL much smaller than target block time) to avoid selfish mining scenarios (where miners exploit timestamp flexibility to gain unfair advantages), but that is beyond the scope of this proposal.
 Tightening of the lower bound is a convenient side effect of this proposal, but full tightening will require dedicated research.
+
+### Network Partitions
+
+A network partition occurs when a subset of nodes becomes temporarily unable to communicate with the rest of the network, creating isolated groups that continue mining independently.
+When the partition heals, the groups must reconcile their divergent chains, with the shorter chain abandoned in favor of the longer one.
+
+#### Interaction with Parking and Finalization
+
+The severity of a partition depends on its duration relative to parking and finalization thresholds.
+
+**Table: Partition Duration Thresholds**
+
+| Threshold | 10-minute blocks | 1-minute blocks | Wall-clock time |
+|-----------|------------------|-----------------|-----------------|
+| Parking trigger | 4 blocks | 4 blocks | approximately 40 min vs approximately 4 min |
+| Finalization | 10 blocks | 100 blocks | approximately 100 min (unchanged) |
+
+**Short partitions (under parking threshold):** The minority chain is abandoned on reconnection, and its transactions return to the mempool.
+Resolution is automatic and seamless.
+
+**Medium partitions (between parking and finalization):** The minority side sees the majority chain as parked on reconnection.
+If the hashpower split was more uneven than 33:67, the majority chain already exceeds the 2x chainwork threshold required for unparking, and resolution is automatic after a brief delay.
+If the split was closer to even, both sides may have sufficient chainwork to resist unparking, risking escalation toward finalization.
+
+**Long partitions (exceeding finalization):** Each side has finalized conflicting blocks.
+Automatic reconciliation is impossible, requiring manual intervention to invalidate one side's finalized blocks.
+
+#### Accidental vs Adversarial Partitions
+
+Accidental partitions arise from infrastructure failures: cable cuts, BGP misconfigurations, or datacenter outages.
+In non-adversarial scenarios, the partition itself slows block production on both sides: the weaker side produces blocks at reduced rate (e.g., 200% slower if it has 33% of hashpower), and the stronger side also slows (e.g., 50% slower if it has 67% of hashpower).
+This extends the time before either side reaches finalization, providing additional response time for operators to detect and address the partition.
+
+Adversarial partitions require sustained network-level compromise (BGP hijacking, physical isolation of mining facilities) for over 100 minutes against a geographically distributed network.
+This is extremely difficult, and miners would detect unusual network behavior well before finalization.
+
+#### Network Partitions: Impact of Faster Blocks
+
+**What improves:**
+
+- Earlier parking detection (approximately 4 minutes vs approximately 40 minutes) provides faster alerting
+- Longer response window between parking and finalization (approximately 96 minutes vs approximately 60 minutes)
+
+**What remains unchanged:**
+
+- Finalization wall-clock time (approximately 100 minutes)
+- Automatic reconciliation for partitions under finalization threshold (assuming hashpower split more uneven than 33:67)
+- Manual intervention requirement for partitions exceeding finalization
+
+**What requires attention:**
+
+- Monitoring systems must distinguish between normal orphan races (slightly more frequent with faster blocks) and partition-induced divergences
+- Alerting thresholds may need adjustment since shallow reorgs become more common
+
+The faster block time does not fundamentally change partition dynamics or response procedures, only the timescales on which they operate.
