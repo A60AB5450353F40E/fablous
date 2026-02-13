@@ -666,11 +666,12 @@ The core security properties of Nakamoto Consensus are preserved:
 
 The granularity of work changes: the network adds transactions and purchases chainwork in smaller, more frequent increments.
 
-- Block difficulty and reward reduce to 1/10th per block (same per hour)
-- Parking lock-in occurs at 4 minutes instead of 40 minutes
-- Finalization scales to 100 blocks to preserve the ~100 minute wall-clock threshold
-- MTP spans ~11 minutes instead of ~110 minutes
-- Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval
+- Block difficulty and reward reduce to 1/10th per block (same per hour).
+- Parking lock-in occurs at 4 minutes instead of 40 minutes.
+- Finalization scales to 100 blocks to preserve the ~100 minute wall-clock threshold.
+- MTP spans ~11 minutes instead of ~110 minutes.
+- Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval.
+This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate).
 
 **Attack Scenario Summary**
 
@@ -683,6 +684,7 @@ The granularity of work changes: the network adds transactions and purchases cha
 | Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Same probabilities per confirmation; against majority attackers, 10x more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time |
 | Selfish mining | Profitability depends on connectivity (gamma) and hashpower fraction | Modest increase in gamma for well-connected attackers; minimal overall impact |
 | Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.14% vs +1.45% lower bound); no new vectors |
+| Network Partitions | Auto-healing for splits under finalization; ~100 min response window | Earlier parking detection (~4 min vs ~40 min); longer response window (~96 min vs ~60 min); auto-healing preserved for hashpower splits more uneven than 33:67 |
 
 **Key Findings**
 
@@ -694,6 +696,8 @@ The granularity of work changes: the network adds transactions and purchases cha
 6. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
 7. **ASERT DAA handles faster blocks without modification.** Its absolute scheduling approach is independent of block count; only timestamps matter.
 8. **The fundamental defense remains economic.** Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
+9. **Network partitions heal automatically under normal conditions.** Partitions with hashpower splits more uneven than 33:67 resolve automatically before finalization.
+Faster blocks provide earlier detection and a longer response window for operator coordination.
 
 ## Implementations
 

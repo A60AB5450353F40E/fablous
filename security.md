@@ -853,6 +853,18 @@ Overall, faster blocks preserve ASERT's timewarp resistance while modestly impro
 Note that [independent research](https://github.com/zawy12/difficulty-algorithms/issues/30) has suggested that these boundaries should be even tighter (monotonic block time, FTL much smaller than target block time) to avoid selfish mining scenarios (where miners exploit timestamp flexibility to gain unfair advantages), but that is beyond the scope of this proposal.
 Tightening of the lower bound is a convenient side effect of this proposal, but full tightening will require dedicated research.
 
+#### Orphan Rate Impact on Attack Scenarios
+
+In sustained attack scenarios such as 51% censorship, the attacker mines a single chain with zero internal orphan rate, while defenders may experience orphans among themselves as they race to extend the honest tip.
+This creates a small asymmetry favoring the attacker.
+
+With a 1% orphan rate among defenders, a 51:49 hashpower ratio shifts to approximately 51.25:48.75 in effective block production.
+At 2% orphan rate (our tolerable threshold), the ratio shifts to approximately 51.5:48.5.
+
+This effect is negligible in practice.
+The fundamental dynamics of 51% attacks remain unchanged: the attacker must still command majority hashpower, and defenders retain the strategic advantages described above (ability to switch tips, sprint for parking, coordinate response).
+The modest orphan rate increase from faster blocks does not meaningfully alter the security calculus.
+
 ### Network Partitions
 
 A network partition occurs when a subset of nodes becomes temporarily unable to communicate with the rest of the network, creating isolated groups that continue mining independently.
