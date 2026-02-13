@@ -792,6 +792,79 @@ For example, if the orphan rate increases from approximately 0.1% to approximate
 
 Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
 
+### Light Wallet Architectures
+
+Light wallets use various mechanisms to identify relevant transactions without running a full node.
+This section examines how faster blocks affect the three main approaches: BIP-37 bloom filters, BIP-157/158 compact block filters (Neutrino), and Electrum-style indexing servers.
+
+All three architectures share a common cost: clients must track the block header chain, which grows 10x faster with 1-minute blocks (approximately 42 MB/year vs 4.2 MB/year).
+This was discussed above in [Impact on Simplified Payment Verification (SPV) Clients](#impact-on-simplified-payment-verification-spv-clients) where we have shown it remains manageable (background process for initial sync), with incremental updates trivial for regular users, and mitigations possible (BIP-37, Neutrino) or already available (Electrum).
+
+#### BIP-37 Bloom Filters
+
+With [BIP-37](https://github.com/bitcoin/bips/blob/master/bip-0037.mediawiki), the client provides a bloom filter to the serving node, which tests each transaction against it.
+With 1-minute blocks:
+
+- The client's filter size stays constant (determined by wallet addresses, not block content).
+- Nodes send 10x more block-related messages, but each block contains 1/10th the transactions.
+- Total transaction testing work remains roughly equivalent.
+- Per-block overhead increases: 10x more `inv`, `getdata`, and `merkleblock` messages, partially offset by smaller merkle proofs (~33% shorter due to shallower trees).
+- Header chain: clients must sync and store 10x more block headers (approximately 42 MB/year).
+
+The net result is approximately 10x increase in small control messages with near-zero change in heavy payload traffic.
+For continuously connected clients, this adds modest protocol overhead (approximately 200 KB/day in headers and control messages).
+For mobile wallets that sync periodically, each sync session requires catching up on 10x more blocks: a wallet offline for 2 days now fetches 2880 `merkleblock` messages instead of 288.
+
+Mitigation is possible to reduce chatter: bundle shorter blocks into packs of 10, but that would require making changes to the protocol: replacing this increased ongoing cost with a one-off cost to implement a variation of the protocol.
+Similarly, to mitigate block header handling, node services could be extended with header merkle roots.
+
+#### BIP-157/158 Compact Block Filters (Neutrino)
+
+With Neutrino ([BIP-157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) and [BIP-158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki)), nodes generate per-block filters that clients download and test locally.
+With 1-minute blocks:
+
+- Clients download 10x more filters, each approximately 1/10th the size (filter size scales with the number of scriptPubKeys encoded, plus small fixed overhead per filter for Golomb-Rice parameters).
+- Total filter data remains roughly equivalent, with minor additional overhead from per-filter metadata (CompactSize prefix, per-block SipHash key derivation).
+- Filter header overhead increases by approximately 16 MB/year (10x more 32-byte headers).
+- Header chain: clients must sync and store 10x more block headers (approximately 42 MB/year); mitigation with header merkle roots possible.
+- Block downloads on filter match are 1/10th the size.
+
+The last point is significant.
+When a filter matches, the client downloads the full block to find their transaction.
+A user's transaction frequency in real time is unchanged by block time, so the number of filter matches remains constant.
+But each matched block is approximately 1/10th the size, reducing block download bandwidth by approximately 90%.
+
+This is a net benefit for Neutrino clients: modest overhead increase from filter and block headers, substantial bandwidth savings on block downloads.
+
+#### Electrum-Style Indexing Servers
+
+[Electrum architecture](https://electrum-cash-protocol.readthedocs.io/en/latest/index.html) uses dedicated indexing servers that maintain a full address-to-transaction index.
+Clients query the server for transactions matching their addresses, and the server returns transaction data along with merkle proofs for verification.
+
+With 1-minute blocks:
+
+- Server-side indexing: Transaction volume is unchanged, so indexing work remains equivalent.
+- Query responses: Identical; the server returns the same transactions regardless of block time.
+- Merkle proofs: Slightly smaller due to fewer transactions per block (log(n) scaling).
+- Subscription notifications: Clients subscribe to address activity and receive notifications when relevant transactions appear; notification frequency is unchanged (tied to user transaction volume, not block time).
+- Header updates: Clients receiving header notifications will receive 10x more messages, but they can reduce chatter by instead polling the server on regular intervals.
+- Header chain: Clients must sync 10x more headers (approximately 42 MB/year vs 4.2 MB/year).
+
+The primary impact is increased header chain growth.
+Electrum servers already provide [header merkle proofs](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-header), allowing clients to verify headers against a known root without storing the full header chain, making header growth a minor concern for most users.
+
+#### Summary
+
+| Architecture | Filter/Index Work | Client Bandwidth | Per-Block Overhead |
+|--------------|-------------------|------------------|--------------------|
+| BIP-37 | Equivalent | Equivalent | 10x more control messages; ~42 MB/year headers; mitigation possible |
+| Neutrino | Equivalent | Improved (~90% less on matches) | ~16 MB/year filter headers; ~42 MB/year block headers; mitigation possible |
+| Electrum | Equivalent | Equivalent | ~42 MB/year headers; already mitigated by header merkle proofs |
+
+None of the light wallet architectures are adversely affected by faster blocks.
+All share the common cost of header chain growth (approximately 42 MB/year), with mitigations possible or available.
+Beyond headers, BIP-37 sees increased control message chatter but equivalent payload traffic, Neutrino sees net improvement from smaller block downloads, and Electrum is essentially unaffected.
+
 ## Risk Assessment
 
 ### Bitcoin Cash Image Risks
