@@ -667,11 +667,24 @@ The core security properties of Nakamoto Consensus are preserved:
 The granularity of work changes: the network adds transactions and purchases chainwork in smaller, more frequent increments.
 
 - Block difficulty and reward reduce to 1/10th per block (same per hour).
-- Parking lock-in occurs at approximately 4 minutes instead of approximately 40 minutes.
-- Finalization scales to 100 blocks to preserve the ~100 minute wall-clock threshold.
+- Parking lock-in remains at 4 blocks but occurs in approximately 4 minutes instead of approximately 40 minutes.
+- Finalization scales from 10 blocks to 100 blocks to preserve the ~100 minute wall-clock threshold.
 - MTP spans ~11 minutes instead of ~110 minutes.
 - Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval.
 This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate, or ~51.5:48.5 at our 2% tolerable threshold).
+
+**Why Parking and Finalization Scale Differently**
+
+Parking and finalization serve different purposes and therefore preserve different invariants:
+
+- **Parking (4 blocks, unchanged):** Protects against deep reorgs while avoiding false triggers from orphan races.
+Orphan race probability decreases exponentially with block count, independent of block time.
+A 4-block threshold remains sufficient to distinguish attacks from accidents.
+- **Finalization (10 blocks → 100 blocks):** Provides a hard cutoff for transaction irreversibility and a response window for operator coordination.
+Both depend on wall-clock time and total chainwork, not block count.
+Scaling to 100 blocks preserves the ~100 minute threshold and equivalent chainwork cost.
+
+This creates a longer window between parking and finalization (~97 minutes vs ~70 minutes), improving defender response time.
 
 **Attack Scenario Summary**
 
@@ -689,15 +702,14 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 **Key Findings**
 
 1. **Economic security scales with chainwork, not block count.** For equivalent wall-clock time, faster blocks provide equivalent security against majority hashpower attacks.
-2. **Security against minority attackers is reached faster.** Probabilistic security grows exponentially with confirmation count. With 10x more confirmations per hour, minority attackers face prohibitive odds sooner in wall-clock time.
-3. **Parking and finalization interact favorably with faster blocks.** Earlier parking detection (~4 minutes) provides a longer window for coordinated response before finalization (~97 minutes vs ~70 minutes).
+2. **Security against minority attackers is reached faster.** Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
+3. **Parking and finalization interact favorably with faster blocks.** Parking remains at 4 blocks (preserving its function as an orphan race filter), while finalization scales to 100 blocks (preserving wall-clock duration and chainwork). This extends the response window from ~70 minutes to ~97 minutes.
 4. **Attack thresholds remain unchanged.** The ~33% threshold for parking chain split and ~67% threshold for finalization chain split are independent of block time.
 5. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH threshold (break-even for a 40% attacker) since height 500,000.
 6. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
 7. **ASERT DAA handles faster blocks without modification.** Its absolute scheduling approach is independent of block count; only timestamps matter.
 8. **The fundamental defense remains economic.** Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
-9. **Network partitions heal automatically under normal conditions.** Partitions with hashpower splits more uneven than 33:67 resolve automatically before finalization.
-Faster blocks provide earlier detection and a longer response window for operator coordination.
+9. **Network partitions heal automatically under normal conditions.** Partitions with hashpower splits more uneven than 33:67 resolve automatically before finalization. Faster blocks provide earlier detection and a longer response window for operator coordination.
 
 ## Implementations
 
