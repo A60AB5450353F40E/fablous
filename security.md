@@ -873,49 +873,64 @@ When the partition heals, the groups must reconcile their divergent chains, with
 #### Interaction with Parking and Finalization
 
 The severity of a partition depends on its duration relative to parking and finalization thresholds.
+Under normal conditions (hashpower matching difficulty), the thresholds are given by the table below.
 
-**Table: Partition Duration Thresholds**
+**Table: Partition Duration Thresholds Under Normal Conditions**
 
 | Threshold | 10-minute blocks | 1-minute blocks | Wall-clock time |
 |-----------|------------------|-----------------|-----------------|
 | Parking trigger | 4 blocks | 4 blocks | approximately 40 min vs approximately 4 min |
 | Finalization | 10 blocks | 100 blocks | approximately 100 min (unchanged) |
 
+Note that if hashpower is split, both tips become slower, extending the runway to parking and finalization.
+The following table accounts for the changed `hashpower/difficulty` ratio on each tip and ASERT difficulty reductions in response to missing hashpower.
+
+**Table: Partition Duration Thresholds with Split Hashpower (10-min target / 1-min target)**
+
+| Split | Time to parking | Time to finalization |
+| -- | -- | -- |
+| 10:90 | 388 min / 40 min | 526 min / 867 min |
+| 33:67 | 119 min / 12 min | 176 min / 284 min |
+| 49:51 | 81 min / 8 min | 121 min / 193 min |
+
 **Short partitions (under parking threshold):** The minority chain is abandoned on reconnection, and its transactions return to the mempool.
 Resolution is automatic and seamless.
 
 **Medium partitions (between parking and finalization):** The minority side sees the majority chain as parked on reconnection.
-If the hashpower split was more uneven than 33:67, the majority chain already exceeds the 2x chainwork threshold required for unparking, and resolution is automatic after a brief delay.
-If the split was closer to even, both sides may have sufficient chainwork to resist unparking, risking escalation toward finalization.
+If the hashpower split was more uneven than 33:67, the majority chain already exceeds the 2x chainwork threshold required for unparking, and resolution is automatic and seamless.
+If the split was closer to even, both sides may have sufficient chainwork to resist automatic unparking, risking escalation toward finalization.
+The weaker chain still has an objective disadvantage, and its operators are expected to manually unpark the dominant chain to resolve the split.
 
 **Long partitions (exceeding finalization):** Each side has finalized conflicting blocks.
 Automatic reconciliation is impossible, requiring manual intervention to invalidate one side's finalized blocks.
+The weaker chain still has an objective disadvantage, and its operators are expected to manually invalidate their finalized blocks to resolve the split.
 
 #### Accidental vs Adversarial Partitions
 
 Accidental partitions arise from infrastructure failures: cable cuts, BGP misconfigurations, or datacenter outages.
-In non-adversarial scenarios, the partition itself slows block production on both sides: the weaker side produces blocks at reduced rate (e.g., 200% slower if it has 33% of hashpower), and the stronger side also slows (e.g., 50% slower if it has 67% of hashpower).
+In non-adversarial scenarios, the partition itself slows block production on both sides: the weaker side produces blocks at a reduced rate (e.g., 200% slower if it has 33% of hashpower), and the stronger side also slows (e.g., 50% slower if it has 67% of hashpower).
 This extends the time before either side reaches finalization, providing additional response time for operators to detect and address the partition.
 
 Adversarial partitions require sustained network-level compromise (BGP hijacking, physical isolation of mining facilities) for over 100 minutes against a geographically distributed network.
+If they do not want to arouse suspicion (blocks slowing down on both tips), they would have to contribute additional hashpower to have one or both tips produce blocks at normal cadence.
 This is extremely difficult, and miners would detect unusual network behavior well before finalization.
 
 #### Network Partitions: Impact of Faster Blocks
 
 **What improves:**
 
-- Earlier parking detection (approximately 4 minutes vs approximately 40 minutes) provides faster alerting
-- Longer response window between parking and finalization (approximately 96 minutes vs approximately 60 minutes)
+- Earlier parking detection provides faster alerting.
+- Longer response window between parking and finalization.
 
 **What remains unchanged:**
 
-- Finalization wall-clock time (approximately 100 minutes)
-- Automatic reconciliation for partitions under finalization threshold (assuming hashpower split more uneven than 33:67)
-- Manual intervention requirement for partitions exceeding finalization
+- Finalization wall-clock time.
+- Automatic reconciliation for partitions under finalization threshold (assuming hashpower split more uneven than 33:67).
+- Manual intervention requirement for partitions with near-even hashpower splits exceeding parking or finalization.
 
 **What requires attention:**
 
-- Monitoring systems must distinguish between normal orphan races (slightly more frequent with faster blocks) and partition-induced divergences
-- Alerting thresholds may need adjustment since shallow reorgs become more common
+- Monitoring systems must distinguish between normal orphan races (slightly more frequent with faster blocks) and partition-induced divergences.
+- Alerting thresholds may need adjustment since shallow reorgs become more common.
 
 The faster block time does not fundamentally change partition dynamics or response procedures, only the timescales on which they operate.
