@@ -644,10 +644,6 @@ With this, users can gradually switch to ticks and become agnostic of target blo
 
 ## Specification
 
-## Security Analysis
-
-Full analysis is [provided as a stand-alone document](./security.md), and an executive summary is provided below.
-
 #### Executive Summary: Security Analysis
 
 This proposal preserves Bitcoin Cash's fundamental security model while adjusting operational parameters to accommodate 1-minute blocks.
@@ -667,11 +663,11 @@ The core security properties of Nakamoto Consensus are preserved:
 The granularity of work changes: the network adds transactions and purchases chainwork in smaller, more frequent increments.
 
 - Block difficulty and reward reduce to 1/10th per block (same per hour).
-- Parking lock-in occurs at 4 minutes instead of 40 minutes.
+- Parking lock-in occurs at approximately 4 minutes instead of approximately 40 minutes.
 - Finalization scales to 100 blocks to preserve the ~100 minute wall-clock threshold.
 - MTP spans ~11 minutes instead of ~110 minutes.
 - Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval.
-This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate).
+This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate, or ~51.5:48.5 at our 2% tolerable threshold).
 
 **Attack Scenario Summary**
 
@@ -679,18 +675,18 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 |--------|------------------|-------------------------|
 | 51% censorship | Defenders can sprint for parking with peak power | Defenders risk 1/10th chainwork per attempt; more opportunities per hour |
 | Finalization chain split | Requires ~67% hashpower, split-second timing | Unchanged; ~201 blocks required instead of ~21, same wall-clock cost |
-| Parking chain split | Requires ~33% hashpower to reach finalization | Earlier detection (4 min vs 40 min); longer response window (97 min vs 70 min) |
+| Parking chain split | Requires ~33% hashpower to reach finalization | Earlier detection (~4 min vs ~40 min); longer response window (~97 min vs ~70 min) |
 | Sniping (tip rewrite) | Resolves by 4 confirmations due to parking | Same hashpower requirements; lower absolute fee threshold (1/10th) but same ratio |
 | Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Same probabilities per confirmation; against majority attackers, 10x more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time |
 | Selfish mining | Profitability depends on connectivity (gamma) and hashpower fraction | Modest increase in gamma for well-connected attackers; minimal overall impact |
 | Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.14% vs +1.45% lower bound); no new vectors |
-| Network Partitions | Auto-healing for splits under finalization; ~100 min response window | Earlier parking detection (~4 min vs ~40 min); longer response window (~96 min vs ~60 min); auto-healing preserved for hashpower splits more uneven than 33:67 |
+| Network Partitions | Auto-healing for splits under finalization; ~100 min response window | Earlier parking detection (~4 min vs ~40 min); longer response window (~97 min vs ~70 min); auto-healing preserved for hashpower splits more uneven than 33:67 |
 
 **Key Findings**
 
 1. **Economic security scales with chainwork, not block count.** For equivalent wall-clock time, faster blocks provide equivalent security against majority hashpower attacks.
 2. **Security against minority attackers is reached faster.** Probabilistic security grows exponentially with confirmation count. With 10x more confirmations per hour, minority attackers face prohibitive odds sooner in wall-clock time.
-3. **Parking and finalization interact favorably with faster blocks.** Earlier parking detection (4 minutes) provides a longer window for coordinated response before finalization (97 minutes vs 70 minutes).
+3. **Parking and finalization interact favorably with faster blocks.** Earlier parking detection (~4 minutes) provides a longer window for coordinated response before finalization (~97 minutes vs ~70 minutes).
 4. **Attack thresholds remain unchanged.** The ~33% threshold for parking chain split and ~67% threshold for finalization chain split are independent of block time.
 5. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH threshold (break-even for a 40% attacker) since height 500,000.
 6. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
