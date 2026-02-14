@@ -644,6 +644,10 @@ With this, users can gradually switch to ticks and become agnostic of target blo
 
 ## Specification
 
+## Security Analysis
+
+Full analysis is [provided as a stand-alone document](./security.md), and an executive summary is provided below.
+
 #### Executive Summary: Security Analysis
 
 This proposal preserves Bitcoin Cash's fundamental security model while adjusting operational parameters to accommodate 1-minute blocks.
