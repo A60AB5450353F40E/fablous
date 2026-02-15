@@ -1034,7 +1034,7 @@ Finally, we will show how reducing block time influences orphan rates under thos
 
 The likelihood that the network mines a competing block before our observed pool's block propagates fully is given by:
 
-p_orphan = 1 - e^(-block_propagation_time / block_interval)
+    p_orphan = 1 - e^(-block_propagation_time / block_interval)
 
 The formula assumes an edge case with the following conditions:
 
@@ -1055,7 +1055,7 @@ Thus, this formula provides a conservative upper bound for a minority pool's exp
 
 We can account for a pool having non-negligible hash rate to get a tighter approximation:
 
-p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))
+    p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))
 
 This gives us the probability that an orphan race will occur against our pool's block.
 
@@ -1070,15 +1070,15 @@ However, this should not be mistaken for an argument in favor of centralization;
 At the same time, an excessively high orphan rate in a decentralized network creates incentive to centralize.
 
 To calculate the network's expected orphan race rate, we consider that each pool's contribution is weighted by its probability of mining a block.
-If pool i has hash rate share pool_hash_rate[i], it mines a block with probability pool_hash_rate[i], and faces orphan race probability (1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval)).
+If pool `i` has hash rate share `pool_hash_rate[i]`, it mines a block with probability `pool_hash_rate[i]`, and faces orphan race probability `(1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval))`.
 The network's expected orphan race rate is therefore:
 
-network_orphan_race_rate = sum(pool_hash_rate[i] * (1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval)) for all i)
+    network_orphan_race_rate = sum(pool_hash_rate[i] * (1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval)), for all i)
 
 We can verify the edge cases:
 
-- A single pool with 100% hash rate yields network_orphan_race_rate = 1 * (1 - e^0) = 0, as expected.
-- As the number of equal-sized pools approaches infinity, the formula converges to network_orphan_race_rate = 1 - e^(-block_propagation_time / block_interval), matching the original formula for negligible hash rate.
+- A single pool with 100% hash rate yields `network_orphan_race_rate = 1 * (1 - e^0) = 0`, as expected.
+- As the number of equal-sized pools approaches infinity, the formula converges to `network_orphan_race_rate = 1 - e^(-block_propagation_time / block_interval)`, matching the original formula for negligible hash rate.
 
 This confirms that hash rate centralization reduces the network's orphan rate, while a highly distributed hash rate maximizes it.
 
@@ -1089,7 +1089,7 @@ Even if the rest of the network finds a competing block and starts an orphan rac
 But if our pool has some meaningful share of hashpower, then it has a chance of helping its block win the race by mining another one before the rest of the network.
 We can refine the expression further to include the probability of an orphan race occurring AND our pool losing it because the rest of the network finds the next block first:
 
-p_orphan_loss = (1 - pool_relative_hash_rate) * (1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval)))
+    p_orphan_loss = (1 - pool_relative_hash_rate) * (1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval)))
 
 This further skews things in favor of larger pools, who will not only have a lower chance of their blocks entering a race, but will have a lower chance of losing any such race.
 
@@ -1097,7 +1097,7 @@ This further skews things in favor of larger pools, who will not only have a low
 
 <p align="center"><img src="img/fig-orphan-skew.png"></img></p>
 
-The table above models both the current state of the Bitcoin network and a hypothetical scenario showing how increasing the block_propagation_time / block_interval ratio could increase orphan rates and widen the gap between the largest and smallest pools.
+The table above models both the current state of the Bitcoin network and a hypothetical scenario showing how increasing the `block_propagation_time / block_interval` ratio could increase orphan rates and widen the gap between the largest and smallest pools.
 The hypothetical scenario uses a 2-second block time to illustrate the extreme of centralization pressure.
 
 The table's estimates are still conservative because they assume competing blocks propagate instantly to the entire network.
