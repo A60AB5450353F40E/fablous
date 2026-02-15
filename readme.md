@@ -1567,6 +1567,60 @@ If block times were reduced further, lunar latency (fixed at 1.35 seconds) could
 
 ### Status Quo
 
+Maintaining the current 10-minute block time carries its own risks, primarily the opportunity cost of losing potential users to faster alternatives, but also accumulated costs of existing users' experiences, and risk of 10-minute target time becoming an ossified parameter.
+
+**User Experience Gap**
+
+Cryptocurrency newcomers often make their first purchase on an exchange and attempt to transfer funds to a personal wallet or make an online purchase.
+This initial experience shapes their perception of the technology.
+
+Multi-coin wallets, which serve as a common entry point for newcomers, often do not display unconfirmed transactions.
+For these users, a 10-minute average block time means 50% wait longer than 10 minutes to see their funds, and ~5% wait over 30 minutes.
+For users accustomed to instant digital payments, this delay feels broken.
+
+Online merchants and payment providers typically require at least one confirmation before crediting a purchase.
+A customer waiting 10+ minutes to complete checkout is likely to abandon the transaction or choose a different payment method next time.
+
+Competing networks with faster block times capture these users at the critical first-impression stage.
+Litecoin (2.5 minutes), Stellar (5 seconds), Solana (0.4 seconds), and numerous others offer near-instant feedback.
+Users who experience fast confirmations elsewhere may never give Bitcoin Cash a serious try.
+
+A common response is "they should use 0-conf."
+This approach does not scale: we cannot intercept every newcomer to explain unconfirmed transaction security.
+If a user's first experience is a 15-minute wait staring at an empty wallet, he has already formed his opinion and may never care to learn more.
+
+**Network Effects and Market Position**
+
+Cryptocurrency adoption exhibits strong network effects: users attract merchants, merchants attract users.
+Losing newcomers to faster alternatives is not merely a one-time loss; it compounds over time as those users build habits, accumulate balances, and evangelize their chosen network.
+
+Bitcoin Cash positions itself as peer-to-peer electronic cash, yet its confirmation time is slower than most competitors targeting the same use case.
+This contradiction undermines the core value proposition.
+
+**Ongoing Cost to Existing Users**
+
+Experienced users trust 0-conf for everyday transactions and prefer services that accept it.
+But confirmations remain unavoidable friction in several scenarios: spending at merchants or services requiring 1-conf, arbitrage trading between CEXs or DEXs, and cross-chain swaps where confirmations on each chain gate the next step.
+In these cases, every minute of block time is a minute of opportunity cost or locked capital.
+
+**Future Flexibility**
+
+Changing the block time also provides an opportunity to introduce a "tick" abstraction in APIs and consensus rules.
+A tick represents an idealized measure of blockchain progression (e.g. one millisecond of target time), invariant of the actual target block time.
+With this abstraction in place, future block time adjustments become straightforward parameter changes rather than breaking changes to downstream software.
+
+The longer we wait, the more software will be built assuming a fixed 10-minute block time.
+Introducing the tick abstraction now, alongside the block time change, minimizes disruption.
+Doing it later, after another decade of ecosystem growth, may become impractical or impossible.
+
+**The Cost of Inaction**
+
+The status quo is not a neutral choice.
+Every day that Bitcoin Cash maintains 10-minute blocks, potential users are forming first impressions with faster networks.
+The opportunity cost accumulates silently but compounds relentlessly.
+
+Faster block times would align Bitcoin Cash's user experience with its cash-focused mission, improving competitiveness at the crucial moment of first contact.
+
 ### Hard-fork vs Soft-fork
 
 There are two primary approaches to implementing faster block times: a soft-fork subchain method and a hard-fork direct method.
