@@ -1097,7 +1097,8 @@ This further skews things in favor of larger pools, who will not only have a low
 
 <p align="center"><img src="img/fig-orphan-skew.png"></img></p>
 
-The table above models both the current state of the Bitcoin network and a hypothetical scenario showing how increasing the block_propagation_time / block_interval ratio too much could increase orphan rates and widen the gap between the largest and smallest pools.
+The table above models both the current state of the Bitcoin network and a hypothetical scenario showing how increasing the block_propagation_time / block_interval ratio could increase orphan rates and widen the gap between the largest and smallest pools.
+The hypothetical scenario uses a 2-second block time to illustrate the extreme of centralization pressure.
 
 The table's estimates are still conservative because they assume competing blocks propagate instantly to the entire network.
 In practice, our pool's block will reach some mining nodes faster than others.
@@ -1108,7 +1109,11 @@ The odds of losing a race are even better than this suggests: if a competitor fi
 Both blocks will race to be first-seen by the remaining 40%, with some joining us and some joining our competitor.
 The actual orphan loss rate will therefore be lower than the formula predicts, especially for pools with good network connectivity.
 
-In any case, the question is: how much of a gap is tolerable?
+The table above is based on BTC which has limited blocksize so the effect of bandwidth is minimized and network latency dominates.
+For the same conditions (0.23s propagation time), our proposed 60-second block time would result in only 0.38% network orphan race rate and 0.19% gap between the largest and smallest pools.
+BCH plans to scale, so we will need to examine impact of bigger blocks as well.
+
+Before examining the impact of bigger blocks, we must first answer the question: how much of a gap is tolerable?
 
 #### Tolerable Orphan Rate
 
