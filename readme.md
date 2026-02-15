@@ -1034,47 +1034,81 @@ Finally, we will show how reducing block time influences orphan rates under thos
 
 The likelihood that the network mines a competing block before our observed pool's block propagates fully is given by:
 
-`p_orphan = 1 - e^(-block_propagation_time / block_interval)`
+p_orphan = 1 - e^(-block_propagation_time / block_interval)
 
 The formula assumes an edge case with the following conditions:
 
 - Our pool has negligible hash rate (~0% chance of mining the next block).
-- The network’s hash rate matches the difficulty and target time.
-- The network’s hash rate remains constant during the propagation window (`block_propagation_time`).
-- All other pools receive our pool’s block simultaneously and immediately switch to mining on top of it.
+- The network's hash rate matches the difficulty and target time.
+- The network's hash rate remains constant during the propagation window.
+- All other pools receive our pool's block simultaneously and immediately switch to mining on top of it.
 - All other pools have zero propagation time when announcing blocks to each other.
 
 In practice, an observed pool's orphan rate will be lower than this formula predicts because:
 
-- If the pool has non-negligible hash rate, then the probability is reduced, because only the *remaining*  hash power could mine a competing block.
+- If the pool has non-negligible hash rate, the probability is reduced because only the remaining hash power could mine a competing block.
 - The pool favors its own block and can win the orphan race if it finds the next block before the rest of the network.
-- Other block producers receive the pool’s block at different times.
-  Those receiving it sooner may mine on top of it, boosting our pool’s chances of winning the race.
-- Competing blocks face their own propagation delays, affecting race outcomes.
-  Delays in a competitor’s block propagation improve our pool’s chances.
+- Other block producers receive the pool's block at different times; those receiving it sooner may mine on top of it, improving our pool's chances of winning the race.
+- Competing blocks face their own propagation delays, affecting race outcomes and improving our pool's chances.
 
-Thus, this formula provides a conservative upper bound for a pool’s expected orphan rate.
+Thus, this formula provides a conservative upper bound for a minority pool's expected orphan rate.
 
-We can easily account for a pool having non-negligible hash rate to get a better approximation:
+We can account for a pool having non-negligible hash rate to get a tighter approximation:
 
-`p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))`
+p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))
 
-This gives us the probability that an orphan race will happen, and if our pool had negligible hash rate it would match the probability of our pool losing its mined block to an orphan race.
+This gives us the probability that an orphan race will occur against our pool's block.
 
-Even if the rest of the network finds a competing block and starts an orphan race, our pool will favor its own block until the next block is mined.
-We can further refine the expression to include the probability of an orphan race happening AND our pool losing it because the rest of the network finds the next block first:
+**Network Orphan Rate**
 
-`p_orphan_loss = (1 - pool_relative_hash_rate) * (1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval)))`
+Note that the above formula gives us the probability of a single pool entering an orphan race, not the network's overall orphan rate.
+The network's orphan rate depends on the number of pools and the hash rate distribution.
+A single pool with 100% hash rate would produce zero orphans, since there are no competitors to race against.
+Conversely, many pools with equal hash power would maximize the network's orphan rate, since every block faces maximum competition during propagation.
+The takeaway is counterintuitive: a more centralized network will exhibit a lower orphan rate.
+However, this should not be mistaken for an argument in favor of centralization; the security and censorship-resistance benefits of decentralization far outweigh the cost of a modest orphan rate.
+At the same time, an excessively high orphan rate in a decentralized network creates incentive to centralize.
 
-With this, we can show skewness of orphan loss rates which favors bigger pools.
+To calculate the network's expected orphan race rate, we consider that each pool's contribution is weighted by its probability of mining a block.
+If pool i has hash rate share pool_hash_rate[i], it mines a block with probability pool_hash_rate[i], and faces orphan race probability (1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval)).
+The network's expected orphan race rate is therefore:
 
-**Table: Impact of Hash Rate Orphan Loss Rate**
+network_orphan_race_rate = sum(pool_hash_rate[i] * (1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval)) for all i)
 
-{table}
+We can verify the edge cases:
 
-Above we model both the current state of Bitcoin network, and hypothetical scenario showing how increasing the `block_propagation_time / block_interval` ratio too much could drastically increase orphan rates and the gap between the biggest and smallest pool.
+- A single pool with 100% hash rate yields network_orphan_race_rate = 1 * (1 - e^0) = 0, as expected.
+- As the number of equal-sized pools approaches infinity, the formula converges to network_orphan_race_rate = 1 - e^(-block_propagation_time / block_interval), matching the original formula for negligible hash rate.
 
-Question is, how much of a gap is tolerable?
+This confirms that hash rate centralization reduces the network's orphan rate, while a highly distributed hash rate maximizes it.
+
+**Pool's Orphan Loss Rate**
+
+If our pool had negligible hash rate, then our orphan race rate would match the probability of also losing the race.
+Even if the rest of the network finds a competing block and starts an orphan race, our pool will favor its own block until the next block is mined, and with negligible hashpower the chance of winning it is ~0%.
+But if our pool has some meaningful share of hashpower, then it has a chance of helping its block win the race by mining another one before the rest of the network.
+We can refine the expression further to include the probability of an orphan race occurring AND our pool losing it because the rest of the network finds the next block first:
+
+p_orphan_loss = (1 - pool_relative_hash_rate) * (1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval)))
+
+This further skews things in favor of larger pools, who will not only have a lower chance of their blocks entering a race, but will have a lower chance of losing any such race.
+
+**Table: Impact of Hash Rate on Orphan Loss Rate**
+
+<p align="center"><img src="img/fig-orphan-skew.png"></img></p>
+
+The table above models both the current state of the Bitcoin network and a hypothetical scenario showing how increasing the block_propagation_time / block_interval ratio too much could increase orphan rates and widen the gap between the largest and smallest pools.
+
+The table's estimates are still conservative because they assume competing blocks propagate instantly to the entire network.
+In practice, our pool's block will reach some mining nodes faster than others.
+Suppose our pool has 20% hash rate, and our block reaches half the remaining hash power in 50ms, and the other half in 250ms.
+During the first 50ms, 80% of hash power could start a race against us.
+During the next 200ms, only 40% could, since the closer half is already mining on our block.
+The odds of losing a race are even better than this suggests: if a competitor finds a block in the first 50ms, he is likely close to us in network topology, meaning he is also far from the more distant half of the hash power.
+Both blocks will race to be first-seen by the remaining 40%, with some joining us and some joining our competitor.
+The actual orphan loss rate will therefore be lower than the formula predicts, especially for pools with good network connectivity.
+
+In any case, the question is: how much of a gap is tolerable?
 
 #### Tolerable Orphan Rate
 
