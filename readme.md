@@ -1567,6 +1567,90 @@ If block times were reduced further, lunar latency (fixed at 1.35 seconds) could
 
 ### Status Quo
 
+### Hard-fork vs Soft-fork
+
+There are two primary approaches to implementing faster block times: a soft-fork subchain method and a hard-fork direct method.
+
+**Soft-fork Subchain Approach**
+
+The subchain approach embeds a faster chain within the existing blockchain structure.
+Between regular blocks, subblocks are mined at reduced difficulty (1/K for a K-times speedup).
+
+Old nodes see only the original blocks and remain compatible, while upgraded nodes see and validate the full subchain for faster confirmations.
+Sub-chain coinbase rewards and transaction hashes are rolled up into original blocks, and the soft-fork rule enforces correctness.
+The accumulated PoW of the sub-chain would be treated as "aux PoW" by soft-fork rules for the original block.
+For this to be a pure soft-fork, difficulty of original blocks would have to be tapered to 1/K instead of hard-forking a jump, and CTOR ordering would have to remain, but that detail is less relevant here since BCH regularly upgrades via hard-forks.
+Our focus is on downstream software impact, where data structure compatibility matters more than consensus compatibility.
+
+**Hard-fork Direct Approach**
+
+The direct approach simply adjusts the target block time and emission schedule by factor K.
+All blocks are treated uniformly, each containing a standard coinbase transaction and mined at the new (lower) difficulty target.
+
+**Figure: Comparison of Hard-fork Direct Approach and Soft-fork Subchain Approach (K=4)**
+
+<p align="center"><img src="img/fig-sf-vs-hf.png"></img></p>
+
+**Comparison**
+
+| Effect | Hard-fork | Soft-fork |
+| --- | --- | --- |
+| Reduced target wait time variance (e.g. for 10 or 60 min. target wait) | Yes | Yes |
+| Increased transaction confirmation granularity | 1-2 minutes | Opt-in, 1-2 minutes |
+| Requires services to increase confirmation requirements to maintain same security | Yes | No |
+| Legacy SPV security | Full | 1/K |
+| Breaks legacy SPV height estimation | Yes | No |
+| Increases legacy SPV overheads (headers) | Yes | No |
+| Selective opt-in "aux PoW" SPV security | No | Yes |
+| Breaks header-first mining every Kth (sub)block | No | Yes |
+| Additional merkle tree hashing | No | Yes<sup>1</sup> |
+| Increased orphan rate | Yes | Yes<sup>2</sup> |
+
+<sup>1</sup>Minimal if CTOR is broken for summary blocks.
+<sup>2</sup>Apparent orphan rate would remain the same, because non-upgraded software would not see subchain "inner" orphans; but inner orphans would have the same pool centralizing effect.
+
+**Analysis**
+
+The soft-fork approach preserves backward compatibility for legacy SPV clients and does not require services to increase confirmation requirements.
+However, it introduces significant complexity:
+
+- Two-tier confirmation system with different security properties.
+- Breaks header-first mining on summary blocks (every Kth subblock).
+- Additional merkle tree overhead.
+- Subchain orphans are hidden from legacy nodes but still affect miner economics.
+- If they want increased granularity, wallet and infrastructure software must understand both block types.
+- Future protocol upgrades must account for both layers.
+- Legacy SPV clients retain only 1/K security; to restore full security they must upgrade to process "aux PoW" subchain headers, resulting in similar header overhead as the hard-fork approach.
+
+The hard-fork approach is simpler and more uniform:
+
+- All blocks are treated identically with consistent security properties.
+- Clean fee market and reward distribution.
+- Easier reasoning for wallet developers, exchanges, and infrastructure operators.
+- Reduced long-term maintenance burden.
+
+The tradeoffs are:
+
+- All nodes and SPV clients must upgrade.
+- Services must increase confirmation requirements to maintain equivalent security (e.g. 6 confirmations becomes 60 for a 10x speedup).
+- SPV clients receive K times more headers, increasing bandwidth and storage overhead.
+- Software with hardcoded height-to-time assumptions needs to account for the discontinuity in target block time.
+
+**Recommendation**
+
+The soft-fork approach preserves backward compatibility for legacy SPV clients, but at reduced security (1/K).
+To restore full security, SPV clients must upgrade to recognize aux PoW headers, at which point they incur similar header overhead as the hard-fork approach.
+The backward compatibility benefit is therefore limited to a transitional grace period with degraded security, but complexity cost would remain forever.
+
+Bitcoin Cash has an established culture of coordinated hard-fork upgrades, with a regular upgrade schedule and ecosystem-wide participation.
+The SPV header overhead is modest: 80 bytes per block, or ~4.2 MB per year at 1-minute blocks versus ~420 KB per year at 10-minute blocks.
+Services already sometimes adjust confirmation requirements based on risk assessment, so adapting to the new block time is straightforward.
+
+Given this context, the added complexity of the soft-fork subchain approach is not justified.
+The hard-fork direct approach provides a cleaner, simpler implementation that is easier to reason about, maintain, and build upon.
+
+This CHIP therefore proposes the hard-fork direct approach: reducing the target block time from 10 minutes to 1 minute by adjusting difficulty and emission parameters accordingly.
+
 ### Other Target Times
 
 ### Industry Competitors
