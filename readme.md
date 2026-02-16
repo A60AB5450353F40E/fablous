@@ -1575,7 +1575,7 @@ Cryptocurrency newcomers often make their first purchase on an exchange and atte
 This initial experience shapes their perception of the technology.
 
 Multi-coin wallets, which serve as a common entry point for newcomers, often do not display unconfirmed transactions.
-For these users, a 10-minute average block time means 50% of users wait longer than 10 minutes to see their funds, and ~5% wait over 30 minutes.
+For these users, a 10-minute average means half wait longer than 10 minutes, and ~5% wait over 30 minutes.
 For users accustomed to instant digital payments, this delay feels broken.
 
 Online merchants and payment providers typically require at least one confirmation before crediting a purchase.
@@ -1628,7 +1628,7 @@ Zero-confirmation (0-conf) transactions are sometimes suggested as an alternativ
 This framing misunderstands the relationship between 0-conf and confirmations.
 They are not alternatives; they are complementary.
 0-conf serves low-value, low-risk transactions where the merchant accepts a small probability of transaction reversal.
-Reversals can occur intentionally (double-spend attacks) or accidentally (failed DeFi interactions, invalidated parent transactions in an unconfirmed chain, or other edge cases).
+Reversals can occur intentionally through double-spend attacks, or accidentally through failed DeFi interactions, invalidated parent transactions in an unconfirmed chain, or other edge cases.
 Confirmations serve higher-value transactions, exchange deposits, cross-chain swaps, and any scenario where the recipient cannot absorb the loss.
 
 Faster blocks improve both cases:
@@ -1650,7 +1650,7 @@ For high-value transactions, confirmations remain necessary.
 **Zero-confirmation Forfeits**
 
 Zero-confirmation forfeits ([awemany, "Solving the 0-conf problem using forfeits", 2018](https://gist.github.com/awemany/619a5722d129dec25abf5de211d971bd)) propose a mechanism where the sender includes a specially constructed output that can be claimed by miners if a double-spend is detected.
-Using OP_CHECKDATASIG, the forfeit script allows anyone to spend the output by providing two distinct signatures from the same public key, which would only exist if the sender attempted a double-spend.
+Using OP_CHECKDATASIG, the forfeit script allows anyone to spend the output by providing two distinct signatures from the same public key; such conflicting signatures can only exist if the sender attempted a double-spend.
 
 **Zero-confirmation Escrows**
 
@@ -1674,7 +1674,7 @@ This CHIP proposes a 1-minute target block time, but other values merit consider
 
 **Why Not Shorter?**
 
-Our research shows that with 1-minute blocks, orphan rates can stay under 2% even in the worst case (full block download) without any optimizations to BCHN, such as removing the cs_main validation propagation bottleneck or improving relay technology.
+Our research shows that with 1-minute blocks, orphan rates can stay under 2% even in the worst case (full block download), without optimizations such as removing the cs_main validation propagation bottleneck or improving relay technology.
 With shorter block times, we would face greater risk of skewing pool profitability more significantly, which we want to avoid.
 
 Networks like Nervos demonstrate that shorter times are possible (10-second blocks with ~3% orphan rate), but this comes with tighter operational margins.
@@ -1735,7 +1735,8 @@ Between regular blocks, subblocks are mined at reduced difficulty (1/K for a K-t
 Old nodes see only the original blocks and remain compatible, while upgraded nodes see and validate the full subchain for faster confirmations.
 Sub-chain coinbase rewards and transaction hashes are rolled up into original blocks, and the soft-fork rule enforces correctness.
 The accumulated PoW of the sub-chain would be treated as "aux PoW" by soft-fork rules for the original block.
-For this to be a pure soft-fork, difficulty of original blocks would have to be tapered to 1/K instead of hard-forking a jump, and CTOR ordering would have to remain, but that detail is less relevant here since BCH regularly upgrades via hard-forks.
+For this to be a pure soft-fork, the difficulty of original blocks would have to be tapered to 1/K rather than hard-forking a step change, and CTOR ordering would have to remain.
+However, this detail is less relevant here since BCH regularly upgrades via hard-forks.
 Our focus is on downstream software impact, where data structure compatibility matters more than consensus compatibility.
 
 **Hard-fork Direct Approach**
@@ -1751,7 +1752,7 @@ All blocks are treated uniformly, each containing a standard coinbase transactio
 
 | Effect | Hard-fork | Soft-fork |
 | --- | --- | --- |
-| Reduced target wait time variance (e.g. for 10 or 60 min. target wait) | Yes | Yes |
+| Reduced target wait time variance (e.g. for 10 or 60 minutes target wait) | Yes | Yes |
 | Increased transaction confirmation granularity | 1 minute | Opt-in, 1 minute |
 | Requires services to increase confirmation requirements to maintain same security | Yes | No |
 | Legacy SPV security | Full | 1/K |
@@ -1813,9 +1814,10 @@ Note that Tailstorm ([Keller P., Glickenhaus B., Bissias G., Griffith G., "Tails
 For readers familiar with either of those prior proposals, this section should apply the same.
 The summary here is based on [discussions held on Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357).
 
-Tailstorm is a parallel proof-of-work consensus mechanism that subdivides block intervals into multiple "subblocks" forming a tree structure, with periodic "summary blocks" consolidating them.
+Tailstorm is a parallel proof-of-work consensus mechanism that subdivides block intervals into multiple "subblocks" that form a tree structure, with periodic "summary blocks" consolidating them.
 The mechanism merges would-be-orphan branches and their compatible transactions rather than discarding them.
-To incentivize linear chain formation and discourage block withholding, it applies reward discounting based on the maximum depth of the subblock tree: branching reduces the tree's maximum depth, which reduces rewards for all included subblocks equally.
+To incentivize linear chain formation and discourage block withholding, it applies reward discounting based on the subblock tree's maximum depth.
+When branching occurs, the tree's maximum depth decreases, reducing rewards for all included subblocks equally.
 
 The proposal was evaluated and ultimately not pursued for the following reasons.
 
@@ -1824,7 +1826,8 @@ The proposal was evaluated and ultimately not pursued for the following reasons.
 The core innovation in Tailstorm (merging uncle branches with state conflict resolution) can be decomposed into two independent components: faster block times, and uncle merging with reward redistribution.
 The subblock/summary structure is primarily an implementation wrapper designed to maintain backward compatibility with legacy SPV clients and blockchain parsers.
 A straightforward block time reduction achieves the primary user-facing benefits (faster confirmations, reduced variance) without the additional complexity.
-Additionally, Tailstorm's reward discounting assumes rewards are minted fresh; adapting it to a fixed emission schedule like BCH would require a coinbase redistribution mechanism to pay uncle miners and avoid under-minting when branches occur, adding further complexity.
+Additionally, Tailstorm's reward discounting assumes rewards are minted fresh.
+Adapting it to a fixed emission schedule like BCH would require a coinbase redistribution mechanism to pay uncle miners and avoid under-minting when branches occur, adding further complexity.
 
 **Socializing Orphan Losses Rather Than Reducing Them**
 
@@ -1839,7 +1842,7 @@ The Tailstorm penalty mechanism was designed and analyzed primarily around block
 The original research explicitly excludes transaction fees from its simulations and attack modeling.
 As block subsidy diminishes toward zero, fee-based incentives will dominate mining economics.
 Whether Tailstorm's penalty scheme stabilizes or destabilizes mining incentives under fee-dominant conditions remains an open question.
-Various fee distribution approaches (pooling fees equally, first-inclusion-wins, splitting among duplicates) each introduce distinct incentive problems ranging from free-riding to intentional branch creation for fee capture.
+Various fee distribution approaches (pooling fees equally, first-inclusion, splitting among duplicates) each introduce distinct incentive problems ranging from free-riding to intentional branch creation for fee capture.
 The paper's authors acknowledge this limitation, noting in their discussion that "similar attacks are likely feasible against all PoW cryptocurrencies, including Tailstorm, however they also exceed the scope of this paper."
 
 **Implementation Challenges**
@@ -1859,7 +1862,7 @@ The mechanism introduces novel game-theoretic dynamics that may exhibit unexpect
 **Future Compatibility**
 
 Nothing in this proposal precludes a future Tailstorm-style upgrade if further research resolves the open questions around fee-regime incentives and BCH emission compatibility.
-Tailstorm could be implemented as an "outer" layer on top of faster blocks: when an orphan race occurs, a difficulty-1 wrapper block could reference the would-be-orphaned block and insert it into the main chain, treating the orphaned block's proof-of-work as auxiliary PoW.
+Tailstorm could be implemented as an "outer" layer on top of faster blocks: when an orphan race occurs, a minimum difficulty wrapper block could reference the would-be-orphaned block and insert it into the main chain, treating the orphaned block's proof-of-work as auxiliary PoW.
 This would allow merging uncle branches without discarding their work or transactions.
 Faster blocks thus represent a conservative first step that delivers immediate user experience benefits while preserving optionality for more complex consensus mechanisms in the future.
 
@@ -1906,7 +1909,7 @@ Either Avalanche overrides PoW (undermining the security model) or PoW overrides
 
 **Past PoW Weighting is Vulnerable**
 
-To prevent sybil attacks, Avalanche participants must be weighted by some scarce resource.
+To prevent Sybil attacks, Avalanche participants must be weighted by some scarce resource.
 The natural choice for a PoW chain is to weight by past proof-of-work, typically represented as staked coins or UTXO age.
 This creates a vulnerability: an attacker who temporarily overpowers the network's hashrate can accumulate stake, then use that stake to influence Avalanche decisions long after his hashrate advantage is gone.
 
