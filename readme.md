@@ -1575,7 +1575,7 @@ Cryptocurrency newcomers often make their first purchase on an exchange and atte
 This initial experience shapes their perception of the technology.
 
 Multi-coin wallets, which serve as a common entry point for newcomers, often do not display unconfirmed transactions.
-For these users, a 10-minute average block time means 50% wait longer than 10 minutes to see their funds, and ~5% wait over 30 minutes.
+For these users, a 10-minute average block time means 50% of users wait longer than 10 minutes to see their funds, and ~5% wait over 30 minutes.
 For users accustomed to instant digital payments, this delay feels broken.
 
 Online merchants and payment providers typically require at least one confirmation before crediting a purchase.
@@ -1621,6 +1621,108 @@ The opportunity cost accumulates silently but compounds relentlessly.
 
 Faster block times would align Bitcoin Cash's user experience with its cash-focused mission, improving competitiveness at the crucial moment of first contact.
 
+### Zero-confirmation Transactions
+
+Zero-confirmation (0-conf) transactions are sometimes suggested as an alternative to faster blocks: if 0-conf is "good enough," why bother reducing block time?
+
+This framing misunderstands the relationship between 0-conf and confirmations.
+They are not alternatives; they are complementary.
+0-conf serves low-value, low-risk transactions where the merchant accepts a small probability of transaction reversal.
+Reversals can occur intentionally (double-spend attacks) or accidentally (failed DeFi interactions, invalidated parent transactions in an unconfirmed chain, or other edge cases).
+Confirmations serve higher-value transactions, exchange deposits, cross-chain swaps, and any scenario where the recipient cannot absorb the loss.
+
+Faster blocks improve both cases:
+
+- For 0-conf users, faster blocks mean the window of vulnerability closes sooner.
+  A transaction that might be reversed has less time to be attacked or invalidated before it gains a confirmation.
+- For users requiring confirmations, faster blocks reduce wait times directly.
+
+**Double-spend Proofs**
+
+BCH has implemented double-spend proofs ([Zander T., imaginary_username, "Double Spend Proofs", 2020](https://gitlab.com/bitcoin-cash-node/bchn-sw/bitcoincash-upgrade-specifications/-/blob/master/spec/dsproof.md)), which allow merchants to detect double-spend attempts in real time.
+When a node sees conflicting transactions, it generates a cryptographic proof that can be relayed to the merchant, who can then refuse to complete the sale.
+
+Double-spend proofs improve 0-conf security but do not eliminate the need for confirmations.
+They detect attacks; they do not prevent them.
+A sophisticated attacker can still attempt timing attacks or collude with miners.
+For high-value transactions, confirmations remain necessary.
+
+**Zero-confirmation Forfeits**
+
+Zero-confirmation forfeits ([awemany, "Solving the 0-conf problem using forfeits", 2018](https://gist.github.com/awemany/619a5722d129dec25abf5de211d971bd)) propose a mechanism where the sender includes a specially constructed output that can be claimed by miners if a double-spend is detected.
+Using OP_CHECKDATASIG, the forfeit script allows anyone to spend the output by providing two distinct signatures from the same public key, which would only exist if the sender attempted a double-spend.
+
+**Zero-confirmation Escrows**
+
+Zero-confirmation escrows ([Dreyzehner J., Alcala M., "CHIP-2021-08-ZCE: Zero-Confirmation Escrows", 2021](https://github.com/bitjson/bch-zce)) extend this concept into a complete payment protocol.
+The payer locks collateral in an escrow contract; if a double-spend is detected, miners can claim the escrow while simultaneously confirming the legitimate transaction, ensuring the merchant receives payment.
+
+While promising, these schemes add complexity: they require additional outputs and reclaim transactions, wallet and merchant software changes, and specialized relay and mining policies.
+They also assume the attacker values the collateral more than the goods obtained through fraud.
+
+**Conclusion**
+
+Improvements to 0-conf security are valuable and should continue.
+But they do not substitute for faster confirmations.
+Faster blocks reduce the time window for 0-conf attacks, accelerate the transition from 0-conf to 1-conf, and directly improve the experience for all use cases requiring confirmed transactions.
+
+0-conf and faster blocks are symbiotic, not competing alternatives.
+
+### Other Target Times
+
+This CHIP proposes a 1-minute target block time, but other values merit consideration.
+
+**Why Not Shorter?**
+
+Our research shows that with 1-minute blocks, orphan rates can stay under 2% even in the worst case (full block download) without any optimizations to BCHN, such as removing the cs_main validation propagation bottleneck or improving relay technology.
+With shorter block times, we would face greater risk of skewing pool profitability more significantly, which we want to avoid.
+
+Networks like Nervos demonstrate that shorter times are possible (10-second blocks with ~3% orphan rate), but this comes with tighter operational margins.
+If future improvements to our tech stack (validation propagation, relay technology) reduce propagation times further, we can adjust the target block time downward.
+This upgrade introduces the "ticks" abstraction specifically to enable such future adjustments without disrupting downstream software.
+
+**Why Not 2 Minutes or Longer?**
+
+A 2-minute target would be overly cautious given our analysis.
+The research presented in this CHIP shows 1-minute blocks remain well within safe operational limits.
+Furthermore, introducing the ticks abstraction means we can adjust again if 1 minute turns out to be problematic, though our analysis indicates it should not be.
+
+There is little reason to leave user experience gains on the table when the risks are manageable and reversible.
+
+**Competition**
+
+Existing networks demonstrate that 60 seconds is proven but not remarkable:
+
+- Dogecoin has operated with 60-second blocks since 2014, initially suffering from higher orphan rates (~10%) but later improving to ~0.15% after implementing compact block relay.
+- Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
+- Litecoin continues with 150-second blocks.
+- Nervos operates with 10-second blocks and ~3% orphan rate.
+
+One minute positions Bitcoin Cash competitively among proof-of-work networks while maintaining conservative safety margins.
+
+**Conclusion**
+
+One minute is fast enough to deliver meaningful user experience improvements, slow enough to keep orphan rates within tolerable bounds, and adjustable via ticks if conditions change.
+
+### Algorithmic Target Time
+
+Nervos employs an interesting approach: automatically adjusting the target block time based on reported orphan rates.
+In principle, this allows the network to find an optimal block time dynamically, tightening it when conditions allow and relaxing it when orphan rates rise.
+
+However, this approach requires an incentive scheme that departs from the Nakamoto Consensus proof-of-work model we are comfortable with.
+Miners must honestly report orphan rates, introducing a new trust assumption.
+
+More concerning is the game-theoretic feedback loop.
+A centralized network exhibits lower orphan rates, which would signal to the algorithm that conditions are favorable for shorter block times.
+Shorter block times increase orphan rates for smaller pools more than larger ones, encouraging further centralization.
+The algorithm would then observe low orphan rates again, potentially continuing the cycle.
+
+In other words, the algorithm cannot distinguish between "low orphan rates because networking is excellent" and "low orphan rates because mining is centralized."
+It optimizes for a metric that can be gamed by the very centralization we seek to avoid.
+
+A fixed target time, chosen conservatively based on worst-case analysis, avoids this feedback loop.
+The ticks abstraction introduced by this CHIP preserves the option for future manual adjustments if networking technology improves, without relying on game-theoretic mechanisms whose long-term dynamics are uncertain.
+
 ### Hard-fork vs Soft-fork
 
 There are two primary approaches to implementing faster block times: a soft-fork subchain method and a hard-fork direct method.
@@ -1650,7 +1752,7 @@ All blocks are treated uniformly, each containing a standard coinbase transactio
 | Effect | Hard-fork | Soft-fork |
 | --- | --- | --- |
 | Reduced target wait time variance (e.g. for 10 or 60 min. target wait) | Yes | Yes |
-| Increased transaction confirmation granularity | 1-2 minutes | Opt-in, 1-2 minutes |
+| Increased transaction confirmation granularity | 1 minute | Opt-in, 1 minute |
 | Requires services to increase confirmation requirements to maintain same security | Yes | No |
 | Legacy SPV security | Full | 1/K |
 | Breaks legacy SPV height estimation | Yes | No |
@@ -1705,7 +1807,217 @@ The hard-fork direct approach provides a cleaner, simpler implementation that is
 
 This CHIP therefore proposes the hard-fork direct approach: reducing the target block time from 10 minutes to 1 minute by adjusting difficulty and emission parameters accordingly.
 
-### Other Target Times
+### Tailstorm
+
+Note that Tailstorm ([Keller P., Glickenhaus B., Bissias G., Griffith G., "Tailstorm: A Secure and Fair Blockchain for Cash Transactions", 2023](https://arxiv.org/abs/2306.12206)) draws upon prior work on which it improves: Storm ([awemany, "Using weak proof-of-work for instant confirmations on Bitcoin Cash", 2019](https://github.com/awemany/storm-sim/tree/master/whitepaper)) and Bobtail ([Bissias G., Levine B.N., "Bobtail: A Proof-of-Work Target that Minimizes Blockchain Mining Variance", 2020](https://www.ndss-symposium.org/ndss-paper/bobtail-improved-blockchain-security-with-low-variance-mining/)).
+For readers familiar with either of those prior proposals, this section should apply the same.
+The summary here is based on [discussions held on Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357).
+
+Tailstorm is a parallel proof-of-work consensus mechanism that subdivides block intervals into multiple "subblocks" forming a tree structure, with periodic "summary blocks" consolidating them.
+The mechanism merges would-be-orphan branches and their compatible transactions rather than discarding them.
+To incentivize linear chain formation and discourage block withholding, it applies reward discounting based on the maximum depth of the subblock tree: branching reduces the tree's maximum depth, which reduces rewards for all included subblocks equally.
+
+The proposal was evaluated and ultimately not pursued for the following reasons.
+
+**Complexity Without Proportional Benefit**
+
+The core innovation in Tailstorm (merging uncle branches with state conflict resolution) can be decomposed into two independent components: faster block times, and uncle merging with reward redistribution.
+The subblock/summary structure is primarily an implementation wrapper designed to maintain backward compatibility with legacy SPV clients and blockchain parsers.
+A straightforward block time reduction achieves the primary user-facing benefits (faster confirmations, reduced variance) without the additional complexity.
+Additionally, Tailstorm's reward discounting assumes rewards are minted fresh; adapting it to a fixed emission schedule like BCH would require a coinbase redistribution mechanism to pay uncle miners and avoid under-minting when branches occur, adding further complexity.
+
+**Socializing Orphan Losses Rather Than Reducing Them**
+
+The rate of branching events is fundamentally determined by the ratio of propagation delay to block or subblock interval: a physical constraint that no consensus mechanism can circumvent.
+Tailstorm does not reduce branching; it redistributes the consequences.
+Miners who would have won orphan races outright are instead forced to share rewards with miners who would have lost, with both parties paying a penalty for the branching event.
+This constitutes a protocol-enforced redistribution from better-positioned miners (higher hashrate, better propagation) to worse-positioned miners (lower hashrate, worse propagation), which is a policy choice rather than a technical improvement.
+
+**Unclear Incentives in a Fee-dominated Regime**
+
+The Tailstorm penalty mechanism was designed and analyzed primarily around block subsidy dynamics.
+The original research explicitly excludes transaction fees from its simulations and attack modeling.
+As block subsidy diminishes toward zero, fee-based incentives will dominate mining economics.
+Whether Tailstorm's penalty scheme stabilizes or destabilizes mining incentives under fee-dominant conditions remains an open question.
+Various fee distribution approaches (pooling fees equally, first-inclusion-wins, splitting among duplicates) each introduce distinct incentive problems ranging from free-riding to intentional branch creation for fee capture.
+The paper's authors acknowledge this limitation, noting in their discussion that "similar attacks are likely feasible against all PoW cryptocurrencies, including Tailstorm, however they also exceed the scope of this paper."
+
+**Implementation Challenges**
+
+Detailed analysis indicates that summary blocks cannot be mined header-first under the proposed structure, as the merkle root computation requires knowledge of all referenced subblock transactions.
+This delays the start of mining for miners who use header-first techniques, putting them at a disadvantage at epoch boundaries.
+However, header-first mining only works when block subsidy dominates rewards; as fees become the primary incentive, the technique will likely fall out of use regardless.
+
+This mirrors the tradeoffs analyzed in the Hard-fork vs Soft-fork section: the subblock/summary structure is essentially a soft-fork subchain approach, inheriting its complexity costs while providing limited backward compatibility benefits.
+Legacy SPV clients would see only summary blocks at reduced security (1/K), and must upgrade to process subblock headers for full security.
+
+**Insufficient Real-world Validation**
+
+While a testnet implementation exists, Tailstorm has not been deployed on any production network.
+The mechanism introduces novel game-theoretic dynamics that may exhibit unexpected behavior under adversarial conditions or at scale.
+
+**Future Compatibility**
+
+Nothing in this proposal precludes a future Tailstorm-style upgrade if further research resolves the open questions around fee-regime incentives and BCH emission compatibility.
+Tailstorm could be implemented as an "outer" layer on top of faster blocks: when an orphan race occurs, a difficulty-1 wrapper block could reference the would-be-orphaned block and insert it into the main chain, treating the orphaned block's proof-of-work as auxiliary PoW.
+This would allow merging uncle branches without discarding their work or transactions.
+Faster blocks thus represent a conservative first step that delivers immediate user experience benefits while preserving optionality for more complex consensus mechanisms in the future.
+
+**Conclusion**
+
+A simple block time reduction to 1 minute achieves the primary goals of faster confirmations and reduced variance while maintaining the well-understood Nakamoto consensus security model.
+The tradeoff of modestly increased orphan rates is preferable to introducing a complex redistribution mechanism with incompletely analyzed incentive properties.
+
+### Weak Blocks / Subchains
+
+An earlier proposal by Rizun ([Rizun P.R., "Subchains: A Technique to Scale Bitcoin and Improve the User Experience", 2016](https://ledgerjournal.org/ojs/index.php/ledger/article/view/40)) describes using fractional-difficulty "weak blocks" to build subchains between regular blocks.
+Unlike Tailstorm, this approach requires no consensus changes; miners simply coordinate to share weak blocks and build on the longest subchain.
+
+Weak blocks provide a form of fractional confirmation: each weak block is proof that some hashpower saw and favored a transaction.
+Ten weak blocks at 1/10 difficulty represent roughly the same PoW as one full block.
+This is not an improvement to 0-conf security; it is a mechanism for accumulating fractional confirmations outside of consensus.
+
+The primary limitation is that these fractional confirmations are not consensus-enforced:
+
+- Any miner can ignore the subchain without producing invalid blocks.
+- A miner can accept double-spend bribes by building from an earlier layer; no consensus rule prevents this.
+- The scheme requires majority hashrate participation and could erode gradually.
+
+Faster blocks achieve the same confirmation granularity with consensus enforcement.
+A 1-minute block at 1/10 difficulty provides the same fractional PoW as a weak block, but ignoring it means building on a shorter chain, which loses by consensus rules.
+No voluntary coordination is required; defection is not possible.
+
+Weak blocks remain a potential future optimization for relay efficiency (pre-propagating transactions to reduce orphan risk for large blocks), but they do not substitute for consensus-enforced confirmations.
+
+### Avalanche Pre-consensus
+
+Avalanche ([Team Rocket, "Snowflake to Avalanche: A Novel Metastable Consensus Protocol Family for Cryptocurrencies", 2018](https://ipfs.io/ipfs/QmUy4jh5mGNZvLkjies1RWM4YuvJh5o2FYopNPVYwrRVGV)) is a consensus protocol that achieves rapid finality through repeated random sampling of network participants.
+It has been proposed as a pre-consensus mechanism for Bitcoin Cash to provide fast transaction finality while retaining proof-of-work as the base layer.
+
+The proposal was evaluated and ultimately not pursued for the following reasons.
+
+**Introduces a Second Consensus Mechanism**
+
+Avalanche operates as a separate consensus layer alongside Nakamoto consensus.
+Participants vote on transaction validity, and after sufficient sampling rounds, transactions are considered finalized.
+This creates two interacting consensus systems with complex failure modes.
+The interaction between Avalanche finality and PoW reorgs must be carefully specified: what happens when Avalanche finalizes a transaction that PoW later reorgs?
+Either Avalanche overrides PoW (undermining the security model) or PoW overrides Avalanche (negating the finality guarantee).
+
+**Past PoW Weighting is Vulnerable**
+
+To prevent sybil attacks, Avalanche participants must be weighted by some scarce resource.
+The natural choice for a PoW chain is to weight by past proof-of-work, typically represented as staked coins or UTXO age.
+This creates a vulnerability: an attacker who temporarily overpowers the network's hashrate can accumulate stake, then use that stake to influence Avalanche decisions long after his hashrate advantage is gone.
+
+This is not a theoretical concern.
+The November 2018 BCH/BSV split demonstrated that external hashrate can be brought in temporarily to influence chain outcomes.
+If Avalanche with past-PoW weighting had been active, that temporary hashrate could have had lasting influence on the pre-consensus mechanism.
+
+As noted in the Storm whitepaper:
+
+> "This hints at there being a fundamental problem with any preconsensus scheme that does not rely on the very same consensus mechanism as Bitcoin right now: Current POW."
+
+**Complexity Without Necessity**
+
+The primary benefit of Avalanche is fast transaction finality.
+Faster blocks achieve the same user-facing benefit (rapid confirmations) without introducing a second consensus layer.
+A 1-minute block time provides 95% of transactions with a first confirmation in under 3 minutes, using the same Nakamoto consensus that has secured the network since inception.
+
+If sub-minute confirmations become necessary, improvements to propagation technology can push block times lower.
+The hard limit is the speed of light across the planet's diameter (~130ms round-trip), not the consensus mechanism.
+Networks like Nervos already operate with 10-second blocks.
+The ticks abstraction introduced by this CHIP enables future block time reductions without disrupting downstream software.
+
+Avalanche's complexity is justified only if finality faster than the physical limits of PoW propagation is essential, and even then, the tradeoffs in security model and system complexity must be weighed carefully.
+
+**Unclear Incentives**
+
+Avalanche participation requires nodes to be online and responsive.
+The incentive to run an Avalanche-participating node is unclear, especially for non-mining nodes.
+If participation is optional, the security of the mechanism depends on sufficient honest participation, which cannot be guaranteed.
+If participation is mandatory, it increases the operational burden on all node operators.
+
+**Conclusion**
+
+Faster blocks achieve the confirmation speed benefits that motivate Avalanche without introducing a second consensus mechanism, without relying on past-PoW weighting, and without the complexity of two interacting consensus systems.
+The security model remains unchanged: Nakamoto consensus with current proof-of-work.
+
+### BlockDAG
+
+BlockDAG protocols generalize Nakamoto Consensus by allowing blocks to reference multiple predecessors, forming a directed acyclic graph rather than a linear chain.
+This structure permits higher block creation rates without the orphan penalty inherent to chain-based systems, as parallel blocks are merged rather than discarded.
+
+Note that this family of protocols builds upon earlier work: GHOST ([Sompolinsky Y., Zohar A., "Secure High-Rate Transaction Processing in Bitcoin", 2015](https://eprint.iacr.org/2013/881)) introduced the Greedy Heaviest Observed Subtree chain selection rule, which Ethereum adopted along with uncle block rewards to compensate miners for orphaned blocks.
+The DAG protocols discussed here extend these ideas further, moving from a tree structure with uncle references to a full DAG where all blocks contribute to consensus.
+
+The DAG KNIGHT protocol ([Sutton M., Sompolinsky Y., "The DAG KNIGHT Protocol: A Parameterless Generalization of Nakamoto Consensus", 2023](https://eprint.iacr.org/2022/1494)) represents the current state of the art in this family.
+KNIGHT is parameterless: it does not require an a priori bound on network latency, instead adapting dynamically to observed conditions.
+The protocol selects a k-cluster (a well-connected subset of blocks) that covers at least 50% of the DAG, using the minimal k sufficient to achieve this coverage.
+When network latency is low, k is small and confirmations are fast; when latency increases, k grows and confirmations slow proportionally.
+
+KNIGHT builds on prior work including PHANTOM and GHOSTDAG, which established the k-cluster optimization framework, and SPECTRE, which introduced responsive confirmation times but solved only a weaker consensus problem (payments with commutative transactions).
+Kaspa, a cryptocurrency based on the PHANTOM/GHOSTDAG family, operates with 1-second blocks and has demonstrated the viability of high-frequency DAG-based consensus in production.
+
+**Why Not BlockDAG for BCH?**
+
+While BlockDAG protocols offer compelling theoretical properties, several factors argue against adopting them for Bitcoin Cash at this time:
+
+- Fundamental departure from Nakamoto Consensus: BlockDAG protocols use entirely different chain selection rules, block structures, and ordering algorithms.
+  This is a wholesale replacement of the consensus mechanism rather than an incremental change.
+- Implementation complexity: The KNIGHT algorithm involves recursive k-cluster selection, uniform majority coverage voting, tie-breaking procedures, and conflict hierarchy resolution.
+  The specification spans multiple interacting algorithms with subtle correctness conditions.
+- Unproven at scale: While Kaspa demonstrates feasibility, it operates at lower transaction volumes than BCH targets.
+  The interaction between DAG consensus and large blocks remains unexplored in production.
+- Coinbase and reward distribution: DAG protocols must specify how to handle coinbase transactions across parallel blocks.
+  KNIGHT orders all blocks linearly for transaction conflict resolution, but the reward mechanism for parallel block producers requires careful design.
+- Ecosystem disruption: Every piece of BCH infrastructure assumes a linear blockchain.
+  Block explorers, indexers, wallets, SPV clients, and smart contracts would require fundamental redesign, not mere parameter adjustment.
+
+A simple block time reduction achieves the primary user-facing goal (faster confirmations) while preserving the well-understood Nakamoto Consensus model.
+BCH can observe the continued maturation of BlockDAG protocols in networks like Kaspa and consider adoption if and when the technology proves itself over a longer time horizon and the ecosystem benefits justify the transition costs.
+
+**Future Compatibility**
+
+Nothing in this proposal precludes future exploration of DAG-based consensus.
+The ticks abstraction introduced here would ease any future transition by decoupling application-layer time assumptions from the underlying consensus mechanism.
+If BlockDAG protocols demonstrate clear advantages in production over the coming years, BCH retains the option to adopt them.
+
+### Nested Proof of Work
+
+Nested Proof of Work ([Shadow Of Harbringer, "Nested Proof Of Work using an intermittent blockchain", 2024](https://gitlab.com/ShadowOfHarbringer/infrastructureblocks)) proposes mining "infrastructure blocks" at 1/60 difficulty between standard 10-minute blocks, creating a faster inner chain for transactions requiring quick finality.
+The summary here is based on [discussions held on Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378).
+
+The scheme uses a "mirrored block" structure where each block contains two sub-containers: one for standard blocks and one for infrastructure blocks.
+When a miner finds a solution, its difficulty determines which container is active: full difficulty activates the standard block, 1/60 difficulty activates the infrastructure block.
+This allows miners to work on both block types simultaneously without wasting hashpower.
+
+Infrastructure blocks would be rewarded with a separate token ("iBCH") minted via CashTokens, preserving the 21 million BCH supply while providing miner incentives for the faster chain.
+Transactions seeking fast finality would pay extra fees to be included in infrastructure blocks.
+
+The proposal was evaluated and ultimately not pursued for the following reasons.
+
+**Orphan Rates Still Apply**
+
+The infrastructure chain remains a chain structure, and 10-second infrastructure blocks would experience the same orphan rate dynamics as ordinary 10-second blocks.
+While the proposal frames this as "infrastructure block orphans do not affect standard block orphans," the economic impact remains: if iBCH has value, then infrastructure block orphans create the same pool centralization pressure as reducing the main chain's block time would.
+The orphan rate problem is not solved; it is moved to a different ledger.
+
+**Two Currencies, Circular Dependencies**
+
+The scheme introduces a second currency (iBCH) whose value depends on demand for fast finality.
+This creates circular dependencies: the incentive mechanism relies on DEXs and other platforms existing to provide liquidity for iBCH, but those platforms depend on the consensus layer that iBCH is meant to enhance.
+As noted in discussion: "Either the value of iBCH is low and the whole proposal falls apart, or iBCH actually has value and arguably alters the 21 million cap."
+
+**Complexity Without Proportional Benefit**
+
+The mirrored block structure, separate fee mechanisms, UTXO state merging between block types, and SPV compatibility schemes add significant implementation complexity.
+The user-facing benefit (faster confirmations for those willing to pay extra fees in a separate token) could be achieved more simply by reducing the block time directly.
+
+**Conclusion**
+
+A simple block time reduction achieves the same user-facing goal (faster confirmations) without introducing a second currency, without circular economic dependencies, and without the complexity of maintaining two interleaved block types.
+The orphan rate tradeoffs are the same either way; the nested approach merely obscures them behind a token abstraction.
 
 ### Industry Competitors
 
