@@ -1765,6 +1765,7 @@ Old nodes see only the original blocks and remain compatible, while upgraded nod
 Sub-chain coinbase rewards and transaction hashes are rolled up into original blocks, and the soft-fork rule enforces correctness.
 The accumulated PoW of the sub-chain would be treated as "aux PoW" by soft-fork rules for the original block.
 For this to be a pure soft-fork, the difficulty of original blocks would have to be tapered to 1/K rather than hard-forking a step change, and CTOR ordering would have to remain.
+We can give credit to Vitalik Buterin for [originally pondering the idea](https://old.reddit.com/r/btc/comments/428tjl/softforking_the_block_time_to_2_min_my_primarily/) of faster blocks as a soft fork.
 However, this detail is less relevant here since BCH regularly upgrades via hard-forks.
 Our focus is on downstream software impact, where data structure compatibility matters more than consensus compatibility.
 
@@ -2064,6 +2065,24 @@ While it is not conclusive of itself, it's certainly curious that no Bitcoin com
 
 ## Discussions
 
+https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/
+
+https://old.reddit.com/r/btc/comments/428tjl/softforking_the_block_time_to_2_min_my_primarily/
+
+https://old.reddit.com/r/btc/comments/cfu99n/the_block_time_of_bch_should_be_shorten%E5%BB%BA%E8%AE%AE%E7%BC%A9%E7%9F%ADbch%E5%87%BA%E5%9D%97%E6%97%B6%E9%97%B4/
+
+https://old.reddit.com/r/btc/comments/chjwao/statement_on_the_discussion_of_shortening_block/
+
+https://old.reddit.com/r/btc/comments/osi9jj/bch_needs_to_make_0_conf_safe_enough_for/
+
+https://old.reddit.com/r/btc/comments/ospo6n/debunking_if_we_reduce_block_times_to_1_min_then/
+
+https://old.reddit.com/r/btc/comments/1efoq4d/lets_talk_about_block_time_for_1000th_time/
+
+https://old.reddit.com/r/btc/comments/1jzomlh/lets_talk_about_block_time_for_1001st_time/
+
+https://old.reddit.com/r/btc/comments/1eec98b/tailstorm_what_if_we_could_have_faster_block/
+
 https://bitcoincashresearch.org/t/2021-bch-upgrade-items-brainstorm/130/15
 
 https://bitcoincashresearch.org/t/lets-talk-about-block-time/471
@@ -2085,6 +2104,8 @@ https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/15
 https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
 
 https://bitcoincashresearch.org/t/open-discussion-on-block-propagation-times/1552
+
+https://t.me/bitcoincash/517900
 
 ## Statements
 
