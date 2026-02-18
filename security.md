@@ -934,3 +934,61 @@ This is extremely difficult, and miners would detect unusual network behavior we
 - Alerting thresholds may need adjustment since shallow reorgs become more common.
 
 The faster block time does not fundamentally change partition dynamics or response procedures, only the timescales on which they operate.
+
+### Hashrate Volatility and Recovery
+
+Bitcoin Cash experiences hashrate volatility from two sources: shifting relative profitability between SHA256d chains, and market-wide downturns that reduce mining profitability across the industry.
+ASERT handles these fluctuations identically regardless of target block time: difficulty adjusts based on timestamp deviation in seconds, not block count.
+A sustained 2x hashrate (+100%) reaches +50% difficulty after 2 days, and a sustained 0.5x hashrate (-50%) reaches -25% difficulty after 2 days.
+
+However, faster blocks improve network behavior in three ways: reduced DAA volatility from natural variance, more graceful degradation during hashrate drops, and easier recovery afterward.
+
+#### Reduced DAA Volatility
+
+Block production is a Poisson process with high variance.
+Individual block times vary widely around the target: some blocks arrive in seconds, others take several multiples of the target time.
+With 10-minute blocks, a single lucky 2-minute block or unlucky 50-minute block creates a significant timestamp deviation that ASERT incorporates into the next difficulty calculation, resulting in +0.19% or -0.96% adjustment.
+With 1-minute blocks, a single lucky 12-second block or unlucky 5-minute block results only in +0.02% or -0.1% adjustment.
+
+With 1-minute blocks, the same wall-clock period contains 10x more samples.
+While individual blocks still vary, their smaller deviations per block partially cancel out over the same time interval.
+The Law of Large Numbers applies: more frequent sampling reduces the impact of outliers on cumulative timestamp deviation.
+
+Consider a 1-hour window:
+
+- With 10-minute target: ~6 blocks, higher relative variance in cumulative deviation
+- With 1-minute target: ~60 blocks, relative variance reduced by factor of ~&radic;10
+
+This smoothing effect reduces unnecessary difficulty oscillations caused by natural variance rather than actual hashrate changes.
+The DAA responds to genuine hashrate shifts with the same speed (same half-decay time in seconds), but with less noise from random block time fluctuations.
+
+#### Degraded Operation
+
+When hashrate drops significantly, blocks slow proportionally, though ASERT's continuous adjustment partially compensates.
+At 10% of normal hashrate:
+
+- With 10-minute target: blocks initially arrive every ~100 minutes, gradually improving as difficulty falls
+- With 1-minute target: blocks initially arrive every ~10 minutes, gradually improving as difficulty falls
+
+The 1-minute target network remains usable during a crisis, producing blocks at what was previously considered normal cadence.
+Users experience delays, but the network continues processing transactions and accumulating chainwork.
+With 10-minute target, the same hashrate drop renders the network nearly unusable for casual transactions.
+
+#### Recovery from Low Hashrate
+
+When hashrate drops and blocks slow down, ASERT continuously reduces difficulty to compensate.
+Recovery is easier on the miners with 1-minute blocks, as the lower absolute difficulty means fewer hashes are needed to produce the blocks that bring the network back to normal cadence.
+
+Each recovery block with 1-minute target requires 1/10th the chainwork of a recovery block with 10-minute target.
+This lowers the amount of hashes needed to mine a block, update ASERT with a new timestamp, and continue the feedback loop toward normal operation.
+
+#### Security Implications
+
+These resilience improvements do not create new attack vectors:
+
+- Chainwork requirements for rewriting history remain unchanged; lower per-block difficulty means proportionally lower per-block chainwork contribution.
+- Reduced DAA volatility affects honest miners and attackers equally; no party gains a relative advantage.
+- An attacker gains nothing from reduced hashrate scenarios; honest miners benefit from easier recovery just as much.
+
+The benefit is purely for network liveness and stability.
+A network that responds more smoothly to hashrate changes and can survive extreme volatility is more robust than one subject to larger difficulty swings or one that becomes unusable under the same conditions.

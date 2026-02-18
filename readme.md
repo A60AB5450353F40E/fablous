@@ -283,6 +283,35 @@ Main beneficiaries:
 - DeFi Users: Contracts that use locktimes would behave more responsively.
 - Miners: Smaller mining pools experience less reward variance over time, improving operational predictability.
 
+### Improved Difficulty Adjustment Stability
+
+Faster blocks improve the difficulty adjustment algorithm's behavior in two ways.
+
+**Reduced volatility from natural variance.**
+
+Block production follows a Poisson process with high per-block variance.
+With 10-minute target, a single 40-minute block puts the network 30 minutes behind schedule, triggering a 0.72% difficulty reduction.
+Such deviations are common: roughly 5% of blocks take longer than 3x the target time.
+With 1-minute target, the same 30-minute lag requires an unlikely streak of 30 consecutive slow blocks.
+Individual blocks still vary, but deviations partially cancel out over the same wall-clock period.
+This reduces unnecessary difficulty oscillations caused by random fluctuations rather than actual hashrate changes.
+
+**More graceful degradation during hashrate drops.**
+
+When hashrate falls, blocks slow proportionally.
+At 10% of normal hashrate, 10-minute target blocks arrive every ~100 minutes, rendering the network nearly unusable.
+With 1-minute target, the same hashrate produces ~10-minute blocks: degraded but functional.
+Recovery is also easier on the miners, as the lower absolute difficulty means fewer hashes are needed to produce the blocks that bring the network back to normal cadence.
+
+These properties make Bitcoin Cash more robust against hashrate volatility, whether from competition with other SHA256d chains or from market downturns that reduce mining profitability across the industry.
+
+**Improved perceived liveness.**
+
+Users checking block explorers will consistently find recent blocks.
+With 10-minute target, gaps of 30+ minutes are routine and can cause uncertainty about network health.
+With 1-minute target, such gaps become rare, providing continuous visible evidence that the network is operating normally.
+During periods of market volatility and heightened attention, this consistent block production reinforces confidence in network stability.
+
 ### Reduced Memory Requirements
 
 Typically, nodes and other software will keep the whole block in memory while processing it or serving it.
@@ -2034,6 +2063,28 @@ Interestingly, there are zero examples of notable blockchain projects with a lon
 While it is not conclusive of itself, it's certainly curious that no Bitcoin competitors ever felt slower blocks would be an advantage.
 
 ## Discussions
+
+https://bitcoincashresearch.org/t/2021-bch-upgrade-items-brainstorm/130/15
+
+https://bitcoincashresearch.org/t/lets-talk-about-block-time/471
+
+https://bitcoincashresearch.org/t/why-some-services-can-not-adopt-0-confirmation-transactions/592
+
+https://bitcoincashresearch.org/t/spearheading-the-future-implementation-of-weak-blocks-intermediate-blocks-for-bch-proof-of-work/1333
+
+https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357
+
+https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378
+
+https://bitcoincashresearch.org/t/chip-2025-03-merkle-header-commitment-for-enhanced-spv-scalability/1518
+
+https://bitcoincashresearch.org/t/3-way-comparison-between-2minblock-infrablock-tailstorm-as-objective-as-humanly-possible-for-me/1527
+
+https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513
+
+https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
+
+https://bitcoincashresearch.org/t/open-discussion-on-block-propagation-times/1552
 
 ## Statements
 
