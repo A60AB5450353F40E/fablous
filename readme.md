@@ -2065,47 +2065,66 @@ While it is not conclusive of itself, it's certainly curious that no Bitcoin com
 
 ## Discussions
 
-https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/
+### 2015 (Gavin Andersen)
 
-https://old.reddit.com/r/btc/comments/428tjl/softforking_the_block_time_to_2_min_my_primarily/
+First discussions about changing Bitcoin's block time date back to 2015:
 
-https://old.reddit.com/r/btc/comments/cfu99n/the_block_time_of_bch_should_be_shorten%E5%BB%BA%E8%AE%AE%E7%BC%A9%E7%9F%ADbch%E5%87%BA%E5%9D%97%E6%97%B6%E9%97%B4/
+- https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/
 
-https://old.reddit.com/r/btc/comments/chjwao/statement_on_the_discussion_of_shortening_block/
+The opening post brought up the same relevant points discussed in this CHIP:
 
-https://old.reddit.com/r/btc/comments/osi9jj/bch_needs_to_make_0_conf_safe_enough_for/
+- Header overheads and impact on SPV wallets
+- Increased stale block rate ("orphan rate")
 
-https://old.reddit.com/r/btc/comments/ospo6n/debunking_if_we_reduce_block_times_to_1_min_then/
+Notably, [Gavin Andersen showed his support for 1-minute block time](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr4wk0g/), as well as ["ProHashing"](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr5h9hc/), a well-known miner.
 
-https://old.reddit.com/r/btc/comments/1efoq4d/lets_talk_about_block_time_for_1000th_time/
+### 2016 (Vitalik Buterin)
 
-https://old.reddit.com/r/btc/comments/1jzomlh/lets_talk_about_block_time_for_1001st_time/
+Vitalik Buterin suggested faster blocks as a soft-fork, primarily as an academic exercise to test the limits of soft-forking:
 
-https://old.reddit.com/r/btc/comments/1eec98b/tailstorm_what_if_we_could_have_faster_block/
+- https://old.reddit.com/r/btc/comments/428tjl/softforking_the_block_time_to_2_min_my_primarily/
 
-https://bitcoincashresearch.org/t/2021-bch-upgrade-items-brainstorm/130/15
+### 2019 (Chinese Community)
 
-https://bitcoincashresearch.org/t/lets-talk-about-block-time/471
+Members of Chinese community voicing their preference for shorter block times:
 
-https://bitcoincashresearch.org/t/why-some-services-can-not-adopt-0-confirmation-transactions/592
+- https://old.reddit.com/r/btc/comments/cfu99n/the_block_time_of_bch_should_be_shorten%E5%BB%BA%E8%AE%AE%E7%BC%A9%E7%9F%ADbch%E5%87%BA%E5%9D%97%E6%97%B6%E9%97%B4/
+- https://old.reddit.com/r/btc/comments/chjwao/statement_on_the_discussion_of_shortening_block/
 
-https://bitcoincashresearch.org/t/spearheading-the-future-implementation-of-weak-blocks-intermediate-blocks-for-bch-proof-of-work/1333
+### 2020 (Jonathan Toomim)
 
-https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357
+Reputable miner and researcher Jonathan Toomim showing his preference:
 
-https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378
+- https://bitcoincashresearch.org/t/2021-bch-upgrade-items-brainstorm/130/15
 
-https://bitcoincashresearch.org/t/chip-2025-03-merkle-header-commitment-for-enhanced-spv-scalability/1518
+### 2021 (Roger Ver)
 
-https://bitcoincashresearch.org/t/3-way-comparison-between-2minblock-infrablock-tailstorm-as-objective-as-humanly-possible-for-me/1527
+Discussions sparked by a community member Max Hastings, and later Roger Ver suggesting a 1-minute block time:
 
-https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513
+- https://bitcoincashresearch.org/t/lets-talk-about-block-time/471
+- https://old.reddit.com/r/btc/comments/osi9jj/bch_needs_to_make_0_conf_safe_enough_for/
+- https://old.reddit.com/r/btc/comments/ospo6n/debunking_if_we_reduce_block_times_to_1_min_then/
+- https://bitcoincashresearch.org/t/why-some-services-can-not-adopt-0-confirmation-transactions/592
 
-https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
+### 2024 to Present (CHIP)
 
-https://bitcoincashresearch.org/t/open-discussion-on-block-propagation-times/1552
+Recent discussions, leading into and discussing this CHIP:
 
-https://t.me/bitcoincash/517900
+- https://old.reddit.com/r/btc/comments/1efoq4d/lets_talk_about_block_time_for_1000th_time/
+- https://old.reddit.com/r/btc/comments/1jzomlh/lets_talk_about_block_time_for_1001st_time/
+- https://old.reddit.com/r/btc/comments/1eec98b/tailstorm_what_if_we_could_have_faster_block/
+- https://bitcoincashresearch.org/t/spearheading-the-future-implementation-of-weak-blocks-intermediate-blocks-for-bch-proof-of-work/1333
+- https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357
+- https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378
+- https://bitcoincashresearch.org/t/3-way-comparison-between-2minblock-infrablock-tailstorm-as-objective-as-humanly-possible-for-me/1527
+- https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513
+- https://bitcoincashresearch.org/t/open-discussion-on-block-propagation-times/1552
+- https://t.me/bitcoincash/517900
+
+Spin-off research prompted by this CHIP:
+
+- https://bitcoincashresearch.org/t/chip-2025-03-merkle-header-commitment-for-enhanced-spv-scalability/1518
+- https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
 
 ## Statements
 
