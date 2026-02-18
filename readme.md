@@ -2119,6 +2119,7 @@ Recent discussions, leading into and discussing this CHIP:
 - https://bitcoincashresearch.org/t/3-way-comparison-between-2minblock-infrablock-tailstorm-as-objective-as-humanly-possible-for-me/1527
 - https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513
 - https://bitcoincashresearch.org/t/open-discussion-on-block-propagation-times/1552
+- https://t.me/bchchannel/394356
 - https://t.me/bitcoincash/517900
 
 Spin-off research prompted by this CHIP:
