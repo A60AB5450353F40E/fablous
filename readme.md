@@ -674,7 +674,8 @@ This is because inflow (transactions broadcast by users) is typically lower than
 Multiple scenarios can cause excess growth:
 
 1. Mining variance: new transactions are created at a rate below network's current capacity but the next block is taking too long (~5% chance for the next block taking 40 minutes) so mempool accumulates enough transactions to fill 1 to 4 blocks.
-2. Burst of activity: a sudden inflow of a great number of transactions creates a bigger backlog but inflow subdues and mempool is cleared after a number of blocks.
+2. Burst of activity: a sudden inflow of a great number of transactions creates a bigger backlog but inflow subsides and mempool is cleared after a number of blocks.
+   This could be organic (popular token mint, large business batch operation) or adversarial (spam attack), or a side-effect of a re-org returning transactions from orphaned blocks.
 3. Steady-state increase in inflow: network's usage pattern has changed, current capacity can't accommodate the inflow.
 
 Nodes don't have infinite RAM so they have to limit their mempool size else they would crash on overflow.
