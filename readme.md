@@ -289,6 +289,7 @@ When mempool overflows, the lowest fee rate transactions are evicted and the min
 This fee decays back to the floor value over time, but the decay algorithm only advances after a block is mined.
 With 10-minute blocks, a 40-minute outlier block (which occurs ~5% of the time) can delay fee decay by 40 minutes.
 With 1-minute blocks, such delays are capped at the occasional slow block of a few minutes, making fee recovery more consistent.
+Additionally, occasional reorgs cause fewer disruptions: smaller blocks mean fewer transactions re-entering the mempool at once when a block is orphaned.
 
 Main beneficiaries:
 
