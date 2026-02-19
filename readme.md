@@ -1692,6 +1692,27 @@ If block times were reduced further, lunar latency (fixed at 1.35 seconds) could
 
 ### Status Quo
 
+**Risks of Change**
+
+The case for maintaining 10-minute blocks is not without merit.
+Changing a parameter as fundamental as block time carries risks, including potential disruption to the "Bitcoin" identity that some argue remains valuable for BCH's positioning.
+These concerns are addressed in detail in the above [Risk Assessment](#risk-assessment) sections which covered:
+
+- Bitcoin Cash Image Risks
+- Explorer, Exchange, and Mining Pool Support
+- Risk of Hampering 0-conf Adoption
+- Mining Centralization Risk
+- Censorship Resistance Risk
+- Viability of Space Mining
+
+In [Security Analysis](#security-analysis) section, we have shown how security fundamentals have been preserved, and in some cases even improved.
+In [Ongoing Costs](#ongoing-costs) section, we have shown that the main burden on the ecosystem is in increased block headers size, where impact on nodes will be negligible and mitigations exists for SPV light wallet clients.
+In [Technical Description](#technical-description) we have shown how there exist well-reasoned solutions to all technical challenges like adjusting emission and halving schedule, DAA, ABLA, locktime, etc.
+
+We believe we have confidently shown that the particular choice of 1-minute block time is not a risky push at technological limits, but is something that our network can comfortably achieve while staying as safe and decentralized as it was with 10-minute blocks, and that faster blocks are well aligned with the "peer-to-peer electronic cash system" mission.
+
+**Risks of Not Changing**
+
 Maintaining the current 10-minute block time carries its own risks, primarily the opportunity cost of losing potential users to faster alternatives, but also accumulated costs of existing users' experiences, and risk of 10-minute target time becoming an ossified parameter.
 
 **User Experience Gap**
@@ -1806,22 +1827,27 @@ Networks like Nervos demonstrate that shorter times are possible (10-second bloc
 If future improvements to our tech stack (validation propagation, relay technology) reduce propagation times further, we can adjust the target block time downward.
 This upgrade introduces the "ticks" abstraction specifically to enable such future adjustments without disrupting downstream software.
 
+Note that BCH's DeFi capabilities create potential for greater mempool divergence than simpler payment-focused chains like Dogecoin.
+This is accounted for in our worst-case analysis, which assumes full block download rather than relying on compact block efficiency.
+
 **Why Not 2 Minutes or Longer?**
 
 A 2-minute target would be overly cautious given our analysis.
 The research presented in this CHIP shows 1-minute blocks remain well within safe operational limits.
 Furthermore, introducing the ticks abstraction means we can adjust again if 1 minute turns out to be problematic, though our analysis indicates it should not be.
 
-There is little reason to leave user experience gains on the table when the risks are manageable and reversible.
+There is little reason to leave user experience gains on the table when the risks are manageable.
+Even if unforeseen issues emerge, our conservative margins mean they would manifest as gradual performance degradation rather than catastrophic failure, allowing adjustment through normal upgrade cycles.
 
 **Competition**
 
-Existing networks demonstrate that 60 seconds is proven but not remarkable:
+Existing networks demonstrate that 60 seconds on a proof-of-work network is proven but not remarkable:
 
 - Dogecoin has operated with 60-second blocks since 2014, initially suffering from higher orphan rates (~10%) but later improving to ~0.15% after implementing compact block relay.
 - Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
 - Litecoin continues with 150-second blocks.
 - Nervos operates with 10-second blocks and ~3% orphan rate.
+- Bitcoin itself remains at 10 minutes, the slowest among major cryptocurrencies.
 
 One minute positions Bitcoin Cash competitively among proof-of-work networks while maintaining conservative safety margins.
 
@@ -2075,7 +2101,7 @@ The security model remains unchanged: Nakamoto consensus with current proof-of-w
 ### BlockDAG
 
 BlockDAG protocols generalize Nakamoto Consensus by allowing blocks to reference multiple predecessors, forming a directed acyclic graph rather than a linear chain.
-This structure permits higher block creation rates without the orphan penalty inherent to chain-based systems, as parallel blocks are merged rather than discarded.
+This structure permits higher block creation rates with reduced orphan penalties compared to chain-based systems, as parallel blocks are merged rather than discarded.
 
 Note that this family of protocols builds upon earlier work: GHOST ([Sompolinsky Y., Zohar A., "Secure High-Rate Transaction Processing in Bitcoin", 2015](https://eprint.iacr.org/2013/881)) introduced the Greedy Heaviest Observed Subtree chain selection rule, which Ethereum adopted along with uncle block rewards to compensate miners for orphaned blocks.
 The DAG protocols discussed here extend these ideas further, moving from a tree structure with uncle references to a full DAG where all blocks contribute to consensus.
