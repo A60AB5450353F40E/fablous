@@ -283,6 +283,18 @@ Main beneficiaries:
 - DeFi Users: Contracts that use locktimes would behave more responsively.
 - Miners: Smaller mining pools experience less reward variance over time, improving operational predictability.
 
+### More Responsive Mempool Fee Decay
+
+When mempool overflows, the lowest fee rate transactions are evicted and the minimum relay fee is temporarily raised.
+This fee decays back to the floor value over time, but the decay algorithm only advances after a block is mined.
+With 10-minute blocks, a 40-minute outlier block (which occurs ~5% of the time) can delay fee decay by 40 minutes.
+With 1-minute blocks, such delays are capped at the occasional slow block of a few minutes, making fee recovery more consistent.
+
+Main beneficiaries:
+
+- Users: After a burst of activity, the minimum relay fee returns to normal more predictably.
+- Merchants: More consistent fee behavior reduces uncertainty when estimating transaction costs.
+
 ### Improved Difficulty Adjustment Stability
 
 Faster blocks improve the difficulty adjustment algorithm's behavior in two ways.
@@ -652,10 +664,51 @@ If for some reason he still wants to mine a coinbase transaction with more than 
 
 The per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
 
+### Recommended Mempool Size
+
+It's common to refer to mempool as "the mempool" but it is often forgotten that there are as many mempools as there are nodes.
+Mempool is just another name for a node-local transaction cache.
+On Bitcoin Cash, mempools typically get fully cleared with every mined block.
+This is because inflow (transactions broadcast by users) is typically lower than outflow (transactions included in blocks), so the cache rarely grows beyond maximum blocksize limit.
+
+Multiple scenarios can cause excess growth:
+
+1. Mining variance: new transactions are created at a rate below network's current capacity but the next block is taking too long (~5% chance for the next block taking 40 minutes) so mempool accumulates enough transactions to fill 1 to 4 blocks.
+2. Burst of activity: a sudden inflow of a great number of transactions creates a bigger backlog but inflow subdues and mempool is cleared after a number of blocks.
+3. Steady-state increase in inflow: network's usage pattern has changed, current capacity can't accommodate the inflow.
+
+Nodes don't have infinite RAM so they have to limit their mempool size else they would crash on overflow.
+Current limit hasn't been changed [since Bitcoin Core days](https://github.com/bitcoin/bitcoin/pull/6722), and is [set to 300 MB](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-910d89612d74e91ae70ed40289b3910b1c1a09b1f5a1bb0b15849f70760cbba2R55).
+This doesn't map to 300 MB worth of blocks, because the in-memory data structures include some overheads, and [the relationship is ~3.2x](https://bitcoincashresearch.org/t/discussion-of-default-dynamic-size-limit-default-mempool-of-320mb-serialized-mempool-of-100mb/1284/2), which means the effective size is ~94 MB.
+
+What happens if it overflows?
+The lowest fee rate transactions are simply thrown away (evicted), and minimum relay fee is temporarily set to the fee rate of last evicted transaction.
+If there are multiple candidates then the 1st seen is preferred and newest evicted, and if there's still a tie then TXID is used as tie-breaker ([source](https://github.com/TheBlueMatt/bitcoin/blob/58254aa3bc2e92840679183cc884eb76670af525/src/txmempool.h#L300)).
+The fee rate increase is not permanent: the above Bitcoin Core pull request also [implemented a "rolling fee"](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-c065d4cd2398ad0dbcef393c5dfc53f465bf44723348892395fffd2fb3bac522R866) which decays the fee back to minimum relay fee.
+The [base halflife](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-8a2230436880b65a205db9299ab2e4e4adb1d4069146791b5db566f3fb752adaR298) time is 12 hours, but as it gets cleared the decay accelerates:
+
+| Mempool Usage | Halflife | Time to halve the fee |
+|---------------|----------|----------------------|
+| ≥ 50% full | Normal | 12 hours |
+| 25–50% full | ÷ 2 | 6 hours |
+| < 25% full | ÷ 4 | 3 hours |
+
+For BCH, this means that, after an overflowing burst of transactions, the fee rate will be raised just the same as on BTC.
+However, since the mempool can be cleared in ~30 min (3x 10-minute blocks of 32 MB or 30x 1-minute blocks of 3.2 MB), the minimum relay fee rate will quickly start decaying at the maximum rate (decay resumes after each mined block): halving every 3 hours until it reaches floor value.
+
+If mempool size is kept at 300 MB, the mining variance scenario resulting in overflow and fee bumps will be mitigated.
+Notably, the decay algorithm would be more responsive with 1-minute blocks.
+Decay resumes after each mined block, so there won't be cases of 40-minute outliers delaying the algorithm.
+However, 300 MB is absurdly small for 2026 hardware and can cause frustrating minimum fee increases even for smaller bursts of activity.
+[There's an outstanding BCHN issue to raise the default mempool size](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/518).
+
+With this in mind, we recommend defining and re-implementing it in terms of hours it would take to clear it if mining full blocks, and then set it to 2 hours worth of full blocks.
+With current block size limit (32 MB with 10-minute blocks or 3.2 MB with 1-minute blocks) this would put it at 1229 MB, and it would automatically grow with adaptive blocksize limit algorithm (ABLA).
+
 ### Recommended API Changes
 
 Any API query (e.g., BCHN RPC, Electrum API) that takes `height` as an argument should be extended to optionally take `tick` as an argument instead.
-If the input argument is not an exact match, the API will return the highest block underneath; for example, a tick argument of 1,799 will return the block at height 2 and tick 1,200, while an argument of 1,800 will return the block at height 3 and tick 1,800.
+If the input argument is not an exact match, the API will return the highest block underneath; for example, a tick argument of 1,799,999 will return the block at height 2 and tick 1,200,000, while an argument of 1,800,000 will return the block at height 3 and tick 1,800,000.
 
 Any response that returns `height` should also additionally return:
 
