@@ -659,17 +659,58 @@ If the input argument is not an exact match, the API will return the highest blo
 
 Any response that returns `height` should also additionally return:
 
-- `"tick": n,           (numeric) the returned block's tick`.
+- `"height_tick": n,           (numeric) the returned block's height measured in ticks`.
 
 Any response that returns `confirmations` should also additionally return:
 
-- `"tick_confirmations": n      (numeric) confirmations measured in ticks`.
+- `"confirmations_ticks": n      (numeric) confirmations measured in ticks`.
 
 Any response that returns `difficulty` should also additionally return:
 
-- `"target_time": n     (numeric) target time in seconds for this block`
+- `"target_time_ms": n     (numeric) target time in seconds for this block`
 
 With this, users can gradually switch to ticks and become agnostic of target block times.
+
+Using block 900,000 as an example:
+
+```
+[
+  {
+    "hash": "000000000000000000ff9445c5039fd67d02e901b3cefe8bd55c1d6afb5fe1cf",
+    "confirmations": 38995,
+    "confirmations_ticks": 23397000000,
+    "height": 900000,
+    "height_tick": 540000000000,
+    "version": 738197504,
+    "versionHex": "2c000000",
+    "merkleroot": "dbd1de97121e7fd032aee94f7ba4a2e4788c25b3ba9289ab15fde462b964e984",
+    "time": 1748287704,
+    "mediantime": 1748283053,
+    "nonce": 2744032024,
+    "bits": "18026f44",
+    "difficulty": 451606298267.0671,
+    "chainwork": "0000000000000000000000000000000000000000026246d5829097939478bf73",
+    "nTx": 25,
+    "target_time_ms": 600000,
+    "previousblockhash": "00000000000000000115cfebd02ad9c3c05939d99b9224cce814a130ccd1446a",
+    "nextblockhash": "0000000000000000009e96908d24ff8cdbcbe7588e9867a158606f527abb0d10",
+    "ablastate": {
+      "epsilon": 16000000,
+      "beta": 16000000,
+      "blocksize": 16620,
+      "blocksizelimit": 32000000,
+      "nextblocksizelimit": 32000000
+    }
+  }
+]
+```
+
+With this, using genesis block timestamp (1231006505) and `height_tick/1000` we can easily calculate the scheduled timestamp for the block:
+
+- 1231006505 + 540000000000/1000 = 1771006505 (February 13th 2026, 18:15:05).
+
+Note that the example block's mined timestamp corresponds to May 26th 2025, 20:28:24.
+This is due to timestamp drift, consequence of past and current DAA mechanics.
 
 ## Specification
 
@@ -2078,6 +2119,11 @@ The opening post brought up the same relevant points discussed in this CHIP:
 
 Notably, [Gavin Andersen showed his support for 1-minute block time](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr4wk0g/), as well as ["ProHashing"](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr5h9hc/), a well-known miner.
 
+>I think 1-minute blocks is a good idea. The best time to roll that out would be the next subsidy halving (makes the code much simpler).
+>We still need a bigger max block size, though.
+
+-- Gavin Andersen
+
 ### 2016 (Vitalik Buterin)
 
 Vitalik Buterin suggested faster blocks as a soft-fork, primarily as an academic exercise to test the limits of soft-forking:
@@ -2097,14 +2143,18 @@ Reputable miner and researcher Jonathan Toomim showing his preference:
 
 - https://bitcoincashresearch.org/t/2021-bch-upgrade-items-brainstorm/130/15
 
-### 2021 (Roger Ver)
+### 2021-2022 (Roger Ver, Sovereign Naan)
 
-Discussions sparked by a community member Max Hastings, and later Roger Ver suggesting a 1-minute block time:
+Discussions sparked by community member Max Hastings, and later Roger Ver suggesting a 1-minute block time.
+[Sovereign Naan](https://www.youtube.com/@ogfoundation) posted a series of videos campaigning for 1-minute block time ("BCH10xF"), and Roger Ver showed his support for the idea in the comments.
+Discussion continued into 2022 on Telegram.
 
 - https://bitcoincashresearch.org/t/lets-talk-about-block-time/471
 - https://old.reddit.com/r/btc/comments/osi9jj/bch_needs_to_make_0_conf_safe_enough_for/
 - https://old.reddit.com/r/btc/comments/ospo6n/debunking_if_we_reduce_block_times_to_1_min_then/
+- https://www.youtube.com/watch?v=k3Y1zm3oDeY
 - https://bitcoincashresearch.org/t/why-some-services-can-not-adopt-0-confirmation-transactions/592
+- https://t.me/bitcoincash/229375
 
 ### 2024 to Present (CHIP)
 
@@ -2119,7 +2169,7 @@ Recent discussions, leading into and discussing this CHIP:
 - https://bitcoincashresearch.org/t/3-way-comparison-between-2minblock-infrablock-tailstorm-as-objective-as-humanly-possible-for-me/1527
 - https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513
 - https://bitcoincashresearch.org/t/open-discussion-on-block-propagation-times/1552
-- https://t.me/bchchannel/394356
+- https://t.me/bitcoincash/394356
 - https://t.me/bitcoincash/517900
 
 Spin-off research prompted by this CHIP:
