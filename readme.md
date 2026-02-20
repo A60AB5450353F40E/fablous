@@ -955,6 +955,42 @@ For mobile wallets that sync periodically, each sync session requires catching u
 Mitigation is possible to reduce chatter: bundle shorter blocks into packs of 10, but that would require making changes to the protocol: replacing this increased ongoing cost with a one-off cost to implement a variation of the protocol.
 Similarly, to mitigate block header handling, node services could be extended with header merkle roots.
 
+##### Flowee Pay
+
+Among popular Bitcoin Cash wallets, only Flowee Pay wallet is built with this architecture.
+It already somewhat mitigates the size of current headers dataset by:
+
+- Shipping a static file with some releases
+- Offering headers as an HTTP download with possible partial downloads and verification against hard-coded checkpoints
+- Using P2P network only for the recent blocks
+
+The system prioritizes fast user experience for imports while maintaining security through checkpoint verification.
+A wallet importing keys from 2020 doesn't need to wait for P2P sync of 200,000+ headers, it downloads them in seconds via HTTP.
+
+For example, [February 2026 Ubuntu release](https://launchpad.net/~flowee/+archive/ubuntu/ppa/+sourcepub/18114803/+listing-archive-extra) ships with 850,000 headers bundled in the package (a 68 MB `blockheaders` file).
+At the time of this writing the height is 939,296, so the wallet would have to download additional 89,296 headers (~7.14 MB, ~620 blockchain days) from P2P network.
+If Bitcoin had 1-minute blocks from the start, that would be a 680 MB file that ships with release, and an additional download of 71.4 MB.
+Note that the Android app doesn't ship with full headers, and only downloads what is necessary via HTTP, based on wallet start height.
+
+In the short term, this CHIP would undeniably increase bandwidth and storage requirements for this wallet.
+
+It could be mitigated by implementing header merkle proofs and relying on Electrum servers for proofs.
+Flowee Pay already knows how to find, connect, and talk to Electrum servers.
+However, its primary synchronization method is P2P SPV with bloom filters - the wallet sends bloom filters to Bitcoin Cash peers who return matching merkle blocks.
+Electrum servers are used only for specific one-time operations when importing or sweeping pre-existing wallets:
+
+Source File | Used Method | Purpose
+-- | -- | --
+[IndexerServices.cpp](https://codeberg.org/Flowee/pay/src/branch/master/src/IndexerServices.cpp) | server.peers.subscribe | Discover more Electrum servers
+[ElectronXClient.cpp](https://codeberg.org/Flowee/pay/src/branch/master/src/ElectronXClient.cpp) | server.version | Connection handshake/validation
+[ImportHandler.cpp](https://codeberg.org/Flowee/pay/src/branch/master/src/ImportHandler.cpp) | blockchain.scripthash.get_first_use | Find when address was first used (for import start height)
+[TransactionsFetcher.cpp](https://codeberg.org/Flowee/pay/src/branch/master/modules/send-sweep/TransactionsFetcher.cpp) | blockchain.scripthash.listunspent | Get UTXOs for sweep
+[TransactionsFetcher.cpp](https://codeberg.org/Flowee/pay/src/branch/master/modules/send-sweep/TransactionsFetcher.cpp) | blockchain.transaction.get | Fetch full transaction data for sweep
+
+The architecture could be extended with Electrum's [`blockchain.block.headers`](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-headers) endpoint to save on both bandwidth and storage.
+Later, should the node P2P protocol be extended with header merkle proof messages, the wallet could switch to P2P as the source.
+Note that implementing header merkle proofs would be beneficial even with 10-minute blocks, as it would relieve the wallet of having to store headers unrelated to its transactions.
+
 #### BIP-157/158 Compact Block Filters (Neutrino)
 
 With Neutrino ([BIP-157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) and [BIP-158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki)), nodes generate per-block filters that clients download and test locally.
