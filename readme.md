@@ -1709,7 +1709,7 @@ In [Security Analysis](#security-analysis) section, we have shown how security f
 In [Ongoing Costs](#ongoing-costs) section, we have shown that the main burden on the ecosystem is in increased block headers size, where impact on nodes will be negligible and mitigations exists for SPV light wallet clients.
 In [Technical Description](#technical-description) we have shown how there exist well-reasoned solutions to all technical challenges like adjusting emission and halving schedule, DAA, ABLA, locktime, etc.
 
-We believe we have confidently shown that the particular choice of 1-minute block time is not a risky push at technological limits, but is something that our network can comfortably achieve while staying as safe and decentralized as it was with 10-minute blocks, and that faster blocks are well aligned with the "peer-to-peer electronic cash system" mission.
+We believe we have convincingly shown that the particular choice of 1-minute block time is not a risky push at technological limits, but is something that our network can comfortably achieve while staying as safe and decentralized as it was with 10-minute blocks, and that faster blocks are well aligned with the "peer-to-peer electronic cash system" mission.
 
 **Risks of Not Changing**
 
@@ -1841,13 +1841,13 @@ Even if unforeseen issues emerge, our conservative margins mean they would manif
 
 **Competition**
 
-Existing networks demonstrate that 60 seconds on a proof-of-work network is proven but not remarkable:
+Existing networks demonstrate that 60 seconds on a proof-of-work network is proven and not remarkable:
 
 - Dogecoin has operated with 60-second blocks since 2014, initially suffering from higher orphan rates (~10%) but later improving to ~0.15% after implementing compact block relay.
 - Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
 - Litecoin continues with 150-second blocks.
 - Nervos operates with 10-second blocks and ~3% orphan rate.
-- Bitcoin itself remains at 10 minutes, the slowest among major cryptocurrencies.
+- Bitcoin (BTC) itself remains at 10 minutes, the slowest among major cryptocurrencies.
 
 One minute positions Bitcoin Cash competitively among proof-of-work networks while maintaining conservative safety margins.
 
