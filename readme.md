@@ -2176,11 +2176,18 @@ The orphan rate tradeoffs are the same either way; the nested approach merely ob
 
 ### Industry Competitors
 
-Bitcoin was launched with 10 minute block times, and it's very first competitor Litecoin (LTC) included as its flagship change a reduced blocktime of 2.5 minutes. Since then, blockchain projects have only shown ever decreasing blocktimes. Ethereum launched with 15-second Proof of Work blocks, [later moved to 12 second "slot" time](https://ethereum.stackexchange.com/questions/149349/why-are-ethereum-slots-12-seconds) with the Proof-of-Stake Merge in 2022 & there has even been [interest in reducing it further](https://vitalik.eth.limo/general/2024/06/30/epochslot.html).
-The lower bound is set by competitors like Solana (0.4 seconds) & Arbitrum (0.25 seconds).
+Bitcoin was launched with 10 minute block times, and the very first competitor Litecoin (LTC) included as its flagship change a reduced block time of 2.5 minutes.
+Later Dogecoin (DOGE) launched with 1-minute block time.
+This was all before 2014, when there was no compact block relay to bring orphan rates down and [global broadband Internet speeds were in 10-20 Mbit/s range](https://dazeinfo.com/2014/07/27/global-internet-average-connectivity-speed-india-china-japan-singapore-south-korea-q1-2014/).
+
+Since then, blockchain projects have only shown ever decreasing block times.
+In 2015, Ethereum (ETH) launched as a 15-second Proof-of-Work blockchain.
+It [later moved to 12-second "slot" time](https://ethereum.stackexchange.com/questions/149349/why-are-ethereum-slots-12-seconds) with the Proof-of-Stake Merge in 2022, and there has even been [interest in reducing it further](https://vitalik.eth.limo/general/2024/06/30/epochslot.html).
+The lower bound is set by competitors like Solana (SOL, 0.4 seconds) & Arbitrum (ARB, 0.25 seconds).
 While these projects may not be directly comparable due to alternative consensus mechanisms and/or increased centralisation tolerance, these choices have driven a public perception of the importance of fast confirmations.
 
-Among comparable cash-focussed Proof of Work alternatives, Litecoin (LTC, 2.5 minutes), Dogecoin (DOGE, 1 minute) & Monero (XMR, 2 minutes) show a 1-minute BCH block time is relatively unremarkable.
+Among comparable cash-focused Proof-of-Work blockchain alternatives, Litecoin (LTC, 2.5 minutes), Dogecoin (DOGE, 1 minute) & Monero (XMR, 2 minutes) show a 1-minute BCH block time is relatively unremarkable.
+Among other Proof-of-Work networks, Nervos (CKB, ~10 seconds) and Kaspa (KAS, ~1 second, blockDAG) have been pushing the limits of block times.
 
 Interestingly, there are zero examples of notable blockchain projects with a longer block time than Bitcoin's 10 minutes.
 While it is not conclusive of itself, it's certainly curious that no Bitcoin competitors ever felt slower blocks would be an advantage.
