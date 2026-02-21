@@ -844,7 +844,7 @@ This creates a longer window between parking and finalization (~97 minutes vs ~7
 
 ## Ongoing Costs
 
-## P2P Network Layer
+### P2P Network Layer
 
 With 1-minute blocks, the peer-to-peer network sees 10x more block-related messages.
 
