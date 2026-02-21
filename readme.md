@@ -999,7 +999,8 @@ The net result is approximately 10x increase in small control messages with near
 For continuously connected clients, this adds modest protocol overhead (approximately 200 KB/day in headers and control messages).
 For mobile wallets that sync periodically, each sync session requires catching up on 10x more blocks: a wallet offline for 2 days now fetches 2880 `merkleblock` messages instead of 288.
 
-Mitigation is possible to reduce chatter: bundle shorter blocks into packs of 10, but that would require making changes to the protocol: replacing this increased ongoing cost with a one-off cost to implement a variation of the protocol.
+Mitigation is possible to reduce chatter: bundle shorter blocks into packs of 10.
+That would require making changes to the protocol: replacing this increased ongoing cost with a one-off cost to implement a variation of the protocol.
 Similarly, to mitigate block header handling, node services could be extended with header merkle roots.
 
 ##### Flowee Pay
