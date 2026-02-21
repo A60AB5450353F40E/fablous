@@ -844,6 +844,53 @@ This creates a longer window between parking and finalization (~97 minutes vs ~7
 
 ## Ongoing Costs
 
+## P2P Network Layer
+
+With 1-minute blocks, the peer-to-peer network sees 10x more block-related messages.
+
+**Block Announcements**
+
+Each new block triggers a cascade of messages.
+Using 8 peers as an example (long-running nodes with open inbound ports typically have many more):
+
+- A node receives up to 8 `inv` per block but only requests headers once
+- When announcing a block, the node sends `inv` to all 8 peers and may respond to `getheaders` from each
+
+In total, block announcements scale to approximately 11,520 inbound `inv` messages per day (vs 1,152 with 10-minute blocks), with header requests scaling to approximately 1,440/day (vs 144).
+
+This chatter occurs in bursts around block discovery, and the per-block burst amplitude is identical for 10-minute and 1-minute blocks.
+However, with faster blocks there is increased chance of overlap: a new block arriving before the previous block's message cascade has subsided.
+The probability of a very fast block (under 10 seconds) increases almost 10-fold, though such overlapping bursts remain infrequent in absolute terms.
+
+**Bandwidth Impact**
+
+The messages themselves are small:
+
+- `inv` for one block: ~37 bytes
+- `getheaders` request: ~69 bytes
+- `headers` response (1 header): ~84 bytes
+
+Daily overhead for an 8-peer node (worst case):
+
+| Component | 10-min blocks | 1-min blocks |
+|-----------|---------------|--------------|
+|`inv` (send + receive) | ~86 KB | ~852 KB |
+|`getheaders` (send + receive) | ~90 KB | ~895 KB |
+|`headers` (send + receive) | ~109 KB | ~1.1 MB |
+| **Total** | ~285 KB/day | ~2.8 MB/day |
+
+This is negligible for full nodes but contributes to the baseline chatter increase that all participants experience.
+
+**Block Propagation**
+
+Block propagation time is largely unaffected:
+
+- Compact blocks (BIP-152) efficiency is unchanged; reconstruction works the same regardless of block size
+- 1/10th block size means faster transmission when full blocks are needed
+- 10x more frequent propagation events, but each completes faster
+
+The net effect on network health is neutral to slightly positive: more frequent but smaller propagation bursts are easier on network buffers than infrequent large ones.
+
 ### Header Chain Growth
 
 The header chain is currently ~72 MB, growing at ~4.2 MB per year.
