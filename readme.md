@@ -1008,23 +1008,27 @@ Similarly, to mitigate block header handling, node services could be extended wi
 Among popular Bitcoin Cash wallets, only Flowee Pay wallet is built with this architecture.
 It already somewhat mitigates the size of current headers dataset by:
 
-- Shipping a static file with some releases
-- Offering headers as an HTTP download with possible partial downloads and verification against hard-coded checkpoints
-- Using P2P network only for the recent blocks
+- Shipping a static headers file with some releases (e.g., Ubuntu packages, or via HTTP download for AUR and manual builds)
+- Offering partial HTTP download of historical headers at runtime (for wallet imports), with verification against hard-coded checkpoints
+- Using P2P network only for syncing from static headers to the current tip
 
 The system prioritizes fast user experience for imports while maintaining security through checkpoint verification.
 A wallet importing keys from 2020 doesn't need to wait for P2P sync of 200,000+ headers, it downloads them in seconds via HTTP.
 
 For example, [February 2026 Ubuntu release](https://launchpad.net/~flowee/+archive/ubuntu/ppa/+sourcepub/18114803/+listing-archive-extra) ships with 850,000 headers bundled in the package (a 68 MB `blockheaders` file).
-At the time of this writing the height is 939,296, so the wallet would have to download additional 89,296 headers (~7.14 MB, ~620 blockchain days) from P2P network.
-If Bitcoin had 1-minute blocks from the start, that would be a 680 MB file that ships with release, and an additional download of 71.4 MB.
-Note that the Android app doesn't ship with full headers, and only downloads what is necessary via HTTP, based on wallet start height.
+At the time of this writing the height is 939,296, so the wallet would have to sync additional 89,296 headers (~7.14 MB, ~620 blockchain days) from P2P network.
+If Bitcoin had 1-minute blocks from the start, that would be a 680 MB file that ships with release, and an additional P2P sync of 71.4 MB.
+Note that the Android app ships with only 2,000 headers (February 2026 release shipped with headers 850,000 through 851,999), and downloads earlier headers as needed via HTTP based on wallet start height, while syncing new headers via P2P network.
 
-In the short term, this CHIP would undeniably increase bandwidth and storage requirements for this wallet.
+This CHIP would increase storage requirements for this wallet, with the impact compounding over time.
 
-It could be mitigated by implementing header merkle proofs and relying on Electrum servers for proofs.
+Storage could be mitigated by implementing header merkle proofs, allowing wallets to prune headers after computing the tip root.
+The wallet would ship with a checkpoint (header + merkle proof to root) instead of full headers, then compute new roots as headers arrive and prune old ones.
+This doesn't reduce the need to download and process all headers, but removes the storage burden.
+
+Currently the only source of header merkle proofs are Electrum servers, and having this as node P2P service is only hypothetical.
 Flowee Pay already knows how to find, connect, and talk to Electrum servers.
-However, its primary synchronization method is P2P SPV with bloom filters - the wallet sends bloom filters to Bitcoin Cash peers who return matching merkle blocks.
+However, its primary synchronization method is P2P SPV with bloom filters: the wallet sends bloom filters to Bitcoin Cash peers who return matching merkle blocks.
 Electrum servers are used only for specific one-time operations when importing or sweeping pre-existing wallets:
 
 Source File | Used Method | Purpose
@@ -1036,8 +1040,10 @@ Source File | Used Method | Purpose
 [TransactionsFetcher.cpp](https://codeberg.org/Flowee/pay/src/branch/master/modules/send-sweep/TransactionsFetcher.cpp) | blockchain.transaction.get | Fetch full transaction data for sweep
 
 The architecture could be extended with Electrum's [`blockchain.block.headers`](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-headers) endpoint to save on both bandwidth and storage.
-Later, should the node P2P protocol be extended with header merkle proof messages, the wallet could switch to P2P as the source.
-Note that implementing header merkle proofs would be beneficial even with 10-minute blocks, as it would relieve the wallet of having to store headers unrelated to its transactions.
+This would introduce reliance on Electrum even for new wallets, somewhat defeating the purpose of this architecture.
+However, this would only be a stepping stone, and later, should the node P2P protocol be extended with header merkle proof messages, the wallet could switch to P2P as the source of header merkle proofs.
+
+Note that implementing header merkle proofs at node P2P layer and BIP-37 clients would be beneficial even with 10-minute blocks, as it would relieve the wallet of having to store headers unrelated to its transactions.
 
 #### BIP-157/158 Compact Block Filters (Neutrino)
 
