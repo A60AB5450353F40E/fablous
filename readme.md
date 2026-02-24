@@ -844,6 +844,17 @@ This creates a longer window between parking and finalization (~97 minutes vs ~7
 
 ## Ongoing Costs
 
+### Increased Orphan Rate
+
+As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hash rate by making low-margin hardware unprofitable, prompting miners to shut it down.
+In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.5% and 1.3% with 1-minute blocks.
+From the network's perspective, this translates to purchasing 0.5% to 1.3% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
+Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
+Even a small increase in price would offset this modest orphan rate impact.
+For example, if the orphan rate increases from approximately 0.1% to approximately 1% and the BCH price is 40,000 USD, a 1% price increase (to 40,400 USD) would offset the impact: the higher price attracts proportionally more mining, but the network receives proportionally less due to orphaning, yielding similar chainwork either way.
+
+Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
+
 ### P2P Network Layer
 
 With 1-minute blocks, the peer-to-peer network sees 10x more block-related messages.
@@ -964,17 +975,6 @@ Per Cuellar's ["Performance Analysis of Cryptographic Hash Function on 32-Bits E
 For approximately 1 million headers (by 2030), that is approximately 2 million SHA256 operations.
 At 100,000 per 19 seconds, this would take approximately 380 seconds (~6 minutes) on the referenced 48 MHz chip.
 This confirms that even resource-constrained devices can trustlessly verify header roots in the background.
-
-### Increased Orphan Rate
-
-As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hash rate by making low-margin hardware unprofitable, prompting miners to shut it down.
-In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.5% and 1.3% with 1-minute blocks.
-From the network's perspective, this translates to purchasing 0.5% to 1.3% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
-Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
-Even a small increase in price would offset this modest orphan rate impact.
-For example, if the orphan rate increases from approximately 0.1% to approximately 1% and the BCH price is 40,000 USD, a 1% price increase (to 40,400 USD) would offset the impact: the higher price attracts proportionally more mining, but the network receives proportionally less due to orphaning, yielding similar chainwork either way.
-
-Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
 
 ### Light Wallet Architectures
 
