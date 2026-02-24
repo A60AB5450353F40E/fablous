@@ -1109,6 +1109,8 @@ With 1-minute blocks:
 
 This architecture is not implemented in any production Bitcoin Cash wallet but demonstrates that faster blocks pose no obstacle to future light client designs.
 It was discovered during research into BIP-37 and BIP-157/158 for this CHIP; see [discussion on Bitcoin Cash Research](https://bitcoincashresearch.org/t/research-compact-position-lists-for-set-membership-filtering/1749).
+This is the same pattern used by email servers, message queues, and search engines: build an index, route by lookup.
+It is perhaps surprising that light wallet architectures have not adopted this approach, given that hash-indexed routing predates Bitcoin by decades.
 
 ## Risk Assessment
 
