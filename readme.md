@@ -1052,7 +1052,7 @@ Note that implementing header merkle proofs at the node P2P layer would be benef
 With Neutrino ([BIP-157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) and [BIP-158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki)), nodes generate per-block filters that clients download and test locally.
 With 1-minute blocks:
 
-- Clients download 10x more filters, each approximately 1/10th the size (filter size scales with the number of scriptPubKeys encoded, plus small fixed overhead per filter for Golomb-Rice parameters).
+- Clients download 10x more filters, each approximately 1/10th the size (filter size scales with the number of addresses encoded, plus small fixed overhead per filter for Golomb-Rice parameters).
 - Total filter data remains roughly equivalent, with minor additional overhead from per-filter metadata (CompactSize prefix, per-block SipHash key derivation).
 - Filter header overhead increases by approximately 16 MB/year (10x more 32-byte headers).
 - Header chain: clients must sync and store 10x more block headers (approximately 42 MB/year); mitigation with header merkle roots possible.
@@ -1076,7 +1076,7 @@ With 1-minute blocks:
 - Query responses: Identical; the server returns the same transactions regardless of block time.
 - Merkle proofs: Slightly smaller due to fewer transactions per block (log(n) scaling).
 - Subscription notifications: Clients subscribe to address activity and receive notifications when relevant transactions appear; notification frequency is unchanged (tied to user transaction volume, not block time).
-- Header updates: Clients receiving header notifications will receive 10x more messages, but they can reduce chatter by instead polling the server on regular intervals.
+- Header updates: Clients receiving header notifications will receive 10x more messages, but they can reduce chatter by polling the server at an interval suited to their needs (e.g. every few minutes) rather than subscribing to every header.
 - Header chain: Clients must sync 10x more headers (approximately 42 MB/year vs 4.2 MB/year).
 
 The primary impact is increased header chain growth.
@@ -1093,6 +1093,21 @@ Electrum servers already provide [header merkle proofs](https://electrum-cash-pr
 None of the light wallet architectures are adversely affected by faster blocks.
 All share the common cost of header chain growth (approximately 42 MB/year), with mitigations possible or available.
 Beyond headers, BIP-37 sees increased control message chatter but equivalent payload traffic, Neutrino sees net improvement from smaller block downloads, and Electrum is essentially unaffected.
+
+#### Hash-Keyed Pub/Sub (Hypothetical)
+
+An alternative architecture inverts the BIP-37 model: instead of clients sending filters to servers who test every transaction, clients send 64-bit hashes of their addresses once, and the server maintains a reverse index for O(n<sub>b</sub>) routing per block, independent of client count.
+
+With 1-minute blocks:
+
+- Per-block work: 10x more blocks with 1/10th the transactions each; net work equivalent.
+- Index size: unchanged (depends on subscribed addresses, not block structure).
+- Client bandwidth: unchanged (receives same transactions regardless of block time).
+- Merkle proofs: ~33% shorter due to shallower trees.
+- Header chain: clients must sync 10x more headers (~42 MB/year); mitigation with header merkle proofs possible.
+
+This architecture is not implemented in any production Bitcoin Cash wallet but demonstrates that faster blocks pose no obstacle to future light client designs.
+It was discovered during research into BIP-37 and BIP-157/158 for this CHIP; see [discussion on Bitcoin Cash Research](https://bitcoincashresearch.org/t/research-compact-position-lists-for-set-membership-filtering/1749).
 
 ## Risk Assessment
 
