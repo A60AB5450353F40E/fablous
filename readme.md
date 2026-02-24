@@ -2370,10 +2370,11 @@ Recent discussions, leading into and discussing this CHIP:
 - https://t.me/bitcoincash/394356
 - https://t.me/bitcoincash/517900
 
-Spin-off research prompted by this CHIP:
+**Spin-off research prompted by this CHIP**
 
 - https://bitcoincashresearch.org/t/chip-2025-03-merkle-header-commitment-for-enhanced-spv-scalability/1518
 - https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
+- https://bitcoincashresearch.org/t/research-compact-position-lists-for-set-membership-filtering/1749
 
 ## Statements
 
