@@ -1096,7 +1096,8 @@ Beyond headers, BIP-37 sees increased control message chatter but equivalent pay
 
 #### Hash-Keyed Pub/Sub (Hypothetical)
 
-An alternative architecture inverts the BIP-37 model: instead of clients sending filters to servers who test every transaction, clients send 64-bit hashes of their addresses once, and the server maintains a reverse index for O(n<sub>b</sub>) routing per block, independent of client count.
+An alternative architecture addresses BIP-37's scaling limitation: clients send 64-bit hashes of their addresses once, and the server maintains a reverse index for O(n<sub>b</sub>) routing per block, independent of client count.
+Optionally, the server can publish per-block hash lists, allowing clients to verify routing completeness or operate in Neutrino-style pull mode.
 
 With 1-minute blocks:
 
