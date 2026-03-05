@@ -2335,6 +2335,12 @@ Members of Chinese community voicing their preference for shorter block times:
 - https://old.reddit.com/r/btc/comments/cfu99n/the_block_time_of_bch_should_be_shorten%E5%BB%BA%E8%AE%AE%E7%BC%A9%E7%9F%ADbch%E5%87%BA%E5%9D%97%E6%97%B6%E9%97%B4/
 - https://old.reddit.com/r/btc/comments/chjwao/statement_on_the_discussion_of_shortening_block/
 
+Also, there was a [blog post](https://medium.com/@ChangyongLiu/proposal-to-shorten-the-block-time-of-bch-1d7e8e897497) by professor Liu Changyong, saying Jihan Wu was in support and proposal gained traction among Chinese community, even after initial opposition:
+
+>On November 30, 2017, Jihan Wu suggested in the Chinese community to shorten block time, and immediately met with opposition from most people. But after a year, most people turned to support him. The survey of Chinese core communities shows that more than 61% of the supporters of shortening block time were initially opposed and turned to the supporters afterwards.
+
+Liu Changyong [later created](https://medium.com/21st-century-economist/the-transformation-of-currency-from-commodity-money-to-cryptocurrency-3489e8778cef) "FreeCash" (FCH), a [code-fork of BCH with 1-minute block time and some other changes](https://github.com/freecashorg/freecash/releases), proving viability of 1-minute block time.
+
 ### 2020 (Jonathan Toomim)
 
 Reputable miner and researcher Jonathan Toomim showing his preference:
@@ -2374,7 +2380,7 @@ Recent discussions, leading into and discussing this CHIP:
 
 - https://bitcoincashresearch.org/t/chip-2025-03-merkle-header-commitment-for-enhanced-spv-scalability/1518
 - https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
-- https://bitcoincashresearch.org/t/research-compact-position-lists-for-set-membership-filtering/1749
+- https://bitcoincashresearch.org/t/research-hash-keyed-pub-sub/1749
 
 ## Statements
 
