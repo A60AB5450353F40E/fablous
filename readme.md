@@ -60,12 +60,13 @@ In any case the proposal is to reduce the target block time as much as safely fe
 
 There are preparatory actions that can be done at any time, ahead of changing consensus rules:
 
-- Implement use of `tick` instead of `height` in APIs: see [Blockchain Height Abstraction](#blockchain-height-abstraction) and [Recommended API Changes](#recommended-api-changes)
-- Extend P2P network messages with header chain roots and merkle proofs: see [Impact on Simplified Payment Verification \(SPV\) Clients](#impact-on-simplified-payment-verification-spv-clients)
-
-There is a dependency in resolving a block propagation bottle-neck:
-
-- https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/161
+- Implement use of `tick` instead of `height` in APIs, see [Blockchain Height Abstraction](#blockchain-height-abstraction) and [Recommended API Changes](#recommended-api-changes)
+- Implement header pruning for SPV-verifying wallets, see:
+    - [CHIP-2026-02: Simplified Header Verification for Bitcoin Cash, "Flexible Trust Models" section](https://gitlab.com/0353F40E/mmr#flexible-trust-models)
+    - [Electron Cash SHV implementation](https://github.com/Electron-Cash/Electron-Cash/pulls?q=is%3Apr+author%3AA60AB5450353F40E+spv)
+- Extend P2P network messages with header chain roots and merkle proofs, see:
+    - [CHIP-2026-02: Simplified Header Verification for Bitcoin Cash](https://gitlab.com/0353F40E/mmr#p2p-protocol-extension-for-simplified-header-verification)
+    - [BCHN MR !2045: Simplified Header Verification (SHV)](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/merge_requests/2045)
 
 ## Motivation
 
@@ -354,7 +355,7 @@ Key areas include:
     - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation. Mitigation is critical.
     - Block Header Overheads: SPV wallets face 10x more headers (~42 MB/year), testing low-bandwidth resilience.
     - Explorers/Indexers/SPV Clients: Tools assuming 10-minute blocks need updates.
-    - P2P layer: any changes needed?
+    - P2P layer: any changes needed? NODE_NETWORK_LIMITED change from 288 blocks to tick-based definition
     - RPC API: how to expose info on height / target time in backward-compatible way?
 - Future Flexibility:
     - Future-Proofing: Could we tweak again or adopt uncle block merging (e.g., for orphan recovery) later?
@@ -842,6 +843,226 @@ This creates a longer window between parking and finalization (~97 minutes vs ~7
 
 ## Activation Costs
 
+We define activation cost as any cost that would arise ex-ante, in anticipation of the activation by affected stakeholders, to ensure that their services will continue to function without interruption once the activation block has been mined.
+
+While the consensus change itself is contained to node software, this proposal cannot be fully isolated to nodes, because downstream software often has assumptions about target block time baked in.
+For each stakeholder category below, we describe what is affected, what the minimum activation-time work is, and what additional work is recommended to fully benefit from the upgrade.
+
+### Non-Costs
+
+A number of components are explicitly unaffected by this proposal and require no changes:
+
+- Address formats (CashAddr, legacy).
+- Transaction serialization format.
+- Script VM semantics (only the evaluation context of locktime and sequence fields changes).
+- P2P network message formats (with the optional exception of SHV extensions, which are independent of this proposal).
+- Wallet seed formats and derivation paths.
+- Token (CashTokens) semantics.
+
+### Node Operators and Developers
+
+The core consensus change is implemented here.
+Costs include:
+
+- **Node developer effort** to implement and test the tick abstraction, updated DAA, ABLA scaling, BIP-34 collision mitigation, and related changes.
+- **Review and testing effort** across node implementations.
+- **Operator effort** to upgrade running nodes before the activation block.
+- **Reorg handling code paths** across the ecosystem (nodes, indexers, wallets, explorers) will be exercised more frequently due to the modestly higher orphan rate.
+This may force latent bugs to surface; pre-activation testing on testnet should specifically exercise reorg scenarios.
+
+This is the typical cost profile of any network upgrade.
+
+### Mining Infrastructure
+
+Miners and mining pools bear significant operational costs because block production cadence directly affects their internal systems:
+
+- **Stratum / work distribution.**
+Work updates are pushed ~10x more frequently.
+Pools should verify that their stratum servers and miner-side connections have headroom for the increased message rate, and that any rate-limiting or batching logic does not throttle legitimate updates.
+- **Share accounting and payouts.**
+Many pools settle on block boundaries, so 10x more frequent settlement events may stress accounting systems.
+- **Coinbase maturity tracking.**
+Consensus redefines coinbase maturity as 60,000,000 ticks (equivalent to 1,000 blocks at the new target time).
+Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
+- **Coinbase construction.**
+Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
+In practice no action is required, since current coinbase fees are far below the 50 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 or locktime>0 to opt out.
+- **Orphan handling.**
+Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
+Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.
+- **Hashrate monitoring dashboards.**
+Averaging windows and variance-based alerts should be recalibrated for the new cadence.
+Dashboards that infer hashrate from "blocks in the last hour" will see 10x the sample count and may need their thresholds adjusted accordingly.
+
+### Custodial and Merchant Services
+
+#### Exchanges
+
+If an exchange upgrades its node and does nothing else, its systems will likely continue to function without interruption.
+Many exchanges rely on the node and its built-in wallet as the only backend, so most of the engineering cost falls on node developers rather than on the exchange.
+Likely needed changes:
+
+- **Required number of confirmations** for deposit crediting should be revised.
+The rule-of-thumb scaling (10x current count) preserves wall-clock security, but lower counts may be acceptable given block finalization, e.g. a 12-conf policy could be changed to 102-conf instead of 120-conf.
+- **User-facing confirmation displays** and estimated wait times should be updated.
+- **Polling intervals** for deposit detection and confirmation tracking should be reduced to match the new block cadence, so that users see more lively progress updates (e.g., 3/102 rather than long stretches with no visible change).
+
+#### Payment Processors and Merchant Gateways
+
+Services like BitPay, payment buttons, and PoS systems:
+
+- **Invoice expiration windows** tied to block intervals should be reviewed; "expires in 3 blocks" means 3 minutes rather than 30.
+- **Confirmation-based payment finality policies** should be revised, although we expect 1-conf policies to remain at 1-conf in order to maximize the UX benefit of the upgrade.
+- **Fee estimation logic** that samples recent blocks should be reviewed; see the note under Light Wallet Libraries.
+- **Customer-facing wait time displays** should be updated to reflect the new cadence.
+
+### Light Wallet Architectures
+
+#### BIP-37 Bloom Filters
+
+Activation-time work focuses on request batching to avoid sync degradation.
+Wallets using BIP-37 issue two kinds of batched requests to peers: `getheaders` for header chain sync, and `getdata` for `merkleblock` items.
+Both already support batching (up to 2,000 headers per `getheaders`; many thousands of items per `getdata`), but some wallets ship with small batch sizes tuned for 10-minute blocks.
+
+The key activation-time change is to verify and, if needed, increase these batch sizes so that the number of round-trips required to sync remains comparable to today.
+For example, Flowee Pay currently uses a batch size of 10 for `merkleblock` requests ([reference](https://codeberg.org/Flowee/thehub/src/branch/master/libs/p2p/Peer.cpp#L373)).
+At today's cadence, a 2-day catch-up (~288 blocks) costs ~29 round trips.
+Post-activation the same wall-clock window is ~2,880 blocks; raising the batch size to 100 keeps the round-trip count roughly unchanged.
+
+Other concerns are not activation-blocking:
+
+- **Merkle proof verification logic** is unchanged.
+- **Header chain growth** is gradual and does not affect existing wallets at activation time.
+
+Ongoing bandwidth, storage, and round-trip implications, along with mitigation strategies (header merkle proofs, static header bundles), are discussed in the [Ongoing Costs](#ongoing-costs) section.
+
+#### Compact Block Filters
+
+Classic BIP-157/158 ("Neutrino") deployment on Bitcoin Cash is limited, but the Open Bitcoin Privacy Project's enhanced selectivity filters ([OBPP-04](https://github.com/OpenBitcoinPrivacyProject/rfc/blob/master/obpp-04.mediawiki)) are deployed via Open-Transactions and used for payment code wallets that need data-push-level matching granularity (e.g., BIP-47 and version 3 payment codes).
+
+Activation-time work is minimal.
+Filter computation is per-block and independent of block cadence; the filter format, encoding, and distribution mechanisms are unaffected by this proposal.
+Operators of filter-serving infrastructure should verify before activation that their indexing throughput has sufficient headroom for the higher block rate, but no protocol-level changes are required.
+
+Ongoing operational implications (10x more filters generated, served, and downloaded by clients) are discussed in the [Ongoing Costs](#ongoing-costs) section.
+
+#### Electrum-Style Indexing Servers
+
+Activation-time work is minimal.
+Fulcrum, Rostrum, and related servers do not validate consensus themselves; they rely on the connected node for that.
+The Electrum wire protocol is unaffected by the change, and header serving, subscription mechanics, and indexing logic continue to function unchanged.
+
+Operators should verify before activation that:
+
+- **Reorg-handling code paths** function correctly.
+These are exercised more frequently post-activation due to the higher block cadence, so any latent bugs are more likely to surface in production.
+- **Hardware headroom** is sufficient for the increased rate of `blockchain.headers.subscribe` notifications and other per-block work.
+
+Ongoing operational implications (notification throughput, reorg frequency, indexing throughput) are discussed in the [Ongoing Costs](#ongoing-costs) section.
+
+#### Hardware Wallets
+
+Signing logic is unaffected.
+Any firmware UI that displays "approximate confirmation time" or hardcodes "blocks per day" assumptions may need updates, though in practice such displays usually live in companion apps rather than on-device firmware.
+
+#### Light Wallet Libraries
+
+Libraries such as libauth, mainnet-js, and others embedded in mobile and web wallets may have hardcoded assumptions about confirmation timing, "blocks per day" conventions, or block-counting heuristics.
+Review and update such constants ahead of activation.
+Adopting the tick abstraction (where applicable) is recommended for forward compatibility with any future target time changes.
+
+Libraries that implement fee estimation by sampling "the last N blocks" should also be reviewed.
+A 6-block window at the new cadence covers 6 minutes of activity rather than 60; estimators may want to widen the window (in blocks or in ticks) to preserve signal quality.
+
+#### Light Wallets
+
+Activation-time concerns are minimal.
+Most light wallets do not verify SPV proofs and instead rely on Electrum-style address subscriptions, polling, and history requests; for these, the only likely change is reducing polling intervals to match the new block cadence.
+
+For wallets that do verify SPV proofs, the main concern is correct estimation of chain progression and time-based displays (e.g., "estimated confirmation in N minutes").
+Header chain growth is secondary; the volume does not change overnight, so wallets continue to function correctly without changes.
+That said, implementing MMR-based header pruning ahead of activation (see [CHIP-2026-02: Simplified Header Verification](https://gitlab.com/0353F40E/mmr)) is a nice-to-have that reduces long-term storage and sync costs.
+
+Ongoing bandwidth and storage implications of 10x more headers are discussed in the [Ongoing Costs](#ongoing-costs) section.
+
+### Block Explorers and Analytics
+
+#### Block Explorers
+
+Most block explorer functionality is unaffected at the data layer; the main concerns are display conventions and user-facing time estimates.
+Not upgrading typically results in either no issue or a UX/display issue where metrics tied to the old target block time become misleading.
+
+- **Pagination defaults** (e.g., "blocks per page", "blocks per day" widgets) may need recalibration, as 144 blocks per day becomes 1,440 blocks per day post-activation.
+- **Average block time displays** continue to work, but should be labeled to clarify the new 1-minute target.
+- **Halving countdown timers** should switch to a tick-based calculation, which is forward-compatible with any future target time changes.
+- **Next difficulty adjustment estimators** continue to work with ASERT (which is already time-based), but any UI that expresses the estimate in "blocks remaining" should reflect the new cadence.
+- **Confirmation count displays** continue to work; consider showing tick-equivalent confirmations alongside for users coordinating across services with different confirmation policies.
+- **API endpoints exposing height** should additionally expose tick (see [Recommended API Changes](#recommended-api-changes)) to give downstream consumers a forward-compatible reference.
+- **Activation block marker.**
+A clear marker on the block list or chain visualization helps users understand the cadence change at a glance.
+
+#### Analytics Pages
+
+Most analytics are time-based and unaffected.
+The main concerns are display conventions and chart continuity across the activation boundary.
+
+- **Hashrate calculations** are time-based and remain correct.
+- **Difficulty charts** will show a 10x drop at activation; annotation is recommended to prevent reader confusion.
+- **Block reward charts** similarly need annotation, as per-block subsidy drops to 1/10th.
+- **Block-count aggregations** that approximate a day as 144 blocks (or a week as 1,008 blocks) will need to be revised to 1,440 blocks per day post-activation.
+Tick-based aggregation (e.g., 86,400,000 ticks per day) is a forward-compatible alternative that remains correct across any future target time changes.
+- **Per-block vs. per-day chart aggregations** will look very different post-activation; switching to fixed time windows or tick-based windows preserves visual continuity.
+- **Activation block marker.**
+A clear marker on charts spanning the activation point is recommended.
+
+### Application Layer
+
+#### DeFi Platforms and Smart Contracts
+
+Platforms like AnyHedge, Cauldron, and CashTokens applications are affected in several areas:
+
+- **On-chain time-locked contracts** (HTLCs, AnyHedge contracts, escrows) using `nLocktime`, `nSequence`, `OP_CHECKLOCKTIMEVERIFY`, or `OP_CHECKSEQUENCEVERIFY`: legacy contracts continue to behave identically in wall-clock terms due to height-mode normalization.
+No changes required for existing contracts.
+- **Height-mode semantics for new contracts.** Smart contract developers must be aware that one unit of height-mode locktime or sequence now corresponds to 10 real blocks post-activation, not 1.
+A contract locking funds for "100 blocks" in height mode will unlock after 1,000 real blocks (still ~1,000 minutes in wall-clock terms), so any application logic that compares contract-level height against the chain's real block count must account for the 10x factor.
+- **New contracts** can take advantage of finer MTP granularity for more precise time-based locks.
+- **Application-level block-counting heuristics** (e.g., watchtower alarms, off-chain protocol state machines, "wait N blocks before retrying") will fire 10x faster post-activation and should be migrated to time-based or tick-based measurements.
+- **UTXO contention recovery logic** benefits from faster blocks (see the [DeFi UTXO Contention](#defi-utxo-contention) section in Motivation), but should be tested at the new cadence.
+
+#### Application Developers Generally
+
+Any application that polls "is the chain tip new?" at intervals tuned to 10-minute blocks may want to revise polling intervals or switch to event-driven subscriptions.
+
+### Documentation and Education
+
+- **Existing tutorials, wikis, books, and courses** that quote the "10-minute block time" need revision.
+- **BCH advocacy materials** comparing to other chains can be updated to reflect the new positioning.
+- **Developer documentation** for time-locked contracts requires updates describing tick semantics and the height-mode normalization.
+
+### Testing Infrastructure
+
+- **Testnet operators** must coordinate activation on test networks ahead of mainnet.
+- **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed), but per-test timing assumptions may need review.
+- **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
+
+### Coordination Costs
+
+Beyond per-stakeholder costs, the upgrade incurs coordination cost:
+
+- **Cross-implementation communication** and consensus on the specification.
+- **Public testnet activation** ahead of mainnet to flush out integration issues.
+- **Outreach to downstream software maintainers** (light wallets, exchanges, explorers) sufficiently ahead of activation.
+- **Synchronized release timing** so that downstream software ships updated versions before activation.
+
+This is the same coordination overhead that any network upgrade incurs, and existing BCH coordination channels (BCH Workgroups, upgrade calls, etc.) are well suited to absorb it.
+
+### Summary
+
+The activation costs of this proposal are real but bounded.
+The bulk of engineering effort falls on node implementers, mining infrastructure operators, and indexing services.
+Other stakeholders face mostly UX-level and configuration adjustments, distributed across many small surfaces (wallets, explorers, documentation) rather than concentrated in any one place.
+The tick abstraction is specifically designed to give downstream software a forward-compatible migration path, so that this upgrade and any future block time adjustments share the same well-defined integration points.
+
 ## Ongoing Costs
 
 ### Increased Orphan Rate
@@ -928,12 +1149,12 @@ Header storage (~72 MB today) is significant for mobile apps, where storage is t
 To mitigate this, solutions already exist:
 
 - Electrum servers [provide header Merkle proofs](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-header) against a Merkle root of all headers up to a desired height.
-- Clients can store an up-to-date root instead of the full header chain, making storage requirements fixed-size.
+- Clients can [store and maintain an up-to-date root](https://bitcoincashresearch.org/t/chip-2026-02-simplified-header-verification-for-bitcoin-cash/1750) instead of the full header chain, making storage requirements fixed-size.
 
 This approach eliminates the storage burden but relies on Electrum server availability.
 Fortunately, many public Electrum servers exist, as much of the BCH wallet ecosystem already depends on and maintains this infrastructure.
 
-For clients aiming to avoid middleware and rely solely on the [node network protocol](https://documentation.cash/protocol/network/messages.html), adding header Merkle proofs to the protocol could eliminate storage needs entirely.
+For clients aiming to avoid middleware and rely solely on the [node network protocol](https://documentation.cash/protocol/network/messages.html), [adding header Merkle proofs to the protocol](https://bitcoincashresearch.org/t/chip-2026-02-simplified-header-verification-for-bitcoin-cash/1750/4) could eliminate storage needs entirely.
 
 ##### SPV Client Bandwidth Requirements
 
@@ -944,8 +1165,8 @@ This requires:
 - ~244 MB in 2030
 - ~412 MB in 2034
 
-Per the GSMA's ["The State of Mobile Internet Connectivity Report 2024"](https://www.gsma.com/r/somic/), Sub-Saharan Africa, the region with the lowest bandwidth, averages 15 Mb/s mobile broadband download speeds, with global trends showing further increases.
-At 15 Mb/s, downloading 72 MB takes approximately 40 seconds, and downloading 412 MB of headers (by 2034) would take approximately 4 minutes.
+Per the GSMA's ["The State of Mobile Internet Connectivity Report 2024"](https://www.gsma.com/r/somic/), Sub-Saharan Africa, the region with the lowest bandwidth, averages 15 Mbit/s mobile broadband download speeds, with global trends showing further increases.
+At 15 Mbit/s, downloading 72 MB takes approximately 40 seconds, and downloading 412 MB of headers (by 2034) would take approximately 4 minutes.
 This means that during initial sync, apps must process headers in the background to avoid blocking user activity.
 
 To enable this, apps can temporarily trust a Merkle root from third parties.
@@ -954,9 +1175,9 @@ Once background header verification completes, trust becomes fully independent.
 Extending the node network protocol to serve header roots could remove Electrum dependency entirely.
 
 After initial sync, clients only download new headers since the last root to update it.
-The table below shows update times at 15 Mb/s with 1-minute blocks:
+The table below shows update times at 15 Mbit/s with 1-minute blocks:
 
-**Table: Headers Root Updating (1-minute block time, 15 Mb/s download speed)**
+**Table: Headers Root Updating (1-minute block time, 15 Mbit/s download speed)**
 
 Usage Frequency | Download Duration per Startup (seconds)
 ----------------|----------------------------------------
@@ -1004,7 +1225,7 @@ Notably, Flowee Pay [uses batch size of 10](https://codeberg.org/Flowee/thehub/s
 Header synchronization is similarly efficient: the P2P `getheaders` message returns up to 2000 headers per request.
 A wallet catching up on 2 days of 1-minute blocks needs 2 round-trips instead of 1, a negligible difference.
 
-Similar to Electrum, to mitigate block header storage, node services could be extended with header merkle roots.
+Similar to Electrum, to mitigate block header storage, [node P2P services could be extended with header merkle roots](https://gitlab.com/0353F40E/mmr#p2p-protocol-extension-for-simplified-header-verification).
 
 ##### Flowee Pay
 
@@ -2381,6 +2602,7 @@ Recent discussions, leading into and discussing this CHIP:
 - https://bitcoincashresearch.org/t/chip-2025-03-merkle-header-commitment-for-enhanced-spv-scalability/1518
 - https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532
 - https://bitcoincashresearch.org/t/research-hash-keyed-pub-sub/1749
+- https://bitcoincashresearch.org/t/chip-2026-02-simplified-header-verification-for-bitcoin-cash/1750
 
 ## Statements
 
