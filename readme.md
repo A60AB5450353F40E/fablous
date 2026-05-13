@@ -671,7 +671,7 @@ For convenience, restated for the base target block time t<sub>0</sub>:
 
 - r<sub>max</sub> = &gamma; &sdot; (&zeta; - 1) = 1 / 75876 per base interval;
 - r<sub>min</sub> = -&gamma; = -1 / 37938 per base interval;
-- year-over-year extremes: +200% / -75% (52,595 base intervals per year);
+- year-over-year extremes: +100% / -75% (52,595 base intervals per year);
 - (&beta;<sub>n</sub> / &epsilon;<sub>n</sub>)<sub>max</sub> = 3.33 ;
 - buffer half-life = 26,296 base intervals = ~183 days.
 
