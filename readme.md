@@ -370,47 +370,47 @@ Rather, this change reduces the burden of a future adjustment through a future C
 
 ### Blockchain Height Abstraction
 
-To support future block time adjustments, we introduce 1-millisecond "ticks": a height-based unit tied to idealized target time (e.g., 600,000 ticks per 10-minute block), distinct from variable real-world time.
+To support future block time adjustments, we introduce 1-second "ticks": a height-based unit tied to idealized target time (e.g., 600 ticks per 10-minute block), distinct from variable real-world time.
 The new tick unit is paired with a "tick" height, similar to the usage of "blocks" as both a unit and a height.
 This abstraction allows not only this upgrade but also potential future target block time changes to be simple, consistent, and backwards compatible with existing users of the related mechanics.
-Initially, each block equals 600,000 ticks, representing a 10-minute target time:
+Initially, each block equals 600 ticks, representing a 10-minute target time:
 
-    tick = height * 600,000
+    tick = height * 600
 
-At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60,000 ticks per block, representing a 1-minute target time:
+At activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60 ticks per block, representing a 1-minute target time:
 
-    tick = H_a * 600,000 + (height - H_a) * 60,000
+    tick = H_a * 600 + (height - H_a) * 60
 
-The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
+The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Block Height vs Tick Height (Example H_a = 1'003'670)**\
-*Ticks represent idealized target time, shifting from 600,000 ticks (10 minutes) to 60,000 ticks (1 minute) at activation.*
+**Figure: Block Height vs Tick Height (Example `H_a = 1'003'670`)**\
+*Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
-        +-------+ height 1,003,672, tick 602,202,120,000
-        |  +60k |
-        +-------+ height 1,003,671, tick 602,202,060,000
-        |  +60k |                                         <-- first post-activation block interval (#1,003,671)
-        +-------+ height 1,003,670, tick 602,202,000,000  <-- activation point
+        +-------+ height 1,003,672, tick 602,202,120
+        |  +60  |
+        +-------+ height 1,003,671, tick 602,202,060
+        |  +60  |                                         <-- first post-activation block interval (#1,003,671)
+        +-------+ height 1,003,670, tick 602,202,000      <-- activation point
         |       |
         |       |
         |       |
         |       |
-        | +600k |                                         <-- last pre-activation block interval (#1,003,670)
+        | +600  |                                         <-- last pre-activation block interval (#1,003,670)
         |       |
         |       |
         |       |
         |       |
         |       |
-        +-------+ height 1,003,669, tick 602,201,400,000
+        +-------+ height 1,003,669, tick 602,201,400
         |       |
             ...
         |       |
-        +-------+ height 1, tick 600,000
+        +-------+ height 1, tick 600
         |       |
         |       |
         |       |
         |       |
-        | +600k | block 1, adds 600k ticks to blockchain height
+        | +600  | block 1, adds 600 ticks to blockchain height
         |       |
         |       |
         |       |
@@ -422,7 +422,7 @@ The shift from 600,000 to 60,000 ticks per block is shown in the figure below.
 
 Some future change to a 30-second target time at activation height `H_b` would simply change the tick height calculation:
 
-    tick = H_a * 600,000 + (H_b - H_a) * 60,000 + (height - H_b) * 30,000
+    tick = H_a * 600 + (H_b - H_a) * 60 + (height - H_b) * 30
 
 and tick height would continue to progress at the new target interval durations.
 Alternatively, ticks could be implemented as per-block state, but that is not necessary since this change and future changes are expected to be stateless and depend on pre-scheduled, hard-coded switching points.
@@ -435,28 +435,28 @@ It is a one-time change for long-term adaptability, with ticks serving as a cons
 Using the tick-based system, we maintain the block subsidy schedule in alignment with Satoshi Nakamoto's original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
 The below example code shows how subsidy is calculated agnostic of block height.
 
-    // Subsidy is cut in half every 126,000,000,000 ticks which will occur approximately every 4 years.
-    SUBSIDY_HALVING_INTERVAL = 126'000'000'000 // ticks equivalent to 210,000 10-minute target intervals
+    // Subsidy is cut in half every 126,000,000 ticks which will occur approximately every 4 years.
+    SUBSIDY_HALVING_INTERVAL = 126'000'000 // ticks equivalent to 210,000 10-minute target intervals
     int GetBlockSubsidy(int tick, int targetBlockTime) {
         int halvings = tick / SUBSIDY_HALVING_INTERVAL;
         // Base subsidy: 50 BCH = 5,000,000,000 satoshis
-        Amount subsidy = 5'000'000'000 * targetBlockTime / 600'000; // Scale by target block time expressed in ticks
-        // Subsidy is cut in half every 126,000,000,000 ticks which will occur
+        Amount subsidy = 5'000'000'000 * targetBlockTime / 600; // Scale by target block time expressed in ticks
+        // Subsidy is cut in half every 126,000,000 ticks which will occur
         // approximately every 4 years.
         return (subsidy >> halvings);
     }
 
-Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000,000 ticks pre-activation).
+Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
 To maintain perfect alignment, future target time changes must satisfy the following:
 
-- Use factors of the original 600,000-tick target time (600k, 300k, 200k, 150k, 120k, 100k, 75k, 60k, 50k, 40k, 30k, 25k, 24k, 20k, 15k, 12k, 10k, 8k, 6k, 5k, 4k, 3k, 2k, 1k).
-- Activation point chosen at a tick value that’s a multiple of 600,000 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400,000 and continue to perfectly match original halving points).
+- Use factors of the original 600-tick target time (600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1).
+- Activation point chosen at a tick value that’s a multiple of 600 (e.g. a future change from 1-minute target to 30-second target could happen at tick 85,556,400 and continue to perfectly match original halving points).
 
 This guarantees that halving timing exactly matches the original plan.
 
 #### Block Subsidy Shortfall
 
-With 1-minute blocks (60,000 ticks per block), integer division reduces the subsidy by 1 to 9 satoshis per original 10-minute period after the 9th halving, depending on the era.
+With 1-minute blocks (60 ticks per block), integer division reduces the subsidy by 1 to 9 satoshis per original 10-minute period after the 9th halving, depending on the era.
 This creates a total shortfall of 0.2499 BCH (24,990,000 satoshis) over all remaining halvings.
 It also reduces the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
 These differences are negligible relative to losses from miner burns ([unclaimed rewards](https://bitcoin.stackexchange.com/questions/38994/will-there-be-21-million-bitcoins-eventually/38998#38998)) and are documented for completeness.
@@ -522,18 +522,18 @@ This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to e
 To support variable block times with the tick system, we adapt ASERT as follows:
 
     next_target = anchor_target / (anchor_ideal_block_time / next_ideal_block_time) *
-                    2**((time_delta - (tick_delta / 1000 + anchor_ideal_block_time)) / halflife)
+                    2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
 
 The factor `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales difficulty to match the new target time and subsidy reduction (e.g., 1/10th at activation).
 This ensures hash power remains stable across the transition, avoiding disruptions like slow blocks.
-The exponent uses `tick_delta / 1000` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
+The exponent uses `tick_delta` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
 The `time_delta` and `halflife` terms, already in seconds, stay unchanged—keeping ASERT’s responsiveness intact: difficulty doubles if 2 days ahead, halves if 2 days behind, regardless of block time.
 
 Notes:
 
 - `next_ideal_block_time` must be a factor (e.g., 60, 30) of `anchor_ideal_block_time` (600) so `anchor_ideal_block_time / next_ideal_block_time` is an integer, aligning with the subsidy schedule.
 - The [reference implementation](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation) approximates the exponential with fixed-size integer operations.
-Switching to ticks maintains precision, as ASERT's exponent already uses seconds and our proposed target time is a multiple of 1,000 ticks (60 seconds).
+Switching to ticks maintains precision, as ASERT's exponent already uses seconds.
 - With 1-minute blocks, sampling approximately every 1 minute (versus 10 minutes) smooths adjustments and reduces hash rate tracking lag.
 
 In the table below, we give example changes in block time (to 60 seconds, then to 30 seconds) to show how the halving schedule would be preserved throughout and how subsidy would match changes in target block time and difficulty.
@@ -543,53 +543,165 @@ In the table below, we give example changes in block time (to 60 seconds, then t
 
 ### Adaptive Blocksize Limit Algorithm (ABLA)
 
-Recall that the full algorithm is defined as follows:
+Recall that the original ABLA algorithm assumes a fixed 10-minute target block time, with rate parameters (forget factor, decay rate) implicitly calibrated to one step per 10 minutes.
+To support a changeable target block time, we re-specify the algorithm so that:
 
-- y<sub>n</sub> = &epsilon;<sub>n</sub> + &beta;<sub>n</sub> ;
+- the *output* (block size limit) scales with the target block time, so that throughput per unit time is preserved across target time changes;
+- the *input* (mined block size) is normalized to the base target block time, so that the algorithm responds to throughput rather than raw per-block size;
+- the *rate parameters* (forget factor &gamma;, decay rate &theta;) scale with the target block time, so that per-block adjustment magnitude shrinks proportionally and the algorithm's per-unit-time response is preserved.
+
+We also expand the internal state precision by an `INTERNAL_SCALING_FACTOR` (1000) to maintain sufficient granularity at smaller block sizes; at the new 1-minute target time, the minimum representable adjustment is ~60 bytes.
+
+#### Algorithm
+
+Let:
+
+- t<sub>n</sub> stand for the target block time of block n, in seconds (e.g. 600 for 10-minute blocks, 60 for 1-minute blocks).
+- t<sub>0</sub> = 600 stand for the base target block time used as the algorithm's reference (`BASE_BLOCK_INTERVAL_TIME`).
+- s stand for `INTERNAL_SCALING_FACTOR` (1000), used to expand internal-state precision.
+
+Internal state for block n consists of:
+
+- &epsilon;<sub>n</sub>: scaled control function value (units: bytes &times; s);
+- &beta;<sub>n</sub>: scaled elastic buffer value (units: bytes &times; s);
+- t<sub>n</sub>: target block time of block n (units: seconds).
+
+The block size limit for block n is given by:
+
+- y<sub>n</sub> = (&epsilon;<sub>n</sub> + &beta;<sub>n</sub>) &sdot; t<sub>n</sub> / (t<sub>0</sub> &sdot; s) ,
+
+so the output scales linearly with the target block time, while internal state is expressed in base-time units.
+
+State transitions are defined as follows.
+Let x<sub>n-1</sub> be the size of mined block n-1, and let:
+
+- x'<sub>n-1</sub> = x<sub>n-1</sub> &sdot; s &sdot; t<sub>0</sub> / t<sub>n-1</sub>
+
+be the input normalized to the base target block time and scaled by s.
+This is the "throughput-equivalent" size of block n-1 at the base target block time, in scaled units.
+
+Then:
+
 - &epsilon;<sub>n</sub> = &epsilon;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
-- &epsilon;<sub>n</sub> = &epsilon;<sub>n-1</sub> + &gamma; &sdot; (&zeta; &sdot; x<sub>n-1</sub> - &epsilon;<sub>n-1</sub> - &zeta; &sdot; &beta;<sub>n-1</sub> &sdot; (&zeta; &sdot; x<sub>n-1</sub> - &epsilon;<sub>n-1</sub>) / (&zeta; &sdot; y<sub>n-1</sub> - &epsilon;<sub>n-1</sub>)) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> > &epsilon;<sub>n-1</sub> ;
-- &epsilon;<sub>n</sub> = max(&epsilon;<sub>n-1</sub> + &gamma; &sdot; (&zeta; &sdot; x<sub>n-1</sub> - &epsilon;<sub>n-1</sub>), &epsilon;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &leq; &epsilon;<sub>n-1</sub> ;
+- &epsilon;<sub>n</sub> = &epsilon;<sub>n-1</sub> + (&gamma; &sdot; t<sub>n-1</sub> / t<sub>0</sub>) &sdot; (&zeta; &sdot; x'<sub>n-1</sub> - &epsilon;<sub>n-1</sub> - &zeta; &sdot; &beta;<sub>n-1</sub> &sdot; (&zeta; &sdot; x'<sub>n-1</sub> - &epsilon;<sub>n-1</sub>) / (&zeta; &sdot; (&epsilon;<sub>n-1</sub> + &beta;<sub>n-1</sub>) - &epsilon;<sub>n-1</sub>)) , if n > n<sub>0</sub> and &zeta; &sdot; x'<sub>n-1</sub> > &epsilon;<sub>n-1</sub> ;
+- &epsilon;<sub>n</sub> = max(&epsilon;<sub>n-1</sub> - (&gamma; &sdot; t<sub>n-1</sub> / t<sub>0</sub>) &sdot; (&epsilon;<sub>n-1</sub> - &zeta; &sdot; x'<sub>n-1</sub>), &epsilon;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x'<sub>n-1</sub> &leq; &epsilon;<sub>n-1</sub> ;
 - &beta;<sub>n</sub> = &beta;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
-- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; &beta;<sub>n-1</sub> + &delta; &sdot; (&epsilon;<sub>n</sub> - &epsilon;<sub>n-1</sub>), &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> > &epsilon;<sub>n-1</sub> ;
-- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; &beta;<sub>n-1</sub>, &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &leq; &epsilon;<sub>n-1</sub> .
+- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - (&theta; &sdot; t<sub>n-1</sub> / t<sub>0</sub>) &sdot; &beta;<sub>n-1</sub> + &delta; &sdot; (&epsilon;<sub>n</sub> - &epsilon;<sub>n-1</sub>), &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x'<sub>n-1</sub> > &epsilon;<sub>n-1</sub> ;
+- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - (&theta; &sdot; t<sub>n-1</sub> / t<sub>0</sub>) &sdot; &beta;<sub>n-1</sub>, &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x'<sub>n-1</sub> &leq; &epsilon;<sub>n-1</sub> .
 
 where:
 
-- y stands for block size limit;
+- y stands for block size limit (in bytes);
 - n stands for block height;
-- &epsilon; (epsilon) is the "control function";
-- &beta; (beta) is the "elastic buffer function";
+- t stands for target block time (in seconds);
+- &epsilon; (epsilon) is the "control function" (scaled by s, expressed in base-time units);
+- &beta; (beta) is the "elastic buffer function" (scaled by s, expressed in base-time units);
 - n<sub>0</sub>, &epsilon;<sub>0</sub>, and &beta;<sub>0</sub> are initialization values;
-- x stands for mined block size;
-- &gamma; (gamma) is the control function's "forget factor".
-This controls the maximum per-block rate of the adjustment.
-The greater the value, the greater the response to a single block's size.
-- &zeta; (zeta) is the control function's "asymmetry factor".
-This controls the difference between maximum increase and decrease rates;
-- &theta; (theta) is the elastic buffer decay rate.
-With this, the buffer will be reduced with each step when geared growth rate of the control function is less than the decay rate;
-- &delta; (delta) is the elastic buffer "gearing ratio".
-With this, growth rate of the elastic buffer is geared to growth rate of the control function.
+- x stands for mined block size (in bytes);
+- x' is the input normalized to the base target block time and scaled by s;
+- &gamma; (gamma) is the control function's "forget factor", calibrated to the base target block time t<sub>0</sub>.
+The effective per-block forget factor at target time t<sub>n-1</sub> is &gamma; &sdot; t<sub>n-1</sub> / t<sub>0</sub>, so per-unit-time response is preserved.
+- &zeta; (zeta) is the control function's "asymmetry factor", unitless and independent of target time;
+- &theta; (theta) is the elastic buffer decay rate, calibrated to the base target block time t<sub>0</sub>.
+The effective per-block decay rate at target time t<sub>n-1</sub> is &theta; &sdot; t<sub>n-1</sub> / t<sub>0</sub>, so per-unit-time decay is preserved.
+- &delta; (delta) is the elastic buffer "gearing ratio", unitless and independent of target time;
+- s is the `INTERNAL_SCALING_FACTOR` (1000), used to expand internal state precision.
 
-We can maintain internal state based on 10-minute blocks and simply scale the following:
+In summary, the only structural change is that input, output, and rate parameters are all expressed relative to the base target block time t<sub>0</sub>, so that the algorithm's per-unit-time behavior is preserved across target time changes.
+With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and s = 1, the algorithm reduces exactly to the original ABLA formulation.
 
-- input (x) by (600/t<sub>n-1</sub>),
-- forget factor (&gamma;) and decay rate (&theta;) by (t<sub>n-1</sub>/600),
-- output (y) by (t<sub>n</sub>/600),
+#### Per-Unit-Time Invariance
 
-where t<sub>n-1</sub> is the target block time of the previous block and t<sub>n</sub> is the target block time of this block.
+The intent of the scaling factors is that the algorithm's behavior over a fixed wall-clock period is unchanged across target time changes, modulo discretization granularity.
 
-With that, the algorithm becomes:
+Consider two consecutive blocks at target time t<sub>n-1</sub> = 600 (the original 10-minute case), versus 10 consecutive blocks at target time t<sub>n-1</sub> = 60 (the new 1-minute case).
+Both cover 10 minutes of wall-clock time.
 
-- y<sub>n</sub> = (&epsilon;<sub>n</sub> + &beta;<sub>n</sub>) &sdot; (t<sub>n</sub>/600);
-- &epsilon;<sub>n</sub> = &epsilon;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
-- &epsilon;<sub>n</sub> = &epsilon;<sub>n-1</sub> + &gamma; &sdot; (t<sub>n-1</sub>/600) &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub> - &zeta; &sdot; &beta;<sub>n-1</sub> &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub>) / (&zeta; &sdot; y<sub>n-1</sub> - &epsilon;<sub>n-1</sub>)) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) > &epsilon;<sub>n-1</sub> ;
-- &epsilon;<sub>n</sub> = max(&epsilon;<sub>n-1</sub> + &gamma; &sdot; (t<sub>n-1</sub>/600) &sdot; (&zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) - &epsilon;<sub>n-1</sub>), &epsilon;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) &leq; &epsilon;<sub>n-1</sub> ;
-- &beta;<sub>n</sub> = &beta;<sub>0</sub> , if n &leq; n<sub>0</sub> ;
-- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; (t<sub>n-1</sub>/600) &sdot; &beta;<sub>n-1</sub> + &delta; &sdot; (&epsilon;<sub>n</sub> - &epsilon;<sub>n-1</sub>), &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) > &epsilon;<sub>n-1</sub> ;
-- &beta;<sub>n</sub> = max(&beta;<sub>n-1</sub> - &theta; &sdot; (t<sub>n-1</sub>/600) &sdot; &beta;<sub>n-1</sub>, &beta;<sub>0</sub>) , if n > n<sub>0</sub> and &zeta; &sdot; x<sub>n-1</sub> &sdot; (600/t<sub>n-1</sub>) &leq; &epsilon;<sub>n-1</sub> .
+If each of the 10 small blocks has the same throughput as one large block (i.e. each small block is 1/10th the size), then:
 
-This way, both internal state precision and algorithm properties (e.g., rate limit per unit of time) are maintained.
+- normalized input x' is the same in both cases: a 1/10th-size block at 1/10th the target time normalizes to the same value;
+- each small-block adjustment is 1/10th the magnitude of one large-block adjustment (since the effective &gamma; and &theta; are scaled by t<sub>n-1</sub> / t<sub>0</sub> = 0.1);
+- after 10 small blocks, the cumulative adjustment closely matches one large-block adjustment, with second-order differences from the multiplicative nature of EWMA.
+
+In practice, these second-order differences are well below the algorithm's natural per-block noise floor, so the per-unit-time response is preserved.
+
+#### Output Scaling
+
+Because the block size limit scales linearly with t<sub>n</sub>, a target time reduction from 10 minutes to 1 minute reduces the per-block limit by 10x while preserving total per-unit-time throughput.
+For example, with the current 32 MB limit at 10-minute blocks, the per-block limit at 1-minute blocks becomes 3.2 MB, but 10 such blocks per 10 minutes preserves the same total throughput.
+
+This is the intended behavior: the algorithm targets a network throughput rate, and individual block sizes scale inversely with block frequency.
+
+#### Internal Precision
+
+At lower block sizes, the original integer-arithmetic formulation can lose precision below ~600 bytes per step (with &gamma; = 1 / 37938).
+With a 10x reduction in per-block limit, the same per-block adjustment granularity would no longer be acceptable.
+
+To preserve granularity, we expand internal state precision by `INTERNAL_SCALING_FACTOR = 1000`.
+This makes the minimum representable per-block adjustment ~60 bytes at the new 1-minute target time, matching the original ABLA's behavior in *per-unit-time* terms.
+The internal state values (&epsilon;<sub>n</sub>, &beta;<sub>n</sub>) are stored at 1000x precision; the visible block size limit is divided by `INTERNAL_SCALING_FACTOR` at output time.
+
+#### Configuration Constants
+
+The proposed configuration constants are unchanged from the original ABLA mainnet configuration:
+
+- &zeta; = 1.5 ,
+- &gamma; = 1 / 37938 ,
+- &delta; = 10 ,
+- &theta; = 1 / 37938 .
+
+The initialization values &epsilon;<sub>0</sub> and &beta;<sub>0</sub> remain expressed in base-time units (10-minute equivalents) and scaled by `INTERNAL_SCALING_FACTOR`:
+
+- &epsilon;<sub>0</sub> = 16,000,000 &sdot; 1000 ,
+- &beta;<sub>0</sub> = 16,000,000 &sdot; 1000 ,
+
+so that (&epsilon;<sub>0</sub> + &beta;<sub>0</sub>) / `INTERNAL_SCALING_FACTOR` = 32,000,000 bytes per 10-minute equivalent, which corresponds to:
+
+- 32 MB per block at the original 10-minute target time;
+- 3.2 MB per block at the new 1-minute target time;
+- proportionally scaled values at any future target time.
+
+The activation point n<sub>0</sub> for the changeable-target-time formulation is the same as the activation point for this CHIP (block H<sub>a</sub>).
+At that block, internal state is migrated from the original ABLA state by multiplying &epsilon;<sub>n</sub> and &beta;<sub>n</sub> by `INTERNAL_SCALING_FACTOR`; algorithm output before and after the migration is identical for the same input history.
+
+#### Mathematical Characteristics
+
+All previously derived characteristics (maximum and minimum rates of change, half-life, extreme buffer-to-control ratio, etc.) remain unchanged because the rate parameters &gamma; and &theta; are scaled to preserve per-unit-time behavior.
+For convenience, restated for the base target block time t<sub>0</sub>:
+
+- r<sub>max</sub> = &gamma; &sdot; (&zeta; - 1) = 1 / 75876 per base interval;
+- r<sub>min</sub> = -&gamma; = -1 / 37938 per base interval;
+- year-over-year extremes: +200% / -75% (52,595 base intervals per year);
+- (&beta;<sub>n</sub> / &epsilon;<sub>n</sub>)<sub>max</sub> = 3.33 ;
+- buffer half-life = 26,296 base intervals = ~183 days.
+
+At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are identical.
+
+#### Implementation Notes
+
+The [reference implementation](#TODO-link) specifies the exact method of calculating the above using integer arithmetic, and executes additional steps before and after the calculation:
+
+- **Input clamping.** The mined block size input is first clamped to the current block size limit, so that out-of-bounds input cannot trigger out-of-bounds state transitions.
+- **State clipping.** After each transition, &epsilon;<sub>n</sub> and &beta;<sub>n</sub> are clipped to configuration-specific maxima (&epsilon;<sub>max</sub>, &beta;<sub>max</sub>) chosen to guarantee that internal calculations cannot overflow uint64.
+- **Auto-configuration of maxima.** Maxima are derived from the configuration constants (&zeta;, &gamma;, &theta;, &delta;) and the uint64 range, ensuring correctness across the full uint64 range.
+- **Fixed-point arithmetic.** All multiplication-then-division operations use 128-bit intermediate values to avoid overflow.
+The reference implementation provides a `muldiv` helper that computes `x * y / z` via uint128 internally.
+
+#### 32-bit Implementation Limitation
+
+The 2 GB post-filter cap from the original ABLA proposal remains in effect:
+
+- y<sub>temporary_max</sub> = 2,000,000,000 bytes ,
+- y<sub>n</sub> = min(y<sub>n</sub>, y<sub>temporary_max</sub>) .
+
+This cap is unaffected by the target time change, since the per-block limit at the new target time (3.2 MB initially) is well below the cap.
+The cap should be removed on or before May 2028, as previously specified.
+
+#### Block Download
+
+The lookahead-guess mechanism from the original ABLA proposal continues to function unchanged.
+The reference implementation computes the lookahead by repeatedly applying `NextBlockState` for N = `BLOCK_DOWNLOAD_WINDOW * 2` iterations.
+Because per-block adjustment magnitude shrinks proportionally with the target time, the lookahead window in *blocks* may need to be widened post-activation to cover an equivalent *wall-clock* window; the reference implementation's current value of `BLOCK_DOWNLOAD_WINDOW * 2` may be revisited as part of activation-time tuning.
 
 ### Median Time Past (MTP)
 
