@@ -1258,7 +1258,7 @@ For most indexers, the bulk of storage is in transaction-level data rather than 
 Operators should factor this into long-term capacity planning, alongside the existing growth driven by transaction volume.
 
 For perspective, Dogecoin launched in December 2013 with a 1-minute target block time and has since accumulated ~6M blocks, versus ~1M blocks on BCH.
-Dogecoin has been continuously supported by indexers and block explorers throughout that period, including on 2014-era hardware.
+Dogecoin has been continuously supported by indexers and block explorers throughout that period, with infrastructure that originally ran on 2014-era hardware and has scaled smoothly to today's volumes.
 If indexer infrastructure could handle 1-minute blocks more than a decade ago, we do not expect any fundamental issues with the increased per-block rate on modern hardware.
 
 #### Impact on Simplified Payment Verification (SPV) Clients
