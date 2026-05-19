@@ -1247,6 +1247,20 @@ In 2009, Satoshi compared header storage to 2 GB of RAM and projected a 1.2 GB p
 His predictions held up: modern systems commonly have 16 GB or more.
 With 1-minute blocks and RAM growth continuing at ~1.2 GB per year, header storage will remain trivial for nodes, even if stored entirely in RAM.
 
+#### Impact on Indexers
+
+This category covers block explorers, analytics sites, wallet and dapp backends, and similar services.
+Typically these maintain a height-indexed table of block hashes, and may also store headers and per-block aggregates (e.g., transaction counts, cumulative fees, mining pool tags) keyed by height.
+Faster blocks change the growth rate of such tables by 10x.
+This does not change fundamental scaling, which remains linear in wall-clock time; only the slope of the time-vs-size curve changes.
+
+For most indexers, the bulk of storage is in transaction-level data rather than per-block metadata, so the increase in height-indexed storage is small relative to the total footprint.
+Operators should factor this into long-term capacity planning, alongside the existing growth driven by transaction volume.
+
+For perspective, Dogecoin launched in December 2013 with a 1-minute target block time and has since accumulated ~6M blocks, versus ~1M blocks on BCH.
+Dogecoin has been continuously supported by indexers and block explorers throughout that period, including on 2014-era hardware.
+If indexer infrastructure could handle 1-minute blocks more than a decade ago, we do not expect any fundamental issues with the increased per-block rate on modern hardware.
+
 #### Impact on Simplified Payment Verification (SPV) Clients
 
 Bitcoin's architecture supports trustless transaction verification via simplified payment verification (SPV), as described in the whitepaper:
