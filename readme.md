@@ -728,9 +728,9 @@ Similarly, the `nSequence` field for transaction inputs is evaluated against the
 
 Affected script opcodes:
 
-- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn are evaluated against the normalized height scale (`tick / 600'000`), ensuring legacy contracts function as intended.
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn are evaluated against the normalized height scale (`tick / 600`), ensuring legacy contracts function as intended.
 - OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
-Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules still evaluate the fields against normalized height scale (`tick / 600'000`).
+Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules still evaluate the fields against normalized height scale (`tick / 600`).
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
@@ -743,12 +743,12 @@ To reap additional benefits (tick-based locktime, increased granularity with nSe
 ### Coinbase Maturity
 
 Currently, coinbase matures after 100 block confirmations.
-To maintain the same amount of chainwork, we redefine this to 60,000,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
+To maintain the same amount of chainwork, we redefine this to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
 
 ### Rolling Checkpoints
 
-Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have received 10 confirmations.
-To maintain the same amount of chainwork, we redefine that to finalize blocks once they have received 6,000,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
+Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have received 10 confirmations, or 2 hours, whichever is longer.
+For the 10 confirmation portion of the rule, to maintain the same amount of chainwork, we redefine that to finalize blocks once they have received 6,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
 
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
@@ -1122,7 +1122,7 @@ The main concerns are display conventions and chart continuity across the activa
 - **Difficulty charts** will show a 10x drop at activation; annotation is recommended to prevent reader confusion.
 - **Block reward charts** similarly need annotation, as per-block subsidy drops to 1/10th.
 - **Block-count aggregations** that approximate a day as 144 blocks (or a week as 1,008 blocks) will need to be revised to 1,440 blocks per day post-activation.
-Tick-based aggregation (e.g., 86,400,000 ticks per day) is a forward-compatible alternative that remains correct across any future target time changes.
+Tick-based aggregation (e.g., 86,400 ticks per day) is a forward-compatible alternative that remains correct across any future target time changes.
 - **Per-block vs. per-day chart aggregations** will look very different post-activation; switching to fixed time windows or tick-based windows preserves visual continuity.
 - **Activation block marker.**
 A clear marker on charts spanning the activation point is recommended.
