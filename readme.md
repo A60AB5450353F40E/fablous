@@ -822,63 +822,66 @@ With current block size limit (32 MB with 10-minute blocks or 3.2 MB with 1-minu
 
 ### Recommended API Changes
 
-Any API query (e.g., BCHN RPC, Electrum API) that takes `height` as an argument should be extended to optionally take `tick` as an argument instead.
-If the input argument is not an exact match, the API will return the highest block underneath; for example, a tick argument of 1,799,999 will return the block at height 2 and tick 1,200,000, while an argument of 1,800,000 will return the block at height 3 and tick 1,800,000.
+To support a smooth transition and forward compatibility with any future target block time changes, we recommend extending existing height-based APIs with tick-based fields.
+Existing query interfaces remain unchanged: clients continue to query by height.
+The new fields are additive, allowing clients to gradually adopt tick-based reasoning where it provides forward compatibility.
 
-Any response that returns `height` should also additionally return:
+Any response that returns `height` should additionally return:
 
-- `"height_tick": n,           (numeric) the returned block's height measured in ticks`.
+- `"height_ticks": n             (numeric) the returned block's height measured in ticks`
 
-Any response that returns `confirmations` should also additionally return:
+Any response that returns `confirmations` should additionally return:
 
-- `"confirmations_ticks": n      (numeric) confirmations measured in ticks`.
+- `"confirmations_ticks": n      (numeric) confirmations measured in ticks`
 
-Any response that returns `difficulty` should also additionally return:
+Any response that returns `difficulty` should additionally return:
 
-- `"target_time_ms": n     (numeric) target time in seconds for this block`
+- `"target_time": n              (numeric) target time in seconds for this block`
+- `"next_target_time": n         (numeric) target time in seconds for the next block`
 
-With this, users can gradually switch to ticks and become agnostic of target block times.
+The `target_time` and `next_target_time` fields will be equal for almost all blocks, differing only at the boundary block of a target time change.
+Exposing both allows clients to detect upcoming cadence changes one block in advance.
 
-Using block 900,000 as an example:
+Using `getblockheader 912123` as an example:
 
-```
-[
-  {
-    "hash": "000000000000000000ff9445c5039fd67d02e901b3cefe8bd55c1d6afb5fe1cf",
-    "confirmations": 38995,
-    "confirmations_ticks": 23397000000,
-    "height": 900000,
-    "height_tick": 540000000000,
-    "version": 738197504,
-    "versionHex": "2c000000",
-    "merkleroot": "dbd1de97121e7fd032aee94f7ba4a2e4788c25b3ba9289ab15fde462b964e984",
-    "time": 1748287704,
-    "mediantime": 1748283053,
-    "nonce": 2744032024,
-    "bits": "18026f44",
-    "difficulty": 451606298267.0671,
-    "chainwork": "0000000000000000000000000000000000000000026246d5829097939478bf73",
-    "nTx": 25,
-    "target_time_ms": 600000,
-    "previousblockhash": "00000000000000000115cfebd02ad9c3c05939d99b9224cce814a130ccd1446a",
-    "nextblockhash": "0000000000000000009e96908d24ff8cdbcbe7588e9867a158606f527abb0d10",
-    "ablastate": {
-      "epsilon": 16000000,
-      "beta": 16000000,
-      "blocksize": 16620,
-      "blocksizelimit": 32000000,
-      "nextblocksizelimit": 32000000
+    {
+      "hash": "0000000000000000019f64605d353ae88d8928361d8bce51b43bf474d4520e2b",
+      "confirmations": 38737,
+      "confirmations_ticks": 23242200,
+      "height": 912123,
+      "height_ticks": 547273800,
+      "version": 939524096,
+      "versionHex": "38000000",
+      "merkleroot": "a0e4df906b7a0f3942047cc69cfbb58c38ee3171ed219e9f3230db52e0f012cf",
+      "time": 1755484753,
+      "mediantime": 1755482263,
+      "nonce": 1127818599,
+      "bits": "1801c7e2",
+      "difficulty": 617418937555.0542,
+      "chainwork": "0000000000000000000000000000000000000000027983ef0d3b834a13656daf",
+      "nTx": 290,
+      "target_time": 600,
+      "next_target_time": 600,
+      "previousblockhash": "0000000000000000011c79cc931a38e909e0fe6a84d545c581d29de1a99907ad",
+      "nextblockhash": "000000000000000000390e68745785af37b18f5667c7b27bce8563837dd3db55",
+      "ablastate": {
+        "epsilon": 16000000,
+        "beta": 16000000,
+        "blocksize": 165322,
+        "blocksizelimit": 32000000,
+        "nextblocksizelimit": 32000000
+      }
     }
-  }
-]
-```
 
-With this, using genesis block timestamp (1231006505) and `height_tick/1000` we can easily calculate the scheduled timestamp for the block:
+With this, using the genesis block timestamp (1231006505) and `height_ticks`, we can calculate the scheduled timestamp for the block without needing knowledge of past or future target block time changes:
 
-- 1231006505 + 540000000000/1000 = 1771006505 (February 13th 2026, 18:15:05).
+- 1231006505 + 547273800 = 1778280305 (May 9th 2026, 10:45:05).
 
-Note that the example block's mined timestamp corresponds to May 26th 2025, 20:28:24.
-This is due to timestamp drift, consequence of past and current DAA mechanics.
+Note that the example block's mined timestamp corresponds to August 18th 2025, 02:39:13.
+This is due to timestamp drift, a consequence of past and current DAA mechanics.
+
+Services that target a specific confirmation duration could monitor the `confirmations_ticks` field and accept the deposit once it reaches the desired threshold (e.g. 7200 ticks for a 2-hour window, equivalent to today's 12-confirmation policy at 10-minute blocks).
+This is forward-compatible with any future target time change: the threshold remains 7200 ticks regardless of how many actual blocks accumulate in that interval.
 
 ## Specification
 
