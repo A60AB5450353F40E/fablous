@@ -243,6 +243,40 @@ Main beneficiaries:
 - Reluctant Merchants: Small businesses or online stores hesitant about 0-conf can adopt BCH with faster 1-conf payments, boosting acceptance.
 - Advocates: Educators and promoters gain a compelling narrative ("faster than Litecoin"), simplifying outreach to newcomers.
 
+### Reduced Reliance on Centralized Exchanges
+
+Beyond the user-experience improvements at CEX-affiliated payment gateways noted above, faster confirmations also strengthen self-custody as a practical alternative to leaving funds on CEXes.
+Faster confirmations are sometimes mischaracterized as a concession to centralized exchanges (CEXes) and their confirmation requirements.
+The opposite is true: this upgrade reduces BCH users' need for CEXes by making self-custody and DeFi a more practical alternative.
+
+Why do users keep funds on CEXes in the first place?
+Largely because they want to trade, and current confirmation times make it impractical to deposit, trade, and withdraw on every transaction.
+Holding funds on a CEX is the path of least resistance, with the trade-off being loss of self-custody, exposure to platform risk, and dependence on third-party policies.
+
+Faster confirmations weaken that trade-off in three complementary ways:
+
+- **On-chain DEXes run smoother.**
+Cauldron, Fex.cash, BCH Bull, and similar venues benefit from faster UTXO contention recovery (see [DeFi UTXO Contention](#defi-utxo-contention)) and lower DeFi-to-cash transition friction (see [DeFi-to-Commerce Transition Friction](#defi-to-commerce-transition-friction)).
+A user trading on-chain experiences less variance, fewer stuck states, and faster recovery from mempool contention.
+- **Cross-chain DEXes become more responsive.**
+Protocols like Thorswap perform non-custodial cross-chain swaps but still require a number of source-chain confirmations before releasing destination-chain funds.
+Reducing 1-conf wait from "14 minutes 25% of the time" to "under 3 minutes 95% of the time" cuts directly into the user-visible delay of every such swap, making BCH a more attractive leg of cross-chain trades.
+- **Lightweight swap services become friendlier to BCH.**
+Services like Sideshift, Fixedfloat, and similar instant-swap venues already accept 0-conf or 1-conf for small amounts, but their thresholds for skipping confirmations are tuned to each chain's expected confirmation time.
+Faster BCH confirmations raise the amount range at which such services can safely accept BCH without waiting for more confirmations, smoothing the experience for users moving in and out of BCH for routine swap activity.
+
+The cumulative effect is that users have less reason to leave funds parked on CEXes between trades, and CEXes themselves face stronger competition from non-custodial and minimally-custodial alternatives.
+This is a structural improvement to BCH's self-custody story, not a concession to centralized intermediaries.
+The CEX UX improvement (faster deposits and withdrawals when users do interact with them) is a side benefit, not the goal.
+
+Main beneficiaries:
+
+- Self-Custody Users: Those who currently park funds on CEXes for trading convenience gain a more viable DeFi alternative.
+- DEX Operators: On-chain trading venues see smoother operation, attracting more volume.
+- Cross-Chain Traders: Users of protocols like Thorswap experience less swap-completion delay on BCH legs.
+- Swap Service Users: Those using Sideshift-style instant swap venues benefit from higher 0-conf and 1-conf thresholds.
+- Privacy-Conscious Users: Reduced reliance on KYC-gated CEXes for routine trading activity.
+
 ### Enhanced Multi-Confirmation Experience
 
 Exchanges targeting a 1-hour wait (e.g., 6 confirmations at 10 minutes, 60 at 1 minute) benefit from reduced variance and frequent updates with 1-minute blocks, improving perceived progress.
@@ -253,7 +287,7 @@ Exchanges targeting a 1-hour wait (e.g., 6 confirmations at 10 minutes, 60 at 1 
 Main beneficiaries:
 
 - Exchange Users: Individuals moving funds to or between exchanges see more predictable wait times for multi-confirmation transfers.
-- Cross-Chain Traders: Users performing atomic swaps across blockchains benefit from faster, more reliable confirmation windows.
+- Cross-Chain Traders: Users performing atomic swaps or high-value cross-chain transfers benefit from faster, more reliable confirmation windows.
 - Arbitrage Traders: Those capitalizing on price differences gain efficiency, enhancing liquidity for the broader BCH ecosystem.
 - High-Value Buyers: Customers purchasing big-ticket items (e.g., electronics, real estate) with BCH enjoy quicker transaction finality.
 - Payment Gateways: Services batching customer transactions into single withdrawals can process them more consistently within set timeframes.
