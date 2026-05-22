@@ -1,99 +1,94 @@
-#include <cassert>
-#include <stdexcept>
 #include "block_ticks.h"
+#include <algorithm>
+#include <stdexcept>
 
 void BlockTicks::validate() const {
-    // Must be non-empty
-    if (intervalChangeSchedule.empty()) {
-        throw std::invalid_argument("Schedule must be non-empty");
-    }
-    // First entry must be for height 0
-    if (intervalChangeSchedule.begin()->first != 0) {
-        throw std::invalid_argument("First entry in the schedule must be for height 0");
-    }
-    // Range check for each tau
-    for (const auto& entry : intervalChangeSchedule) {
-        if (entry.second < MIN_BLOCK_INTERVAL_TIME || entry.second > BASE_BLOCK_INTERVAL_TIME) {
-            throw std::invalid_argument("Scheduled target block interval out of range");
+    uint64_t prev_height = 0;
+    bool first = true;
+    for (const auto& [h, tau] : intervalChangeSchedule) {
+        if (h == 0) {
+            throw std::invalid_argument(
+                "Schedule entries at height 0 are not allowed; "
+                "genesis tau is fixed by convention");
         }
+        if (tau < MIN_BLOCK_INTERVAL_TIME || tau > BASE_BLOCK_INTERVAL_TIME) {
+            throw std::invalid_argument(
+                "Scheduled target block interval out of range");
+        }
+        if (!first && h <= prev_height) {
+            throw std::invalid_argument(
+                "Schedule must be strictly ascending in height");
+        }
+        prev_height = h;
+        first = false;
     }
 }
 
-// Based on configured schedule, convert height to tick
-uint64_t BlockTicks::HeightToTick(uint64_t height) const {
-    if (height == 0) {
-        return 0;
-    }
-
-    uint64_t total_ticks = 0;
-    auto it = intervalChangeSchedule.begin();
-    assert(!intervalChangeSchedule.empty()); // schedule must have at least 1 datum
-    assert(it->first == 0); // schedule must start at height 0
-    uint64_t prev_height = it->first; // = 0;
-    uint64_t current_tau = it->second;
-    ++it;
-    for (; it != intervalChangeSchedule.end(); ++it) {
-        uint64_t next_height = it->first;
-        if (height < next_height) {
-            // Partial interval up to height
-            total_ticks += (height - prev_height) * current_tau;
-            return total_ticks;
-        }
-        // Full interval up to next_height
-        total_ticks += (next_height - prev_height) * current_tau;
-        prev_height = next_height;
-        current_tau = it->second;
-    }
-
-    // If height is beyond the last schedule point
-    total_ticks += (height - prev_height) * current_tau;
-    return total_ticks;
-}
-
-uint64_t BlockTicks::TickToHeight(uint64_t ticks) const {
-    if (ticks == 0) {
-        return 0;
-    }
-
-    uint64_t cumulative_ticks = 0;
-    auto it = intervalChangeSchedule.begin();
-    assert(!intervalChangeSchedule.empty()); // schedule must have at least 1 datum
-    assert(it->first == 0); // schedule must start at height 0
-    uint64_t prev_height = it->first; // = 0;
-    uint64_t current_tau = it->second;
-    ++it;
-    for (; it != intervalChangeSchedule.end(); ++it) {
-        uint64_t next_height = it->first;
-        uint64_t delta_height = next_height - prev_height;
-        uint64_t ticks_in_interval = delta_height * current_tau;
-        if (cumulative_ticks + ticks_in_interval >= ticks) {
-            // Partial segment in this interval
-            return prev_height + (ticks - cumulative_ticks) / current_tau;
-        }
-        // Full interval
-        cumulative_ticks += ticks_in_interval;
-        prev_height = next_height;
-        current_tau = it->second;
-    }
-
-    // Beyond the last schedule point
-    return prev_height + (ticks - cumulative_ticks) / current_tau;
-}
-
-
-// Returns the tick interval (tau) contributed by the block reaching given height
 uint64_t BlockTicks::GetBlockIntervalTime(uint64_t height) const noexcept {
-    assert(!intervalChangeSchedule.empty()); // schedule must have at least 1 datum
-    assert(intervalChangeSchedule.begin()->first == 0); // schedule must start at height 0
-    if (height == 0) {
-        return 0;
+    // Find first override with key > height, step back one.
+    auto it = std::upper_bound(
+        intervalChangeSchedule.begin(), intervalChangeSchedule.end(), height,
+        [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
+            return h < e.first;
+        });
+    if (it == intervalChangeSchedule.begin()) {
+        return BASE_BLOCK_INTERVAL_TIME;
     }
-    auto it = intervalChangeSchedule.lower_bound(height);
     --it;
     return it->second;
 }
 
-// Returns the tick interval (tau) that the block coming after this one will have
 uint64_t BlockTicks::GetNextBlockIntervalTime(uint64_t height) const noexcept {
     return GetBlockIntervalTime(height + 1);
+}
+
+uint64_t BlockTicks::HeightToTick(uint64_t height) const noexcept {
+    if (height == 0) return 0;
+
+    uint64_t total = 0;
+    uint64_t cursor = 1;          // first block contributing ticks
+    uint64_t current_tau = GetBlockIntervalTime(1);
+
+    // Walk overrides that fall within (1, height].
+    auto it = std::upper_bound(
+        intervalChangeSchedule.begin(), intervalChangeSchedule.end(),
+        uint64_t{1},
+        [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
+            return h < e.first;
+        });
+
+    for (; it != intervalChangeSchedule.end() && it->first <= height; ++it) {
+        total += (it->first - cursor) * current_tau;
+        cursor = it->first;
+        current_tau = it->second;
+    }
+    total += (height - cursor + 1) * current_tau;
+    return total;
+}
+
+uint64_t BlockTicks::TickToHeight(uint64_t ticks) const noexcept {
+    if (ticks == 0) return 0;
+
+    uint64_t cumulative = 0;
+    uint64_t cursor = 1;
+    uint64_t current_tau = GetBlockIntervalTime(1);
+
+    auto it = std::upper_bound(
+        intervalChangeSchedule.begin(), intervalChangeSchedule.end(),
+        uint64_t{1},
+        [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
+            return h < e.first;
+        });
+
+    for (; it != intervalChangeSchedule.end(); ++it) {
+        const uint64_t segment_blocks = it->first - cursor;
+        const uint64_t segment_ticks = segment_blocks * current_tau;
+        if (cumulative + segment_ticks >= ticks) {
+            return cursor - 1 + (ticks - cumulative) / current_tau;
+        }
+        cumulative += segment_ticks;
+        cursor = it->first;
+        current_tau = it->second;
+    }
+    return cursor - 1 + (ticks - cumulative) / current_tau;
 }
