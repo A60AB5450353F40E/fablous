@@ -1050,7 +1050,7 @@ Pools should verify that their stratum servers and miner-side connections have h
 - **Share accounting and payouts.**
 Many pools settle on block boundaries, so 10x more frequent settlement events may stress accounting systems.
 - **Coinbase maturity tracking.**
-Consensus redefines coinbase maturity as 60,000,000 ticks (equivalent to 1,000 blocks at the new target time).
+Consensus redefines coinbase maturity as 60,000 ticks (equivalent to 1,000 blocks at the new target time).
 Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
 - **Coinbase construction.**
 Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
