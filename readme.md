@@ -1640,11 +1640,11 @@ It continued to be supported by [major exchanges](https://coinmarketcap.com/curr
     - https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
     - https://zips.z.cash/zip-0208
     - https://z.cash/upgrade/blossom/
-Now in 2026, Zcash is proposing to again change its block time, now from 75s to 25s:
+3. Now in 2026, Zcash is proposing to again change its block time, now from 75s to 25s:
     - https://forum.zcashcommunity.com/t/proposal-lower-zcash-block-target-spacing-to-25s/54577
     - https://forum.zcashcommunity.com/t/zcash-block-time-reduction-appears-safe-for-nu7-w-zebra-only-devnet/55586
-3. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) targeting a [2.5% average network orphan rate](https://explorer.nervos.org/charts/uncle-rate) and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
-4. Kaspa, a blockDAG with variable block times that can be as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
+4. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) targeting a [2.5% average network orphan rate](https://explorer.nervos.org/charts/uncle-rate) and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
+5. Kaspa, a blockDAG with variable block times that can be as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
 
 These examples demonstrate there is no cause for concern in this regard.
 Zcash changing the block time a 2nd time and calling it a “small upgrade” is reassuring.
