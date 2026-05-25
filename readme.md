@@ -1949,31 +1949,34 @@ This framing also leaves headroom for future blocksize growth without re-derivat
 Global ping times ([WonderNetwork, 2025-05-31](https://wondernetwork.com/pings)) remain under 320 ms for ~20,000 km antipodal routes (e.g., Spain to New Zealand), dropping below 160 ms for ~10,000 km routes (e.g., Spain to Singapore), 80 ms for ~5,000 km routes (e.g., Spain to Saudi Arabia), and 60 ms for ~2,500 km routes (e.g., Spain to Finland).
 
 Ping data on Bitcoin nodes is available from [KIT Institute](https://www.kit.edu/english/index.php), which has been gathering and analyzing Bitcoin network data since 2015 (["Characterization of the Bitcoin Peer-to-Peer Network (2015-2018)", KIT](https://publikationen.bibliothek.kit.edu/1000091933)).
-Page 18 features an interesting plot showing both ping and geographical distance (data from 2017-07-01), reproduced below.
+Page 18 Fig. 10. features an interesting plot showing both ping and geographical distance (data from 2017-07-01), reproduced below.
 
-{fig-geo-distance}
+<p align="center"><img src="img/fig-geoping.png"></img></p>
+
+**Figure:** "Fig. 10. Average measured latency per remote peer w.r.t. distance to remote peer. Data from 1st July 2017. Furthermore, the speed of light in fiber (200.000 km/s) is displayed."
 
 Interestingly, it reveals clusters of nodes with better pings than our more recent WonderNetwork sampling suggests.
 
 Up-to-date data is provided on the KIT Institute [live stats page](https://www.dsn.kastel.kit.edu/bitcoin/index.html#latency).
 
-{fig-ping-distribution}
+<p align="center"><img src="img/fig-curlatency.png"></img></p>
 
-From the data, we find that 50% of their peers have pings better than 48 ms, 95% of peers better than 143 ms, 98% of peers better than 265 ms, and 99% of peers better than 727 ms, with an average of 56 ms for all peers.
+**Figure:** Current Latency Distribution (Retrieved on 2026-05-25).
+
+From the data, we find that 50% of their peers have pings better than 42 ms, 95% of peers better than 134 ms, 98% of peers better than 166 ms, and 99% of peers better than 368 ms, with an average of 49 ms for all peers.
 This suggests most of their peers are within a ~5,000 km geographical distance.
 
 ##### Network Speed
 
 According to [VPS Benchmarks (2025-05-29)](https://www.vpsbenchmarks.com/plan_grades/all_values/upload_speed), 80% of VPS plans provide upload speeds of 450 Mbps or greater, 50% provide 1,013 Mbps or greater, and 20% provide 1,824 Mbps or greater.
 
-According to [Bitnodes (2025-05-31)](https://bitnodes.io/nodes/#network-snapshot), the greatest number of Bitcoin nodes is hidden behind the Tor network, while cloud providers dominate among clearnet nodes.
+According to [Bitnodes](https://bitnodes.io/nodes/#network-snapshot), the greatest number of Bitcoin nodes is hidden behind the Tor network, while cloud providers dominate among clearnet nodes.
 
-{fig-bitnodes-network-snapshot}
+<p align="center"><img src="img/prop-2025-03-22_bitnodes.io.png"></img></p>
+
+**Figure:** Bitcoin Block Propagation Times (Retrieved on 2025-03-22)
 
 Bitnodes performs daily sampling of their peers' upload speeds ([Bitnodes, 2025-05-31](https://bitnodes.io/dashboard/1y/#speed)).
-
-{fig-upload-speed-by-day}
-
 The average and median speeds are very low (about 20 Mbps and 10 Mbps, respectively), likely skewed by the large number of Tor nodes (63.48% of peers are Tor nodes, meaning the median node is a Tor node).
 The top 1% have speeds often exceeding 150 Mbps, more in line with expectations for VPS nodes.
 
@@ -1989,6 +1992,8 @@ At the time, they found ~100 influential nodes accounted for over 75% of the net
 
 This finding has been recently replicated.
 [Crypt-iQ, "Mempool Partitioning and Identifying Mining Nodes", 2025](https://github.com/Crypt-iQ/crypt-iq.github.io/blob/master/coinscope-post.md#mempool-partitioning-and-identifying-mining-nodes) used the same method (albeit with fewer trials) and identified a set of ~200 influential nodes accounting for about 50% of the network’s hash power.
+
+This means that a new miner should optimize his connections to have fastest reach to a subset of network nodes closest to hash power, rather than blindly broadcast to all peers.
 
 ##### Relay Delay
 
