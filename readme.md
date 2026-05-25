@@ -1664,9 +1664,9 @@ Thus, 0-conf remains essential for seamless transactions, ensuring its adoption 
 
 ### Mining Centralization Risk
 
-Reducing a blockchain’s target block time increases its orphan rate, where normal network delays cause competing blocks to be mined and one is discarded (“orphaned”).
+Reducing a blockchain’s target block time increases its orphan rate, where normal network delays cause competing blocks to be mined and one is discarded ("orphaned").
 This impact varies across mining pools, creating uneven consequences.
-Larger pools experience lower orphan rates, enhancing their profitability relative to smaller pools.
+Larger pools experience fewer orphan losses, enhancing their profitability relative to smaller pools.
 This advantage can attract a disproportionate hash rate, risking a centralization spiral that concentrates mining power and creates a larger moat against new entrants.
 
 This analysis will explore the technical mechanism, determine the impact of orphan rates on miner profitability, and establish a tolerable orphan rate.
@@ -1857,7 +1857,7 @@ Further analysis will use 2% as the threshold value, and specify limiting condit
 
 #### Block Propagation Time
 
-Propagation time depends on the propagation method used, network characteristics (network ping, speed, topology, routing), and any internal delays or overlap between receiving a block and sending it to other peers.
+Propagation time depends on the propagation method used, network characteristics (network ping, speed, topology, routing), and any relay delays or overlap between receiving a block and sending it to other peers.
 
 Bitcoin Cash nodes currently support two types of block announcements:
 
@@ -1886,41 +1886,42 @@ For the `cmpctblock` best case (receiver already has all transactions), the time
 
 For the `cmpctblock` general case, the time can be estimated as:
 
-    (0.5 + isMissingTXs) * round_trip_time + (block_transaction_count * 6 + missing_transactions_size) / peer_bandwidth
+    (0.5 + isMissingTXs) * round_trip_time + (block_transaction_count * 6  + missing_transactions_count * 4 + missing_transactions_size) / peer_bandwidth
 
-In the worst case for `cmpctblock`, where all transactions are missing, `missing_transactions_size = block_size`, so the time is:
+In the worst case for `cmpctblock`, where all transactions are missing, `missing_transactions_size = block_size` and `missing_transactions_count = block_transaction_count`, so the time is:
 
-    (0.5 + isMissingTXs) * round_trip_time + (block_transaction_count * 6 + block_size) / peer_bandwidth
+    (0.5 + isMissingTXs) * round_trip_time + (block_transaction_count * 10 + block_size) / peer_bandwidth
 
-To simplify calculations, we assume an average transaction size of 200 bytes, so `block_transaction_count = block_size / 200`.
-The `block_transaction_count * 6` term accounts for the 6-byte shortened transaction IDs, which add approximately `6 / 200 = 0.03` (3%) to the block size.
+To simplify calculations, we assume a typical transaction size of 219 bytes (Schnorr P2PKH 1-in-2-out), so `block_transaction_count = block_size / 219` and `missing_transactions_count = missing_transactions_size / 219`.
+The `block_transaction_count * 6` term accounts for the 6-byte shortened transaction IDs, which add approximately `6 / 219 = 0.03` (3%) overhead on top of block size.
+The `missing_transactions_count * 4` accounts for the list of missing transaction indices, which add aproximately `4 / 219 = 0.02` (2%) overhead on top of missing transactions size.
 The mempool sync state is expressed as a factor (`missing_transactions_factor`, 0 to 1, where 0 means all transactions are present and 1 means all are missing), yielding:
 
-    (0.5 + isMissingTXs) * round_trip_time + block_size * (0.03 + missing_transactions_factor) / peer_bandwidth
+    (0.5 + isMissingTXs) * round_trip_time + block_size * (0.03 + missing_transactions_factor * 1.02) / peer_bandwidth
 
 The above expressions give us estimated time to transfer to direct peers.
 Normally, reaching other mining nodes will take more than one hop.
-When considering propagation beyond direct peers, we can simply sum individual hop times, and add delays between to account for node internal delays between receiving from one peer and sending to other peers:
+When considering propagation beyond direct peers, we can simply sum individual hop times, and add delays between to account for node relay delays between receiving from one peer and sending to other peers:
 
-    (0.5 + isMissingTXs_0) * round_trip_time_0 + block_size * (0.03 + missing_transactions_factor_0) / peer_bandwidth_0 +
-    internal_delay_0 +
-    (0.5 + isMissingTXs_1) * round_trip_time_1 + block_size * (0.03 + missing_transactions_factor_1) / peer_bandwidth_1 +
-    internal_delay_1 +
-    (0.5 + isMissingTXs_2) * round_trip_time_2 + block_size * (0.03 + missing_transactions_factor_2) / peer_bandwidth_2 +
+    (0.5 + isMissingTXs_0) * round_trip_time_0 + block_size * (0.03 + missing_transactions_factor_0 * 1.02) / peer_bandwidth_0 +
+    relay_delay_0 +
+    (0.5 + isMissingTXs_1) * round_trip_time_1 + block_size * (0.03 + missing_transactions_factor_1 * 1.02) / peer_bandwidth_1 +
+    relay_delay_1 +
+    (0.5 + isMissingTXs_2) * round_trip_time_2 + block_size * (0.03 + missing_transactions_factor_2 * 1.02) / peer_bandwidth_2 +
     ...
 
-If we assume the same `isMissingTXs`, `missing_transactions_factor`, and `internal_delay` for all peers on the path, we can simplify the expression:
+If we assume the same `isMissingTXs`, `missing_transactions_factor`, and `relay_delay` for all peers on the path, we can simplify the expression:
 
-    (0.5 + isMissingTXs) * path_round_trip_time + n * block_size * (0.03 + missing_transactions_factor) / effective_bandwidth +
-    (n - 1) * internal_delay
+    (0.5 + isMissingTXs) * path_round_trip_time + n * block_size * (0.03 + missing_transactions_factor * 1.02) / effective_bandwidth +
+    (n - 1) * relay_delay
 
 where `path_round_trip_time = round_trip_time_0 + round_trip_time_1 + ...`, and
 `effective_bandwidth = 1 / (1 / peer_bandwidth_0 + 1 / peer_bandwidth_1 + ...)`.
 
 Note the above is assuming unsolicited `block` or `cmpctblock` pushes.
 If the block has to be first requested by peers, then that adds an additional round-trip time (send `header` or `inv` first, receive `getdata`, and then send `block` or `cmctblock`).
-BIP-152 requires peers to opt in to receiving unsolicited `cmptblock` messages, by sending `sendcmpct(1)` first.
-Also, BIP-152 suggests to send unsolicited `cmptblock` messages to maximum 3 peers, and only send `header` or `inv` to others.
+BIP-152 requires peers to opt in to receiving unsolicited `cmpctblock` messages, by sending `sendcmpct(1)` first.
+Also, BIP-152 suggests to send unsolicited `cmpctblock` messages to maximum 3 peers, and only send `header` or `inv` to others.
 
 To actually estimate propagation time and orphan rates, and estimate impact of changing the target block time, we must first determine all the unknowns in above expressions, which we will do in following sections.
 
@@ -1931,6 +1932,17 @@ A mining pool's orphan rate depends on its connectivity to other pools, not sole
 Better connectivity, such as well-connected VPS nodes, can be purchased as part of mining costs, far outperforming a solo miner's home broadband announcing blocks to random peers.
 To determine the connectivity baseline for our analysis, this section examines Bitcoin's network performance through key factors: latency, bandwidth, topology, and block propagation methods.
 These ground truths will help us assess whether the Bitcoin Cash network can support 1-minute blocks while still having a low enough barrier to entry for new miners.
+
+**Modeling Target**
+
+Block propagation matters primarily for mining nodes (pools), because orphan rates depend on how quickly a newly-mined block reaches other miners.
+Pools have a direct economic incentive to invest in well-provisioned infrastructure: high-end CPUs, NVMe storage, ample RAM for dbcache, and well-peered VPS connectivity.
+A pool with a large dbcache (e.g. `-dbcache=4096`) can hold most or all of the BCH UTXO set in memory, eliminating cold-cache UTXO reads from the validation path in steady state.
+
+Despite this, the constants used in the following analysis are chosen to reflect mid-tier hardware, not the well-provisioned pool case.
+This is deliberate: the goal is to demonstrate that even a new entrant (a small pool, a hobbyist miner, or a node running on a budget VPS) is not excessively penalized by the proposed parameters.
+If mid-tier hardware orphan rates are acceptable, the well-resourced case is comfortably better.
+This framing also leaves headroom for future blocksize growth without re-derivation.
 
 ##### Network Latency
 
@@ -1978,81 +1990,115 @@ At the time, they found ~100 influential nodes accounted for over 75% of the net
 This finding has been recently replicated.
 [Crypt-iQ, "Mempool Partitioning and Identifying Mining Nodes", 2025](https://github.com/Crypt-iQ/crypt-iq.github.io/blob/master/coinscope-post.md#mempool-partitioning-and-identifying-mining-nodes) used the same method (albeit with fewer trials) and identified a set of ~200 influential nodes accounting for about 50% of the network’s hash power.
 
-##### Internal Delay
+##### Relay Delay
 
 Typically, nodes first finish downloading the block and perform some verification, and only then send it to other peers.
 As a minimum, to prevent DoS and wasting bandwidth on relaying corrupt data, they should at least verify PoW (block header), integrity of received transactions (TXIDs), and integrity of the assembled block (Merkle root).
-Assuming transactions in mempool were previously verified, integrity checking between block receiving and sending will require:
+Assuming transactions in mempool were previously verified, integrity checking between block receiving and sending will require at least:
 
 - Verifying TXIDs when receiving any missing transactions, taking ~O(n) time, where n is total size of missing transactions
 - Computing the Merkle root over all block's TXIDs, taking ~O(m) time, where m is the count of transactions in a block
 
-Internal delay can therefore be estimated with:
+Relay delay can therefore be estimated with:
 
-    internal_delay = internal_constant + missing_transactions_size / hashing_speed + (block_transaction_count * 32) / hashing_speed
+    relay_delay = internal_constant +
+                  (missing_transactions_size + missing_transactions_count * 64) / hashing_speed +       // TXIDs
+                  (block_transaction_count * 192) / hashing_speed                                       // Merkle tree nodes
 
-Assuming average transaction size of 200 bytes and expressing missing transactions using the `missing_transactions_factor` we get a simpler estimate:
+Assuming average transaction size of 219 bytes and expressing missing transactions using the `missing_transactions_factor` we get a simpler estimate:
 
-    internal_delay = internal_constant + block_size * (missing_transactions_factor + 0.16) / hashing_speed
+    relay_delay_fast = internal_constant
+                     + block_size * (missing_transactions_factor * 1.29 + 0.88) / hashing_speed
 
 If the node does full validation before relaying the block, then we must account for that as well:
 
-    internal_delay = internal_constant + block_size * (missing_transactions_factor + 0.16) / hashing_speed +
-                     (block_size * missing_transactions_factor) / validation_speed
+    relay_delay_validation_blocked = relay_delay_fast
+                                   + (block_size * missing_transactions_factor * 0.005) / input_validation_speed
+                                   + (block_size * 0.005) / utxo_validation_speed
 
-To estimate internal delays, we need to determine the `internal_constant`, `hashing_speed`, and `validation_speed` constants .
+where `input_validation_speed` accounts for input Script validation (cacheable, parallelizable and CPU-bound), and `utxo_validation_speed` accounts for double-spend checks (UTXO database reads).
+The `0.005` factor assumes approximately one input per typical Schnorr P2PKH 1-in-2-out transaction, consistent with the 219-byte tx size assumption above.
+UTXO lookups count one per input.
+UTXO writes (new outputs) are buffered in the coins cache and flushed asynchronously, so they do not contribute to relay-critical-path delay.
+
+To estimate relay delays, we need to determine the `internal_constant`, `hashing_speed`, `input_validation_speed` and `utxo_validation_speed` constants.
 Both [Bitcoin Core](https://github.com/bitcoin/bitcoin/blob/a5e98dc3ae63fe8ee689917db440954206893a9f/src/net.cpp#L105) and [Bitcoin Cash Node](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/840173c825f6618d720d39f35bb83d76b1deae38/src/net.cpp#L81) (BCHN) implementations have a 50 ms [sleep in their message send queue loop](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/840173c825f6618d720d39f35bb83d76b1deae38/src/net.cpp#L1334), meaning it will on average take at least 25 ms between the time a network message is added to the queue and the time it is sent to peers, so we can set `internal_constant = 25`.
 
-Available [benchmarks](https://pve.proxmox.com/wiki/PBS_Client_CPU_Benchmark#PBS_Client_Benchmark) show even 2017 budget hardware (Celeron J4105) can run sha256 with at least 600 MB/s, so we can set `hashing_speed = 600`.
+Available [benchmarks](https://pve.proxmox.com/wiki/PBS_Client_CPU_Benchmark#PBS_Client_Benchmark) show even older 2020 hardware (Ryzen 7 5800X) can run sha256 with at least 2,300 MB/s, so we can set `hashing_speed = 2'300`, which we will see is comfortable even if TXID and Merkle root hashing is done single-threaded.
 
-[Jameson Lopp's tests run on a 6-core 2018 system (i7 8700)](https://blog.lopp.net/2022-bitcoin-node-performance-tests/) indicate capability of validating blocks with at least 15 MB/s speed based on total time and blockchain size, so we can set `validation_speed = 15` for Bitcoin Core, and for now we will assume the same for Bitcoin Cash Node.
+As part of ["CHIP-2021-05 VM Limits: Targeted Virtual Machine Limits"](https://github.com/bitjson/bch-vm-limits), Jason Dreyzehner [benchmarked](https://github.com/bitjson/bch-vm-limits/blob/master/tests-and-benchmarks.md) Script execution across various Scripts and computer systems.
+Based on his results, we will use `input_validation_speed = 192'000`.
+This assumes 8 parallel script-check threads on 2020-era hardware (Intel i9-10980HK).
+Pools running on current Xeon or EPYC server CPUs with 16–32+ cores will see substantially higher throughput.
+Single-threaded older hardware will see proportionally less, but mining nodes invariably run multi-core hardware, so single-threaded execution is not a realistic baseline.
+
+For UTXO database lookups, assuming modern NVMe with well-tuned dbcache we can estimate 1M lookups/s so `utxo_validation_speed = 1'000'000`.
 
 Currently, both Bitcoin Core (BTC) and BCHN (BCH) implementations cache the latest block as soon as PoW and Merkle root checks are completed.
 Then, they can use the cached block to efficiently send `cmpctblock` and `blocktxn` to peers.
 However, relaying is still blocked by validation.
 The problem is that a [single thread processes all network messages](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/840173c825f6618d720d39f35bb83d76b1deae38/src/net.cpp#L1999), and block validation will block that thread.
-The high bandwidth compact block relaying (`cmpctblok`) can still go through because that is [relayed as part of received block processing](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp?ref_type=heads#L4114), just before starting validation.
-But if peers have to request even just 1 transaction (`getblocktxns`), or have to request the block first (`getdata` after seeing an `inv`), then propagation will be slowed down by validation.
+The high bandwidth compact block relaying (`cmpctblock`) can still go through because that is [relayed as part of received block processing](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp?ref_type=heads#L4114), just before starting validation.
+But if peers have to request even just 1 transaction (`getblocktxns`), or have to request the block first (`getdata` after seeing an `inv`), then propagation will be slowed down by validation, and the fast relay path can be used only for the case of 0 transactions missing.
 
-This has significant impact on block propagation, because with 15 MB/s validation speed the worst case of validating all transactions in a 32 MB BCH block would add 2 seconds to every hop.
-We can estimate node internal delay when propagating a node block in both cases.
+This has significant impact on block propagation, because the worst case of validating all transactions in a 32 MB BCH block would add ~1 second to every hop.
+We can estimate node relay delay when propagating a new block in both cases.
 
-**Table:** Block Propagation Internal Delay (1 MB Block Size)
-
-Missing Transactions Factor | Internal Delay (Current), ms | Internal Delay (Optimized), ms
--- | -- | --
-0% | 25.3 | 25.3
-1% | 26.0 | 25.3
-10% | 32.1 | 25.4
-20% | 38.9 | 25.6
-30% | 45.8 | 25.8
-40% | 52.6 | 25.9
-50% | 59.4 | 26.1
-60% | 66.3 | 26.3
-70% | 73.1 | 26.4
-80% | 79.9 | 26.6
-90% | 86.8 | 26.8
-100% | 93.6 | 26.9
-
-**Table:** Block Propagation Internal Delay (32 MB Block Size)
+**Table:** Block Propagation Relay Delay (1 MB Block Size)
 
 Missing Transactions Factor | Internal Delay (Current), ms | Internal Delay (Optimized), ms
 -- | -- | --
-0% | 33.5 | 33.5
-1% | 55.4 | 34.1
-10% | 252.2 | 38.9
-20% | 470.9 | 44.2
-30% | 689.5 | 49.5
-40% | 908.2 | 54.9
-50% | 1126.9 | 60.2
-60% | 1345.5 | 65.5
-70% | 1564.2 | 70.9
-80% | 1782.9 | 76.2
-90% | 2001.5 | 81.5
-100% | 2220.2 | 86.9
+0% | 25.4 | 25.4
+1% | 30.6 | 25.4
+10% | 33.0 | 25.4
+20% | 35.7 | 25.5
+30% | 38.4 | 25.6
+40% | 41.0 | 25.6
+50% | 43.7 | 25.7
+60% | 46.3 | 25.7
+70% | 49.0 | 25.8
+80% | 51.7 | 25.8
+90% | 54.3 | 25.9
+100% | 57.0 | 25.9
 
-Above we can see the significance of removing this bottleneck.
-There is an [open issue with BCHN](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/161) about this, and this CHIP requires it to be resolved before CHIP activation.
+**Table:** Block Propagation Relay Delay (3.2 MB Block Size)
+
+Missing Transactions Factor | Internal Delay (Current), ms | Internal Delay (Optimized), ms
+-- | -- | --
+0% | 26.2 | 26.2
+1% | 43.1 | 26.2
+10% | 50.7 | 26.4
+20% | 59.2 | 26.6
+30% | 67.8 | 26.8
+40% | 76.3 | 26.9
+50% | 84.8 | 27.1
+60% | 93.3 | 27.3
+70% | 101.8 | 27.5
+80% | 110.3 | 27.7
+90% | 118.8 | 27.8
+100% | 127.4 | 28.0
+
+**Table:** Block Propagation Relay Delay (32 MB Block Size)
+
+Missing Transactions Factor | Internal Delay (Current), ms | Internal Delay (Optimized), ms
+-- | -- | --
+0% | 37.2 | 37.2
+1% | 205.8 | 37.4
+10% | 282.4 | 39.0
+20% | 367.5 | 40.8
+30% | 452.6 | 42.6
+40% | 537.8 | 44.4
+50% | 622.9 | 46.2
+60% | 708.0 | 48.0
+70% | 793.1 | 49.8
+80% | 878.3 | 51.6
+90% | 963.4 | 53.4
+100% | 1048.5 | 55.2
+
+Above we can see the significance of removing this bottleneck, especially at higher block sizes where UTXO lookups dominate even with good mempool sync.
+The jump from 0% to 1% missing transactions reflects relaying via two different code paths: a non-blocking fast path when nothing is missing, and a validation-blocking path when any transaction must be requested.
+There is an [open issue with BCHN](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/161) about this.
+While this CHIP would benefit from it being resolved, we will see that 1-minute target time is still manageable without resolving it.
 
 ##### Block Propagation
 
