@@ -2124,42 +2124,43 @@ The median propagation time of 250 ms is close to our predicted 225 ms, suggesti
 
 Orphan rates depend solely on reaching other mining nodes, and we assume most mining pools are connected via "high-bandwidth" routes, yielding an average propagation time of 152 ms based on a 59:41 split between 0.5 * RTT and 1.5 * RTT cases.
 This results in an expected average orphan rate of 0.025%.
-This aligns closely with the 0.03% [reported by ViaBTC](https://www.viabtc.com/statistics), validating that our estimated RTT is reasonably accurate, and suggesting that any internal delays are typically minimal.
+This aligns closely with the 0.03% [reported by ViaBTC](https://www.viabtc.com/statistics), validating that our estimated RTT is reasonably accurate.
+For Bitcoin's current 1 MB blocks, it indicates that internal relay delays must be small (under 90 ms even with poor mempool sync, per the relay delay analysis above) and hop count between pools must be low.
+The picture changes for larger blocks, as the relay delay tables show.
 
 #### Impact Assessment
 
 With Bitcoin and Bitcoin Cash mining matured into a consolidated industry, a new entrant's orphan rate hinges on fast propagation to the top pools, which control most of the hash rate.
 
 We will assume that a new pool can afford to set up one VPS node with a 1 Gbps link (median VPS offering) and be 4 hops away from other pool nodes of same or better capability.
-With high bandwidth relaying to 3 peers, this would ideally reach 81 nodes, and we assume that enough of those will belong to big pools.
+With high-bandwidth relaying to 3 peers per hop, this fan-out reaches up to 3^4 = 81 nodes after 4 hops in the idealized no-overlap case.
+In practice, peer-set overlap reduces this somewhat, but reaching the major pools' nodes is reliable because they maintain dense interconnection.
 
 Recall that Bitcoin mining is geographically divided into two large clusters that are roughly equal in hash rate.
 This conveniently makes orphan race outcomes between them even out on average, rather than give one side an advantage.
 This is also convenient for small miners at any location.
 A new miner closer to one of them could see 1st hop ping of 50 ms to one area and 250 ms to the other, or 150 ms to each if equidistant.
 Because hashrates of both clusters are roughly equal, the average orphan rate would be about the same in either case, making orphan rates for small miners invariant of their location.
-
-To be conservative and allow room for error, we will assume a typical path with pings of 250, 150, 80, and 50 ms, providing allowance for less efficient routes and mining from distant locations like New Zealand.
-
-We will use optimized propagation formula (async block validation, not in critical path for propagation).
+We model a 4-hop path from the new pool to the broader mining network.
+The first hop is a long international link (150 ms, e.g., from a regional VPS to a node in a far cluster), followed by shorter intra-cluster hops (80, 50, 40 ms).
 For the orphan rate formula, we will assume our new pool has ~0% hash rate.
 
 **Table: Block Propagation (10 minutes, 32 MB)**
 
 Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
 -- | -- | -- | --
-0% | 0.26 | 0.45 | 0.08%
-1% | 0.78 | 1.01 | 0.17%
-10% | 0.78 | 1.30 | 0.22%
-20% | 0.78 | 1.62 | 0.27%
-30% | 0.78 | 1.94 | 0.32%
-40% | 0.78 | 2.27 | 0.38%
-50% | 0.78 | 2.59 | 0.43%
-60% | 0.78 | 2.91 | 0.48%
-70% | 0.78 | 3.24 | 0.54%
-80% | 0.78 | 3.56 | 0.59%
-90% | 0.78 | 3.88 | 0.64%
-100% | 0.78 | 4.20 | 0.70%
+0% | 0.16 | 0.36 | 0.06%
+1% | 0.48 | 1.22 | 0.20%
+10% | 0.48 | 1.73 | 0.29%
+20% | 0.48 | 2.29 | 0.38%
+30% | 0.48 | 2.85 | 0.47%
+40% | 0.48 | 3.41 | 0.57%
+50% | 0.48 | 3.98 | 0.66%
+60% | 0.48 | 4.54 | 0.75%
+70% | 0.48 | 5.10 | 0.85%
+80% | 0.48 | 5.66 | 0.94%
+90% | 0.48 | 6.23 | 1.03%
+100% | 0.48 | 6.79 | 1.13%
 
 Changing the block time to 1 minute would have the following impact.
 
@@ -2167,23 +2168,25 @@ Changing the block time to 1 minute would have the following impact.
 
 Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
 -- | -- | -- | --
-0% | 0.26 | 0.35 | 0.58%
-1% | 0.78 | 0.87 | 1.44%
-10% | 0.78 | 0.90 | 1.49%
-20% | 0.78 | 0.93 | 1.54%
-30% | 0.78 | 0.96 | 1.59%
-40% | 0.78 | 1.00 | 1.65%
-50% | 0.78 | 1.03 | 1.70%
-60% | 0.78 | 1.06 | 1.75%
-70% | 0.78 | 1.09 | 1.81%
-80% | 0.78 | 1.13 | 1.86%
-90% | 0.78 | 1.16 | 1.91%
-100% | 0.78 | 1.19 | 1.96%
+0% | 0.16 | 0.25 | 0.41%
+1% | 0.48 | 0.62 | 1.03%
+10% | 0.48 | 0.67 | 1.11%
+20% | 0.48 | 0.73 | 1.21%
+30% | 0.48 | 0.78 | 1.30%
+40% | 0.48 | 0.84 | 1.39%
+50% | 0.48 | 0.90 | 1.48%
+60% | 0.48 | 0.95 | 1.58%
+70% | 0.48 | 1.01 | 1.67%
+80% | 0.48 | 1.07 | 1.76%
+90% | 0.48 | 1.12 | 1.85%
+100% | 0.48 | 1.18 | 1.94%
 
-Because latency dominates when mempools are synced, a reduction of block time to 1 minute (10x) results in about 8x increase in orphan rates, and will be below 2% even for the worst case of all mined transactions missing from public mempool.
+Because latency dominates when mempools are synced, a reduction of block time to 1 minute (10x) results in about 7x increase in orphan rates for the best case.
+At the edge of full blocks, orphan rate will be below 2% even for the worst case of all mined transactions missing from public mempool.
 
 ### Censorship Resistance Risk
 
+Beyond performance, block-time changes also affect privacy and censorship resistance for miners who wish to remain anonymous.
 By design, Bitcoin miners cannot be identified from on-chain data.
 Mining pools typically self-identify by voluntarily writing pool tags into the coinbase message, but they do not have to.
 Even though tags are commonly used to identify miners and produce mining stats, it is not a reliable way to identify blocks because any miner can masquerade as another miner.
@@ -2198,7 +2201,30 @@ He must announce it through a VPN or Tor network.
 We consider Tor network the most private option, but it typically has lower bandwidth and higher latency.
 This means a private announcement requires the miner to sacrifice some profits due to increased orphan risk.
 
-In this section we will analyze options for private block announcements, and impact of changing the target block time.
+Tor network has higher latency, but it still has RTT typically under 500 ms ([source](https://metrics.torproject.org/onionperf-latencies.html)).
+It has very low throughput, typically about 10 Mbit/s ([source](https://metrics.torproject.org/onionperf-throughput.html)).
+This means that miners announcing via Tor should pick 1 good clearnet node and maximize mempool sync with it, to avoid having to send a lot of data when block is found.
+Case of 1% missing transactions adds about 850 ms to our considerations in above section's [block propagation analysis](#block-propagation), and case of 0% adds about 330 ms.
+The impact of this extra delay is shown below.
+
+**Table: Tor Announcement Block Propagation (1 minute, 3.2 MB)**
+
+Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
+-- | -- | -- | --
+0% | 0.16 | 0.58 | 0.96%
+1% | 0.48 | 1.47 | 2.42%
+10% | 0.48 | 1.52 | 2.51%
+20% | 0.48 | 1.58 | 2.60%
+30% | 0.48 | 1.63 | 2.69%
+40% | 0.48 | 1.69 | 2.78%
+50% | 0.48 | 1.75 | 2.87%
+60% | 0.48 | 1.80 | 2.96%
+70% | 0.48 | 1.86 | 3.05%
+80% | 0.48 | 1.92 | 3.14%
+90% | 0.48 | 1.97 | 3.23%
+100% | 0.48 | 2.03 | 3.32%
+
+As we see, announcing via Tor pays a slight premium for privacy, but it is not a prohibitive disadvantage.
 
 ### Viability of Space Mining
 
