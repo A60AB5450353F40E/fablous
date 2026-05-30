@@ -574,13 +574,14 @@ where:
 This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to estimate ideal elapsed time since the anchor.
 To support variable block times with the tick system, we adapt ASERT as follows:
 
-    next_target = anchor_target / (anchor_ideal_block_time / next_ideal_block_time) *
+    next_target = anchor_target * (anchor_ideal_block_time / next_ideal_block_time) *
                     2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
 
-The factor `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales difficulty to match the new target time and subsidy reduction (e.g., 1/10th at activation).
+The factor `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) immediately scales the block hash target to match the new interval time and subsidy reduction (e.g., 10x block hash target; 1/10th interval time, difficulty, and subsidy post-activation).
 This ensures hash power remains stable across the transition, avoiding disruptions like slow blocks.
 The exponent uses `tick_delta` instead of height, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor’s parent timestamp reference.
-The `time_delta` and `halflife` terms, already in seconds, stay unchanged—keeping ASERT’s responsiveness intact: difficulty doubles if 2 days ahead, halves if 2 days behind, regardless of block time.
+The `time_delta` and `halflife` terms, already in seconds, stay unchanged.
+This keeps ASERT's responsiveness intact: difficulty doubles if 2 days ahead, halves if 2 days behind, regardless of block time.
 
 Notes:
 
@@ -603,7 +604,7 @@ To support a changeable target block time, we re-specify the algorithm so that:
 - the *input* (mined block size) is normalized to the base target block time, so that the algorithm responds to throughput rather than raw per-block size;
 - the *rate parameters* (forget factor &gamma;, decay rate &theta;) scale with the target block time, so that per-block adjustment magnitude shrinks proportionally and the algorithm's per-unit-time response is preserved.
 
-We also expand the internal state precision by an `INTERNAL_SCALING_FACTOR` (1000) to maintain sufficient granularity at smaller block sizes; at the new 1-minute target time, the minimum representable adjustment is ~60 bytes.
+We also expand the internal state precision by an `INTERNAL_SCALING_FACTOR` (1000) to maintain sufficient granularity at smaller block sizes.
 
 #### Algorithm
 
@@ -662,6 +663,7 @@ The effective per-block decay rate at target time t<sub>n-1</sub> is &theta; &sd
 
 In summary, the only structural change is that input, output, and rate parameters are all expressed relative to the base target block time t<sub>0</sub>, so that the algorithm's per-unit-time behavior is preserved across target time changes.
 With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and s = 1, the algorithm reduces exactly to the original ABLA formulation.
+However, due to increased internal state precision, the outputs will not exactly match and activation must take this into account.
 
 #### Per-Unit-Time Invariance
 
@@ -687,12 +689,14 @@ This is the intended behavior: the algorithm targets a network throughput rate, 
 
 #### Internal Precision
 
-At lower block sizes, the original integer-arithmetic formulation can lose precision below ~600 bytes per step (with &gamma; = 1 / 37938).
+At lower block sizes, the original integer-arithmetic formulation won't have enough granularity to make adjustments.
+Wwith &gamma; = 1 / 37938 and &zeta; = 1.5 it takes a ~25 kB step in block size to move the internal state by 1 byte.
 With a 10x reduction in per-block limit, the same per-block adjustment granularity would no longer be acceptable.
-
 To preserve granularity, we expand internal state precision by `INTERNAL_SCALING_FACTOR = 1000`.
-This makes the minimum representable per-block adjustment ~60 bytes at the new 1-minute target time, matching the original ABLA's behavior in *per-unit-time* terms.
+This makes the algorithm sensitive to ~25 byte steps, suitable for hypothetical block times as low as 1 second (and 53 kB initial block size limit).
 The internal state values (&epsilon;<sub>n</sub>, &beta;<sub>n</sub>) are stored at 1000x precision; the visible block size limit is divided by `INTERNAL_SCALING_FACTOR` at output time.
+
+Consequence of this is that algorithm output won't exactly match the pre-activation algorithm, so it will require a careful trasition and post-activation clean-up.
 
 #### Configuration Constants
 
@@ -714,9 +718,6 @@ so that (&epsilon;<sub>0</sub> + &beta;<sub>0</sub>) / `INTERNAL_SCALING_FACTOR`
 - 3.2 MB per block at the new 1-minute target time;
 - proportionally scaled values at any future target time.
 
-The activation point n<sub>0</sub> for the changeable-target-time formulation is the same as the activation point for this CHIP (block H<sub>a</sub>).
-At that block, internal state is migrated from the original ABLA state by multiplying &epsilon;<sub>n</sub> and &beta;<sub>n</sub> by `INTERNAL_SCALING_FACTOR`; algorithm output before and after the migration is identical for the same input history.
-
 #### Mathematical Characteristics
 
 All previously derived characteristics (maximum and minimum rates of change, half-life, extreme buffer-to-control ratio, etc.) remain unchanged because the rate parameters &gamma; and &theta; are scaled to preserve per-unit-time behavior.
@@ -728,7 +729,7 @@ For convenience, restated for the base target block time t<sub>0</sub>:
 - (&beta;<sub>n</sub> / &epsilon;<sub>n</sub>)<sub>max</sub> = 3.33 ;
 - buffer half-life = 26,296 base intervals = ~183 days.
 
-At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are identical.
+At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are near-identical, with some minor differences due to integer arithmetics.
 
 #### Implementation Notes
 
