@@ -411,31 +411,31 @@ Initially, each block contributes 600 ticks, representing a 10-minute target tim
 
     tick = height * 600
 
-At activation height `H_a` (e.g., 1,003,671 for May 15th 2027), the network shifts to 60 ticks per block, representing a 1-minute target time.
-`H_a` is the first block whose interval is 60 ticks; all blocks at heights `1..H_a - 1` retain the 600-tick interval:
+After activation height `H_a` (e.g., 1,003,670 for May 15th 2027), the network shifts to 60 ticks for the next block, representing a 1-minute target time.
+`H_a` is the last block whose interval is 600 ticks; all blocks at heights `1..H_a` retain the 600-tick interval:
 
-    tick = (H_a - 1) * 600 + (height - (H_a - 1)) * 60       for height >= H_a - 1
+    tick = H_a * 600 + (height - H_a) * 60          for height > H_a.
 
-Equivalently, with `H_p = H_a - 1` denoting the last pre-activation block:
+Equivalently, if expressed as height offset from activation height:
 
-    tick(H_p)        = H_p * 600
-    tick(H_p + k)    = H_p * 600 + k * 60                    for k >= 0
+    tick(H_a)        = H_a * 600
+    tick(H_a + k)    = H_a * 600 + k * 60           for k > 0
 
 The shift from 600 to 60 ticks per block is shown in the figure below.
 
-**Figure: Block Height vs Tick Height (Example `H_a = 1'003'671`)**\
+**Figure: Block Height vs Tick Height (Example `H_a = 1'003'670`)**\
 *Ticks represent idealized target time, shifting from 600 ticks (10 minutes) to 60 ticks (1 minute) at activation.*
 
         +-------+ height 1,003,672, tick 602,202,120
         |  +60  |
         +-------+ height 1,003,671, tick 602,202,060
-        |  +60  |                                         <-- first post-activation block interval (#1,003,671 = H_a)
-        +-------+ height 1,003,670, tick 602,202,000      <-- last pre-activation block (#H_a - 1)
+        |  +60  |                                         <-- first post-activation block interval (#1,003,671)
+        +-------+ height 1,003,670, tick 602,202,000      <-- activation point
         |       |
         |       |
         |       |
         |       |
-        | +600  |                                         <-- last pre-activation block interval
+        | +600  |                                         <-- last pre-activation block interval (#1,003,670)
         |       |
         |       |
         |       |
@@ -457,30 +457,27 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
         |       |
         |       |
     ----+-------+---- height 0, tick 0                    <-- height is the blockchain height after the block is added
-        | +600  |                                         <-- genesis block: tick 0 is anchored here; tau = 600
-        +-------+                                             by convention (as if extending from a notional
-                                                              negative height), no ticks added to the chain
-
-The genesis block has a notional 600-tick interval by convention.
-This keeps the per-block interval function continuous at height 0 and avoids a special case; tick 0 is still anchored at height 0.
+        |   0   |                                         <-- genesis block: tick 0 is anchored here; tau = 0
+        +-------+                                             by convention, no ticks added to the chain
 
 Activation switching is expressed as a schedule of overrides to the base 600-tick interval.
-Each entry `{H, tau}` in the schedule means: "the block at height `H`, and all subsequent blocks, contribute `tau` ticks until the next override (if any)."
+Each entry `{H, tau}` in the schedule means: "the block at height after `H`, and all subsequent blocks, contribute `tau` ticks until the next override (if any)."
 The initial activation is thus a single-entry schedule:
 
-    { {1'003'671, 60} }
+    { {1'003'670, 60} }
 
 A future change to a 30-second target time at activation height `H_b` would simply append another override:
 
-    { {1'003'671, 60}, {H_b, 30} }
+    { {1'003'670, 60}, {H_b, 30} }
 
 and tick height would continue to progress at the new target interval durations:
 
-    tick(H_b - 1 + k) = tick(H_b - 1) + k * 30               for k >= 0
+    tick(H_b + k) = tick(H_b) + k * 30               for k > 0
 
 Alternatively, ticks could be implemented as per-block state, but that is not necessary since this change and future changes are expected to be stateless and depend on pre-scheduled, hard-coded switching points.
 
 This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, script opcodes, ABLA), allowing future block time adjustments without breaking dependencies.
+If exposed via external node APIs, it allows downstream consumers to become forward-compatible with future block time adjustments.
 It is a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
 ### Block Subsidy
