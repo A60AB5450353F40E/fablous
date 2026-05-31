@@ -809,6 +809,7 @@ The first block with this commitment was block #227,836.
 However, there are a great many pre-BIP-34 coinbase transactions that encode some script number as the first push.
 
 height | coinbase_script | height_push | total_sats_out | version | locktime | output_count | tx_size
+-- | -- | -- | -- | -- | -- | -- | --
 164384 | 03d6441e014b0136 | 1983702 | 17001300000 | 1 | 0 | 7 | 297
 169895 | 031395380280070136 | 3708179 | 5002000010 | 1 | 0 | 6 | 264
 170307 | 03ff983802f0000107 | 3709183 | 5000100000 | 1 | 0 | 6 | 264
