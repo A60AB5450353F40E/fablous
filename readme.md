@@ -818,11 +818,11 @@ height | coinbase_script | height_push | total_sats_out | version | locktime | o
 ... | ... | ... | ... | ... | ... | ... | ...
 
 This means that in the future miners would have the opportunity to intentionally create a colliding coinbase transaction, a transaction with exact same TXID as the historical one.
-This problem must be solved before the blockchain height reaches the lowest pre-BIP-34 coinbase height push (#1,983,702).
+This problem must be solved before the blockchain height reaches the lowest pre-BIP-34 coinbase height push (\#1,983,702).
 With 10-minute target block time, this height is scheduled for Jan 1st 2046.
-However, with 1-minute target block time, the height will be reached much sooner, on May 16th 2028.
+However, with 1-minute target block time, the height will be reached much sooner, some time mid-2029, exact time depending on faster blocks activation height.
 
-For this reason, this CHIP is proposing a solution as part of the upgrade to 1-minute blocks.
+For this reason, this CHIP is proposing a solution now, as part of the upgrade to 1-minute blocks.
 
 One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#bip30-verification-12), was to enforce `locktime == height` for coinbase transactions.
 However, this may interfere with existing miner setups.
