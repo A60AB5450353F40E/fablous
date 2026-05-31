@@ -804,13 +804,25 @@ For the 10 confirmation portion of the rule, to maintain the same amount of chai
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
 Recall that [BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) introduced a mandatory height commitment in coinbase transactions that was intended to prevent miners from creating duplicate coinbase transactions (having same TXID as some historical coinbase transaction).
+The first block with this commitment was block #227,836.
 
-We will simply replace block height with tick, and the coinbase input script will be specified as:
+However, there are a great many pre-BIP-34 coinbase transactions that encode some script number as the first push.
 
-`<tick> [anything]`
+height | coinbase_script | height_push | total_sats_out | version | locktime | output_count | tx_size
+164384 | 03d6441e014b0136 | 1983702 | 17001300000 | 1 | 0 | 7 | 297
+169895 | 031395380280070136 | 3708179 | 5002000010 | 1 | 0 | 6 | 264
+170307 | 03ff983802f0000107 | 3709183 | 5000100000 | 1 | 0 | 6 | 264
+171896 | 03dea73802180e0107 | 3712990 | 5005370306 | 1 | 0 | 8 | 332
+172069 | 0385a93801600107 | 3713413 | 5001060000 | 1 | 0 | 9 | 365
+... | ... | ... | ... | ... | ... | ... | ...
 
-There are a great many pre-BIP-34 coinbase transactions that encode some script number as the first push.
-This means that eventually the BIP-34 `<height>` or `<tick>` push will match with one of those historical transactions, which gives the miner an opportunity to create a coinbase transaction with exact same TXID as the historical one.
+This means that in the future miners would have the opportunity to intentionally create a colliding coinbase transaction, a transaction with exact same TXID as the historical one.
+This problem must be solved before the blockchain height reaches the lowest pre-BIP-34 coinbase height push (#1,983,702).
+With 10-minute target block time, this height is scheduled for Jan 1st 2046.
+However, with 1-minute target block time, the height will be reached much sooner, on May 16th 2028.
+
+For this reason, this CHIP is proposing a solution as part of the upgrade to 1-minute blocks.
+
 One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#bip30-verification-12), was to enforce `locktime == height` for coinbase transactions.
 However, this may interfere with existing miner setups.
 
@@ -879,7 +891,7 @@ The new fields are additive, allowing clients to gradually adopt tick-based reas
 
 Any response that returns `height` should additionally return:
 
-- `"height_ticks": n             (numeric) the returned block's height measured in ticks`
+- `"ticks": n                    (numeric) the returned block's height measured in ticks`
 
 Any response that returns `confirmations` should additionally return:
 
@@ -900,7 +912,7 @@ Using `getblockheader 912123` as an example:
       "confirmations": 38737,
       "confirmations_ticks": 23242200,
       "height": 912123,
-      "height_ticks": 547273800,
+      "ticks": 547273800,
       "version": 939524096,
       "versionHex": "38000000",
       "merkleroot": "a0e4df906b7a0f3942047cc69cfbb58c38ee3171ed219e9f3230db52e0f012cf",
@@ -924,7 +936,7 @@ Using `getblockheader 912123` as an example:
       }
     }
 
-With this, using the genesis block timestamp (1231006505) and `height_ticks`, we can calculate the scheduled timestamp for the block without needing knowledge of past or future target block time changes:
+With this, using the genesis block timestamp (1231006505) and `ticks`, we can calculate the scheduled timestamp for the block without needing knowledge of past or future target block time changes:
 
 - 1231006505 + 547273800 = 1778280305 (May 9th 2026, 10:45:05).
 
