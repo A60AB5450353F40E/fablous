@@ -796,10 +796,19 @@ To reap additional benefits (tick-based locktime, increased granularity with nSe
 Currently, coinbase matures after 100 block confirmations.
 To maintain the same amount of chainwork, we redefine this to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
 
-### Rolling Checkpoints
+### Block Parking
+
+Currently, reorging 3 blocks requires that new tip has >3.5 blocks worth of PoW, but reorging 4 blocks requires that the other tip has >8 blocks worth of PoW.
+We maintain this as specified, meaning parking will happen for same block count and faster in wall-clock time.
+
+See also [Security Analysis: Block Parking](./security.md#block-parking).
+
+### Block Finalization (Rolling Checkpoints)
 
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have received 10 confirmations, or 2 hours, whichever is longer.
 For the 10 confirmation portion of the rule, to maintain the same amount of chainwork, we redefine that to finalize blocks once they have received 6,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks).
+
+See also [Security Analysis: Block Finalization](./security.md#block-finalization).
 
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
