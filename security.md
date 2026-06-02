@@ -359,11 +359,10 @@ We maintain the parking definition in block count, scale the finalization depth 
 | Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min (just under aging gate) |
 | Finalization aging gate | 120 min | 120 min | ~120 min (normal binding gate) |
 
-Because each 1-minute block carries 1/10th the difficulty, a 120-minute-old block commits the same chainwork whether it sits ~12 ten-minute blocks deep or ~120 one-minute blocks deep, so the aging gate delivers identical chainwork in both regimes automatically.
-The depth threshold is therefore not what protects steady-state chainwork; it is a minimum-depth floor that must stay matched to the aging window.
-If the floor stayed at 10 blocks under 1-minute cadence it would be reached in ~10 minutes and become non-binding, leaving finalization purely time-driven with no minimum-length protection.
-Rescaling it to 100 blocks keeps it ~100 minutes, just under the 120-minute aging gate, so the two gates remain well-matched as they are today.
-Holding the aging gate at 120 minutes preserves the wall-clock response window for human intervention in both regimes.
+The parking threshold remains at 4 blocks because secret mining attacks are measured in blocks (confirmations), not wall-clock time: an attacker must have power and luck to outpace a specific number of confirmations regardless of how fast they arrive.
+
+Rescaling finalization to 100 blocks keeps it ~100 minutes, just under the 120-minute aging gate, so the two gates remain well-matched as they are today, and minimum chainwork requiremnet for finalization will be kept the same.
+Holding the aging gate at 120 minutes preserves the wall-clock response window for human intervention in both regimes, i.e. a surge of hashpower can not accelerate finalization.
 
 **Recommendation for Exchanges**
 
