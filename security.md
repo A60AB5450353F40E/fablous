@@ -323,7 +323,14 @@ With 1-minute blocks, escalation will resolve faster, which can be seen as an ad
 ##### Block Finalization
 
 Complementing the parking mechanism, Bitcoin Cash nodes also enforce "finalization" of deeply-buried blocks.
-Once a block reaches depth 10 (approximately 100 minutes under current rules), it becomes finalized: the node will reject any chain that does not include this block, regardless of how much chainwork the competing chain has accumulated.
+Once a block is sufficiently buried (depth 10 today) and sufficiently old (2 hours today), it becomes finalized: the node will reject any chain that does not include this block, regardless of how much chainwork the competing chain has accumulated.
+
+Finalization requires both conditions at once: a block finalizes only once it is buried to the depth threshold AND has aged past `-finalizationdelay` seconds.
+The age is measured from each node's local "block received" timestamp, so it is slightly different on every node and is not a consensus value.
+On each new block connection the node finalizes the deepest ancestor satisfying both gates, so the effective trigger time is `max(time-to-depth, finalizationdelay)`.
+On Bitcoin Cash, `-finalizationdelay` defaults to 120 minutes.
+When blocks arrive at or above target cadence, the depth threshold is reached before 120 minutes elapse, so the aging gate binds and finalization occurs at ~120 minutes.
+When blocks arrive below target cadence, reaching the depth threshold itself takes longer than 120 minutes, so the depth gate binds and the finalized block carries chainwork accumulated over more than 120 minutes.
 
 This creates an absolute defense against deep reorganizations.
 Even an attacker with overwhelming hashpower cannot rewrite history beyond the finalization depth without convincing node operators to manually invalidate finalized blocks.
@@ -334,23 +341,37 @@ This is the "weak subjectivity" trade-off: nodes that have been online and follo
 In practice, the P2P network will not relay blocks invalidated by finalization, so a node coming online will not see them.
 It would take a malicious node feeding it blocks from a 10-deep fork to confuse it and get it stuck on that fork.
 
+The aging gate reinforces this online/offline distinction at the implementation level.
+Block-received times are tracked in memory and reset to "now" on restart, so a node that restarts re-ages every block from scratch.
+The aging gate therefore only protects a node that was continuously online through the 120-minute window; a freshly-started or freshly-synced node treats all blocks as young and relies on the depth gate and on not being fed an invalidated fork in the first place.
+This is consistent with the weak-subjectivity model: an interrupted node must re-establish its view rather than trusting an aging timer it never actually observed.
+
 The time window between parking lock-in (4 blocks) and automatic finalization (10 blocks) gives node operators time to coordinate a response to sustained attacks.
 In a hash war scenario, operators can manually finalize their tip early, ensuring any attempted network split fails and the attacker is left on a stranded chain.
 
 **Interaction with Faster Blocks**
 
-We maintain the parking definition in block count, but scale the finalization threshold to preserve wall-clock duration (and total chainwork).
+We maintain the parking definition in block count, scale the finalization depth threshold to preserve chainwork, and keep the aging delay fixed at 120 minutes.
 
 | Mechanism | Current | Proposed | Wall-clock time |
 |-----------|---------|----------|-----------------|
 | Parking lock-in | 4 blocks | 4 blocks | ~40 min → ~4 min |
-| Finalization | 10 blocks | 100 blocks | ~100 min → ~100 min |
+| Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min (just under aging gate) |
+| Finalization aging gate | 120 min | 120 min | ~120 min (normal binding gate) |
 
-The parking threshold remains at 4 blocks because secret mining attacks are measured in blocks (confirmations), not wall-clock time: an attacker must have power and luck to outpace a specific number of confirmations regardless of how fast they arrive.
+Because each 1-minute block carries 1/10th the difficulty, a 120-minute-old block commits the same chainwork whether it sits ~12 ten-minute blocks deep or ~120 one-minute blocks deep, so the aging gate delivers identical chainwork in both regimes automatically.
+The depth threshold is therefore not what protects steady-state chainwork; it is a minimum-depth floor that must stay matched to the aging window.
+If the floor stayed at 10 blocks under 1-minute cadence it would be reached in ~10 minutes and become non-binding, leaving finalization purely time-driven with no minimum-length protection.
+Rescaling it to 100 blocks keeps it ~100 minutes, just under the 120-minute aging gate, so the two gates remain well-matched as they are today.
+Holding the aging gate at 120 minutes preserves the wall-clock response window for human intervention in both regimes.
 
-The finalization threshold scales to 100 blocks because its purpose is to provide sufficient wall-clock time for human intervention in case of sustained attacks, and to have enough chainwork cost for deterrence.
+**Recommendation for Exchanges**
 
-The fundamental dynamics remain unchanged: escalation to parking lock-in still requires deliberate action from both sides, and finalization still provides an absolute backstop against deep reorganizations after sufficient real time has elapsed.
+Because auto-finalization fires on `max(depth, age)`, a block is not guaranteed finalized the instant it reaches the depth threshold.
+Note also that finalization is a property of the block containing the deposit, so the embargo counts that block plus the blocks needed on top of it to clear both gates.
+Under normal cadence the 120-minute aging gate binds, so a deposit's block is not finalized until roughly 12 blocks sit on top of it with 10-minute blocks, or roughly 120 blocks with 1-minute blocks.
+Counting the depositing block itself, services that release funds only on finalized transactions should wait at least 13 confirmations under 10-minute blocks, or 121 confirmations under 1-minute blocks.
+This embargo is wall-clock equivalent in both regimes (~120 minutes), so faster blocks do not change how long such an exchange must wait, only the confirmation count it reports.
 
 ### Attack Scenarios on Bitcoin Cash Consensus
 
@@ -392,13 +413,18 @@ Suppose an attacker mines a secret tip and then times the release to coincide wi
         /
     --[F0]-[*1]-[2]-[3]-[4]-[5]-[6]-[7]-[8]-[9]-[10]-[11]  honest
 
-With rolling finalization, each new block finalizes the block 10 deep (or 100 deep with 1-minute blocks).
+With rolling finalization, each new block can finalize an earlier block once that block satisfies both the depth and aging gates (~10 deep today, ~100 with 1-minute blocks, in both cases past 120 minutes old).
 The attacker must release his chain at precisely the moment when some nodes have seen the latest honest block, while other nodes haven't yet.
 This is a split-second window: the propagation time of a single block.
 If the attacker mistimes it:
 
 - Too early: the entire network abandons its 10 blocks, switches to the attacker's chain (more work), and finalizes it; the attacker recoups his cost but no split occurs.
 - Too late: the entire network has seen the honest 11th block and finalized the key block before the attacker's chain; the attacker's chain is rejected and his work is wasted.
+
+The aging gate does not by itself prevent this attack, because the attacker only needs his single divergent block to age, not the whole fork.
+He can pre-broadcast that divergent block so it ages on the victim nodes, mine the remaining blocks in secret, and reveal them in bulk to force a switch that finalizes his aged divergent block.
+This is why finalization cannot stand alone, and why parking is its necessary complement: the bulk reveal is a deep reorg, so it gets parked and must overcome roughly double the honest chainwork before any switch occurs at all.
+It is the parking handicap, not the aging gate, that forces the ~21-block (or ~201-block) requirement analyzed below.
 
 Soon after BCH's introduction of parking and finalization, [BitMEX Research (2018)](https://www.bitmex.com/blog/bitcoin-cash-abcs-rolling-10-block-checkpoints) recognized the trade-off: security against double-spend but introduction of a chain split attack vector.
 Their analysis has an off-by-one error (the attacker needs to time his attack around the network's 11th block after the common block, not 10th), and they did not consider the impact of the parking mechanism.
@@ -408,6 +434,12 @@ To execute the attack, the attacker needs approximately 21 blocks worth of chain
 This requires roughly 67% of total network hashrate (approximately double the honest hashrate) for a 50% chance of preparing his secret chain on time, making the attack significantly harder than a standard 51% attack.
 
 The attack remains impractical regardless of target block time: success requires overwhelming hashpower to even prepare, then requires split-second timing across a globally distributed network, and failure wastes ~1 hour of mining at double hashrate.
+
+The dependence on an aged stub also gives defenders a simple local detection rule.
+The attack requires the attacker's divergent block to have been seen and aged on the victim node, so a node that has observed no competing block at any not-yet-finalized height can conclude that no pre-seeded finalization chain is being staged against it.
+The monitored window is just the blocks back to the current finalization point, since anything deeper is already finalized and cannot be the divergence point.
+The early-seeded stub initially appears only as a one-block alternate, not a parked deep reorg, so the signal to watch for is any observed alternate block below the finalization horizon rather than a parking event.
+Because a node already retains every header it has received, this check is entirely passive and local, requiring no external information.
 
 #### Security Against Parking Chain Split
 
@@ -430,6 +462,15 @@ To lock in the split, the attacker still needs to reach finalization depth befor
 He doesn't need 51% hashpower but only about 33% hashpower, so that both sides reach the double threshold at approximately the same time.
 [Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) calls this attack "fork matching" and shows how parking lowers the hashpower threshold for success compared to a traditional 51% attack.
 In his scenario, the attacker drips blocks one-by-one instead of releasing all 4 at once, which is harder because he must not fall behind and must win the propagation race at every block; if he loses any race before depth 4, target nodes switch to the honest chain and the attack fails.
+Stone's analysis models the attack as sustained for the auto-finalization depth alone and does not account for the 120-minute aging gate.
+In practice the attacker must sustain the fork for `max(depth, 120 minutes)`, which under 1-minute blocks is the ~120-minute aging floor rather than the 100-block depth, modestly lengthening the required window beyond his block-count figure.
+
+The aging gate and parking together are what force this dripping model, for two complementary reasons.
+Parking is the primary one: a completed secret fork revealed in bulk is a deep reorg and gets parked, so it cannot trigger a switch without roughly double the honest chainwork.
+The aging gate adds a per-node timing wrinkle, because age is measured from each node's local block-received time and therefore differs slightly across the network.
+If the attacker seeds his divergent stub block too early, honest nodes simply switch to it and no split can form; if he seeds it too late, some nodes will be milliseconds short of the aging threshold at reveal and will not finalize until the next block connects.
+Neither wrinkle saves the defender on its own, since a far-behind honest chain is parked and gives the attacker ample time to mine the one extra block needed to push a laggard node over the aging line.
+It is the combination, parking forcing the slow drip and aging forcing per-node timing precision across that drip, that makes the split genuinely hard to execute.
 
 Even if the later stage of the attack gets easier (51% -> 33% hashpower requirement), other practicalities create a deterrent.
 The moment a 4-block secret chain appears, the network is alerted to an ongoing attack.
@@ -879,10 +920,14 @@ Under normal conditions (hashpower matching difficulty), the thresholds are give
 
 | Threshold | 10-minute blocks | 1-minute blocks | Wall-clock time |
 |-----------|------------------|-----------------|-----------------|
-| Parking trigger | 4 blocks | 4 blocks | approximately 40 min vs approximately 4 min |
-| Finalization | 10 blocks | 100 blocks | approximately 100 min (unchanged) |
+| Parking trigger | 4 blocks | 4 blocks | ~40 min vs ~4 min |
+| Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min |
+| Finalization aging gate | 120 min | 120 min | ~120 min |
+
+Auto-finalization fires on `max(depth, aging)`, so under normal cadence the 120-minute aging gate binds and finalization occurs at ~120 minutes in both regimes.
 
 Note that if hashpower is split, both tips become slower, extending the runway to parking and finalization.
+In that scenario, reduced hashpower pushes time-to-depth above the 120 minutes aging gate.
 The following table accounts for the changed `hashpower/difficulty` ratio on each tip and ASERT difficulty reductions in response to missing hashpower.
 
 **Table: Partition Duration Thresholds with Split Hashpower (10-min target / 1-min target)**
