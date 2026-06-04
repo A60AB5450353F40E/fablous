@@ -798,8 +798,8 @@ To maintain the same amount of chainwork, we redefine this to 60,000 ticks (equi
 
 ### Block Parking
 
-Currently, reorging 3 blocks requires that new tip has >3.5 blocks worth of PoW, but reorging 4 blocks requires that the other tip has >8 blocks worth of PoW.
-We maintain this as specified, meaning parking will happen for same block count and faster in wall-clock time.
+Currently, reorging 3 blocks requires that new tip has >3.5 blocks worth of PoW, but reorging 4 blocks (2,400 ticks) requires that the other tip has >8 blocks worth of PoW.
+To maintain the same amount of chainwork, we redefine the parking threshold to 2,400 ticks (equivalent to 4 10-minute blocks or 40 1-mionute blocks).
 
 See also [Security Analysis: Block Parking](./security.md#block-parking).
 
@@ -1052,7 +1052,7 @@ A number of components are explicitly unaffected by this proposal and require no
 The core consensus change is implemented here.
 Costs include:
 
-- **Node developer effort** to implement and test the tick abstraction, updated DAA, ABLA scaling, BIP-34 collision mitigation, and related changes.
+- **Node developer effort** to implement and test the tick abstraction, updated DAA, parking and finalization thresholds, ABLA scaling, BIP-34 collision mitigation, and related changes.
 - **Review and testing effort** across node implementations.
 - **Operator effort** to upgrade running nodes before the activation block.
 - **Reorg handling code paths** across the ecosystem (nodes, indexers, wallets, explorers) will be exercised more frequently due to the modestly higher orphan rate.
@@ -1074,7 +1074,7 @@ Consensus redefines coinbase maturity as 60,000 ticks (equivalent to 1,000 block
 Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
 - **Coinbase construction.**
 Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
-In practice no action is required, since current coinbase fees are far below the 50 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 or locktime>0 to opt out.
+In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 50 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 or locktime>0 to be sure they don't trigger the rule.
 - **Orphan handling.**
 Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
 Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.
@@ -1091,9 +1091,9 @@ Many exchanges rely on the node and its built-in wallet as the only backend, so 
 Likely needed changes:
 
 - **Required number of confirmations** for deposit crediting should be revised.
-The rule-of-thumb scaling (10x current count) preserves wall-clock security, but lower counts may be acceptable given block finalization, e.g. a 12-conf policy could be changed to 102-conf instead of 120-conf.
+The rule-of-thumb scaling (10x current count) preserves wall-clock security.
 - **User-facing confirmation displays** and estimated wait times should be updated.
-- **Polling intervals** for deposit detection and confirmation tracking should be reduced to match the new block cadence, so that users see more lively progress updates (e.g., 3/102 rather than long stretches with no visible change).
+- **Polling intervals** for deposit detection and confirmation tracking should be reduced to match the new block cadence, so that users see more lively progress updates (e.g., 3/120 rather than long stretches with no visible change).
 
 #### Payment Processors and Merchant Gateways
 
@@ -1101,7 +1101,6 @@ Services like BitPay, payment buttons, and PoS systems:
 
 - **Invoice expiration windows** tied to block intervals should be reviewed; "expires in 3 blocks" means 3 minutes rather than 30.
 - **Confirmation-based payment finality policies** should be revised, although we expect 1-conf policies to remain at 1-conf in order to maximize the UX benefit of the upgrade.
-- **Fee estimation logic** that samples recent blocks should be reviewed; see the note under Light Wallet Libraries.
 - **Customer-facing wait time displays** should be updated to reflect the new cadence.
 
 ### Light Wallet Architectures
@@ -1158,9 +1157,6 @@ Any firmware UI that displays "approximate confirmation time" or hardcodes "bloc
 Libraries such as libauth, mainnet-js, and others embedded in mobile and web wallets may have hardcoded assumptions about confirmation timing, "blocks per day" conventions, or block-counting heuristics.
 Review and update such constants ahead of activation.
 Adopting the tick abstraction (where applicable) is recommended for forward compatibility with any future target time changes.
-
-Libraries that implement fee estimation by sampling "the last N blocks" should also be reviewed.
-A 6-block window at the new cadence covers 6 minutes of activity rather than 60; estimators may want to widen the window (in blocks or in ticks) to preserve signal quality.
 
 #### Light Wallets
 
