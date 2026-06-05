@@ -100,7 +100,7 @@ For N-conf requirements the status will progress more smoothly and total wait ti
 ### 1-Conf Variance
 
 Variance is baked into PoW, but cutting the target to 1 minute scales the extremes proportionally: every 7th transaction waiting over 20 minutes becomes every 7th over 2 minutes.
-This keeps even rarest outliers tolerable.
+This keeps even the rarest outliers tolerable.
 
 **Table: Probabilities of a 1-conf Transaction Confirming Before Given Time**
 <p align="center"><img src="img/1conf-wait-p_by_time.png"></img></p>
@@ -109,13 +109,20 @@ This keeps even rarest outliers tolerable.
 
 Variance affects multi-confirmation cases, too, albeit to a lesser extent:
 
-- A 6-conf target of 60 minutes stretches past 80 minutes 1 out of 5 times, slowing high-value transfers.
-- Progress stalls due to 1-conf variance, leaving users guessing; this is especially problematic with services that do not recognize transfers as pending until the first confirmation arrives.
+- A 6-conf target of 60 minutes stretches past 80 minutes about 1 in 5 times, slowing high-value transfers.
+- Progress stalls due to 1-conf variance, leaving users guessing; this is especially problematic with services that do not recognize transfers as pending until the first confirmation arrives (e.g. Trust wallet and Binance).
 
 A 1-minute target fixes this as well: a 60-conf wait aligns closer to 60 minutes, with just a 0.86% chance of exceeding 80 minutes, making multi-conf more reliable and predictable.
 
-**Table: Probabilities of a Multi-conf Target Transaction Wait Time Completing Before Given Time**
+**Table: Probabilities of a Multi-conf Target Transaction Wait Time Completing Before Given Time (Target Wait = 60 minutes)**
 <p align="center"><img src="img/Nconf-wait-p_by_time.png"></img></p>
+
+Likewise, we can analyze a 10-minute target wait (i.e., the familiar 1‑conf case discussed earlier):
+
+**Table: Probabilities of a Multi-conf Target Transaction Wait Time Completing Before Given Time (Target Wait = 10 minutes)**
+<p align="center"><img src="img/Nconf-wait-p_by_time_10.png"></img></p>
+
+We can observe that a 10-minute 1-conf has about 1 in 7 chance of exceeding 20 minutes, while a 1-minute 10-conf has only about 1 in 200 chance of exceeding 20 minutes.
 
 ### Perceived Blockchain Slowness
 
