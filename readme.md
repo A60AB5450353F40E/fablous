@@ -89,12 +89,15 @@ Importantly, everyone wants to be a 0‑conf user, but, once a payment has been 
 Even at places that usually accept 0‑conf, a single risk signal or a mempool desync event can downgrade the user to a 1‑conf wait without warning: suddenly the user is stuck with a 10‑minute wait.
 Because these scenarios force a fallback to on‑chain confirmations, the 10‑minute block time becomes the user‑visible speed limit.
 With 10-minute block time, the 1-conf UX is already slow enough to frustrate users when their user experience is downgraded from 0-conf to 1-conf.
+
 To make matters worse, individual block wait times vary due to the random nature of proof-of-work (PoW) mining.
 Even with steady hash power, about every 4th transaction waits over 14 minutes, and every 7th transaction waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
+
 Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
 
 For use-cases where 1-conf or N-conf is always required, services have no choice but to specify confirmation requirements in 10-minute increments, even when something lower or intermediate would be acceptable.
 Faster blocks would offer them a finer-grained scale, meaning at least some lower-value transactions could benefit from faster acceptance.
+
 For N-conf requirements the status will progress more smoothly and total wait time will have less variance; e.g. a 1-conf wait with 10-minute blocks is more likely to exceed 20 minutes than a 10-conf wait with 1-minute blocks (because the sum of many small independent intervals has a much tighter distribution than a single exponential wait).
 
 A detailed quantitative breakdown and further scenarios (variance tables, hitchhiker's paradox, DeFi-commerce friction, MEV analysis, and an interactive block interval game) are available in [Motivation: Detailed Analysis](./motivation.md).
