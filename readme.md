@@ -136,7 +136,7 @@ The figure below illustrates this.
 In this example, the average is 10 minutes (70 minutes total over 7 block intervals), with five short intervals, yet 46 of the 70 minutes belong to longer ones.
 Users starting transactions are more likely to hit the longer ones, spawning sayings like "A watched block never confirms."
 
-A 1-minute target softens this: 50% of intervals exceed 1.7 minutes, still feeling short to most.
+A 1‑minute target softens this: when opening a block explorer, 50% of current intervals exceed 1.7 minutes, still feeling short to most.
 
 ### Block Interval Game
 
