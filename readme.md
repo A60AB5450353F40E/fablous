@@ -70,17 +70,34 @@ There are preparatory actions that can be done at any time, ahead of changing co
 
 ## Motivation
 
-The Bitcoin Cash network targets a 10-minute average block time, yet individual wait times vary due to the random nature of proof-of-work (PoW) mining.
-Even with steady hash power, about every 4th transaction waits over 14 minutes, and every 7th exceeds 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)).
-Without all counterparties embracing 0-conf, users suffer these waits whenever confirmations are demanded.
-Users expect confirmations in 10 minutes based on knowing BCH's target block time, so these outliers regularly cause frustration.
+With 0-conf transactions, the BCH user experience (UX) is instantaneous, so why does confirmation time even matter?
+There are many situations where 0-conf transactions won't be accepted, such as:
 
+- **Risky transactions.** Not all 0-conf transactions are made equal.
+Transactions with non-P2PKH inputs or those for which a double spend proof (DSP) has been emitted have a greater risk of being reversed.
+For these, the receiver should fall back to 1-conf even if they normally accept 0-conf (e.g. [Bitgree](read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
+- **Mempool desync.** With public-access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
+Sometimes, this will result in [accidental mempool desync](https://t.me/paryonUSD/2395) of the contract, thus blocking further user actions until the next block is mined and contract state resynced.
+- **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwapDEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
+These are most sensitive to reversals because the other side of the trade will be irreversible.
+- **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) and [Moonpay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) won't complete checkout until at least 1-conf.
+- **Multi-coin wallets and services.** These simply refuse to implement real-time mempool monitoring, because they simultaneously support 100s of networks and it would be impractical for them to monitor all mempools.
+Instead, their backend will poll all blockchains on regular intervals and update user interfaces only when a transaction gets at least 1 confirmation.
+For example, Trust wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
+
+Because these scenarios force a fallback to on‑chain confirmations, the 10‑minute block time becomes the user‑visible speed limit.
+With 10-minute block time, the 1-conf UX is already slow enough to frustrate users when their user experience is downgraded from 0-conf to 1-conf.
+To make matters worse, individual block wait times vary due to the random nature of proof-of-work (PoW) mining.
+Even with steady hash power, about every 4th transaction waits over 14 minutes, and every 7th transaction waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
 Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
-With every 4th confirmation exceeding 14 minutes, BCH's user experience stumbles whenever confirmations are required, risking user retention and adoption.
+
+For use-cases where 1-conf or N-conf is always required, services have no choice but to specify confirmation requirements in 10-minute increments, even when something lower or intermediate would be acceptable.
+Faster blocks would offer them a finer-grained scale, meaning at least some lower-value transactions could benefit from faster acceptance.
+For N-conf requirements the status will progress more smoothly and total wait time will have less variance; e.g. a 1-conf wait with 10-minute blocks is more likely to exceed 20 minutes than a 10-conf wait with 1-minute blocks (because the sum of many small independent intervals has a much tighter distribution than a single exponential wait).
 
 ### 1-Conf Variance
 
-Variance is baked into PoW, but cutting the target to 1 minute scales the extremes proportionally: every 7th transaction waiting over 20 minutes becomes every 7th over 2 minutes, with only a 0.0002% chance of exceeding 13 minutes.
+Variance is baked into PoW, but cutting the target to 1 minute scales the extremes proportionally: every 7th transaction waiting over 20 minutes becomes every 7th over 2 minutes.
 This keeps even rarest outliers tolerable.
 
 **Table: Probabilities of a 1-conf Transaction Confirming Before Given Time**
