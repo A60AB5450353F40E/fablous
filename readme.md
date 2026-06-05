@@ -85,6 +85,8 @@ These are most sensitive to reversals because the other side of the trade will b
 Instead, their backend will poll all blockchains on regular intervals and update user interfaces only when a transaction gets at least 1 confirmation.
 For example, Trust wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
 
+Importantly, everyone wants to be a 0‑conf user, but the decision rests entirely with the receiver.
+Even at places that usually accept 0‑conf, a single risk signal or a mempool desync event can downgrade the user to a 1‑conf wait without warning: suddenly the user is stuck with a 10‑minute wait.
 Because these scenarios force a fallback to on‑chain confirmations, the 10‑minute block time becomes the user‑visible speed limit.
 With 10-minute block time, the 1-conf UX is already slow enough to frustrate users when their user experience is downgraded from 0-conf to 1-conf.
 To make matters worse, individual block wait times vary due to the random nature of proof-of-work (PoW) mining.
