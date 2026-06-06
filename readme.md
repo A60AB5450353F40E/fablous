@@ -73,15 +73,14 @@ There are preparatory actions that can be done at any time, ahead of changing co
 With 0-conf transactions, the BCH user experience (UX) is instantaneous, so why does confirmation time even matter?
 There are many situations where 0-conf transactions won't be accepted, such as:
 
-- **Risky transactions.** Not all 0-conf transactions are made equal.
-Transactions with non-P2PKH inputs or those for which a double spend proof (DSP) has been emitted have a greater risk of being reversed.
-For these, the receiver should fall back to 1-conf even if they normally accept 0-conf (e.g. [Bitgree](read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
-- **Mempool desync.** With public-access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
-Sometimes, this will result in [accidental mempool desync](https://t.me/paryonUSD/2395) of the contract, thus blocking further user actions until the next block is mined and contract state resynced.
+- **Risky transactions.** Not all 0‑conf transactions are made equal. Transactions with non‑P2PKH inputs or those for which a double spend proof (DSP) has been emitted carry a greater risk of being reversed. Even an otherwise safe P2PKH payment can be downgraded if it spends from an unconfirmed DeFi transaction (non‑P2PKH ancestor): the parent’s risk cascades, dropping the DSP score to zero. In all these cases the receiver must fall back to 1‑conf even if they normally accept 0‑conf (e.g., [Bitgree](read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
+- **Mempool desync.** With public‑access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
+These contracts normally depend on 0‑conf chains for a near‑instantaneous user experience.
+When an [accidental mempool desync](https://t.me/paryonUSD/2395) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0‑conf UX into a 1‑conf wait.
 - **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwapDEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
 These are most sensitive to reversals because the other side of the trade will be irreversible.
 - **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) (merchant network of 130k businesses globally) and [Moonpay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) (35M verified accounts) won't complete checkout until at least 1-conf.
-- **Multi-coin wallets and services.** These simply refuse to implement real-time mempool monitoring, because they simultaneously support 100s of networks and it would be impractical for them to monitor all mempools.
+- **Multi-coin wallets and services.** These simply refuse to implement real-time mempool monitoring, because they simultaneously support hundreds of networks and it would be impractical for them to monitor all mempools.
 Instead, their backend will poll all blockchains on regular intervals and update user interfaces only when a transaction gets at least 1 confirmation.
 For example, Trust wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
 
@@ -91,14 +90,13 @@ Because these scenarios force a fallback to on‑chain confirmations, the 10‑m
 With 10-minute block time, the 1-conf UX is already slow enough to frustrate users when their user experience is downgraded from 0-conf to 1-conf.
 
 To make matters worse, individual block wait times vary due to the random nature of proof-of-work (PoW) mining.
-Even with steady hash power, about every 4th transaction waits over 14 minutes, and every 7th transaction waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
+Even with steady hash power, about one in four transactions waits over 14 minutes, and one in seven waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
 
 Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
 
-For use-cases where 1-conf or N-conf is always required, services have no choice but to specify confirmation requirements in 10-minute increments, even when something lower or intermediate would be acceptable.
-Faster blocks would offer them a finer-grained scale, meaning at least some lower-value transactions could benefit from faster acceptance.
-
-For N-conf requirements the status will progress more smoothly and total wait time will have less variance; e.g. a 1-conf wait with 10-minute blocks is more likely to exceed 20 minutes than a 10-conf wait with 1-minute blocks (because the sum of many small independent intervals has a much tighter distribution than a single exponential wait).
+For services where on‑chain confirmations are mandatory, faster blocks provide a finer‑grained scale: instead of being forced to pick in 10‑minute increments, they can choose intermediate targets that match their actual risk tolerance.
+More importantly, the total wait becomes far more predictable.
+For example, a 1‑conf wait with 10‑minute blocks is more likely to exceed 20 minutes than a 10‑conf wait with 1‑minute blocks, because the sum of many short intervals has a much tighter distribution than a single exponential wait.
 
 A detailed quantitative breakdown and further scenarios (variance tables, hitchhiker's paradox, DeFi-commerce friction, MEV analysis, and an interactive block interval game) are available in [Motivation: Detailed Analysis](./motivation.md).
 
