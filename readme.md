@@ -94,9 +94,9 @@ Even with steady hash power, about one in four transactions waits over 14 minute
 
 Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
 
-For services where on‑chain confirmations are mandatory, faster blocks provide a finer‑grained scale: instead of being forced to pick in 10‑minute increments, they can choose intermediate targets that match their actual risk tolerance.
-More importantly, the total wait becomes far more predictable.
-For example, a 1‑conf wait with 10‑minute blocks is more likely to exceed 20 minutes than a 10‑conf wait with 1‑minute blocks, because the sum of many short intervals has a much tighter distribution than a single exponential wait.
+For services where on‑chain confirmations are mandatory, the only available unit of time is the 10‑minute block.
+There is no way to specify, for example, a 2‑minute or 5‑minute confirmation target because every wait must be a multiple of 10 minutes.
+This forces a coarse trade‑off between speed and security, and the high variance of the exponential distribution means even a single confirmation risks turning into a 20‑minute wait.
 
 A detailed quantitative breakdown and further scenarios (variance tables, hitchhiker's paradox, DeFi-commerce friction, MEV analysis, and an interactive block interval game) are available in [Motivation: Detailed Analysis](./motivation.md).
 
