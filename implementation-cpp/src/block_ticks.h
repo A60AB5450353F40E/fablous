@@ -5,35 +5,25 @@
 
 /*
 Height-tick convention
-https://gitlab.com/0353F40E/fablous/-/blob/master/readme.md?ref_type=heads#blockchain-height-abstraction
+-----------------------
+Genesis block (height 0) contributes 0 ticks.
+Each subsequent block contributes a number of ticks equal to its target
+interval τ (tau). The total ticks at height h is the sum of τ for blocks
+1…h.
 
-        +-------+ height 1, tick 600
-        |       |
-        |       |
-        |       |
-        |       |
-        | +600  | block 1, adds 600 ticks to blockchain height
-        |       |
-        |       |
-        |       |
-        |       |
-        |       |
-    ----+-------+---- height 0, tick 0    <-- height is the blockchain height after the block is added
-        | +600  |                         <-- genesis block: tick 0 is anchored here, but tau is
-        +-------+                             BASE_BLOCK_INTERVAL_TIME by convention (as if extending
-                                              from a notional negative height). No ticks are added
-                                              to the visible chain at genesis.
+The default τ for every block is BASE_BLOCK_INTERVAL_TIME = 600 ticks.
 
 Schedule semantics
 ------------------
-The schedule is a (possibly empty) list of overrides to the base block
-interval. Each entry {H, tau} means: "the block at height H, and all
-subsequent blocks, contribute tau ticks until the next override (if any)."
+The schedule is a (possibly empty) list of overrides to the default interval.
+Each entry {n, tau} means:
+  "The block built on top of block n (i.e., block n+1) shall have a target
+   interval of tau ticks, and every subsequent block does too until the next
+   override (if any)."
 
-Height 0 may not appear in the schedule: the genesis block's tau is fixed
-by convention at BASE_BLOCK_INTERVAL_TIME.
-
-If the schedule is empty, every block contributes BASE_BLOCK_INTERVAL_TIME.
+Height 0 entries are permitted, setting the interval of block 1.
+Entries must be strictly ascending in n. tau must be in
+[MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].
 */
 
 // Base block interval (ticks = seconds), 600 == 10 minutes
@@ -43,15 +33,15 @@ inline constexpr uint64_t MIN_BLOCK_INTERVAL_TIME = 1u;
 
 struct BlockTicks {
     // Sorted by height, strictly ascending. May be empty.
-    // Height 0 entries are not permitted.
+    // Each entry {n, tau} sets the interval for blocks > n
+    // (i.e., block n+1 and onwards) to tau, until the next override.
     std::vector<std::pair<uint64_t, uint64_t>> intervalChangeSchedule;
 
     // Default: empty schedule, every block uses BASE_BLOCK_INTERVAL_TIME
     BlockTicks() = default;
 
     // Initialize from a schedule. Heights must be strictly ascending,
-    // height 0 is not allowed, and each tau must lie in
-    // [MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].
+    // tau must be in [MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].
     explicit BlockTicks(std::vector<std::pair<uint64_t, uint64_t>> schedule)
         : intervalChangeSchedule(std::move(schedule)) { validate(); }
 
@@ -59,20 +49,19 @@ struct BlockTicks {
     void validate() const;
 
     // Based on configured schedule, convert height to tick.
+    // Height 0 → 0 ticks. For h > 0, sum tau of blocks 1…h.
     uint64_t HeightToTick(uint64_t height) const noexcept;
 
     // Based on configured schedule, convert tick to height.
-    // Returns nearest height *below* the tick mark, e.g. with the default
-    // schedule, tick 601 returns height 1 (exactly 600 ticks).
+    // Returns the highest height whose cumulative ticks ≤ ticks.
+    // (Tick 0 → height 0.)
     uint64_t TickToHeight(uint64_t ticks) const noexcept;
 
-    // Tick interval (tau) contributed by the block reaching the given height.
-    // By convention, the genesis block (height 0) has
-    // tau = BASE_BLOCK_INTERVAL_TIME (as if extending from a notional
-    // negative height); this keeps the function continuous and avoids a
-    // special case at 0.
+    // Tick interval (tau) contributed by the block reaching `height`.
+    // Genesis (height 0) returns 0.
     uint64_t GetBlockIntervalTime(uint64_t height) const noexcept;
 
     // Tick interval (tau) that the block coming after this one will have.
+    // Equivalent to GetBlockIntervalTime(height + 1).
     uint64_t GetNextBlockIntervalTime(uint64_t height) const noexcept;
 };

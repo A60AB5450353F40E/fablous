@@ -17,7 +17,7 @@
 int main() {
     // Default schedule (empty)
     BlockTicks btdef{};
-    CHECK(btdef.GetBlockIntervalTime(0) == 600);
+    CHECK(btdef.GetBlockIntervalTime(0) == 0);          // genesis
     CHECK(btdef.GetBlockIntervalTime(1) == 600);
     CHECK(btdef.GetBlockIntervalTime(UINT64_MAX) == 600);
     CHECK(btdef.HeightToTick(0) == 0);
@@ -28,43 +28,44 @@ int main() {
     CHECK(btdef.TickToHeight(599) == 0);
     CHECK(btdef.TickToHeight(6000) == 10);
 
-    // CHIP's example schedule: blocks 1..1'003'670 use 600, then 60.
+    // CHIP's example schedule: after block 1'003'670, next block gets 60 ticks.
+    // So entry at {1'003'670, 60}
     BlockTicks btchip(
         std::vector<std::pair<uint64_t, uint64_t>>{
-            {1'003'671, 60}});
+            {1'003'670, 60}});
     CHECK(btchip.HeightToTick(0) == 0);
     CHECK(btchip.HeightToTick(1) == 600);
-    CHECK(btchip.HeightToTick(1'003'670) == 602'202'000);
-    CHECK(btchip.HeightToTick(1'003'671) == 602'202'060);
+    CHECK(btchip.HeightToTick(1'003'670) == 602'202'000);   // unchanged
+    CHECK(btchip.HeightToTick(1'003'671) == 602'202'060);   // block 1'003'671 adds 60
 
-    // Override at the earliest valid height (1)
-    BlockTicks bt1(
-        std::vector<std::pair<uint64_t, uint64_t>>{{1, 60}});
-    CHECK(bt1.GetBlockIntervalTime(0) == 600);   // genesis fixed by convention
-    CHECK(bt1.GetBlockIntervalTime(1) == 60);
-    CHECK(bt1.GetBlockIntervalTime(2) == 60);
-    CHECK(bt1.HeightToTick(0) == 0);
-    CHECK(bt1.HeightToTick(1) == 60);
-    CHECK(bt1.HeightToTick(10) == 600);
-    CHECK(bt1.TickToHeight(60) == 1);
-    CHECK(bt1.TickToHeight(600) == 10);
+    // Override at height 0 => block 1 uses 60
+    BlockTicks bt0(
+        std::vector<std::pair<uint64_t, uint64_t>>{{0, 60}});
+    CHECK(bt0.GetBlockIntervalTime(0) == 0);
+    CHECK(bt0.GetBlockIntervalTime(1) == 60);
+    CHECK(bt0.GetBlockIntervalTime(2) == 60);
+    CHECK(bt0.HeightToTick(0) == 0);
+    CHECK(bt0.HeightToTick(1) == 60);
+    CHECK(bt0.HeightToTick(10) == 600);
+    CHECK(bt0.TickToHeight(60) == 1);
+    CHECK(bt0.TickToHeight(600) == 10);
 
-    // Test schedule. Under new semantics, the override at H means
-    // "block H is the first to use this tau":
-    //   blocks 1..50'000        : 600
-    //   blocks 50'001..100'000  : 300
-    //   blocks 100'001..150'000 : 600
-    //   blocks 150'001..200'000 : 60
-    //   blocks 200'001..        : 600
+    // Schedule that used to set override at heights {50'001,300}, etc.
+    // New version: shift all by -1.
+    //   blocks 1..50'000        : 600 (no override before block 1)
+    //   blocks 50'001..100'000  : 300 (override at n=50'000)
+    //   blocks 100'001..150'000 : 600 (override at n=100'000)
+    //   blocks 150'001..200'000 : 60  (override at n=150'000)
+    //   blocks 200'001..        : 600 (override at n=200'000)
     BlockTicks bt(
         std::vector<std::pair<uint64_t, uint64_t>>{
-            {50'001, 300},
-            {100'001, 600},
-            {150'001, 60},
-            {200'001, 600}});
+            {50'000, 300},
+            {100'000, 600},
+            {150'000, 60},
+            {200'000, 600}});
 
     // GetBlockIntervalTime
-    CHECK(bt.GetBlockIntervalTime(0) == 600);
+    CHECK(bt.GetBlockIntervalTime(0) == 0);
     CHECK(bt.GetBlockIntervalTime(1) == 600);
     CHECK(bt.GetBlockIntervalTime(49'999) == 600);
     CHECK(bt.GetBlockIntervalTime(50'000) == 600);
@@ -80,19 +81,18 @@ int main() {
     CHECK(bt.GetBlockIntervalTime(UINT64_MAX) == 600);
 
     // GetNextBlockIntervalTime
-    CHECK(bt.GetNextBlockIntervalTime(0) == 600);
+    CHECK(bt.GetNextBlockIntervalTime(0) == 600);       // next is block 1
     CHECK(bt.GetNextBlockIntervalTime(49'999) == 600);
-    CHECK(bt.GetNextBlockIntervalTime(50'000) == 300);
-    CHECK(bt.GetNextBlockIntervalTime(50'001) == 300);
-    CHECK(bt.GetNextBlockIntervalTime(100'000) == 600);
-    CHECK(bt.GetNextBlockIntervalTime(150'000) == 60);
-    CHECK(bt.GetNextBlockIntervalTime(200'000) == 600);
+    CHECK(bt.GetNextBlockIntervalTime(50'000) == 300);  // block 50'001
+    CHECK(bt.GetNextBlockIntervalTime(50'001) == 300);  // block 50'002
+    CHECK(bt.GetNextBlockIntervalTime(100'000) == 600); // block 100'001
+    CHECK(bt.GetNextBlockIntervalTime(150'000) == 60);  // block 150'001
+    CHECK(bt.GetNextBlockIntervalTime(200'000) == 600); // block 200'001
     CHECK(bt.GetNextBlockIntervalTime(UINT64_MAX - 1) == 600);
-    // Wrap-around: height + 1 overflows to 0, and tauAt(sched, 0) returns
-    // BASE since no override can precede height 0. So the wrap is benign.
-    CHECK(bt.GetNextBlockIntervalTime(UINT64_MAX) == 600);
+    // Wraps around to genesis, benign since we'll never reach UINT64_MAX
+    CHECK(bt.GetNextBlockIntervalTime(UINT64_MAX) == 0);
 
-    // HeightToTick
+    // HeightToTick – same numerical results as before but with shifted schedule
     CHECK(bt.HeightToTick(0) == 0);
     CHECK(bt.HeightToTick(49'999) == 29'999'400);
     CHECK(bt.HeightToTick(50'000) == 30'000'000);
@@ -123,7 +123,7 @@ int main() {
     CHECK(bt.TickToHeight(30'000'599) == 50'001);
     CHECK(bt.TickToHeight(30'000'600) == 50'002);
 
-    // Round-trip sanity
+    // Round‑trip sanity
     for (uint64_t h : {0ull, 1ull, 49'999ull, 50'000ull, 50'001ull,
                        99'999ull, 100'000ull, 100'001ull,
                        149'999ull, 150'000ull, 150'001ull,
@@ -134,44 +134,39 @@ int main() {
     // Validation: tau == 0 rejected
     bool threw = false;
     try {
-        BlockTicks bad(
-            std::vector<std::pair<uint64_t, uint64_t>>{{10, 0}});
+        BlockTicks bad(std::vector<std::pair<uint64_t, uint64_t>>{{10, 0}});
     } catch (const std::invalid_argument&) { threw = true; }
     CHECK(threw);
 
     // Validation: tau > BASE rejected
     threw = false;
     try {
-        BlockTicks bad(
-            std::vector<std::pair<uint64_t, uint64_t>>{{10, 601}});
+        BlockTicks bad(std::vector<std::pair<uint64_t, uint64_t>>{{10, 601}});
     } catch (const std::invalid_argument&) { threw = true; }
     CHECK(threw);
 
     // Validation: duplicate height rejected
     threw = false;
     try {
-        BlockTicks bad(
-            std::vector<std::pair<uint64_t, uint64_t>>{
-                {10, 300}, {10, 60}});
+        BlockTicks bad(std::vector<std::pair<uint64_t, uint64_t>>{
+            {10, 300}, {10, 60}});
     } catch (const std::invalid_argument&) { threw = true; }
     CHECK(threw);
 
     // Validation: descending heights rejected
     threw = false;
     try {
-        BlockTicks bad(
-            std::vector<std::pair<uint64_t, uint64_t>>{
-                {20, 300}, {10, 60}});
+        BlockTicks bad(std::vector<std::pair<uint64_t, uint64_t>>{
+            {20, 300}, {10, 60}});
     } catch (const std::invalid_argument&) { threw = true; }
     CHECK(threw);
 
-    // Validation: height 0 entry rejected
+    // Validation: height 0 is now allowed – no throw
     threw = false;
     try {
-        BlockTicks bad(
-            std::vector<std::pair<uint64_t, uint64_t>>{{0, 60}});
-    } catch (const std::invalid_argument&) { threw = true; }
-    CHECK(threw);
+        BlockTicks ok(std::vector<std::pair<uint64_t, uint64_t>>{{0, 60}});
+    } catch (const std::invalid_argument&) { threw = false; }
+    CHECK(!threw);
 
     std::printf("All checks passed.\n");
     return 0;

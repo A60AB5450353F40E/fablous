@@ -6,11 +6,7 @@ void BlockTicks::validate() const {
     uint64_t prev_height = 0;
     bool first = true;
     for (const auto& [h, tau] : intervalChangeSchedule) {
-        if (h == 0) {
-            throw std::invalid_argument(
-                "Schedule entries at height 0 are not allowed; "
-                "genesis tau is fixed by convention");
-        }
+        // height 0 is allowed (sets tau for block 1)
         if (tau < MIN_BLOCK_INTERVAL_TIME || tau > BASE_BLOCK_INTERVAL_TIME) {
             throw std::invalid_argument(
                 "Scheduled target block interval out of range");
@@ -25,9 +21,16 @@ void BlockTicks::validate() const {
 }
 
 uint64_t BlockTicks::GetBlockIntervalTime(uint64_t height) const noexcept {
-    // Find first override with key > height, step back one.
+    if (height == 0) {
+        // Genesis block contributes 0 ticks
+        return 0;
+    }
+    // An entry {n, tau} sets the interval for blocks > n,
+    // so for block 'height' we look for the last entry with n < height.
+    // Equivalent: upper_bound of (height - 1)
     auto it = std::upper_bound(
-        intervalChangeSchedule.begin(), intervalChangeSchedule.end(), height,
+        intervalChangeSchedule.begin(), intervalChangeSchedule.end(),
+        height - 1,
         [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
             return h < e.first;
         });
@@ -47,22 +50,26 @@ uint64_t BlockTicks::HeightToTick(uint64_t height) const noexcept {
 
     uint64_t total = 0;
     uint64_t cursor = 1;          // first block contributing ticks
-    uint64_t current_tau = GetBlockIntervalTime(1);
+    uint64_t current_tau = BASE_BLOCK_INTERVAL_TIME;
 
-    // Walk overrides that fall within (1, height].
-    auto it = std::upper_bound(
-        intervalChangeSchedule.begin(), intervalChangeSchedule.end(),
-        uint64_t{1},
-        [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
-            return h < e.first;
-        });
-
-    for (; it != intervalChangeSchedule.end() && it->first <= height; ++it) {
-        total += (it->first - cursor) * current_tau;
-        cursor = it->first;
+    // Walk overrides that affect blocks ≤ height.
+    auto it = intervalChangeSchedule.begin();
+    while (it != intervalChangeSchedule.end() && it->first < height) {
+        // This override changes tau for blocks > it->first.
+        // So blocks from 'cursor' up to 'it->first' (inclusive) use current_tau.
+        uint64_t segment_end = it->first;
+        if (cursor <= segment_end) {
+            uint64_t blocks = segment_end - cursor + 1;
+            total += blocks * current_tau;
+            cursor = segment_end + 1;
+        }
         current_tau = it->second;
+        ++it;
     }
-    total += (height - cursor + 1) * current_tau;
+    // Remaining blocks up to 'height'
+    if (cursor <= height) {
+        total += (height - cursor + 1) * current_tau;
+    }
     return total;
 }
 
@@ -71,24 +78,26 @@ uint64_t BlockTicks::TickToHeight(uint64_t ticks) const noexcept {
 
     uint64_t cumulative = 0;
     uint64_t cursor = 1;
-    uint64_t current_tau = GetBlockIntervalTime(1);
+    uint64_t current_tau = BASE_BLOCK_INTERVAL_TIME;
 
-    auto it = std::upper_bound(
-        intervalChangeSchedule.begin(), intervalChangeSchedule.end(),
-        uint64_t{1},
-        [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
-            return h < e.first;
-        });
-
-    for (; it != intervalChangeSchedule.end(); ++it) {
-        const uint64_t segment_blocks = it->first - cursor;
-        const uint64_t segment_ticks = segment_blocks * current_tau;
-        if (cumulative + segment_ticks >= ticks) {
-            return cursor - 1 + (ticks - cumulative) / current_tau;
+    auto it = intervalChangeSchedule.begin();
+    while (it != intervalChangeSchedule.end()) {
+        // This override changes tau for blocks > it->first.
+        // Blocks from cursor up to it->first (inclusive) use current_tau.
+        uint64_t segment_end = it->first;
+        if (cursor <= segment_end) {
+            uint64_t blocks = segment_end - cursor + 1;
+            uint64_t segment_ticks = blocks * current_tau;
+            if (cumulative + segment_ticks >= ticks) {
+                // The tick mark falls inside this segment.
+                return cursor - 1 + (ticks - cumulative) / current_tau;
+            }
+            cumulative += segment_ticks;
         }
-        cumulative += segment_ticks;
-        cursor = it->first;
+        cursor = segment_end + 1;
         current_tau = it->second;
+        ++it;
     }
+    // After the last override, remaining blocks use current_tau.
     return cursor - 1 + (ticks - cumulative) / current_tau;
 }
