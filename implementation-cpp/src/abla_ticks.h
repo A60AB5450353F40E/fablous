@@ -150,6 +150,6 @@ inline constexpr uint64_t MIN_DELTA = 0u;
 inline constexpr uint64_t MAX_DELTA = 32u;
 inline constexpr uint64_t MIN_THETA_RECIPROCAL = 9484u;
 inline constexpr uint64_t MAX_THETA_RECIPROCAL = 151744u;
-inline constexpr uint64_t INTERNAL_SCALING_FACTOR = 1000u;
+inline constexpr uint64_t INTERNAL_SCALING_FACTOR = 1;
 
 } // namespace abla_ticks

@@ -12,6 +12,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -237,7 +238,7 @@ void writeCSV(std::ostream &os,
     state = State(config, std::min(sizes[0], state.GetBlockSizeLimit(no2GBCap)));
 
     for (size_t i = 1; i < sizes.size(); ++i) {
-        State nextState = (i > n0) ? state.NextBlockState(config, 0, BASE_BLOCK_INTERVAL_TIME/10)
+        State nextState = (i > n0) ? state.NextBlockState(config, 0, BASE_BLOCK_INTERVAL_TIME)
                                    : State(config, 0);
 
         os << i-1
@@ -250,13 +251,13 @@ void writeCSV(std::ostream &os,
         uint64_t nextLimit = nextState.GetBlockSizeLimit(no2GBCap);
         uint64_t blk = std::min(sizes[i], nextLimit);
 
-        state = (i > n0) ? state.NextBlockState(config, blk, BASE_BLOCK_INTERVAL_TIME/10)
+        state = (i > n0) ? state.NextBlockState(config, blk, BASE_BLOCK_INTERVAL_TIME)
                          : State(config, blk);
     }
 
     // --- last row (block height = sizes.size()-1) ---
     const size_t last = sizes.size() - 1;
-    State lastNext = (last > n0) ? state.NextBlockState(config, 0, BASE_BLOCK_INTERVAL_TIME/10)
+    State lastNext = (last > n0) ? state.NextBlockState(config, 0, BASE_BLOCK_INTERVAL_TIME)
                                  : State(config, 0);
     os << last
        << ',' << state.GetBlockSize()
@@ -266,23 +267,114 @@ void writeCSV(std::ostream &os,
        << '\n';
 }
 
-// ---- JSON helpers (using nlohmann/json) ----
-using json = nlohmann::json;
+// ---- CSV row structure ----
+struct Row {
+    uint64_t height;
+    uint64_t blockSize;
+    uint64_t limit;
+    uint64_t elastic;
+    uint64_t control;
+};
 
-json makeJSONConfig(const abla_ticks::Config &cfg, bool no2GBCap) {
+Row parseCSVLine(const std::string &line) {
+    std::istringstream ss(line);
+    std::string tok;
+    std::vector<std::string> cols;
+    while (std::getline(ss, tok, ','))
+        cols.push_back(tok);
+    if (cols.size() < 5)
+        throw std::runtime_error("malformed CSV line");
+    return {
+        std::stoull(cols[0]),
+        std::stoull(cols[1]),
+        std::stoull(cols[2]),
+        std::stoull(cols[3]),
+        std::stoull(cols[4])
+    };
+}
+
+// Read a single line by its 1‑based line number
+std::optional<Row> readRowAt(const std::string &filename, size_t lineno) {
+    std::ifstream in(filename);
+    std::string line;
+    size_t cur = 0;
+    while (std::getline(in, line)) {
+        if (++cur == lineno)
+            return parseCSVLine(line);
+    }
+    return std::nullopt;
+}
+
+// Read rows [start, end) (lineno‑based), exclusive of `end`
+std::vector<Row> readRowsRange(const std::string &filename,
+                                size_t start, size_t end) {
+    std::ifstream in(filename);
+    std::string line;
+    std::vector<Row> rows;
+    size_t cur = 0;
+    while (std::getline(in, line)) {
+        ++cur;
+        if (cur <= start) continue;
+        if (cur >= end) break;
+        rows.push_back(parseCSVLine(line));
+    }
+    return rows;
+}
+
+
+using json = nlohmann::ordered_json;
+// Normal test‑vector slice
+json makeSliceJSON(const std::string &csvFile, size_t rowInit, size_t rowEnd) {
+    auto rows = readRowsRange(csvFile, rowInit, rowEnd);
+    std::vector<json> entries;
+    for (auto &r : rows) {
+        entries.push_back({
+            {"blocksize", std::to_string(r.blockSize)},
+            {"ABLAStateForNextBlock", {
+                {"n", r.height + 1},
+                {"epsilon", std::to_string(r.control)},
+                {"beta", std::to_string(r.elastic)}
+            }},
+            {"blocksizeLimitForNextBlock", std::to_string(r.limit)}
+        });
+    }
+    return entries;
+}
+
+// Lookahead vector (single element)
+json makeLookaheadJSON(const std::string &csvFile,
+                        size_t rowInit, size_t rowEnd) {
+    auto rowInitRow = readRowAt(csvFile, rowInit);
+    auto rowEndRow   = readRowAt(csvFile, rowEnd);
+    if (!rowInitRow || !rowEndRow)
+        throw std::runtime_error("cannot find lookahead rows");
+    size_t lookahead = rowEnd - rowInit;
+    return json::array({
+        {
+            {"lookahead", std::to_string(lookahead)},
+            {"ABLAStateForLookaheadBlock", {
+                {"n", rowEndRow->height + 1},
+                {"epsilon", std::to_string(rowEndRow->control)},
+                {"beta", std::to_string(rowEndRow->elastic)}
+            }},
+            {"blocksizeLimitForLookaheadBlock", std::to_string(rowEndRow->limit)}
+        }
+    });
+}
+
+json makeJSONConfig(const abla_ticks::Config &cfg, uint64_t n0,
+                    const std::string &options) {
     return {
         {"epsilon0", std::to_string(cfg.epsilon0)},
         {"beta0", std::to_string(cfg.beta0)},
-        {"n0", cfg.gammaReciprocal}, // ?? wait .. check
-        // Actually, n0 is not in Config struct, it's part of the algorithm activation height
-        // In the old script, n0 was part of the config string.
-        // But abla_ticks::Config doesn't have n0 field. We need to pass it separately.
-        // So we'll adjust: store n0 externally.
-        // Placeholder: we'll handle it.
+        {"n0", n0},
+        {"zeta", cfg.zeta_xB7},
+        {"gammaReciprocal", cfg.gammaReciprocal},
+        {"delta", cfg.delta},
+        {"thetaReciprocal", cfg.thetaReciprocal},
+        {"options", options}
     };
 }
-// We'll need to pass n0 separately, as the ABLA 'Config' doesn't include activation height.
-// The old script had n0=100000. We'll store it as an external parameter.
 
 struct TestConfig {
     abla_ticks::Config config;
@@ -335,7 +427,7 @@ json makeLookaheadVector(const abla_ticks::State &initialState,
     abla_ticks::State cur = initialState;
     for (size_t i = 0; i < lookaheadCount; ++i) {
         uint64_t blk = cur.GetBlockSizeLimit(no2GBCap);
-        cur = cur.NextBlockState(config, blk, BASE_BLOCK_INTERVAL_TIME/10);
+        cur = cur.NextBlockState(config, blk, BASE_BLOCK_INTERVAL_TIME);
     }
     return {
         {"lookahead", std::to_string(lookaheadCount)},
@@ -468,6 +560,112 @@ int main() {
         // We'll define a helper that runs the algorithm on a vector, but only emits rows.
     }
 
-    // (JSON generation omitted here for brevity – can be added similarly)
+    // ---- JSON test vectors for each Run ----
+    // (file naming scheme: json/<label>-<basename>.json)
+
+    struct JSONSpec {
+        std::string basename;
+        std::string description;
+        size_t rowInit;   // 1‑based CSV line number for initial state
+        size_t rowEnd;    // exclusive upper bound for the slice
+        bool isLookahead = false;
+    };
+
+    // This map defines which test generates the CSV for a given basename
+    std::map<std::string, std::string> csvForJSON = {
+        {"activation-random32",     "test2"},
+        {"random32",                "test2"},
+        {"random128",               "test2"},
+        {"random512",               "test2"},
+        {"random2000",              "test2"},
+        {"random8196",              "test2"},
+        {"randomUINT64MAX",         "test3"},
+        {"hard-max",                "test4"},
+        {"activation-max",          "test4"},
+        {"elastic-buffer-max",      "test5"},
+        {"blocksize-limit-max",     "test5"},
+        {"elastic-buffer-floor",    "test5"},
+        {"control-blocksize-floor-empty", "test6"},
+        {"elastic-buffer-floor-empty",    "test6"},
+        {"lookahead-0",             "test4"},
+        {"lookahead-1",             "test4"},
+        {"lookahead-2",             "test4"},
+        {"lookahead-3",             "test4"},
+    };
+
+    for (const auto &run : runs) {
+        std::cout << "  Writing JSON vectors for " << run.label << "...\n";
+
+        // JSON specs per config – adapt the row ranges for config2/3/4 as needed
+        std::vector<JSONSpec> specs;
+
+        if (run.label == "config1" || run.label == "config3") {
+            specs = {
+                {"activation-random32", "Test activation at configured height; using a random sampling in the 0 to 32 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 99950, 100050},
+                {"random32",            "Test against a random sampling in the 0 to 32 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 420000, 420100},
+                {"random128",           "Test against a random sampling in the 0 to 128 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 840000, 840100},
+                {"random512",           "Test against a random sampling in the 0 to 512 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1260000, 1260100},
+                {"random2000",          "Test against a random sampling in the 0 to 2000 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1489600, 1489700},
+                {"random8196",          "Test against a random sampling in the 0 to 8196 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 2100000, 2100100},
+                {"randomUINT64MAX",     "Test against a random sampling in the 0 to UINT64MAX MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 2101550, 2101650},
+                {"hard-max",            "Test with (elastic buffer size / control blocksize) ratio at maximum stretch and both parameters reaching hard maximum; using a sequence of blocks mined at maximum size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 2065450, 2065550},
+                {"activation-max",      "Test activation at configured height; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 99950, 100050},
+                {"lookahead-0",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1, 101, true},
+                {"lookahead-1",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 99950, 100050, true},
+                {"lookahead-2",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 234000, 234500, true},
+                {"lookahead-3",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 234000, 234001, true},
+                {"elastic-buffer-max",  "Test elastic buffer maxing out and decay taking over; using a sequence of blocks mined at flat size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 625050, 625150},
+                {"blocksize-limit-max", "Test blocksize limit maxing out and then reducing due to elastic buffer decay taking over; using a sequence of blocks mined at flat size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 745250, 745350},
+                {"elastic-buffer-floor","Test elastic buffer decaying down to floor value; using a sequence of blocks mined at flat size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1276500, 1276600},
+                {"control-blocksize-floor-empty", "Test control blocksize reducing down to floor value; using a sequence of empty blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 265450, 265550},
+                {"elastic-buffer-floor-empty",    "Test elastic buffer decaying down to floor value; using a sequence of empty blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 310800, 310900},
+            };
+        } else {
+            // config2 and config4 use slightly different row ranges (and descriptions)
+            specs = {
+                {"activation-random32", "Test activation at configured height; using a random sampling in the 0 to 32 MB range; Using alternative config at the extreme of sanity range of parameters.", 99950, 100050},
+                {"random32",            "Test against a random sampling in the 0 to 32 MB range; Using alternative config at the extreme of sanity range of parameters.", 420000, 420100},
+                {"random128",           "Test against a random sampling in the 0 to 128 MB range; Using alternative config at the extreme of sanity range of parameters.", 840000, 840100},
+                {"random512",           "Test against a random sampling in the 0 to 512 MB range; Using alternative config at the extreme of sanity range of parameters.", 900600, 900700},
+                {"random2000",          "Test against a random sampling in the 0 to 2000 MB range; Using alternative config at the extreme of sanity range of parameters.", 1680000, 1680100},
+                {"random8196",          "Test against a random sampling in the 0 to 8196 MB range; Using alternative config at the extreme of sanity range of parameters.", 2100000, 2100100},
+                {"randomUINT64MAX",     "Test against a random sampling in the 0 to UINT64MAX MB range; Using alternative config at the extreme of sanity range of parameters.", 327115, 327215},
+                {"hard-max",            "Test with (elastic buffer size / control blocksize) ratio at maximum stretch and both parameters reaching hard maximum; Using alternative config at the extreme of sanity range of parameters.", 324200, 324300},
+            };
+        }
+
+        for (const auto &spec : specs) {
+            auto it = csvForJSON.find(spec.basename);
+            if (it == csvForJSON.end()) continue;
+            std::string csvFile = "csv/" + run.label + "-" + it->second + "-cpp.csv";
+            std::string jsonFile = "json/" + run.label + "-" + it->second + "-" + spec.basename + ".json";
+
+            json root;
+            root["ABLAConfig"] = makeJSONConfig(run.config, 100'000, run.options);
+            root["testDescription"] = spec.description;
+
+            // initial state row (line rowInit)
+            auto initRow = readRowAt(csvFile, spec.rowInit);
+            if (!initRow) {
+                std::cerr << "  Missing row " << spec.rowInit << " in " << csvFile << "\n";
+                continue;
+            }
+            root["ABLAStateInitial"] = {
+                {"n", initRow->height + 1},
+                {"epsilon", std::to_string(initRow->control)},
+                {"beta", std::to_string(initRow->elastic)}
+            };
+            root["blocksizeLimitInitial"] = std::to_string(initRow->limit);
+            if (spec.isLookahead) {
+                root["testVector"] = makeLookaheadJSON(csvFile, spec.rowInit, spec.rowEnd);
+            } else {
+                root["testVector"] = makeSliceJSON(csvFile, spec.rowInit, spec.rowEnd);
+            }
+
+            std::ofstream of(jsonFile);
+            of << root.dump(2) << "\n";
+        }
+    }
+
     return 0;
 }
