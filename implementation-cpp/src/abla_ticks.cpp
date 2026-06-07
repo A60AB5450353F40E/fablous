@@ -83,8 +83,9 @@ bool Config::IsFixedSize() const {
 /* static */
 Config Config::MakeDefault(uint64_t defaultBlockSize, bool fixedSize) {
     Config ret;
-    ret.epsilon0 = defaultBlockSize / 2u * INTERNAL_SCALING_FACTOR;
-    ret.beta0 = defaultBlockSize / 2u * INTERNAL_SCALING_FACTOR;
+    ret.scalingFactor = 1;
+    ret.epsilon0 = defaultBlockSize / 2u * ret.scalingFactor;
+    ret.beta0 = defaultBlockSize / 2u * ret.scalingFactor;
     ret.gammaReciprocal = 37938;
     ret.zeta_xB7 = 192;
     ret.thetaReciprocal = 37938;
@@ -100,11 +101,11 @@ Config Config::MakeDefault(uint64_t defaultBlockSize, bool fixedSize) {
     return ret;
 }
 
-uint64_t State::GetBlockSizeLimit(bool disable2GBCap) const {
+uint64_t State::GetBlockSizeLimit(const Config &config, bool disable2GBCap) const {
     if (disable2GBCap) {
-        return muldiv(controlBlockSize + elasticBufferSize, blockIntervalTime, BASE_BLOCK_INTERVAL_TIME * INTERNAL_SCALING_FACTOR);
+        return muldiv(controlBlockSize + elasticBufferSize, blockIntervalTime, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
     } else {
-        return std::min<uint64_t>(muldiv(controlBlockSize + elasticBufferSize, blockIntervalTime, BASE_BLOCK_INTERVAL_TIME * INTERNAL_SCALING_FACTOR), MAX_BLOCK_SIZE);
+        return std::min<uint64_t>(muldiv(controlBlockSize + elasticBufferSize, blockIntervalTime, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor), MAX_BLOCK_SIZE);
     }
 }
 
@@ -115,8 +116,8 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
     // control function
 
     // internally, we increase precision so we can maintain enough granularity at lower blocksizes
-    // with INTERNAL_SCALING_FACTOR = 1000 and default config, the algorithm can respond to increments of ~60 bytes
-    const uint64_t scaledBlockSize = this->blockSize * INTERNAL_SCALING_FACTOR;
+    // with config.scalingFactor = 1000 and default config, the algorithm can respond to increments of ~60 bytes
+    const uint64_t scaledBlockSize = this->blockSize * config.scalingFactor;
 
     // For safety: we clamp this current block's blocksize to the maximum value this algorithm expects. Normally this
     // won't happen unless the node is run with some -excessiveblocksize parameter that permits larger blocks than this
@@ -187,11 +188,7 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
     ret.elasticBufferSize = std::min(ret.elasticBufferSize, config.betaMax);
 
     // keep track of block interval time
-    if (nextBlockIntervalTime != this->blockIntervalTime) {
-        ret.blockIntervalTime = nextBlockIntervalTime;
-    } else {
-        ret.blockIntervalTime = this->blockIntervalTime;
-    }
+    ret.blockIntervalTime = nextBlockIntervalTime;
 
     assert(ret.IsValid(config));
     return ret;
@@ -203,7 +200,7 @@ uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count, 
         const uint64_t maxSize = lookaheadState.GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
         lookaheadState = lookaheadState.NextBlockState(config, maxSize, BASE_BLOCK_INTERVAL_TIME);
     }
-    return lookaheadState.GetBlockSizeLimit(disable2GBCap);
+    return lookaheadState.GetBlockSizeLimit(config, disable2GBCap);
 }
 
 bool State::IsValid(const Config &config, const char **err) const {

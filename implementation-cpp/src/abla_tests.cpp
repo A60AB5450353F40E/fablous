@@ -235,7 +235,7 @@ void writeCSV(std::ostream &os,
     using abla_ticks::State;
 
     State state(config, 0);
-    state = State(config, std::min(sizes[0], state.GetBlockSizeLimit(no2GBCap)));
+    state = State(config, std::min(sizes[0], state.GetBlockSizeLimit(config, no2GBCap)));
 
     for (size_t i = 1; i < sizes.size(); ++i) {
         State nextState = (i > n0) ? state.NextBlockState(config, 0, BASE_BLOCK_INTERVAL_TIME)
@@ -243,12 +243,12 @@ void writeCSV(std::ostream &os,
 
         os << i-1
            << ',' << state.GetBlockSize()
-           << ',' << nextState.GetBlockSizeLimit(no2GBCap)
+           << ',' << nextState.GetBlockSizeLimit(config, no2GBCap)
            << ',' << nextState.GetElasticBufferSize()
            << ',' << nextState.GetControlBlockSize()
            << '\n';
 
-        uint64_t nextLimit = nextState.GetBlockSizeLimit(no2GBCap);
+        uint64_t nextLimit = nextState.GetBlockSizeLimit(config, no2GBCap);
         uint64_t blk = std::min(sizes[i], nextLimit);
 
         state = (i > n0) ? state.NextBlockState(config, blk, BASE_BLOCK_INTERVAL_TIME)
@@ -261,7 +261,7 @@ void writeCSV(std::ostream &os,
                                  : State(config, 0);
     os << last
        << ',' << state.GetBlockSize()
-       << ',' << lastNext.GetBlockSizeLimit(no2GBCap)
+       << ',' << lastNext.GetBlockSizeLimit(config, no2GBCap)
        << ',' << lastNext.GetElasticBufferSize()
        << ',' << lastNext.GetControlBlockSize()
        << '\n';
@@ -426,7 +426,7 @@ json makeLookaheadVector(const abla_ticks::State &initialState,
     // but we also need the state. We can simulate by advancing with max blocks.
     abla_ticks::State cur = initialState;
     for (size_t i = 0; i < lookaheadCount; ++i) {
-        uint64_t blk = cur.GetBlockSizeLimit(no2GBCap);
+        uint64_t blk = cur.GetBlockSizeLimit(config, no2GBCap);
         cur = cur.NextBlockState(config, blk, BASE_BLOCK_INTERVAL_TIME);
     }
     return {
@@ -480,8 +480,9 @@ int main() {
     // --- Define configs (n0 = 100000 for all) ---
     auto makeConfig1 = []() {
         Config c;
-        c.epsilon0 = 16000000 * INTERNAL_SCALING_FACTOR;
-        c.beta0    = 16000000 * INTERNAL_SCALING_FACTOR;
+        c.scalingFactor = 1;
+        c.epsilon0 = 16000000 * c.scalingFactor;
+        c.beta0    = 16000000 * c.scalingFactor;
         c.gammaReciprocal = 37938;
         c.zeta_xB7 = 192;
         c.thetaReciprocal = 37938;
@@ -491,8 +492,9 @@ int main() {
     };
     auto makeConfig2 = []() {
         Config c;
-        c.epsilon0 = 16000000 * INTERNAL_SCALING_FACTOR;
-        c.beta0    = 16000000 * INTERNAL_SCALING_FACTOR;
+        c.scalingFactor = 1;
+        c.epsilon0 = 16000000 * c.scalingFactor;
+        c.beta0    = 16000000 * c.scalingFactor;
         c.gammaReciprocal = 9484;
         c.zeta_xB7 = 256;
         c.thetaReciprocal = 151744;

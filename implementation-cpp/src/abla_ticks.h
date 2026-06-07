@@ -41,6 +41,8 @@ struct Config {
     uint64_t epsilonMax{};
     /// Maximum elastic buffer size value
     uint64_t betaMax{};
+    /// Scaling factor to apply when computing blocksize limit from internal state
+    uint64_t scalingFactor{};
 
     /// Set epsilonMax and betaMax such that algo's internal arithmetic ops can't overflow UINT64_MAX
     void SetMax();
@@ -75,7 +77,7 @@ class State {
     /// Elastic buffer function state
     uint64_t elasticBufferSize{};
 
-    /// Target block interval state in ticks (1 tick = 1 ideal millisecond)
+    /// Saved with the state -- the actual target block interval time in ticks for this block (1 tick = 1 ideal second)
     uint64_t blockIntervalTime{};
 
 public:
@@ -87,12 +89,12 @@ public:
 
     /// Get the block size limit for this block -- note this is capped at MAX_BLOCK_SIZE == 2GB unless
     /// `disable2GBCap` is set to true.
-    uint64_t GetBlockSizeLimit(bool disable2GBCap = false) const;
+    uint64_t GetBlockSizeLimit(const Config &config, bool disable2GBCap = false) const;
 
     /// Return the block size limit for the next block after this one. This is a utility method for consensus code
     /// to quickly know the limit to apply to the next block, given the current tip's defined State.
     uint64_t GetNextBlockSizeLimit(const Config &config, uint64_t nextBlockIntervalTime, bool disable2GBCap = false) const {
-        return NextBlockState(config, 0, nextBlockIntervalTime).GetBlockSizeLimit(disable2GBCap);
+        return NextBlockState(config, 0, nextBlockIntervalTime).GetBlockSizeLimit(config, disable2GBCap);
     }
 
     /// Advance the algorithm's state to the next block (N + 1), given the next block (N + 1) block size,
@@ -150,6 +152,5 @@ inline constexpr uint64_t MIN_DELTA = 0u;
 inline constexpr uint64_t MAX_DELTA = 32u;
 inline constexpr uint64_t MIN_THETA_RECIPROCAL = 9484u;
 inline constexpr uint64_t MAX_THETA_RECIPROCAL = 151744u;
-inline constexpr uint64_t INTERNAL_SCALING_FACTOR = 1;
 
 } // namespace abla_ticks

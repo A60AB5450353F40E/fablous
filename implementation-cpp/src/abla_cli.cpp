@@ -21,11 +21,11 @@ void printState(uint64_t height, const State& state, const Config& config, uint6
 
     std::cout << height << ","
               << state.GetBlockSize() << ","
-              << state.GetBlockSizeLimit() << ","
+              << state.GetBlockSizeLimit(config) << ","
               << state.GetControlBlockSize() << ","
               << state.GetElasticBufferSize() << ","
               << std::get<3>(state.ToTuple()) << ","
-              << nextState.GetBlockSizeLimit() << ","
+              << nextState.GetBlockSizeLimit(config) << ","
               << nextState.GetControlBlockSize() << ","
               << nextState.GetElasticBufferSize() << ","
               << std::get<3>(nextState.ToTuple()) << "\n";
