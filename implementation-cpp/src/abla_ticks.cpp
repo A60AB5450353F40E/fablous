@@ -31,8 +31,8 @@ void Config::SetMax() {
     const uint64_t maxElasticBufferRatioNumerator = delta * ((zeta_xB7 - B7) * thetaReciprocal / gammaReciprocal);
     const uint64_t maxElasticBufferRatioDenominator = (zeta_xB7 - B7) * thetaReciprocal / gammaReciprocal + B7;
 
-    epsilonMax = maxSafeBlocksizeLimit / (maxElasticBufferRatioNumerator + maxElasticBufferRatioDenominator) * maxElasticBufferRatioDenominator;
-    betaMax = maxSafeBlocksizeLimit - epsilonMax;
+    epsilonMax = maxSafeBlocksizeLimit / (maxElasticBufferRatioNumerator + maxElasticBufferRatioDenominator) * maxElasticBufferRatioDenominator / MAX_BLOCK_INTERVAL_TIME * BASE_BLOCK_INTERVAL_TIME;
+    betaMax = maxSafeBlocksizeLimit / MAX_BLOCK_INTERVAL_TIME * BASE_BLOCK_INTERVAL_TIME - epsilonMax;
 
 #ifndef NDEBUG
     fprintf(stderr, "[ABLA Ticks] Auto-configured epsilonMax: %llu, betaMax: %llu\n",
@@ -204,18 +204,16 @@ uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count, 
 }
 
 bool State::IsValid(const Config &config, const char **err) const {
-    if (blockIntervalTime < MIN_BLOCK_INTERVAL_TIME || blockIntervalTime > BASE_BLOCK_INTERVAL_TIME) {
+    if (blockIntervalTime < MIN_BLOCK_INTERVAL_TIME || blockIntervalTime > MAX_BLOCK_INTERVAL_TIME) {
         if (err) *err = "Error, invalid blockIntervalTime state. Must be in allowed range [MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].";
         return false;
     }
-    const uint64_t normalizedEpsilon0 = muldiv(config.epsilon0, blockIntervalTime, BASE_BLOCK_INTERVAL_TIME);
-    const uint64_t normalizedBeta0 = muldiv(config.beta0, blockIntervalTime, BASE_BLOCK_INTERVAL_TIME);
-    if (controlBlockSize < normalizedEpsilon0 || controlBlockSize > config.epsilonMax) {
-        if (err) *err = "Error, invalid controlBlockSize state. Can't be below normalized initialization value nor above epsilonMax.";
+    if (controlBlockSize < config.epsilon0 || controlBlockSize > config.epsilonMax) {
+        if (err) *err = "Error, invalid controlBlockSize state. Can't be below initialization value nor above epsilonMax.";
         return false;
     }
-    if (elasticBufferSize < normalizedBeta0 || elasticBufferSize > config.betaMax) {
-        if (err) *err = "Error, invalid elasticBufferSize state. Can't be below normalized initialization value nor above betaMax.";
+    if (elasticBufferSize < config.beta0 || elasticBufferSize > config.betaMax) {
+        if (err) *err = "Error, invalid elasticBufferSize state. Can't be below initialization value nor above betaMax.";
         return false;
     }
     if (err) *err = "";

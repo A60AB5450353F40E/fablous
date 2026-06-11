@@ -1,4 +1,6 @@
-// abla_tests.cpp – complete corrected version
+// abla_tests.cpp – single‑file test generator for ABLA with tick support
+// Supports legacy & extended CSV output, configurable scaling‑factor transition,
+// and JSON test‑vector extraction.
 
 #include "abla_ticks.h"
 #include "block_ticks.h"
@@ -12,6 +14,7 @@
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -151,32 +154,39 @@ std::array<uint8_t, 32> parseHexSeed(const std::string &s) {
 } // unnamed namespace
 
 // ======================================================================
-// SimRow and SimRunner
+// SimRow, Transition, SimRunner
 // ======================================================================
 
 namespace abla_test {
 
+struct Transition {
+    uint64_t height;                  // first block that uses the new config
+    abla_ticks::Config postConfig;    // must have scalingFactor already set, epsilon0/beta0 will be overwritten
+    BlockTicks newSchedule;
+};
+
 struct SimRow {
     uint64_t height;
     uint64_t blockSize;
-    uint64_t limit;       // block size limit for the NEXT block (matches original CSV)
-    uint64_t elastic;
+    uint64_t limit;           // block size limit for the NEXT block
+    uint64_t elastic;         // state for the NEXT block
     uint64_t control;
-    uint64_t tau;         // block interval of this block
+    uint64_t tau;             // tick interval of this block
+    uint64_t cumulativeTicks; // total ticks up to this height (inclusive)
 };
 
 class SimRunner {
 public:
-    /// @param disable2GBCap  if true, the 2 GB block‑size cap is skipped (default)
-    explicit SimRunner(abla_ticks::Config config,
-                       BlockTicks schedule = BlockTicks{},
-                       uint64_t scalingFactor = 1,
-                       bool disable2GBCap = true)
+    SimRunner(abla_ticks::Config config,
+              BlockTicks schedule = BlockTicks{},
+              uint64_t scalingFactor = 1,
+              bool disable2GBCap = true,
+              std::optional<Transition> transition = std::nullopt)
         : config_(std::move(config)),
           schedule_(std::move(schedule)),
-          scalingFactor_(scalingFactor),
-          disable2GBCap_(disable2GBCap) {
-        config_.scalingFactor = scalingFactor_;
+          disable2GBCap_(disable2GBCap),
+          transition_(std::move(transition)) {
+        config_.scalingFactor = scalingFactor;
     }
 
     std::vector<SimRow> run(const std::vector<uint64_t> &sizes,
@@ -188,42 +198,67 @@ public:
 
         using State = abla_ticks::State;
 
+        // Mutable copies that may be modified during the run.
+        auto config   = config_;
+        auto schedule = schedule_;
+        bool pastTransition = false;
+
         // --- initial state ---
-        State initState(config_, 0);
-        uint64_t initLimit = initState.GetBlockSizeLimit(config_, disable2GBCap_);
+        State initState(config, 0);
+        uint64_t initLimit = initState.GetBlockSizeLimit(config, disable2GBCap_);
         uint64_t firstBlockSize = std::min(sizes[0], initLimit);
-        State state(config_, firstBlockSize);
+        State state(config, firstBlockSize);
+
+        uint64_t cumulativeTicks = 0;
 
         for (uint64_t h = 0; h < N; ++h) {
-            uint64_t tau_cur = schedule_.GetBlockIntervalTime(h);
-            uint64_t tau_next = schedule_.GetNextBlockIntervalTime(h);
+            // ---- apply transition (if any) BEFORE processing block h ----
+            if (!pastTransition && transition_ && h == transition_->height) {
+                // scale internal state to match new scaling factor
+                auto tup = state.ToTuple();
+                // std::get<1> = controlBlockSize, std::get<2> = elasticBufferSize
+                std::get<1>(tup) *= transition_->postConfig.scalingFactor;
+                std::get<2>(tup) *= transition_->postConfig.scalingFactor;
+                state = State::FromTuple(tup);
 
-            // “preview” next state (dummy block size = 0) for limit display
-            bool pastActivation = (h >= activationHeight);
+                config   = transition_->postConfig;
+                config.epsilon0 = config_.epsilon0 * transition_->postConfig.scalingFactor;
+                config.beta0    = config_.beta0 * transition_->postConfig.scalingFactor;
+                schedule = transition_->newSchedule;
+                pastTransition = true;
+            }
+
+            uint64_t tau_cur  = schedule.GetBlockIntervalTime(h);
+            uint64_t tau_next = schedule.GetNextBlockIntervalTime(h);
+            cumulativeTicks += tau_cur;
+
+            // “preview” next state (dummy block size = 0)
+            bool ablaActive = (h >= activationHeight);
             State previewNext;
-            if (pastActivation && (h < N)) {
-                previewNext = state.NextBlockState(config_, 0, tau_next);
+            if (ablaActive) {
+                previewNext = state.NextBlockState(config, 0, tau_next);
             } else {
-                previewNext = State(config_, 0);
+                previewNext = State(config, 0);
             }
 
             trace.push_back({
                 h,
                 state.GetBlockSize(),
-                previewNext.GetBlockSizeLimit(config_, disable2GBCap_),
+                previewNext.GetBlockSizeLimit(config, disable2GBCap_),
                 previewNext.GetElasticBufferSize(),
                 previewNext.GetControlBlockSize(),
-                tau_cur
+                tau_cur,
+                cumulativeTicks
             });
 
-            // Advance state for the next height
+            // advance state for the next height (if any)
             if (h + 1 < N) {
                 uint64_t nextBlkSize = std::min(sizes[h + 1],
-                    previewNext.GetBlockSizeLimit(config_, disable2GBCap_));
+                    previewNext.GetBlockSizeLimit(config, disable2GBCap_));
                 if (h + 1 > activationHeight) {
-                    state = state.NextBlockState(config_, nextBlkSize, tau_next);
+                    state = state.NextBlockState(config, nextBlkSize, tau_next);
                 } else {
-                    state = State(config_, nextBlkSize);
+                    state = State(config, nextBlkSize);
                 }
             }
         }
@@ -234,8 +269,8 @@ public:
 private:
     abla_ticks::Config config_;
     BlockTicks schedule_;
-    uint64_t scalingFactor_;
     bool disable2GBCap_;
+    std::optional<Transition> transition_;
 };
 
 } // namespace abla_test
@@ -316,11 +351,12 @@ SizeVector test6() {
 } // namespace abla_test
 
 // ======================================================================
-// CSV writer
+// CSV writers
 // ======================================================================
 
 namespace abla_test {
 
+/// Legacy 5‑column CSV (height, blockSize, limit, elastic, control)
 void writeCSV(std::ostream &os, const std::vector<SimRow> &trace) {
     for (const auto &r : trace) {
         os << r.height << ','
@@ -331,23 +367,33 @@ void writeCSV(std::ostream &os, const std::vector<SimRow> &trace) {
     }
 }
 
+/// Extended CSV (adds tau and cumulative ticks)
+void writeCSVExtended(std::ostream &os, const std::vector<SimRow> &trace) {
+    os << "height,blockSize,limit,elastic,control,tau,cumulativeTicks\n";
+    for (const auto &r : trace) {
+        os << r.height << ','
+           << r.blockSize << ','
+           << r.limit << ','
+           << r.elastic << ','
+           << r.control << ','
+           << r.tau << ','
+           << r.cumulativeTicks << '\n';
+    }
+}
+
 } // namespace abla_test
 
 // ======================================================================
-// JSON helpers (with corrected slice offsets)
+// JSON helpers (unchanged, but now use SimRow)
 // ======================================================================
 
 namespace abla_test {
 
 using json = nlohmann::ordered_json;
 
-// Slice for normal test vectors: the array starts from the row AFTER the initial state.
-// `startHeight` is the height of the initial state row.
-// `count` is the total number of rows in the original slice (including the initial row).
 json makeSliceJSON(const std::vector<SimRow> &trace,
                    uint64_t startHeight, uint64_t count) {
     json arr = json::array();
-    // The testVector should NOT include the initial state; it starts at the next row.
     uint64_t vecStart = startHeight + 1;
     uint64_t vecCount = count - 1;
     for (uint64_t i = 0; i < vecCount && (vecStart + i) < trace.size(); ++i) {
@@ -365,8 +411,6 @@ json makeSliceJSON(const std::vector<SimRow> &trace,
     return arr;
 }
 
-// Lookahead: single entry. `startHeight` is initial height, `count` is number of blocks ahead.
-// The final state is the row at height `startHeight + count`.
 json makeLookaheadJSON(const std::vector<SimRow> &trace,
                        uint64_t startHeight, uint64_t count) {
     uint64_t finalHeight = startHeight + count;
@@ -465,40 +509,97 @@ int main() {
         return c;
     };
 
+    Transition scaleTransition{
+        .height = 200'000,
+        .postConfig = [](){
+            abla_ticks::Config c;
+            c.scalingFactor = 1000;
+            c.epsilon0 = 0;
+            c.beta0    = 0;
+            c.gammaReciprocal = 37938;
+            c.zeta_xB7 = 192;
+            c.thetaReciprocal = 37938;
+            c.delta    = 10;
+            c.SetMax();
+            return c;
+        }(),
+        .newSchedule = BlockTicks{}
+    };
+
+    Transition fablousTransition{
+        .height = 200'000,
+        .postConfig = [](){
+            abla_ticks::Config c;
+            c.scalingFactor = 1000;
+            c.epsilon0 = 0;
+            c.beta0    = 0;
+            c.gammaReciprocal = 37938;
+            c.zeta_xB7 = 192;
+            c.thetaReciprocal = 37938;
+            c.delta    = 10;
+            c.SetMax();
+            return c;
+        }(),
+        .newSchedule = BlockTicks(std::vector<std::pair<uint64_t,uint64_t>>{
+            {312'345, 60},
+            {456'345, 1800},
+            {457'899, 1},
+            {569'499, 600},
+            {1'800'000, 600},
+            {1'810'000, 60},
+            {1'820'000, 1800},
+            {1'830'000, 1},
+            {1'840'000, 24},
+            {1'850'000, 600},
+            })
+    };
+
     struct RunDef {
         std::string label;
         abla_ticks::Config config;
         std::string options;
         bool disable2GBCap;   // true for config1/config2, false for config3/config4
+        std::optional<Transition> transition = std::nullopt;   // add a transition here if needed
     };
 
     std::vector<RunDef> runs = {
         {"config1", makeConfig1(), "-disable2GBLimit", true},
+        {"config1-transition", makeConfig1(), "-disable2GBLimit", true, scaleTransition},
+        {"config1-fablous", makeConfig1(), "-disable2GBLimit", true, fablousTransition},
         {"config2", makeConfig2(), "-disable2GBLimit", true},
         {"config3", makeConfig1(), "", false},
-        {"config4", makeConfig2(), "", false}
+        {"config4", makeConfig2(), "", false},
     };
 
-    // --- Simulate all CSVs and store traces ---
+    // --- Simulate all tests and store traces ---
     constexpr uint64_t ACTIVATION_HEIGHT = 100'000;
     struct TraceInfo {
         std::vector<SimRow> trace;
-        abla_ticks::Config config;
+        abla_ticks::Config initialConfig;
+        BlockTicks initialSchedule;
         std::string options;
     };
     std::map<std::string, TraceInfo> csvTraces;  // "config1-test2-cpp" etc.
 
     for (const auto &run : runs) {
-        SimRunner runner(run.config, BlockTicks{}, 1, run.disable2GBCap);
+        SimRunner runner(run.config, BlockTicks{}, 1, run.disable2GBCap, run.transition);
 
         auto run_and_store = [&](const std::string &testName,
                                  const std::function<SizeVector()> &gen) {
             auto sizes = gen();
             std::string key = run.label + "-" + testName + "-cpp";
             auto trace = runner.run(sizes, ACTIVATION_HEIGHT);
-            std::ofstream csvFile("csv/" + key + ".csv");
-            writeCSV(csvFile, trace);
-            csvTraces[key] = {std::move(trace), run.config, run.options};
+            // Write legacy CSV
+            {
+                std::ofstream csvFile("csv/" + key + ".csv");
+                writeCSV(csvFile, trace);
+            }
+            // Write extended CSV
+            {
+                std::ofstream csvFile("csv/" + key + "-extended.csv");
+                writeCSVExtended(csvFile, trace);
+            }
+            csvTraces[key] = {std::move(trace), run.config, BlockTicks{}, run.options};
         };
 
         run_and_store("test1", test1);
@@ -521,36 +622,35 @@ int main() {
     auto getSlicesFor = [](const std::string &label) -> std::vector<SliceSpec> {
         if (label == "config1" || label == "config3") {
             return {
-                {"activation-random32", "Test activation at configured height; using a random sampling in the 0 to 32 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 99949, 100, false},
-                {"random32",            "Test against a random sampling in the 0 to 32 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 419999, 100, false},
-                {"random128",           "Test against a random sampling in the 0 to 128 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 839999, 100, false},
-                {"random512",           "Test against a random sampling in the 0 to 512 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1259999, 100, false},
-                {"random2000",          "Test against a random sampling in the 0 to 2000 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1489599, 100, false},
-                {"random8196",          "Test against a random sampling in the 0 to 8196 MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 2099999, 100, false},
-                {"randomUINT64MAX",     "Test against a random sampling in the 0 to UINT64MAX MB range; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 2101549, 100, false},
-                {"hard-max",            "Test with (elastic buffer size / control blocksize) ratio at maximum stretch and both parameters reaching hard maximum; using a sequence of blocks mined at maximum size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 2065449, 100, false},
-                {"activation-max",      "Test activation at configured height; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 99949, 100, false},
-                {"lookahead-0",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 0, 100, true},
-                {"lookahead-1",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 99949, 100, true},
-                {"lookahead-2",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 233999, 500, true},
-                {"lookahead-3",         "Test vector for the lookahead function; using a sequence of 100% full blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 233999, 1, true},
-                {"elastic-buffer-max",  "Test elastic buffer maxing out and decay taking over; using a sequence of blocks mined at flat size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 625049, 100, false},
-                {"blocksize-limit-max", "Test blocksize limit maxing out and then reducing due to elastic buffer decay taking over; using a sequence of blocks mined at flat size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 745249, 100, false},
-                {"elastic-buffer-floor","Test elastic buffer decaying down to floor value; using a sequence of blocks mined at flat size; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 1276499, 100, false},
-                {"control-blocksize-floor-empty", "Test control blocksize reducing down to floor value; using a sequence of empty blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 265449, 100, false},
-                {"elastic-buffer-floor-empty",    "Test elastic buffer decaying down to floor value; using a sequence of empty blocks; using proposed configuration with the exception of n0 which will be determined from MTP activation.", 310799, 100, false},
+                {"activation-random32", "", 99949, 100, false},
+                {"random32",            "", 419999, 100, false},
+                {"random128",           "", 839999, 100, false},
+                {"random512",           "", 1259999, 100, false},
+                {"random2000",          "", 1489599, 100, false},
+                {"random8196",          "", 2099999, 100, false},
+                {"randomUINT64MAX",     "", 2101549, 100, false},
+                {"hard-max",            "", 2065449, 100, false},
+                {"activation-max",      "", 99949, 100, false},
+                {"lookahead-0",         "", 0, 100, true},
+                {"lookahead-1",         "", 99949, 100, true},
+                {"lookahead-2",         "", 233999, 500, true},
+                {"lookahead-3",         "", 233999, 1, true},
+                {"elastic-buffer-max",  "", 625049, 100, false},
+                {"blocksize-limit-max", "", 745249, 100, false},
+                {"elastic-buffer-floor","", 1276499, 100, false},
+                {"control-blocksize-floor-empty", "", 265449, 100, false},
+                {"elastic-buffer-floor-empty",    "", 310799, 100, false},
             };
         } else {
-            // config2 / config4
             return {
-                {"activation-random32", "Test activation at configured height; using a random sampling in the 0 to 32 MB range; Using alternative config at the extreme of sanity range of parameters.", 99949, 100, false},
-                {"random32",            "Test against a random sampling in the 0 to 32 MB range; Using alternative config at the extreme of sanity range of parameters.", 419999, 100, false},
-                {"random128",           "Test against a random sampling in the 0 to 128 MB range; Using alternative config at the extreme of sanity range of parameters.", 839999, 100, false},
-                {"random512",           "Test against a random sampling in the 0 to 512 MB range; Using alternative config at the extreme of sanity range of parameters.", 900599, 100, false},
-                {"random2000",          "Test against a random sampling in the 0 to 2000 MB range; Using alternative config at the extreme of sanity range of parameters.", 1679999, 100, false},
-                {"random8196",          "Test against a random sampling in the 0 to 8196 MB range; Using alternative config at the extreme of sanity range of parameters.", 2099999, 100, false},
-                {"randomUINT64MAX",     "Test against a random sampling in the 0 to UINT64MAX MB range; Using alternative config at the extreme of sanity range of parameters.", 327114, 100, false},
-                {"hard-max",            "Test with (elastic buffer size / control blocksize) ratio at maximum stretch and both parameters reaching hard maximum; Using alternative config at the extreme of sanity range of parameters.", 324199, 100, false},
+                {"activation-random32", "", 99949, 100, false},
+                {"random32",            "", 419999, 100, false},
+                {"random128",           "", 839999, 100, false},
+                {"random512",           "", 900599, 100, false},
+                {"random2000",          "", 1679999, 100, false},
+                {"random8196",          "", 2099999, 100, false},
+                {"randomUINT64MAX",     "", 327114, 100, false},
+                {"hard-max",            "", 324199, 100, false},
             };
         }
     };
@@ -589,13 +689,11 @@ int main() {
             }
             const auto &info = traceIt->second;
 
-            // Build JSON object
             json root;
-            root["ABLAConfig"] = makeJSONConfig(info.config, BlockTicks{},
+            root["ABLAConfig"] = makeJSONConfig(info.initialConfig, info.initialSchedule,
                                                  1, ACTIVATION_HEIGHT, info.options);
             root["testDescription"] = slice.description;
 
-            // Initial state row
             if (slice.startHeight >= info.trace.size()) continue;
             const auto &initRow = info.trace[slice.startHeight];
             root["ABLAStateInitial"] = {
@@ -605,7 +703,6 @@ int main() {
             };
             root["blocksizeLimitInitial"] = std::to_string(initRow.limit);
 
-            // Test vector (corrected offsets)
             if (slice.isLookahead) {
                 root["testVector"] = makeLookaheadJSON(info.trace,
                                                        slice.startHeight, slice.count);

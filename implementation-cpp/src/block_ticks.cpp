@@ -7,7 +7,7 @@ void BlockTicks::validate() const {
     bool first = true;
     for (const auto& [h, tau] : intervalChangeSchedule) {
         // height 0 is allowed (sets tau for block 1)
-        if (tau < MIN_BLOCK_INTERVAL_TIME || tau > BASE_BLOCK_INTERVAL_TIME) {
+        if (tau < MIN_BLOCK_INTERVAL_TIME || tau > MAX_BLOCK_INTERVAL_TIME) {
             throw std::invalid_argument(
                 "Scheduled target block interval out of range");
         }

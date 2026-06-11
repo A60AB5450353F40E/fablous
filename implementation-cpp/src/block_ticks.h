@@ -26,6 +26,8 @@ Entries must be strictly ascending in n. tau must be in
 [MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].
 */
 
+// Maximum block interval (ticks = seconds), 1800 == 30 minutes
+inline constexpr uint64_t MAX_BLOCK_INTERVAL_TIME = 1800u;
 // Base block interval (ticks = seconds), 600 == 10 minutes
 inline constexpr uint64_t BASE_BLOCK_INTERVAL_TIME = 600u;
 // Minimum block interval (ticks = seconds), 1 == 1 second
