@@ -31,8 +31,8 @@ void Config::SetMax() {
     const uint64_t maxElasticBufferRatioNumerator = delta * ((zeta_xB7 - B7) * thetaReciprocal / gammaReciprocal);
     const uint64_t maxElasticBufferRatioDenominator = (zeta_xB7 - B7) * thetaReciprocal / gammaReciprocal + B7;
 
-    epsilonMax = maxSafeBlocksizeLimit / (maxElasticBufferRatioNumerator + maxElasticBufferRatioDenominator) * maxElasticBufferRatioDenominator / MAX_BLOCK_INTERVAL_TIME * BASE_BLOCK_INTERVAL_TIME;
-    betaMax = maxSafeBlocksizeLimit / MAX_BLOCK_INTERVAL_TIME * BASE_BLOCK_INTERVAL_TIME - epsilonMax;
+    epsilonMax = muldiv(maxSafeBlocksizeLimit / (maxElasticBufferRatioNumerator + maxElasticBufferRatioDenominator) * maxElasticBufferRatioDenominator, BASE_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME);
+    betaMax = muldiv(maxSafeBlocksizeLimit, BASE_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME) - epsilonMax;
 
 #ifndef NDEBUG
     fprintf(stderr, "[ABLA Ticks] Auto-configured epsilonMax: %llu, betaMax: %llu\n",
