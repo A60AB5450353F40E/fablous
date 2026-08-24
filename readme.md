@@ -5,8 +5,8 @@
         Owners: bitcoincashautist (ac-A60AB5450353F40E)
         Type: Technical
         Layers: Consensus, Mining, SPV
-        Status: Draft
-        Last Edit Date: 2026-05-13
+        Status: Proposed
+        Last Edit Date: 2026-08-24
 
 ## Contents
 
@@ -54,11 +54,12 @@ We will lean on the same reasoning as Satoshi and use a more conservative orphan
 
 ## Deployment
 
-The CHIP is early stages so no activation timeline is proposed yet.
-Final proposed target block time may change depending on testing outcomes.
-In any case the proposal is to reduce the target block time as much as safely feasible now, and enable easy future reductions as technological progress will later allow.
+Deployment of this specification is proposed for the May 2027 upgrade.
 
-There are preparatory actions that can be done at any time, ahead of changing consensus rules:
+- Activation is proposed for `1794744000` MTP, (`2026-11-15T12:00:00.000Z`) on `chipnet`.
+- Activation is proposed for `1810382400` MTP, (`2027-05-15T12:00:00.000Z`) on the BCH network (`mainnet`), `testnet3`, `testnet4`, and `scalenet`.
+
+There are related actions that can be done at any time, ahead or after changing consensus rules:
 
 - Implement use of `tick` instead of `height` in APIs, see [Blockchain Height Abstraction](#blockchain-height-abstraction) and [Recommended API Changes](#recommended-api-changes)
 - Implement header pruning for SPV-verifying wallets, see:
