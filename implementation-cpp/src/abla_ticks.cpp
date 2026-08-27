@@ -116,7 +116,7 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
     // control function
 
     // internally, we increase precision so we can maintain enough granularity at lower blocksizes
-    // with config.scalingFactor = 1000 and default config, the algorithm can respond to increments of ~60 bytes
+    // with config.scalingFactor = 1000 and default config, the algorithm can respond to increments of ~101 bytes
     const uint64_t scaledBlockSize = this->blockSize * config.scalingFactor;
 
     // For safety: we clamp this current block's blocksize to the maximum value this algorithm expects. Normally this

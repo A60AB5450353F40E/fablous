@@ -77,7 +77,7 @@ There are many situations where 0-conf transactions won't be accepted, such as:
 - **Risky transactions.** Not all 0‑conf transactions are made equal. Transactions with non‑P2PKH inputs or those for which a double spend proof (DSP) has been emitted carry a greater risk of being reversed. Even an otherwise safe P2PKH payment can be downgraded if it spends from an unconfirmed DeFi transaction (non‑P2PKH ancestor): the parent’s risk cascades, dropping the DSP score to zero. In all these cases the receiver must fall back to 1‑conf even if they normally accept 0‑conf (e.g., [Bitgree](read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
 - **Mempool desync.** With public‑access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
 These contracts normally depend on 0‑conf chains for a near‑instantaneous user experience.
-When an [accidental mempool desync](https://t.me/paryonUSD/2395) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0‑conf UX into a 1‑conf wait.
+When an [accidental mempool desync](https://t.me/cauldronDEX/1440) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0‑conf UX into a 1‑conf wait.
 - **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwapDEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
 These are most sensitive to reversals because the other side of the trade will be irreversible.
 - **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) (merchant network of 130k businesses globally) and [Moonpay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) (35M verified accounts) won't complete checkout until at least 1-conf.
@@ -487,7 +487,7 @@ To support a changeable target block time, we re-specify the algorithm so that:
 - the *input* (mined block size) is normalized to the base target block time, so that the algorithm responds to throughput rather than raw per-block size;
 - the *rate parameters* (forget factor &gamma;, decay rate &theta;) scale with the target block time, so that per-block adjustment magnitude shrinks proportionally and the algorithm's per-unit-time response is preserved.
 
-We also expand the internal state precision by an `INTERNAL_SCALING_FACTOR` (1000) to maintain sufficient granularity at smaller block sizes.
+We also make provisions for increasing the internal state precision by an `INTERNAL_SCALING_FACTOR`, to maintain sufficient granularity at smaller block sizes.
 
 #### Algorithm
 
@@ -495,7 +495,7 @@ Let:
 
 - t<sub>n</sub> stand for the target block time of block n, in seconds (e.g. 600 for 10-minute blocks, 60 for 1-minute blocks).
 - t<sub>0</sub> = 600 stand for the base target block time used as the algorithm's reference (`BASE_BLOCK_INTERVAL_TIME`).
-- s stand for `INTERNAL_SCALING_FACTOR` (1000), used to expand internal-state precision.
+- s stand for `INTERNAL_SCALING_FACTOR` (1), used to expand internal-state precision.
 
 Internal state for block n consists of:
 
@@ -542,11 +542,11 @@ The effective per-block forget factor at target time t<sub>n-1</sub> is &gamma; 
 - &theta; (theta) is the elastic buffer decay rate, calibrated to the base target block time t<sub>0</sub>.
 The effective per-block decay rate at target time t<sub>n-1</sub> is &theta; &sdot; t<sub>n-1</sub> / t<sub>0</sub>, so per-unit-time decay is preserved.
 - &delta; (delta) is the elastic buffer "gearing ratio", unitless and independent of target time;
-- s is the `INTERNAL_SCALING_FACTOR` (1000), used to expand internal state precision.
+- s is the `INTERNAL_SCALING_FACTOR` (1), optionally used to expand internal state precision.
 
 In summary, the only structural change is that input, output, and rate parameters are all expressed relative to the base target block time t<sub>0</sub>, so that the algorithm's per-unit-time behavior is preserved across target time changes.
 With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and s = 1, the algorithm reduces exactly to the original ABLA formulation.
-However, due to increased internal state precision, the outputs will not exactly match and activation must take this into account.
+If INTERNAL_SCALING_FACTOR is maintained at default value of 1 (as proposed), then the parametrized algorithm will exactly match the non-parametrized algorithm when target block time is constant 600.
 
 #### Per-Unit-Time Invariance
 
@@ -572,14 +572,24 @@ This is the intended behavior: the algorithm targets a network throughput rate, 
 
 #### Internal Precision
 
-At lower block sizes, the original integer-arithmetic formulation won't have enough granularity to make adjustments.
-Wwith &gamma; = 1 / 37938 and &zeta; = 1.5 it takes a ~25 kB step in block size to move the internal state by 1 byte.
-With a 10x reduction in per-block limit, the same per-block adjustment granularity would no longer be acceptable.
-To preserve granularity, we expand internal state precision by `INTERNAL_SCALING_FACTOR = 1000`.
-This makes the algorithm sensitive to ~25 byte steps, suitable for hypothetical block times as low as 1 second (and 53 kB initial block size limit).
-The internal state values (&epsilon;<sub>n</sub>, &beta;<sub>n</sub>) are stored at 1000x precision; the visible block size limit is divided by `INTERNAL_SCALING_FACTOR` at output time.
+With &gamma; = 1 / 37938, &zeta; = 1.5, and `INTERNAL_SCALING_FACTOR = 1` it takes a ~101 kB step above neutral block size to move the internal state by 1.
+Below neutral the step is 4× finer (~25 kB, at the initial floor state), since only the growth direction is damped by the elastic buffer.
 
-Consequence of this is that algorithm output won't exactly match the pre-activation algorithm, so it will require a careful trasition and post-activation clean-up.
+For reference, the minimum deviation from the neutral point (&zeta; &sdot; x' = &epsilon;) that moves the control function (&epsilon;) by one unit is (integer arithmetic lands within a byte or two of these closed forms):
+
+- shrink direction (undamped): &Delta;x<sub>min,&darr;</sub> = 1 / (s &sdot; &gamma; &sdot; &zeta;) &asymp; 25,292 B (s = 1)
+- grow direction (buffer-damped), at the floor state &beta; = &epsilon;: &Delta;x<sub>min,&uarr;</sub> = (2&zeta; &minus; 1) / (s &sdot; &gamma; &sdot; &zeta; &sdot; (&zeta; &minus; 1)) &asymp; 101,168 B (s = 1)
+
+The grow-side figure assumes the resting floor (&beta; = &epsilon;); it decreases as the buffer drains relative to the control function and increases as the buffer charges, approaching ~278 kB at the design maximum &beta;/&epsilon; &asymp; 3.33.
+
+This is invariant of target block time because internal state is specified in its own units and we just scale inputs/outputs accordingly, and the thresholds scale as 1/s.
+E.g. with scale factor of 1, internal state will remain at 32,000,000 even though block size limit will have changed to 3,200,000 with 60s target block time.
+The minimal ~101 kB step in a single 60s block will move internal state by 1 and block size limit by 0.1 bytes, so 10 faster blocks can still respond to a ~101 kB deviation in a way equivalent to a single 10-minute block.
+
+However, with a 10x reduction in per-block floor limit, the ~100 kB minimum detectable deviation becomes a larger fraction of the floor limit: the algorithm can now only respond to ~3% changes in block fullness at the floor limit (101 kB / 3.2 MB), whereas before it could respond to ~0.3% changes (101 kB / 32 MB).
+This is still fine enough granularity, but it may become problematic should even faster blocks be sought, which is why we preempt the issue and implement the `INTERNAL_SCALING_FACTOR` right away, even if left at 1 for now.
+
+Should a future CHIP adopt a different `INTERNAL_SCALING_FACTOR`, older blocks must still be verified with the configuration they were originally mined under: due to integer rounding, results under different scaling factors won't match to the bit, even though the algorithm's mathematical parameters and properties are unaffected.
 
 #### Configuration Constants
 
@@ -592,8 +602,8 @@ The proposed configuration constants are unchanged from the original ABLA mainne
 
 The initialization values &epsilon;<sub>0</sub> and &beta;<sub>0</sub> remain expressed in base-time units (10-minute equivalents) and scaled by `INTERNAL_SCALING_FACTOR`:
 
-- &epsilon;<sub>0</sub> = 16,000,000 &sdot; 1000 ,
-- &beta;<sub>0</sub> = 16,000,000 &sdot; 1000 ,
+- &epsilon;<sub>0</sub> = 16,000,000 &sdot; `INTERNAL_SCALING_FACTOR` ,
+- &beta;<sub>0</sub> = 16,000,000 &sdot; `INTERNAL_SCALING_FACTOR` ,
 
 so that (&epsilon;<sub>0</sub> + &beta;<sub>0</sub>) / `INTERNAL_SCALING_FACTOR` = 32,000,000 bytes per 10-minute equivalent, which corresponds to:
 
@@ -616,7 +626,7 @@ At a 1-minute target time, individual per-block rates are 1/10th of the above va
 
 #### Implementation Notes
 
-The [reference implementation](#TODO-link) specifies the exact method of calculating the above using integer arithmetic, and executes additional steps before and after the calculation:
+The [reference implementation](./implementation-cpp/src/abla_ticks.h) specifies the exact method of calculating the above using integer arithmetic, and executes additional steps before and after the calculation:
 
 - **Input clamping.** The mined block size input is first clamped to the current block size limit, so that out-of-bounds input cannot trigger out-of-bounds state transitions.
 - **State clipping.** After each transition, &epsilon;<sub>n</sub> and &beta;<sub>n</sub> are clipped to configuration-specific maxima (&epsilon;<sub>max</sub>, &beta;<sub>max</sub>) chosen to guarantee that internal calculations cannot overflow uint64.
@@ -2249,7 +2259,7 @@ In these cases, every minute of block time is a minute of opportunity cost or lo
 **Future Flexibility**
 
 Changing the block time also provides an opportunity to introduce a "tick" abstraction in APIs and consensus rules.
-A tick represents an idealized measure of blockchain progression (e.g. one millisecond of target time), invariant of the actual target block time.
+A tick represents an idealized measure of blockchain progression (e.g. one second of target time), invariant of the actual target block time.
 With this abstraction in place, future block time adjustments become straightforward parameter changes rather than breaking changes to downstream software.
 
 The longer we wait, the more software will be built assuming a fixed 10-minute block time.
