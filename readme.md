@@ -78,7 +78,7 @@ There are many situations where 0-conf transactions won't be accepted, such as:
 - **Mempool desync.** With public‑access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
 These contracts normally depend on 0‑conf chains for a near‑instantaneous user experience.
 When an [accidental mempool desync](https://t.me/cauldronDEX/1440) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0‑conf UX into a 1‑conf wait.
-- **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwapDEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
+- **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwap DEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
 These are most sensitive to reversals because the other side of the trade will be irreversible.
 - **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) (merchant network of 130k businesses globally) and [Moonpay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) (35M verified accounts) won't complete checkout until at least 1-conf.
 - **Multi-coin wallets and services.** These simply refuse to implement real-time mempool monitoring, because they simultaneously support hundreds of networks and it would be impractical for them to monitor all mempools.
@@ -196,6 +196,9 @@ Main beneficiaries:
 
 BCH's "clock" only ticks when a block is mined, meaning clock precision is tied to target block time.
 Shortening the target block time would improve granularity for smart contract applications that use locktime; for example, a smart contract locking funds for 1 hour shifts from approximately 6 blocks (10% chance of exceeding 90 minutes) to approximately 60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
+
+A 1-minute block clock also matches the cadence BCH DeFi already runs on off-chain: the oracle services underpinning it (General Protocols' oracles, Moria, and Paryon) all publish time signals at 1-minute intervals by independent design choices. They could run faster or slower, but converged on 1 minute as a practical trade-off. Aligning the chain's clock with these feeds means MTP advances on the same 1-minute cadence as the oracle time feeds contracts already consume, making chain-native time a more practical alternative for contracts that would otherwise reach for an external oracle.
+
 Similarly, block reward payouts would occur more often; small pools might see payout gaps shrink from hours to minutes, leveling the field with larger players and making smaller pools more viable.
 
 Main beneficiaries:
@@ -1099,9 +1102,9 @@ A clear marker on charts spanning the activation point is recommended.
 
 #### DeFi Platforms and Smart Contracts
 
-Platforms like AnyHedge, Cauldron, and CashTokens applications are affected in several areas:
+Platforms like Cauldron, Badgers Cash, BCH Pump, BasicSwap DEX, and other DeFi and smart contract applications are affected in several areas:
 
-- **On-chain time-locked contracts** (HTLCs, AnyHedge contracts, escrows) using `nLocktime`, `nSequence`, `OP_CHECKLOCKTIMEVERIFY`, or `OP_CHECKSEQUENCEVERIFY`: legacy contracts continue to behave identically in wall-clock terms due to height-mode normalization.
+- **On-chain time-locked contracts** using `nLocktime`, `nSequence`, `OP_CHECKLOCKTIMEVERIFY`, or `OP_CHECKSEQUENCEVERIFY`: legacy contracts continue to behave identically in wall-clock terms due to height-mode normalization.
 No changes required for existing contracts.
 - **Height-mode semantics for new contracts.** Smart contract developers must be aware that one unit of height-mode locktime or sequence now corresponds to 10 real blocks post-activation, not 1.
 A contract locking funds for "100 blocks" in height mode will unlock after 1,000 real blocks (still ~1,000 minutes in wall-clock terms), so any application logic that compares contract-level height against the chain's real block count must account for the 10x factor.
@@ -1112,6 +1115,8 @@ A contract locking funds for "100 blocks" in height mode will unlock after 1,000
 #### Application Developers Generally
 
 Any application that polls "is the chain tip new?" at intervals tuned to 10-minute blocks may want to revise polling intervals or switch to event-driven subscriptions.
+
+Any application that gates fund release or other behavior on block finalization will need updating: the depth threshold moves from 10 to 100 blocks, but the 2-hour aging gate is unchanged. Under normal cadence the aging gate binds, so finalization fires at roughly 120 minutes (~121 confirmations), not 100. Services that release funds only on finalized transactions should consume the node's finalization state or evaluate both gates (6,000-tick depth and ~120 minutes of age), and must not treat 100 confirmations as finalized.
 
 ### Documentation and Education
 
@@ -1390,7 +1395,7 @@ With 1-minute blocks:
 - Server-side indexing: Transaction volume is unchanged, so indexing work remains equivalent.
 - Query responses: Identical; the server returns the same transactions regardless of block time.
 - Merkle proofs: Slightly smaller due to fewer transactions per block (log(n) scaling).
-- Subscription notifications: Clients subscribe to address activity and receive notifications when relevant transactions appear; notification frequency is unchanged (tied to user transaction volume, not block time).
+- Subscription notifications: Clients subscribe to address activity and receive notifications when relevant transactions appear; the rate of new-activity notifications is unchanged (tied to user transaction volume, not block time). However, an address's scripthash status changes once per new block during the first N confirmations, so wallets that render per-confirmation progress (e.g., Electron Cash's progress bar and final checkmark) will receive those status updates ~10x faster in wall-clock time — the per-transaction update count is unchanged, only the cadence.
 - Header updates: Clients receiving header notifications will receive 10x more messages, but they can reduce chatter by polling the server at an interval suited to their needs (e.g. every few minutes) rather than subscribing to every header.
 - Header chain: Clients must sync 10x more headers (approximately 42 MB/year vs 4.2 MB/year).
 
