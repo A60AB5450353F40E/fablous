@@ -343,7 +343,9 @@ It would take a malicious node feeding it blocks from a 10-deep fork to confuse 
 
 The aging gate reinforces this online/offline distinction at the implementation level.
 Block-received times are tracked in memory and reset to "now" on restart, so a node that restarts re-ages every block from scratch.
-The aging gate therefore only protects a node that was continuously online through the 120-minute window; a freshly-started or freshly-synced node treats all blocks as young and relies on the depth gate and on not being fed an invalidated fork in the first place.
+Because finalization requires both conditions at once, re-aging does not reduce finalization to the depth gate.
+Re-aging suspends the depth gate: a freshly-started or freshly-synced node treats all blocks as young, so nothing new can finalize until the age clock has run for another 120 minutes.
+During that window the node must simply not be fed an invalidated fork in the first place, since there is no fresh aging signal to identify one.
 This is consistent with the weak-subjectivity model: an interrupted node must re-establish its view rather than trusting an aging timer it never actually observed.
 
 The time window between parking lock-in (4 blocks) and automatic finalization (10 blocks) gives node operators time to coordinate a response to sustained attacks.
@@ -919,7 +921,7 @@ Under normal conditions (hashpower matching difficulty), the thresholds are give
 
 | Threshold | 10-minute blocks | 1-minute blocks | Wall-clock time |
 |-----------|------------------|-----------------|-----------------|
-| Parking trigger | 4 blocks | 4 blocks | ~40 min vs ~4 min |
+| Parking trigger | 4 blocks | 40 blocks | ~40 min |
 | Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min |
 | Finalization aging gate | 120 min | 120 min | ~120 min |
 

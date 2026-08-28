@@ -698,7 +698,7 @@ To maintain the same amount of chainwork, we redefine this to 60,000 ticks (equi
 ### Block Parking
 
 Currently, reorging 3 blocks requires that new tip has >3.5 blocks worth of PoW, but reorging 4 blocks (2,400 ticks) requires that the other tip has >8 blocks worth of PoW.
-To maintain the same amount of chainwork, we redefine the parking threshold to 2,400 ticks (equivalent to 4 10-minute blocks or 40 1-mionute blocks).
+To maintain the same amount of chainwork, we redefine the parking threshold to 2,400 ticks (equivalent to 4 10-minute blocks or 40 1-minute blocks).
 
 See also [Security Analysis: Block Parking](./security.md#block-parking).
 
@@ -880,49 +880,36 @@ The core security properties of Nakamoto Consensus are preserved:
 The granularity of work changes: the network adds transactions and purchases chainwork in smaller, more frequent increments.
 
 - Block difficulty and reward reduce to 1/10th per block (same per hour).
-- Parking lock-in remains at 4 blocks but occurs in approximately 4 minutes instead of approximately 40 minutes.
-- Finalization scales from 10 blocks to 100 blocks to preserve the ~100 minute wall-clock threshold.
+- Parking lock-in remains at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), preserving the ~40-minute wall-clock threshold.
+- Finalization scales from 10 blocks to 100 blocks; the 120-minute aging gate is unchanged and continues to bind, so finalization still fires at ~120 minutes.
 - MTP spans ~11 minutes instead of ~110 minutes.
 - Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval.
 This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate, or ~51.5:48.5 at our 2% tolerable threshold).
-
-**Why Parking and Finalization Scale Differently**
-
-Parking and finalization serve different purposes and therefore preserve different invariants:
-
-- **Parking (4 blocks, unchanged):** Protects against deep reorgs while avoiding false triggers from orphan races.
-Orphan race probability decreases exponentially with block count, independent of block time.
-A 4-block threshold remains sufficient to distinguish attacks from accidents.
-- **Finalization (10 blocks → 100 blocks):** Provides a hard cutoff for transaction irreversibility and a response window for operator coordination.
-Both depend on wall-clock time and total chainwork, not block count.
-Scaling to 100 blocks preserves the ~100 minute threshold and equivalent chainwork cost.
-
-This creates a longer window between parking and finalization (~97 minutes vs ~70 minutes), improving defender response time.
 
 **Attack Scenario Summary**
 
 | Attack | Current Security | Impact of Faster Blocks |
 |--------|------------------|-------------------------|
-| 51% censorship | Defenders can sprint for parking with peak power | Defenders risk 1/10th chainwork per attempt; more opportunities per hour |
+| 51% censorship | Defenders can sprint for parking with peak power | Same chainwork to parking (2,400 ticks); sprint duration unchanged (~40 min at target cadence); no "lucky 4-block" shortcut remains; reaching parking now requires sustaining majority power for the full sprint |
 | Finalization chain split | Requires ~67% hashpower, split-second timing | Unchanged; ~201 blocks required instead of ~21, same wall-clock cost |
-| Parking chain split | Requires ~33% hashpower to reach finalization | Earlier detection (~4 min vs ~40 min); longer response window (~97 min vs ~70 min) |
-| Sniping (tip rewrite) | Resolves by 4 confirmations due to parking | Same hashpower requirements; lower absolute fee threshold (1/10th) but same ratio |
+| Parking chain split | Feasible to initiate using minority hash, requires ~33% hashpower to keep a parked fork alive to finalization | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); 10x finer progress granularity; harder to initiate with minority hash because escalation to parking now requires a 40-step race instead of a 4-step race at equal total chainwork |
+| Sniping (tip rewrite) | Resolves by 4 confirmations (2,400 ticks) due to parking | Same hashpower requirements; resolves by 40 one-minute confirmations (same 2,400-tick chainwork); lower absolute fee threshold (1/10th) but same ratio |
 | Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Same probabilities per confirmation; against majority attackers, 10x more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time |
 | Selfish mining | Profitability depends on connectivity (gamma) and hashpower fraction | Modest increase in gamma for well-connected attackers; minimal overall impact |
 | Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.14% vs +1.45% lower bound); no new vectors |
-| Network Partitions | Auto-healing for splits under finalization; ~100 min response window | Earlier parking detection (~4 min vs ~40 min); longer response window (~97 min vs ~70 min); auto-healing preserved for hashpower splits more uneven than 33:67 |
+| Network Partitions | Auto-healing for splits under finalization; ~80 min response window | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 (at target cadence), and a 30-minute sample of 1-minute blocks yields 10× more hashrate observations per competing tip, giving a much tighter estimate of which side has majority support |
 
 **Key Findings**
 
 1. **Economic security scales with chainwork, not block count.** For equivalent wall-clock time, faster blocks provide equivalent security against majority hashpower attacks.
 2. **Security against minority attackers is reached faster.** Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
-3. **Parking and finalization interact favorably with faster blocks.** Parking remains at 4 blocks (preserving its function as an orphan race filter), while finalization scales to 100 blocks (preserving wall-clock duration and chainwork). This extends the response window from ~70 minutes to ~97 minutes.
-4. **Attack thresholds remain unchanged.** The ~33% threshold for parking chain split and ~67% threshold for finalization chain split are independent of block time.
-5. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH threshold (break-even for a 40% attacker) since height 500,000.
+3. **Parking and finalization interact favorably with faster blocks.** Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes vanishingly unlikely: the lock-in race now runs 40 discrete one-minute steps instead of 4 ten-minute steps at identical total chainwork.
+4. **Split-maintenance thresholds are unchanged; initiating a parking split gets much harder.** The ~33% hashpower floor for keeping an already-parked fork alive to finalization, and the ~67% floor for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: the race to parking now runs 40 discrete one-minute blocks instead of 4 ten-minute blocks. At 4 blocks, Poisson variance is large enough that a ~33% miner can occasionally get lucky; at 40 blocks the coefficient of variation shrinks ~√10×, so a lucky streak can no longer compensate for a hashpower minority and thus reaching the parking-depth tie in the first place now requires sustaining majority hashpower (~51%).
+5. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH fee threshold (break-even for a 40% attacker) since height 500,000.
 6. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
 7. **ASERT DAA handles faster blocks without modification.** Its absolute scheduling approach is independent of block count; only timestamps matter.
 8. **The fundamental defense remains economic.** Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
-9. **Network partitions heal automatically under normal conditions.** Partitions with hashpower splits more uneven than 33:67 resolve automatically before finalization. Faster blocks provide earlier detection and a longer response window for operator coordination.
+9. **Network partitions heal automatically under normal conditions.** Partitions with hashpower splits more uneven than 33:67 resolve automatically before finalization. Faster blocks do not change the parking or finalization thresholds, but they reveal a partition earlier: a 3-deep divergence becomes visible in roughly 3 minutes instead of 30 (subject to natural block-time variance and the slowdown from hashpower being split across both tips), and the sharper per-tip hashrate estimate from 10× more block samples within any fixed window is itself an additional signal that something is wrong.
 
 ## Implementations
 
