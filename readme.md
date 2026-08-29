@@ -697,8 +697,19 @@ To maintain the same amount of chainwork, we redefine this to 60,000 ticks (equi
 
 ### Block Parking
 
-Currently, reorging 3 blocks requires that new tip has >3.5 blocks worth of PoW, but reorging 4 blocks (2,400 ticks) requires that the other tip has >8 blocks worth of PoW.
-To maintain the same amount of chainwork, we redefine the parking threshold to 2,400 ticks (equivalent to 4 10-minute blocks or 40 1-minute blocks).
+Parking resists a reorganization by requiring the competing chain to exceed the current tip's accumulated work by a penalty that grows with the depth of the reorg, rather than requiring merely one more unit of work.
+Today, the penalty is expressed in whole blocks: a competing chain must exceed the current tip by half a block of extra work at reorg depths 1–2, by one full block at depth 3, and by twice the tip's work since the fork point at depth 4 or more.
+
+For 1-minute blocks, the penalty is instead expressed in ticks, so the same defensive posture is preserved at every block time and no recalibration is needed for any future target block time change.
+With current mainnet target block time of 600 seconds, every 600 ticks is one 10-minute block, so the post-activation schedule is (measured as extra work required of the competing chain, keyed to the tick depth of the competing chain's fork):
+
+- below 600 ticks: half of the defending tip's newest block, preserving first-seen behavior against timestamp drift during shallow orphan races;
+- 600 to 1,799 ticks: half of a 10-minute block-equivalent (+300 ticks worth of the latest defending block);
+- 1,800 to 2,399 ticks: one full 10-minute block-equivalent (+600 ticks worth of the latest defending block);
+- 2,400 ticks and above: twice the defending tip's work since the fork point.
+
+All tiers compute the penalty from the actual chainwork of the latest defending block at its interval, so the amounts remain defined under ASERT difficulty drift, and are consistent whether the defending tip consists of 10-minute blocks, 1-minute blocks, or a mix across the activation boundary.
+At the 1-minute steady state below 600 ticks corresponds to the first 9 blocks of a split, the 600–1,799 band to 10–29 blocks, the 1,800–2,399 band to 30–39 blocks, and 2,400 ticks to 40 blocks.
 
 See also [Security Analysis: Block Parking](./security.md#block-parking).
 
