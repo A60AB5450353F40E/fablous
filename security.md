@@ -255,26 +255,41 @@ Finalization puts a constraint on the duration of a hash-war and introduces [wea
 
 ##### Block Parking
 
-When a node receives a block that would cause a reorganization deeper than one block, the node "parks" the incoming block: holding it in a special state rather than immediately switching to it.
-For shallow reorgs (depth 1–3), the parking mechanism requires only 0.5 blocks of extra work to unpark, which means normal reorg dynamics still apply.
-A chain that is 1 block ahead has more than enough work to trigger automatic unparking, so honest orphan races resolve normally.
+When a node receives a block that would cause a reorganization deeper than one block, the node "parks" the incoming block, holding it in a special state rather than immediately switching to it.
+For shallow reorgs the unparking penalty is deliberately small: at depths 1–2 a competing chain needs half a block of extra work to unpark, and at depth 3 one full block, so normal reorg dynamics still apply.
+These amounts are measured in the defending chain's recent block work; since the unpark check is a strict inequality over continuously-varying chainwork, a competing tip whose blocks carry slightly less work than the defending chain's, from slower solvetimes or timestamp drift under ASERT, may need one additional block to clear the depth-3 threshold, making it one or two blocks of extra work in practice.
 
-The critical threshold is at depth 4.
-Once a competing chain would cause a reorg of 4 or more blocks, the unparking penalty jumps dramatically: the parked chain must accumulate extra work matching the *entire* depth of the reorg.
-A chain that is 4 blocks behind would need 4 extra blocks of work just to be considered, meaning it must produce 8 blocks from the fork point while the defender has only 4.
+The critical threshold is at depth 4 (2,400 ticks).
+Once a competing chain would cause a reorg of 4 or more blocks, the unparking penalty jumps dramatically: the parked chain must exceed twice the defending tip's work since the fork point.
 This is primarily designed to defend against secret mining attacks, where an attacker builds a hidden chain and broadcasts it later to perform a double spend or sniping attack.
+In that scenario, the parking mechanism forces the attacker to demonstrate overwhelming hashpower and chainwork, raising the stakes for his attack.
 
-In that scenario, the parking mechanism forces the attacker to demonstrate overwhelming hashpower, raising the stakes for his attack.
+This is summarized in the below penalty table.
 
-##### Orphan Race Escalation to Parking
+Defender work | Required work | Lead to unpark (block count)
+-- | -- | --
+1.0 | 1.5 | +1
+2.0 | 2.5 | +1
+3.0 | 4.0 | +1 or +2
+4.0 | 8.0 | +4 or +5
+N (N ≥ 4) | 2N | +depth ± DAA drift
+
+where considered work is accumulated since the common block.
+
+At depths 3 and above the required work sits exactly on a whole-block boundary, so DAA drift between the two tips decides between the listed extremes; the effect is fractionally small at shallow depths and grows with N.
+
+The trade-off, inherent to parking and therefore unchanged by faster blocks, is that maintaining a parked network split becomes cheaper relative to a network without parking: two sets of nodes each penalize the other's tip, so only ~33% hashpower is needed to sustain an already-established split.
+Initiating one remains a near-majority effort, effectively a tip rewrite of the public chain, though at shallow parking depths a minority miner could occasionally luck through.
+
+###### Orphan Race Escalation to Parking
 
 Under default node policy, an orphan race cannot accidentally escalate to depth 4.
-When one side breaks a tie by finding a block, the other side sees a chain with more work, auto-unparks it (since depth is ≤3 and penalty is only ~0.5 blocks), and switches.
+When one side breaks a tie by finding a block, the other side sees a chain with more work, auto-unparks it, and switches.
 The losing miner accepts defeat and mines on the winning tip like everyone else.
 
-For the race to continue, the losing side must *deliberately refuse to switch*, ignoring default policy and continuing to mine their own tip despite seeing a valid longer chain.
-The defender, too, must *deliberately refuse to switch*, because the default policy would switch him to the attacker's winning tip.
-This scenario is not accidental behavior; it requires intent to fight, from at least 2 parties.
+For the race to continue, the losing side must *deliberately refuse to yield to a higher chainwork tip*, ignoring default policy and continuing to mine their own tip despite seeing a valid heavier chain.
+The defender, too, must *deliberately refuse to yield*, because the default policy would switch him to the attacker's winning tip.
+This scenario is not accidental behavior; it requires intent to fight, from at least two parties.
 Others will automatically flip-flop to help whichever tip is in the lead.
 
 Consider what it takes to reach the lock-in depth:
@@ -287,14 +302,14 @@ Consider what it takes to reach the lock-in depth:
 | 4 | 102 | 103 | B +1 | A must ignore B's lead, keep mining |
 | 5 | 103 | 103 | Tie | — |
 | 6 | 104 | 103 | A +1 | B must ignore A's lead, keep mining |
-| 7 | 104 | 104 | Tie | Depth 4 reached, lock-in |
+| 7 | 104 | 104 | Tie | Depth 4 reached, parking lock-in |
 
-Each "must ignore" step is a deliberate choice to deviate from default policy.
+Each "must ignore" step is a deliberate choice to deviate from default policy and refuse to yield to heavier chain.
 
 Crucially, *both sides* must have intent to fight.
 If either party follows default policy and accepts a +1 loss, the race ends immediately.
 The decision to fight precedes the parking mechanism: parking doesn't cause the conflict, it just determines how the conflict plays out once depth 4 is reached.
-If the whole network is divided into two blocs of equal hashpower (50:50), the probability of reaching lock-in before one side gains a decisive 2-block lead is:
+If the whole network is divided into two blocs of equal hashpower (50:50), the probability of reaching lock-in before one side gains a decisive 2-block lead is (nominal, assuming equal per-block work across both tips):
 
     P(lock-in) = 0.5^3 = 12.5%
 
@@ -312,13 +327,32 @@ Sniping attacks could still happen, but are practically forced to be resolved in
 It does not change security against a 51% attack intended to censor the network, because in that scenario the defense is not tied to a particular block: censored miners can extend the attacker's chain while attempting to include their own transactions.
 In later sections, we will examine these attack scenarios with more detail.
 
-**Interaction with Faster Blocks**
+###### Block Parking Interaction With Faster Blocks
 
-The parking thresholds are defined in block count, not time.
-With 1-minute blocks, the depth-4 lock-in threshold is reached in ~4–8 minutes of wall-clock time rather than ~40–80 minutes, depending on whether the attack/defense adds hashpower or it is merely split between two branches.
-This compresses the window for intentional escalation but also compresses the window for an attacker to build a secret chain before 4-conf timer is up.
-The fundamental dynamics remain unchanged: escalation still requires deliberate action from two sides and short-lived burst of power.
-With 1-minute blocks, escalation will resolve faster, which can be seen as an advantage.
+Parking thresholds are re-expressed in ticks rather than at the same block count, so the defensive posture carries over to 1-minute blocks, and to any future target block time, without recalibration.
+The penalty is graded by the tick depth of the divergence and anchored to the actual chainwork of the defending tip's latest block, keeping every tier well-defined under ASERT difficulty drift:
+
+- below 600 ticks (the first 9 one-minute blocks of a split): half of the defending tip's latest block, preserving first-seen stickiness at a granularity 10-minute blocks cannot reach;
+- 600 to 1,799 ticks (blocks 10–29): half of a 10-minute block-equivalent;
+- 1,800 to 2,399 ticks (blocks 30–39): one full 10-minute block-equivalent;
+- 2,400 ticks and above (block 40 onward): twice the defending tip's work since the fork point.
+
+Because 2,400 ticks is exactly four 10-minute block-equivalents, the wall-clock lock-in milestone is unchanged at ~40 minutes, not ~4 minutes as a block-count reading would suggest.
+What changes is the granularity of the escalation race and the shape of the finish line.
+
+Through the first 9 one-minute blocks the penalty is only half the latest defending block, so the alternating race that drives the escalation table above survives with the same character as today, but reaching the first structural change now costs 9 "must ignore" events rather than 3.
+At block 10 the penalty steps up to half a 10-minute block-equivalent (roughly 5 one-minute blocks), so a simple +1 lead no longer flips observers: a partial lock-in takes hold.
+It remains escapable, however: with a 50:50 split there is roughly a 38% chance that one side or the other builds the 6-block lead that would unpark its rival during the 20-block runway to the next tier (about 19% per side), so a mere tie does not make the lock robust.
+The tolerance widens to a full block-equivalent (10 one-minute blocks) at block 30, before the final 2x lock-in at block 40.
+
+In steady-state ratio terms the maintenance floors through the tiers are then approximately 50%, 44%, 40%, and 33% (just over 1/3 with the strict inequality), reached by racing each tier's buffer: a bare majority enters the first tier in a tie, ~44% survives the second with a 5-block deficit, ~40% survives the third having increased the deficit to 10, and ~33% sustains the final 2x condition indefinitely.
+These are deterministic ratio floors, not attack-success probabilities; a real attacker needs a margin above each floor for confidence, especially in the short-runway middle tiers, where the exact first-passage numbers are derived in [Security Against Parking Chain Split](#security-against-parking-chain-split).
+
+The terminal floor is a ratio (the 2x fall-behind tolerance), so it is invariant to block time and untouched by faster blocks.
+Initiation, by contrast, gets harder as variance collapses, raising the bar toward majority hashpower.
+The deliberate-action requirement is likewise unchanged: a split still needs at least two parties refusing to yield to a heavier tip, and faster blocks only change how many blocks that refusal must span.
+
+Overall, faster blocks make parking more robust on three fronts: accidental splits and orphan-race escalation become vanishingly rare because the lock-in path now requires nine deliberate refusals instead of three (0.5^9 ≈ 0.2% versus 0.5^3 = 12.5% at equal hashpower); adversarial split initiation gets harder as the longer, lower-variance race raises the bar toward majority hashpower; and the tenfold-finer block cadence gives operators ten times more samples of each competing tip per unit time, so a forming split is spotted sooner and its hashpower balance read with greater statistical certainty.
 
 ##### Block Finalization
 
@@ -343,30 +377,29 @@ It would take a malicious node feeding it blocks from a 10-deep fork to confuse 
 
 The aging gate reinforces this online/offline distinction at the implementation level.
 Block-received times are tracked in memory and reset to "now" on restart, so a node that restarts re-ages every block from scratch.
-Because finalization requires both conditions at once, re-aging does not reduce finalization to the depth gate.
-Re-aging suspends the depth gate: a freshly-started or freshly-synced node treats all blocks as young, so nothing new can finalize until the age clock has run for another 120 minutes.
+Because finalization requires both conditions at once, re-aging does not degrade finalization to the depth gate.
+Rather, it resets the age gate, which then binds: a freshly-started or freshly-synced node treats all blocks as young, so nothing new can finalize until the age clock has run for another 120 minutes.
 During that window the node must simply not be fed an invalidated fork in the first place, since there is no fresh aging signal to identify one.
 This is consistent with the weak-subjectivity model: an interrupted node must re-establish its view rather than trusting an aging timer it never actually observed.
 
-The time window between parking lock-in (4 blocks) and automatic finalization (10 blocks) gives node operators time to coordinate a response to sustained attacks.
+The time window between parking lock-in (~40 minutes) and automatic finalization (~120 minutes by the aging gate) gives node operators time to coordinate a response to sustained attacks.
 In a hash war scenario, operators can manually finalize their tip early, ensuring any attempted network split fails and the attacker is left on a stranded chain.
 
-**Interaction with Faster Blocks**
+###### Block Finalization Interaction With Faster Blocks
 
-We maintain the parking definition in block count, scale the finalization depth threshold to preserve chainwork, and keep the aging delay fixed at 120 minutes.
+Parking and finalization thresholds are re-expressed in ticks rather than kept at a fixed block count; the tiered schedule is specified in the parking section above.
+The finalization depth threshold scales from 10 to 100 blocks to preserve the minimum-depth floor, while the aging gate stays fixed at 120 minutes.
 
 | Mechanism | Current | Proposed | Wall-clock time |
 |-----------|---------|----------|-----------------|
-| Parking lock-in | 4 blocks | 4 blocks | ~40 min → ~4 min |
+| Parking lock-in | 4 blocks (2,400 ticks) | 40 one-minute blocks (2,400 ticks) | ~40 min (unchanged) |
 | Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min (just under aging gate) |
 | Finalization aging gate | 120 min | 120 min | ~120 min (normal binding gate) |
 
-The parking threshold remains at 4 blocks because secret mining attacks are measured in blocks (confirmations), not wall-clock time: an attacker must have power and luck to outpace a specific number of confirmations regardless of how fast they arrive.
+Rescaling the depth floor to 100 blocks keeps it at ~100 minutes of chainwork, just under the 120-minute aging gate, so the two gates remain well-matched as they are today and the minimum chainwork requirement for finalization is preserved.
+Holding the aging gate at 120 minutes preserves the wall-clock response window for human intervention in both regimes; a surge of hashpower cannot accelerate finalization.
 
-Rescaling finalization to 100 blocks keeps it ~100 minutes, just under the 120-minute aging gate, so the two gates remain well-matched as they are today, and minimum chainwork requiremnet for finalization will be kept the same.
-Holding the aging gate at 120 minutes preserves the wall-clock response window for human intervention in both regimes, i.e. a surge of hashpower can not accelerate finalization.
-
-**Recommendation for Exchanges**
+###### Recommendation for Exchanges
 
 Because auto-finalization fires on `max(depth, age)`, a block is not guaranteed finalized the instant it reaches the depth threshold.
 Note also that finalization is a property of the block containing the deposit, so the embargo counts that block plus the blocks needed on top of it to clear both gates.
