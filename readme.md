@@ -2557,6 +2557,85 @@ No voluntary coordination is required; defection is not possible.
 
 Weak blocks remain a potential future optimization for relay efficiency (pre-propagating transactions to reduce orphan risk for large blocks), but they do not substitute for consensus-enforced confirmations.
 
+### Sunlight
+
+Sunlight is a recent proposal presented by Jack at BLISS under the title [“Just a Bunch of Blocks”](https://www.youtube.com/watch?v=_fqheWNYUAc), and discussed further in a [Bitcoin Cash Research post](https://bitcoincashresearch.org/t/sunlight-consensus-with-the-lights-on-and-its-natural-pairing-with-1-minute-blocks/2055). It belongs to the weak-block family, but its emphasis differs from the earlier Subchains proposal: rather than claiming fractional confirmations, Sunlight aims to make otherwise-hidden consensus information public, and eventually to feed that public signal back into consensus enforcement.
+
+The observation behind Sunlight is that Nakamoto consensus is a self-fulfilling prophecy: everyone converges on the tip they expect everyone else to converge on. But between full blocks the network is largely blind. Nodes silently set aside competing tips they did not see first, and near-miss proof-of-work is discarded because weak shares are shared only privately with mining pools, not relayed network-wide.
+
+Sunlight proposes publishing three kinds of information the network already produces:
+
+- **Relay all blocks.** Nodes forward competing and slightly-shorter tips, not only the first tip seen. This is cheap, but provides only a small benefit by itself.
+- **Broadcast work-only weak shares.** Miners publish headers and fractional-difficulty proof-of-work of near-blocks, without transactions. Shares are unordered, so they cannot split consensus the way a faster block chain would. They reveal within seconds which tip is accumulating the most hash.
+- **Broadcast templates.** Miners publish the transaction set they are building on, exposing conflicts and synchronizing mempools ahead of a full block.
+
+The expected payoff is visibility within roughly 10–15 seconds: which tip is winning, and which version of a competing transaction is winning.
+
+**From Visibility to Consensus Enforcement**
+
+Sunlight is not purely advisory. The talk explicitly proposes enforcement based on the public share pile:
+
+> “And then after, say, fifteen seconds, since there is an expectation that everyone has seen that one side is clearly winning, you can then ban the other tip. You can enforce that if anyone else is building on the other tip, they are clearly doing something terrible. You can enforce against that.”
+
+and, for competing transactions:
+
+> “You can start rejecting the failing transaction, such that if another full block comes in that somehow carries that failing transaction anyway, you can reasonably and securely say that that is malicious and reject it. Remember, rejecting blocks requires not only that you harm malicious actors, but also that you do not harm honest actors.”
+
+The intended mechanism is therefore a consensus-level consequence: a tip or transaction that falls behind a sufficiently large, publicly accumulated share lead is treated as malicious and rejected.
+
+The proposed defense against malicious share flooding reuses a principle already present in BCH’s 2018 parking mechanism:
+
+> “If you accumulate a certain amount of lead in public, then you can make that proof of work that you have already seen in public carry more weight. And if people throw in more shares, more signal, whatever, later, and they try to overwhelm you, they don’t carry as much weight.”
+
+Work that was visible early carries more weight than a sudden late flood.
+
+The core mechanic can be stated more compactly: weak work is piled on non-conflicting templates with no ordering at all. With no conflicts there is a single growing pile; any conflict forks a new pile. A full block must clear its difficulty target, and if it conflicts with the dominant pile it must also overcome the work already piled on it. This is structurally the same split as Tailstorm — an ordered outer chain with a differently ordered inner structure (Tailstorm: a DAG; Sunlight: unordered) between blocks that conditions the next one. Full blocks supply the ordering; the piles supply the in-between enforcement. Sunlight stays simpler: the share/template data is ephemeral, never enters chain history, and needs no orphan-subsidy coinbase changes.
+
+**Open Design Questions**
+
+The principles are sound, and in principle the enforcement layer looks workable once its details are specified. But those details are not yet defined:
+
+- the share difficulty,
+- the exact weighting function applied to public share piles,
+- the threshold of lead required before a tip or transaction may be rejected,
+- how rejection interacts with ordinary proof-of-work chain selection, and
+- the formal analysis showing honest actors are never harmed under adversarial latency.
+
+These are the same questions that must be answered for BCH’s existing parking behavior, generalized from a block-count heuristic to a continuous signal stream.
+
+The purely advisory layers do not require consensus changes at all: relaying all blocks and broadcasting work-only shares can be done by nodes and miners unilaterally. The enforcement layer is a more ambitious future step.
+
+**Bandwidth and Validation Cost**
+
+The heaviest part of the design is template broadcasting, and the clearest architectural concern is its interaction with block propagation.
+
+Block relay today is synchronous with validation: an announced block waits for validation, and a single missing transaction can stall propagation until it is fetched and checked. Templates would add data to that path unless block relay is first decoupled from synchronous validation.
+
+Work-only shares are far simpler: they are small and verifiable independently of mempool or transaction validation, so they can be processed off the critical path.
+
+There is also a scaling concern analogous to the memory argument for faster blocks. With a fixed share rate, outstanding share data scales roughly with `(block_time / share_time) × blocksize`. At 10-minute blocks that is roughly ten times the share-related data of a 1-minute block, which is one reason the proposal is more practical alongside faster blocks than on its own.
+
+**Complementary, Not an Alternative**
+
+Sunlight does not substitute for consensus-enforced confirmations. Until the enforcement layer is specified, its signals are advisory: a miner may ignore the share stream entirely and still produce valid blocks.
+
+But this is a complementarity, not a competition. The synergy with 1-minute blocks is direct:
+
+- **Memory coupling.** Faster blocks reduce outstanding share data quadratically. Because this CHIP holds max TPS constant (blocksize limit scales inversely with block time) and assuming Sunlight targets a constant share interval like 1s, both the number of outstanding shares and each template's size scale linearly with block time — so at the same share rate a 10-minute block implies ~100× the outstanding share data of a 1-minute block (600 × 32MB vs 60 × 3.2MB). This is the main benefit faster blocks offer Sunlight, and it's what keeps the share/template layer practical.
+- **Orphan margin.** When two tips compete, work-only shares expose within seconds which tip is accumulating more hash. Doomed tips stop being extended sooner, so tip races resolve faster and with less wasted work. The orphan rate itself is not necessarily reduced, but the cost and duration of an orphan race shrink, reducing its effective harm.
+- **1-conf security.** The first confirmation is where Sunlight helps most: once a tip has a clear public share lead, honest miners converge on it, making a subsequent reorg less likely. Counterparties who today demand N confirmations to match the attacker cost of a 10-minute block may feel safe reducing all the way to 1-conf once tip competition is visible within seconds, directly realizing the speed benefit of faster blocks rather than giving it back through increased confirmation counts.
+- **Work-per-confirmation.** A 1-minute block carries less work than a 10-minute block, so visibility becomes a more useful supplement than simply accumulating depth.
+- **Pre-validation and mempool sync.** Templates pre-propagate the transactions that are actually being mined, reducing the missing-tx stalls that otherwise harm 1-minute block propagation. With mined transactions already synced, block propagation can approach half a round trip (0.5 RTT), which in turn supports reducing the base block time below 60s in a future CHIP.
+- **Withholding.** Hiding a block costs one block’s worth of work, which is ten times cheaper at 60 seconds. The “punish hiding” pressure Sunlight relies on becomes more important, and more effective, as block time drops.
+
+**Conclusion**
+
+Sunlight is not a competing alternative to this CHIP; its role is complementary. This CHIP proceeds independently and does not depend on Sunlight, but the two reinforce each other.
+
+The work-only share layer is the most immediately deployable part and remains a strong candidate for a future non-consensus relay upgrade. The enforcement layer, once its rules are actually designed, could further improve reorg resistance and 0-conf security.
+
+If anything, moving from 600-second to 60-second blocks makes Sunlight more attractive rather than less, because it reduces the data load of the signals Sunlight depends on, while also increasing the importance of the early visibility those signals provide.
+
 ### Avalanche Pre-consensus
 
 Avalanche ([Team Rocket, "Snowflake to Avalanche: A Novel Metastable Consensus Protocol Family for Cryptocurrencies", 2018](https://ipfs.io/ipfs/QmUy4jh5mGNZvLkjies1RWM4YuvJh5o2FYopNPVYwrRVGV)) is a consensus protocol that achieves rapid finality through repeated random sampling of network participants.
