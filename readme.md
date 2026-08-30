@@ -672,7 +672,7 @@ The second approach mirrors how nodes currently derive median time past (MTP) by
 
 ### Transaction Locktime and Input Sequence
 
-To ensure userspace backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600'000` when set in height mode, normalizing them to the original 10-minute block scale.
+To ensure userspace backwards compatibility, transaction `nLocktime` values are evaluated against `tick / 600` when set in height mode, normalizing them to the original 10-minute block scale.
 This preserves the behavior of existing time-locked transactions as if the block time remained unchanged.
 Similarly, the `nSequence` field for transaction inputs is evaluated against the same normalized scale.
 
@@ -681,6 +681,9 @@ Affected script opcodes:
 - OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY evaluate against `nLocktime` and `nSequence`, which in turn are evaluated against the normalized height scale (`tick / 600`), ensuring legacy contracts function as intended.
 - OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
 Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules still evaluate the fields against normalized height scale (`tick / 600`).
+Likewise, contracts using the `nLocktime` or `nSequence` fields for state storage and reading them back with introspection opcodes are unaffected, since the raw values are still returned.
+
+Note that the mechanics of already-set locks continue to function unbroken, but app-layer software that sets new locks from the live chain tip height must account for the block time change and tick normalization; otherwise it may set locks far further into the future than intended, since a raw-height delta now maps to one tenth of its normalized meaning.
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
