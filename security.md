@@ -423,20 +423,26 @@ Here we will go over particular attack scenarios on Bitcoin Cash Consensus (Naka
 
 A sustained 51% attack, whether for censorship or network disruption, is a continuous hashrate race.
 The attacker must outpace honest miners indefinitely, and the cost is determined by the ongoing expenditure required to maintain majority hashrate.
+Chainwork per unit time and coinbase per unit time are both constant, so the economics are unchanged: the attacker still commands the same hashrate, consumes the same energy, and holds a 51% chance of winning the next block regardless of target solvetime.
+The chainwork simply arrives in smaller chunks.
 
-Since both chainwork per unit time and coinbase per unit time remain constant, the economics of sustained attacks are unchanged.
-An attacker must still command the same hashrate, consuming the same energy per unit of time, to produce chainwork faster than the honest network.
-The fact that this chainwork arrives in smaller chunks is irrelevant to the overall race: 51% hashpower means 51% chance of winning the next block, no matter the next block's difficulty and target solvetime.
+The asymmetry that keeps this from being trivially fatal to the network is that honest miners can always abandon a losing tip, recover their transactions, and leap to the attacker's chain, restarting the race from whatever height the attacker reached.
+The attacker gains no permanent advantage from the defenders' pause; it evaporates the moment they switch.
+However, without finalization the asymmetry would not matter: a defender who abandons the attacker's chain merely restarts a race he will lose again, and again, as long as the attacker maintains 51%.
+Parking and finalization convert the marathon into a series of independent sprints, each run to the finalization depth (10 blocks, or 100 at one-minute cadence) behind a parking lock-in.
+It is finalization that makes each won sprint permanent, and parking that shapes the odds of winning one in the first place.
+A defender who reaches the parking lock-in first imposes a chainwork handicap on the attacker's chain for the remainder of the race, tilting a near-even contest toward the defender.
 
-For the attack to be successful, the attacker must reject 100% of the honest network's blocks, but the honest network can accept the attacker's blocks and keep trying to squeeze in some uncensored blocks, which gives significant advantage to defenders.
-The defenders can always abandon their losing chain, recover the transactions, and restart from the attacker's tip.
-The attacker gains no permanent advantage from the defenders' pause: attacker's "lead" evaporates the moment defenders switch to building on the attacker's chain.
-In this scenario, block parking and finalization actually help the honest network, which can pause mining until mempool is full of fee-paying transactions, and then sprint for 10 blocks (or 100, with 1-minute target time) until their uncensored blocks get finalized.
-Due to parking, they only need peak power to win the race to 4 confirmations, after which the attacker's chain will have a chainwork handicap until the end of race to finalization.
+A block that has passed both the depth and aging gates cannot be removed by any amount of hashpower, so the finalization frontier ratchets permanently forward with every sprint the defenders win, while every sprint they lose merely costs them another attempt.
+Censorship on a finalized chain is therefore not an indefinite embargo but a rate limit: the attacker must win every race to hold the frontier back, while the defenders need only win occasionally to keep their transactions trickling into finalized state.
 
-In this scenario, faster blocks give an advantage: defenders need to risk less chainwork to try to get lucky with 4 blocks in a row (1/10th chainwork with 1-minute blocks), after which the race dynamics are the same regardless of target block time.
-The attacker cannot use the parking advantage, because defenders can simply switch to his tip and try to inject their 4 blocks there.
-With faster blocks, there will be more such opportunities per unit time, meaning less wait time between getting censored transactions mined.
+The cost and duration of each sprint are unchanged by faster blocks: reaching the parking lock-in costs the same 2,400 ticks of chainwork, and the run to finalization is bounded by the same ~120-minute aging gate.
+What changes is the statistics, and the change cuts in both directions.
+The far lock-in now spans 40 one-minute blocks instead of 4 ten-minute blocks, so an uninterrupted minority sweep to that depth is much less likely than the old lucky four-block streak.
+But the tiered parking schedule preserves the asymmetry that favors the defender: the defender needs to get lucky across only one tier at a time and ratchet upward, while the attacker must win every race to keep the embargo closed.
+Winning enough of the first nine blocks to reach the tenth automatically banks that tier's five-block buffer, which lowers the hashpower required to reach the next tier or, at equal hashpower, raises the probability instead.
+At 50:50 the defender's route is therefore better than even and improves as each tier is cleared, so an attacker must command well beyond 51% before the chance of an embargo break approaches zero.
+Faster blocks make the sprint neither cheaper nor hopeless: the single lucky sweep is replaced by a sequence of tiered gates whose structure favors the party that needs to win only once, not the party that must win every time.
 
 #### Security Against Finalization Chain Split
 
@@ -464,10 +470,10 @@ Soon after BCH's introduction of parking and finalization, [BitMEX Research (201
 Their analysis has an off-by-one error (the attacker needs to time his attack around the network's 11th block after the common block, not 10th), and they did not consider the impact of the parking mechanism.
 
 Block parking penalizes the secret chain: the attacker's chain will be parked if it causes a deep reorg, requiring roughly double the chainwork to overcome.
-To execute the attack, the attacker needs approximately 21 blocks worth of chainwork with 10-minute target or ~201 blocks with 1-minute target, produced within the ~1h window before the honest chain finalizes.
+To execute the attack, the attacker needs approximately 21 blocks worth of chainwork with 10-minute target or ~201 blocks with 1-minute target, produced within the ~2h window before the honest chain finalizes on the aging gate.
 This requires roughly 67% of total network hashrate (approximately double the honest hashrate) for a 50% chance of preparing his secret chain on time, making the attack significantly harder than a standard 51% attack.
 
-The attack remains impractical regardless of target block time: success requires overwhelming hashpower to even prepare, then requires split-second timing across a globally distributed network, and failure wastes ~1 hour of mining at double hashrate.
+The attack remains impractical regardless of target block time: success requires overwhelming hashpower to even prepare, then requires split-second timing across a globally distributed network, and failure wastes ~2 hours of mining at double hashrate.
 
 The dependence on an aged stub also gives defenders a simple local detection rule.
 The attack requires the attacker's divergent block to have been seen and aged on the victim node, so a node that has observed no competing block at any not-yet-finalized height can conclude that no pre-seeded finalization chain is being staged against it.
@@ -477,58 +483,80 @@ Because a node already retains every header it has received, this check is entir
 
 #### Security Against Parking Chain Split
 
-Similarly, an attacker could try to exploit the parking mechanism by timing his release of a secret 4-block tip:
+Similarly, an attacker could exploit the parking mechanism directly by timing the release of a chain against the honest tip.
+The attack has two delivery modes — a bulk release after secret mining, and Stone's "fork matching" drip — but its hashpower economics always split into two separate stages, initiation and maintenance, and faster blocks affect those two stages very differently.
+
+**Bulk release.**
+The attacker mines a secret chain in parallel with the honest chain and releases it at the moment the honest tip reaches the parking lock-in depth:
 
         /-[1]-[2]-[3]-[4]  attacker (secret)
        /
     --[0]-[1]-[2]-[3]-[4]  honest
 
-If the attacker mistimes it:
+After activation the same diagram reads 40 one-minute blocks instead of 4 ten-minute blocks: the fork point is identical, and the blocks stand for 2,400 ticks either way.
 
-- Too early: the entire network abandons its 3 blocks, switches to the attacker's chain (more work), and parks the old honest tip; the attacker recoups his cost but no split occurs.
-- Too late: the entire network has seen the honest 4th block and parked the attacker's chain; the attacker's chain is penalized and his work is wasted. He could continue mining to attempt a finalization chain split, but with no cost advantage over having mined the whole tip in secret.
+If the attacker mistimes the release, the consequences are asymmetric.
 
-If successful, the network splits: nodes that saw the attacker's 4th block first are stuck on the attacker's chain, and nodes that saw the honest 4th block first are stuck on the honest chain.
-Each side sees the other as parked, requiring the other tip to reach double chainwork in order to switch to it.
-But the attacker is not done: if he stops mining, the honest chain will eventually reach double his chainwork and the split will heal automatically as nodes unpark the honest tip.
+- Too early (before the honest tip has locked in): the network simply switches to the attacker's longer chain and no stable split forms, recovering at best the ordinary reward.
+- Too late (after the honest tip has parked the attacker's chain): the reveal is ignored, and the attacker's work is stranded unless he pivots to a finalization chain split.
 
-To lock in the split, the attacker still needs to reach finalization depth before the honest chain accumulates double his tip's chainwork.
-He doesn't need 51% hashpower but only about 33% hashpower, so that both sides reach the double threshold at approximately the same time.
-[Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) calls this attack "fork matching" and shows how parking lowers the hashpower threshold for success compared to a traditional 51% attack.
-In his scenario, the attacker drips blocks one-by-one instead of releasing all 4 at once, which is harder because he must not fall behind and must win the propagation race at every block; if he loses any race before depth 4, target nodes switch to the honest chain and the attack fails.
-Stone's analysis models the attack as sustained for the auto-finalization depth alone and does not account for the 120-minute aging gate.
-In practice the attacker must sustain the fork for `max(depth, 120 minutes)`, which under 1-minute blocks is the ~120-minute aging floor rather than the 100-block depth, modestly lengthening the required window beyond his block-count figure.
+If the timing is right, the network splits: nodes that saw the attacker's tip block first stay with it, and the rest stay with the honest tip.
+Each side parks the other and will not switch without double the other's accumulated work since the fork.
+But the split is not yet permanent: if the attacker stops mining, the honest side eventually reaches double the parked chain's work, and nodes on the attacker's chain unpark the honest tip and switch, healing the split.
+To make the split stick, the attacker must hold it until finalization — which is the point of the drip.
 
-The aging gate and parking together are what force this dripping model, for two complementary reasons.
-Parking is the primary one: a completed secret fork revealed in bulk is a deep reorg and gets parked, so it cannot trigger a switch without roughly double the honest chainwork.
-The aging gate adds a per-node timing wrinkle, because age is measured from each node's local block-received time and therefore differs slightly across the network.
-If the attacker seeds his divergent stub block too early, honest nodes simply switch to it and no split can form; if he seeds it too late, some nodes will be milliseconds short of the aging threshold at reveal and will not finalize until the next block connects.
-Neither wrinkle saves the defender on its own, since a far-behind honest chain is parked and gives the attacker ample time to mine the one extra block needed to push a laggard node over the aging line.
-It is the combination, parking forcing the slow drip and aging forcing per-node timing precision across that drip, that makes the split genuinely hard to execute.
+**Initiation is a majority-hashpower undertaking; maintenance is not.**
+Two issues are routinely conflated in discussions of this attack.
 
-Even if the later stage of the attack gets easier (51% -> 33% hashpower requirement), other practicalities create a deterrent.
-The moment a 4-block secret chain appears, the network is alerted to an ongoing attack.
-Surprise 4-block reorgs do not happen by accident, and neither do 4-block orphan races (Stone's dripping attack would look like a prolonged orphan race that refuses to resolve).
-Whether by surprise release or by dripping, the attacker has revealed his intentions with a substantial time window remaining before finalization.
+To initiate the split the attacker must reach the parking lock-in depth at least tied with the honest tip, which is where the tiered penalty schedule bites.
+The initiation economics are those already derived in the parking section above: each tier has an even-money survival threshold — roughly 50% hashpower to reach the 10–29 block tier in a tie, 44% to survive to the 30–39 tier carrying the 5-block deficit, 40% to reach the 40-block lock-in carrying the 10-block deficit, and 33% to hold the split to finalization.
+These are coin-flip thresholds, not certainties; a real attacker needs a margin above each floor for confidence.
+After activation the attacker must win the propagation race at every block for 9 consecutive rounds just to reach the first structural lock, where the penalty first exceeds a single block, versus 3 rounds today.
+The shorter-race variance that let a sub-majority miner occasionally luck through three rounds has no analogue across nine: at identical total chainwork the longer, tighter race prices out the lucky streak, so initiation gets strictly harder, not cheaper.
 
-With 10-minute blocks, parking lock-in occurs around 40 minutes and finalization at the 11th block around 110 minutes, leaving approximately 70 minutes for response.
-With 1-minute blocks, parking lock-in occurs around 4 minutes and finalization at the 101st block around 101 minutes, leaving approximately 97 minutes for response.
+To maintain an established split, the attacker's chain need only stay within the 2x tolerance: each side parks the other as long as neither falls below half the other's accumulated work since the fork.
+This is a pure ratio, so the weaker side needs at least a third of total hashpower to keep the stronger side parked.
+The floor is scale-invariant — it depends only on the 2x threshold, not on block count — so it is identical under 10-minute and 1-minute blocks.
 
-During this window, node operators can:
+Thus the familiar summary, "the attacker's requirement drops from 51% to 33%," is only half the story: the ~33% applies to maintaining a split that already exists, while initiating one still costs near-majority hashpower, and under faster blocks that initiation is no cheaper and considerably harder to win.
 
-- Identify the attack and alert the ecosystem
-- Coordinate manual unparking or finalization of the honest chain
-- Refuse to process deposits or withdrawals until resolution
+**Stone's fork matching.**
+[Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) analyzed the drip variant, where the attacker feeds target nodes one block at a time.
+The fork then appears as a live, ongoing race — two tips diverging block by block — rather than the sudden bulk reveal of a pre-mined secret chain, although the end state is still a deep divergence.
+Stone's numbers are often quoted as support for the 33% figure, but they measure a different quantity: his success probability is end-to-end, folding initiation and maintenance into one number, computed for a depth-only finalization rule without the 120-minute aging gate, and for a flat 2x parking penalty rather than the tiered tick schedule proposed here.
+His headline value, roughly 48% at 50% hashpower for a parked fork match, is therefore neither the maintenance floor nor directly applicable to BCH's actual max(depth, age) finalization.
+What his analysis does establish, and what remains true here, is that parking relaxes the race for a sustaining attacker: the parked fork may fall up to 2x behind without converting target nodes, and timing or ASERT-drift mishaps become tolerable.
+That is the cheap-maintenance stage described above, and it does not cheapen initiation.
+Faster blocks make initiation significantly more expensive — the race to parking runs 40 lower-variance rounds instead of 4 higher-variance ones at identical total chainwork — while leaving the maintenance floor untouched.
 
-If major infrastructure (exchanges, payment processors, block explorers) coordinates to manually finalize the honest tip, the attacker's chain becomes stranded regardless of its length.
-The attacker would have spent hours of hashpower on a chain that nobody accepts.
+In practice the attacker must sustain the fork for max(depth, 120 minutes), which under normal cadence is the ~120-minute aging floor in both block-time regimes, modestly lengthening the window beyond Stone's depth-only figure.
 
-This transforms the attack from a probabilistic race into a coordination game where the attacker must bet that the ecosystem will fail to respond within 70-97 minutes.
-Given that the attack is publicly visible and the response requires only a handful of major node operators to act, this is a poor bet.
+**Why the drip is hard.**
+Parking and the aging gate together force the dripping model, for two complementary reasons.
+
+- Parking is primary: a completed secret fork revealed in bulk is a deep reorg and gets parked, so it cannot trigger a switch without roughly double the honest chainwork.
+- The aging gate adds a per-node timing wrinkle, because age is measured from each node's local block-received time and therefore differs slightly across the network.
+- If the attacker seeds his divergent stub block too early, honest nodes simply switch to it and no split can form; if he seeds it too late, some nodes sit milliseconds short of the aging threshold at reveal and will not finalize until the next block connects.
+- Neither wrinkle saves the defender on its own, since a far-behind honest chain is parked and gives the attacker ample time to mine the one extra block that pushes a laggard node over the aging line.
+- It is the combination — parking forcing the slow drip and aging forcing per-node timing precision across that drip — that makes the split genuinely hard to execute.
+
+**Detection, response, and the coordination game.**
+A fork at or near parking depth is conspicuous: surprise 4-block (after activation, 40-block) reorgs do not happen by accident, and a drip reads as a prolonged orphan race that refuses to resolve.
+Once detected, the network has until finalization to respond, and the wall-clock timescales are the same by design in both regimes: parking lock-in at ~40 minutes, finalization at ~120 minutes on the aging gate, and an ~80-minute response window.
+Faster blocks do not move these milestones; what they change is resolution.
+The tenfold-finer block cadence yields ten times more samples of each competing tip per unit time, so a forming split is identified sooner and its hashpower balance is read with far greater statistical certainty — the divergence of the two tips' block-production rates is itself the signal that a partition is underway.
+
+During the ~80-minute window, node operators can:
+
+- identify the attack and alert the ecosystem;
+- coordinate manual unparking or finalization of the honest chain;
+- refuse to process deposits or withdrawals until resolution.
+
+If major infrastructure coordinates to finalize the honest tip manually, the attacker's chain becomes stranded regardless of its length, and the attacker has spent roughly two hours of hashpower on a chain nobody accepts.
+The attack thereby becomes a coordination game in which the attacker bets the ecosystem will fail to respond within ~80 minutes — a poor bet when the attack is publicly visible and only a handful of major node operators need to act.
 
 The fundamental defense remains economic: grow the network's value so that hashpower is scarce and the attack too costly.
-Faster blocks improve the defender's position by providing earlier detection (4 minutes vs 40 minutes) and a longer response window (97 minutes vs 70 minutes).
-They reduce the cost of the initial stage (race to 4) to 1/10th, but hashpower requirements are the same and total attack cost is nearly identical (101 minutes vs 110 minutes of sustained hashpower).
+Faster blocks leave the total chainwork at stake, the ~33% maintenance floor, the detection milestone, and the response window all unchanged, while making initiation harder for a sub-majority attacker to win and making a split far easier to diagnose in flight.
 
 #### Security Against Targeted Tip Rewrite (Sniping)
 
