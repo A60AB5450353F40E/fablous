@@ -580,7 +580,7 @@ The probability of an attacker with hashpower `q` (as a fraction of total networ
 A higher handicap `n` exponentially reduces the chance of success.
 Increasing race length (higher `m`) improves chances for majority attackers but worsens them for minority attackers.
 
-**Table:** Probability to overtake when starting with handicap `n`
+**Table:** Probability to overtake when starting with handicap `n` and before the honest network produces `m` more blocks.
 
 n | m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -591,17 +591,24 @@ n | m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 2 | 1 | 0% | 2% | 4% | 6% | 13% | 22% | 30% | 42% | 73% | 100%
 2 | 2 | 0% | 2% | 4% | 9% | 19% | 34% | 47% | 63% | 92% | 100%
 3 | 1 | 0% | 0% | 1% | 3% | 6% | 13% | 20% | 32% | 66% | 100%
+.. | .. | .. | .. | .. | .. | .. | .. | .. | .. | .. | ..
+1 | 7 | 0% | 1% | 5% | 15% | 40% | 69% | 86% | 96% | 100% | 100%
+1 | 8 | 0% | 1% | 5% | 14% | 40% | 72% | 88% | 97% | 100% | 100%
+1 | 9 | 0% | 1% | 4% | 13% | 41% | 74% | 90% | 98% | 100% | 100%
+2 | 7 | 0% | 0% | 3% | 10% | 30% | 61% | 80% | 94% | 100% | 100%
+2 | 8 | 0% | 0% | 3% | 9% | 31% | 64% | 84% | 96% | 100% | 100%
+3 | 7 | 0% | 0% | 1% | 6% | 23% | 53% | 75% | 92% | 100% | 100%
 
-We calculate only for `n + m <= 4` because, due to block parking, the first to have the target block reach 4 confirmations practically wins.
-This is because once one side reaches 4 confirmations, the race conditions radically change due to block parking:
+We calculate only for `n + m <= 4` and `n + m <= 9` because once one side reaches block parking threshold, the race conditions radically change:
 
-- The loser's new handicap becomes `l = m_winner * 2 - m_loser` blocks worth of chainwork, because parked blocks effectively count at half weight.
-- The new race becomes `P(overtake) = I_q(l + 2 * k, k)`, where `k` is the number of additional honest blocks.
+- The loser's handicap ramps up to `l = m_winner * 2 - m_loser` blocks worth of chainwork, because parked blocks effectively count at half weight.
+- The new race becomes `P(overtake) = I_q(l + 2 * k, k)`, where `k` is the number of additional honest blocks until finalization.
 The loser must overcome handicap `l` while producing double chainwork (`2 * k`) to match each `k` honest blocks.
+- Note that with 10-minute blocks there's a one time jump to the new regimen, while with 1-minute blocks it ramps up: +5 when honest network reaches 10, then additional +5 when it reaches 30, and finally becomes `2 * k` at 40, matching the handicap of 10-minute blocks at 4.
 
 For this race extension, chances for recovery are really slim (<2%) even for 51% attackers (or defenders, if they lost).
 
-**Table:** Probability to overtake after losing a race to parking (4 blocks) by 1 block
+**Table:** Probability to overtake after losing a race to parking (4 blocks) by 1 block (10-minute block time)
 
 l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -612,12 +619,23 @@ l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 5 | 5 | 0% | 0% | 0% | 0% | 1% | 7% | 20% | 47% | 96% | 100%
 5 | 6 | 0% | 0% | 0% | 0% | 1% | 7% | 22% | 52% | 98% | 100%
 5 | 7 | 0% | 0% | 0% | 0% | 1% | 7% | 23% | 56% | 99% | 100%
-5 | 97 | 0% | 0% | 0% | 0% | 0% | 0% | 46% | 100% | 100% | 100%
+
+**Table:** Probability to overtake after losing a race to parking (40 blocks) by 1 block (1-minute block time)
+
+l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
+-- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
+41 | 10 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 84% | 100%
+41 | 20 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 10% | 100% | 100%
+41 | 30 | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 28% | 100% | 100%
+41 | 40 | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 47% | 100% | 100%
+41 | 50 | 0% | 0% | 0% | 0% | 0% | 0% | 2% | 64% | 100% | 100%
+41 | 60 | 0% | 0% | 0% | 0% | 0% | 0% | 3% | 76% | 100% | 100%
 
 Notably, block parking shifts the tipping point from `q = 0.5` to `q = 0.67`.
-With 10-minute blocks, attackers with `q >= 0.67` do not have enough runway for their probability to converge before finalization at `k = 7`.
-With 1-minute blocks, the runway is long enough for `q = 0.75` to reach 99.9% chance of success.
-Minority hashpower may attempt a lucky shot, but once the target block reaches 4 confirmations, an attacker would need more than double the honest network's hashrate to have a meaningful chance of recovery.
+With 10-minute blocks, attackers with `q >= 0.67 and q < 0.90` do not have enough runway for their probability to converge before finalization at `k = 7`.
+With 1-minute blocks, the runway is long enough (in block count) for `q = 0.75` to reach 76% chance of success, but for lower hashpower it converges to 0% sooner in wall-clock terms.
+Probability is a function of block count, not wall-clock time, so the tenfold-finer cadence packs ten times as many events into the same ~120-minute runway, sharpening convergence for both majority and minority attackers.
+Minority hashpower may attempt a lucky shot, but once the target block reaches parking threshold, an attacker would need more than double the honest network's hashrate to have a meaningful chance of recovery.
 
 Above we covered viability of winning over a particular block, but not profitability.
 To succeed in the race to parking, the attacker must produce `n + m` blocks.
@@ -646,8 +664,18 @@ n | m | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 2 | 1 | 2,997 | 189 | 80 | 44 | 21 | 11 | 7 | 4 | 1 | 0
 2 | 2 | 8,692 | 252 | 88 | 42 | 17 | 8 | 5 | 2 | 0 | 0
 3 | 1 | * | 1,020 | 333 | 152 | 60 | 27 | 16 | 9 | 2 | 0
+… | … | … | … | … | … | … | … | … | … | … | …
+1 | 7 | * | 768 | 139 | 45 | 12 | 4 | 1 | 0 | 0 | 0
+1 | 8 | * | 1,196 | 183 | 54 | 13 | 4 | 1 | 0 | 0 | 0
+1 | 9 | * | 1,834 | 237 | 64 | 15 | 4 | 1 | 0 | 0 | 0
+2 | 7 | * | 2,137 | 303 | 86 | 21 | 6 | 2 | 1 | 0 | 0
+2 | 8 | * | 3,215 | 384 | 99 | 22 | 6 | 2 | 0 | 0 | 0
+3 | 7 | * | 6,071 | 666 | 161 | 34 | 9 | 3 | 1 | 0 | 0
 
-But, if the attacker has lost the race to parking, he faces a different choice:
+Due to exponential nature of probabilities, with faster blocks they converge faster in wall-clock time and reach higher multiples, meaning any sniping fight would likely resolve before reaching even the first parking tier.
+
+Still, it is interesting to examine how parking affects the 10-minute blocks game.
+If the attacker has lost the race to parking, he faces a different choice:
 
 - Cut losses: `(l + k - 3) * C` guaranteed (the -3 reflects sunk cost of abandoning the parked tip)
 - Continue trying to win: `(l + k + 3) * C + X` if successful, 0 if failed.
@@ -671,20 +699,22 @@ l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 5 | 5 | * | * | * | * | 716 | 88 | 23 | 2 | -6 | -6
 5 | 6 | * | * | * | * | 933 | 97 | 23 | 1 | -6 | -6
 5 | 7 | * | * | * | * | 1,215 | 107 | 24 | 1 | -6 | -6
-5 | 97 | * | * | * | * | * | * | 110 | -6 | -6 | -6
 
 Negative values indicate the attacker is favored to profit even without any extra reward `X`, because continuing salvages the sunk cost (from the current state: win +3 for continue or lose -3 for abandon, a difference of 6).
 We can see how the break-even ratio for a 51% attacker jumps from 60 to 375, and for 67% attacker from 16 to 40, making this path viable only for 75%+ attackers.
 
+For brevity we omit the tiered calculation for 1-minute blocks, since it is clear that these races become hopeless when parking penalty is applied.
+
 Above we saw how minority hashpower has low multiples only at low confirmations.
-Even a 0.4 attacker needs a multiple greater than 11 to be tempted to snipe.
+Even a 0.4 attacker needs a multiple greater than 11 to be tempted to snipe when he's only 1 block behind.
 The extra value / base reward ratio required for profitable attack is the same regardless of block time.
 With 1-minute blocks the extra value threshold will be 1/10th in absolute BCH terms, e.g. reduce from 34 BCH to 3.4 BCH.
 This means that occurrence of such an attack becomes more plausible due to lower threshold in absolute terms.
 However, a 3.4 BCH fee would still be a rare outlier, and in the entire chain's history only 2803 blocks have had a fee greater than 3.4 BCH, only 3 of them at height greater than 500k.
 
 Thus, we expect these sniping events to be extremely rare even with shorter blocks.
-If they do occur, we expect them to resolve by 4 confirmations, meaning even if they did happen they'd be less disruptive with 1-minute blocks (4 minutes vs 40 minutes).
+If they do occur, we expect them to resolve by the first parking tier: 4 confirmations (~40 minutes) with 10-minute blocks, or 10 confirmations (~10 minutes) with 1-minute blocks.
+Even if they did happen, they'd be less disruptive with faster blocks.
 
 **Implications for Bitcoin Cash**
 
@@ -707,7 +737,7 @@ Chances of earliest success (mine `m` blocks before the network mines `m` blocks
 
 This is strictly harder than previously discussed fee sniping because:
 
-1. It is not opportunistic, it requires a deliberate set-up with enough value being sent to target by the attacker, and that requires committed capital.
+1. It is not opportunistic; it requires a deliberate set-up with enough value being sent to target by the attacker, and that requires committed capital.
 2. The attacker cannot win early, no lucky low-conf shots at target.
 Even if temporarily ahead, the attacker must continue until he reaches more than `m` blocks to claim the prize, during which his chainwork at risk increases and he still has a chance of falling behind and losing the race.
 3. Instead of winning early, he can only bail out early: revealing a leading chain recovers normal coinbase revenue but not the double-spend prize; the recipient simply never releases the goods.
@@ -715,10 +745,10 @@ Even if temporarily ahead, the attacker must continue until he reaches more than
 
 The classical double-spend feasibility analysis (as originally laid out in the [Bitcoin whitepaper](https://nakamotoinstitute.org/library/bitcoin/#calculations)) applies unchanged, with success probability decreasing exponentially with `m` for minority attackers.
 The whitepaper's analysis is unbounded and does not consider the attacker's costs: it assumes attacker doesn't give up even if he falls behind and even then continues to race on for the slim chance of recovery.
-Whitepaper only shows the probabilistic infeasibility of a minority hashpower attacker ever performing a double-spend against a recipient that requires a big enough number of confirmations.
+The whitepaper only shows the probabilistic infeasibility of a minority hashpower attacker ever performing a double-spend against a recipient that requires a big enough number of confirmations.
 Likewise, it shows that, on a long enough timescale, a 51% attacker can double-spend any transaction with 100% success probability.
 
-But real attackers are bounded by practical considerations, and Bitcoin Cash parking and finalization mechanisms place a hard obstacle at 4 confirmations and an impenetrable boundary at 11 confirmations.
+But real attackers are bounded by practical considerations, and Bitcoin Cash parking and finalization mechanisms place hard obstacles at parking thresholds and an impenetrable boundary at finalization.
 
 First, we examine how probabilities change before the parking mechanism takes effect.
 They're given by `P(overtake) = I_q(m, m)`, which is the probability of attacker producing `m` blocks before the network produces `m` blocks.
@@ -731,11 +761,22 @@ m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 2 | 3% | 16% | 25% | 35% | 51% | 65% | 75% | 84% | 97% | 100%
 3 | 1% | 10% | 20% | 32% | 52% | 68% | 80% | 90% | 99% | 100%
 4 | 0% | 7% | 17% | 29% | 52% | 71% | 83% | 93% | 100% | 100%
+5 | 0% | 5% | 14% | 27% | 52% | 73% | 86% | 95% | 100% | 100%
+6 | 0% | 3% | 12% | 25% | 53% | 75% | 88% | 97% | 100% | 100%
+7 | 0% | 2% | 10% | 23% | 53% | 77% | 90% | 98% | 100% | 100%
+8 | 0% | 2% | 8% | 21% | 53% | 79% | 92% | 98% | 100% | 100%
+9 | 0% | 1% | 7% | 20% | 53% | 80% | 93% | 99% | 100% | 100%
+10 | 0% | 1% | 6% | 19% | 54% | 81% | 94% | 99% | 100% | 100%
 
-If the honest network reaches `m = 4` first, the attacker's chain will be parked on release and face higher requirements if it is to replace the honest network's tip.
-Should the attacker choose to continue, his probability is now given by `P(overtake) = I_q(l + 2 * k, k)`, which is the probability of attacker catching up after a loss and overtaking under harder race conditions.
+We calculate through m=3 for 10-minute blocks: at m=4 the divergence is already 3 blocks deep, where parking's depth-3 one-block penalty begins to bind (and 2× parking applies from m=5 onward).
+For 1-minute blocks the weak shallow tier covers divergence depths 1–9, so the pre-parking race runs through m=10; the first structural tier begins at divergence depth 10 (m=11).
+Rows m=1–3 apply to both regimes; rows m=4–10 are pre-parking only for 1-minute blocks.
 
-**Table:** Probability to overtake after losing a race to parking (4 blocks) by 1 block
+If the honest network reaches parking first, the attacker's chain will be parked on release and face higher requirements if it is to replace the honest network's tip.
+
+Should the attacker choose to continue, his probability is given by `P(overtake) = I_q(l + 2 * k, k)`, which is the probability of attacker catching up after a loss and overtaking under harder race conditions.
+
+**Table:** Probability to overtake after losing a race to parking by 1 block (10-minute blocks)
 
 l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -746,15 +787,25 @@ l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 5 | 5 | 0% | 0% | 0% | 0% | 1% | 7% | 20% | 47% | 96% | 100%
 5 | 6 | 0% | 0% | 0% | 0% | 1% | 7% | 22% | 52% | 98% | 100%
 5 | 7 | 0% | 0% | 0% | 0% | 1% | 7% | 23% | 56% | 99% | 100%
-5 | 97 | 0% | 0% | 0% | 0% | 0% | 0% | 46% | 100% | 100% | 100%
 
-We see that even a 51% attacker has less than a 2% chance of recovery after having had no luck in double-spending during the 4-block window.
-Even a 67% attacker cannot be certain of a successful double-spend against 3-conf, and only a 75% attacker could be near certain of winning if racing until the end of finalization window.
-These probabilities are the same no matter the target block time, all that matters is block count.
-Faster blocks only change the block count runway to finalization, giving overwhelming hashpower (>67%) more blocks to improve odds.
+**Table:** Probability to overtake after losing a race to parking by 1 block (1-minute blocks)
+
+l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
+-- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
+41 | 10 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 84% | 100%
+41 | 20 | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 10% | 100% | 100%
+41 | 30 | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 28% | 100% | 100%
+41 | 40 | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 47% | 100% | 100%
+41 | 50 | 0% | 0% | 0% | 0% | 0% | 0% | 2% | 64% | 100% | 100%
+41 | 60 | 0% | 0% | 0% | 0% | 0% | 0% | 3% | 76% | 100% | 100%
+
+We see that even a 51% attacker has less than a 2% chance of recovery after having had no luck in double-spending during the pre-parking window.
+Even a 67% attacker cannot be certain of a successful double-spend against 10-min 4-conf or 1-min 40-conf, and only a 90% attacker could be near certain of winning if racing until the end of finalization window.
+Probability depends on block count, not wall-clock time, so the tenfold-finer cadence packs ten times as many events into the same ~120-minute runway, sharpening convergence for both majority and minority attackers.
 After finalization, the odds cut off to 0% no matter the hashpower.
 
 As with sniping, even if winning is feasible, the value must be worth the risk.
+Below we calculate the break-even ratio using the forfeited-confirmations convention, `X/C = (m-1)/P`.
 
 **Table:** Break-even ratio `X / C` for double-spend attack against `m-1` confirmations before the honest network reaches `m` blocks
 
@@ -764,15 +815,28 @@ m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 2 | 36 | 6 | 4 | 3 | 2 | 2 | 1 | 1 | 1 | 1
 3 | 234 | 19 | 10 | 6 | 4 | 3 | 3 | 2 | 2 | 2
 4 | 1,100 | 43 | 18 | 10 | 6 | 4 | 4 | 3 | 3 | 3
+5 | 4,490 | 82 | 29 | 15 | 8 | 5 | 5 | 4 | 4 | 4
+6 | * | 146 | 43 | 20 | 9 | 7 | 6 | 5 | 5 | 5
+7 | * | 247 | 61 | 26 | 11 | 8 | 7 | 6 | 6 | 6
+8 | * | 405 | 84 | 33 | 13 | 9 | 8 | 7 | 7 | 7
+9 | * | 646 | 112 | 40 | 15 | 10 | 9 | 8 | 8 | 8
+10 | * | 1,011 | 148 | 48 | 17 | 11 | 10 | 9 | 9 | 9
 
-Currently, with 10-min target block time, BCH block reward is about 3.125 BCH.
-This means that 1-conf (`m = 2`) should be secure even against a 51% attacker if the recipient's total pending amount is less than 6.25 BCH.
-For higher amounts the recipient should require more confirmations, e.g. 3-conf should be enough to secure amounts up to 18.75 BCH.
+Currently, with 10-min target block time, the BCH block reward is about 3.125 BCH.
+At 1-conf (`m = 2`) the break-even ratio for a 51% attacker is 2, which corresponds to about 6.25 BCH, so a recipient is safe against a 51% attacker only while the attacker's total pending double-spend value stays below that figure.
+At 3-conf (`m = 4`) the break-even ratio is 6, corresponding to about 18.75 BCH.
+
+The X in these thresholds is the attacker's aggregate across all simultaneous targets, not the amount visible to any single recipient.
+Attacking multiple victims in parallel requires a distinct deposit to each, so the attacker's capital requirement grows with the number of targets rather than staying fixed.
+The benefit of parallelization is instead that each deposit stays small relative to the whole, so every exchange picks its confirmation requirement from an amount far below the attacker's combined payoff.
+The aggregate reward is still realized through one secret chain reversing all the deposits together, while the victims have collectively set the bar for the smallest slice, not the sum.
+An individual exchange sees only its own deposit and has no visibility into the attacker's other pending transactions, so this blind spot can systematically lower the confirmation bar each recipient applies.
+The number of venues is finite, which bounds the aggregate, but the blind spot can never be closed by a single recipient acting alone.
 
 To find break-even ratios for 4 or more confirmation, we can evaluate the race as if starting with unfavorable conditions where attacker must produce double the chainwork.
 Probability of success for `m > 4` is given by `P(overtake) = I_q(2 * m, m)`.
 
-**Table:** Probability for a parked tip to double-spend `m-1` confirmations before the honest network reaches `m` blocks
+**Table:** Probability for a parked tip to double-spend `m-1` confirmations before the honest network reaches `m` blocks (10-minute blocks)
 
 m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -783,13 +847,11 @@ m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 9 | 0% | 0% | 0% | 0% | 5% | 23% | 50% | 82% | 100% | 100%
 10 | 0% | 0% | 0% | 0% | 4% | 21% | 50% | 83% | 100% | 100%
 11 | 0% | 0% | 0% | 0% | 3% | 20% | 50% | 85% | 100% | 100%
-100 | 0% | 0% | 0% | 0% | 0% | 1% | 54% | 100% | 100% | 100%
-101 | 0% | 0% | 0% | 0% | 0% | 1% | 54% | 100% | 100% | 100%
 
 Here, even a 51% attacker faces slim odds, and tipping point is at 67% whose odds are ~50%.
 As above, we can calculate break-even ratios.
 
-**Table:** Break-even ratio `X / C` for a parked tip double-spend attack against `m-1` confirmations before the honest network reaches `m` blocks (* indicates ratio >10k)
+**Table:** Break-even ratio `X / C` for a parked tip double-spend attack against `m-1` confirmations before the honest network reaches `m` blocks (10-minute blocks, * indicates ratio >10k)
 
 m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -800,13 +862,11 @@ m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 9 | * | * | * | 3,260 | 170 | 35 | 16 | 10 | 8 | 8
 10 | * | * | * | 5,912 | 231 | 42 | 18 | 11 | 9 | 9
 11 | * | * | * | * | 308 | 49 | 20 | 12 | 10 | 10
-100 | * | * | * | * | * | * | 182 | 99 | 99 | 99
-101 | * | * | * | * | * | * | 184 | 100 | 100 | 100
 
 Here we can observe the implausibility of minority hashpower executing a double-spend against higher confirmations, and remarkably security against minority hashpower is faster achieved with faster blocks, because their probability rapidly reduces with block count.
 For majority attackers, the probability increases but the break-even converges towards `X / C = m - 1`.
 This means that required value to make the attack worthwhile grows linearly with number of confirmations.
-With a 1-minute target the `C` will be 1/10th of 10-minute value, and for some absolute `X` the recipient should ask for 10 times more confirmations to have equal security against 67% hashpower doublespend attack.
+With a 1-minute target the `C` will be 1/10th of 10-minute value, and for some absolute `X` the recipient should ask for 10 times more confirmations to have equal security against 67% hashpower double-spend attack.
 
 To conclude, for some deposit value `X`, economic security against supermajority hashpower is preserved (economic security grows linearly with chainwork).
 Against minority hashpower, economic security is reached faster (economic security grows exponentially with chainwork).
