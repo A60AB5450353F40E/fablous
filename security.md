@@ -1049,16 +1049,17 @@ Under normal conditions (hashpower matching difficulty), the thresholds are give
 Auto-finalization fires on `max(depth, aging)`, so under normal cadence the 120-minute aging gate binds and finalization occurs at ~120 minutes in both regimes.
 
 Note that if hashpower is split, both tips become slower, extending the runway to parking and finalization.
-In that scenario, reduced hashpower pushes time-to-depth above the 120 minutes aging gate.
+In that scenario, reduced hashpower pushes time-to-depth above the 120-minute aging gate, so the depth gate binds instead.
 The following table accounts for the changed `hashpower/difficulty` ratio on each tip and ASERT difficulty reductions in response to missing hashpower.
+Because the parking threshold (2,400 ticks) and the finalization depth floor (10 block-equivalents) are both chainwork-scaled, the wall-clock times are identical in both block-time regimes; only the block counts differ.
 
-**Table: Partition Duration Thresholds with Split Hashpower (10-min target / 1-min target)**
+**Table: Partition Duration Thresholds with Split Hashpower**
 
 | Split | Time to parking | Time to finalization |
 | -- | -- | -- |
-| 10:90 | 388 min / 40 min | 526 min / 867 min |
-| 33:67 | 119 min / 12 min | 176 min / 284 min |
-| 49:51 | 81 min / 8 min | 121 min / 193 min |
+| 10:90 | 388 min | 526 min |
+| 33:67 | 119 min | 176 min |
+| 49:51 | 81 min | 121 min |
 
 **Short partitions (under parking threshold):** The minority chain is abandoned on reconnection, and its transactions return to the mempool.
 Resolution is automatic and seamless.
@@ -1078,7 +1079,7 @@ Accidental partitions arise from infrastructure failures: cable cuts, BGP miscon
 In non-adversarial scenarios, the partition itself slows block production on both sides: the weaker side produces blocks at a reduced rate (e.g., 200% slower if it has 33% of hashpower), and the stronger side also slows (e.g., 50% slower if it has 67% of hashpower).
 This extends the time before either side reaches finalization, providing additional response time for operators to detect and address the partition.
 
-Adversarial partitions require sustained network-level compromise (BGP hijacking, physical isolation of mining facilities) for over 100 minutes against a geographically distributed network.
+Adversarial partitions require sustained network-level compromise (BGP hijacking, physical isolation of mining facilities) for over ~120 minutes against a geographically distributed network.
 If they do not want to arouse suspicion (blocks slowing down on both tips), they would have to contribute additional hashpower to have one or both tips produce blocks at normal cadence.
 This is extremely difficult, and miners would detect unusual network behavior well before finalization.
 
@@ -1086,13 +1087,13 @@ This is extremely difficult, and miners would detect unusual network behavior we
 
 **What improves:**
 
-- Earlier parking detection provides faster alerting.
-- Longer response window between parking and finalization.
+- Shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 at target cadence, though the slowdown from hashpower being split across both tips stretches this in practice.
+- The tenfold-finer block cadence yields ten times more hashrate samples per competing tip in any fixed window, so the two tips' block-production rates diverge measurably sooner and the side with majority support is identified with greater statistical certainty.
 
 **What remains unchanged:**
 
-- Finalization wall-clock time.
-- Automatic reconciliation for partitions under finalization threshold (assuming hashpower split more uneven than 33:67).
+- Parking and finalization wall-clock thresholds (~40 minutes to parking, ~120 minutes to finalization, ~80-minute response window), since both are chainwork-scaled.
+- Automatic reconciliation for partitions under the finalization threshold (assuming a hashpower split more uneven than 33:67).
 - Manual intervention requirement for partitions with near-even hashpower splits exceeding parking or finalization.
 
 **What requires attention:**
@@ -1100,7 +1101,7 @@ This is extremely difficult, and miners would detect unusual network behavior we
 - Monitoring systems must distinguish between normal orphan races (slightly more frequent with faster blocks) and partition-induced divergences.
 - Alerting thresholds may need adjustment since shallow reorgs become more common.
 
-The faster block time does not fundamentally change partition dynamics or response procedures, only the timescales on which they operate.
+The faster block time does not fundamentally change partition dynamics or response procedures; the parking and finalization milestones sit at the same wall-clock times, while the finer cadence makes a forming partition easier to detect and diagnose.
 
 ### Hashrate Volatility and Recovery
 
