@@ -1843,6 +1843,27 @@ Also, BIP-152 suggests to send unsolicited `cmpctblock` messages to maximum 3 pe
 
 To actually estimate propagation time and orphan rates, and estimate impact of changing the target block time, we must first determine all the unknowns in above expressions, which we will do in following sections.
 
+##### Graphene
+
+Graphene (A. Pinar Ozisik, Gavin Andresen, Brian N. Levine, Darren Tapp, George Bissias, and Sunny Katkuri. 2019. ["Graphene: Efficient Interactive Set Reconciliation Applied to Blockchain Propagation"](https://people.cs.umass.edu/~gbiss/graphene.pdf)) is a third block-announcement approach, noted here for completeness rather than as a current option.
+It reconciles the sender's block against the receiver's mempool using a Bloom filter paired with an Invertible Bloom Lookup Table (IBLT), with a second protocol that repairs missing transactions when the receiver's mempool does not fully contain the block.
+It was the default block-propagation path in Bitcoin Unlimited from late 2018 and has mainnet deployment results on Bitcoin Cash, but since Bitcoin Unlimited left the ecosystem it is no longer deployed, and this CHIP does not analyze it in depth.
+
+Two properties decide its relevance to faster blocks.
+Its bandwidth advantage over compact blocks is proportional to the number of transactions per block, because it saves on per-transaction short-ID overhead, and 1-minute blocks carry one tenth the transactions, so the per-block advantage shrinks by the same factor.
+It is also probabilistic, with a tunable decode-failure rate and a possible extra roundtrip for missing transactions, where compact blocks are deterministic and always succeed.
+Compact blocks are expected to remain sufficient for the 3.2 MB blocks this proposal implies, well into the future.
+
+The one place Graphene's machinery is likely to return is Sunlight-style visibility layers (see [Evaluation of Alternatives: Sunlight](#sunlight)).
+Sunlight's bandwidth-heavy component is template broadcasting, which is exactly the set-reconciliation problem Graphene solves, and its announcement layer could adopt Graphene-style reconciliation.
+
+The coupling is an engineering choice rather than a hard dependency.
+Sunlight must pick a share interval, and shorter intervals consume the same per-share announcement bandwidth at a higher rate.
+Because outstanding share state scales with block time (through both the share count and the template size), faster blocks free headroom in that state budget, which a Sunlight deployment could spend on more frequent share announcements rather than leave unused.
+Graphene then compresses precisely the announcement traffic a faster interval generates, so faster blocks and Graphene each allow a smaller share interval than either would alone.
+
+It is a natural but explicitly future pairing, outside the scope of this proposal.
+
 #### Current State of Networking and Block Propagation
 
 To support the proposal for reducing block times to 1 minute while keeping orphan rates below 2%, we must establish the network connectivity required for efficient block propagation.
@@ -2603,11 +2624,10 @@ The principles are sound, and in principle the enforcement layer looks workable 
 
 These are the same questions that must be answered for BCH’s existing parking behavior, generalized from a block-count heuristic to a continuous signal stream.
 
-The purely advisory layers do not require consensus changes at all: relaying all blocks and broadcasting work-only shares can be done by nodes and miners unilaterally. The enforcement layer is a more ambitious future step.
-
 **Bandwidth and Validation Cost**
 
 The heaviest part of the design is template broadcasting, and the clearest architectural concern is its interaction with block propagation.
+Templates are also the component with the clearest set-reconciliation counterpart: announcing a template, the set of transactions a miner is building on, is the same problem [Graphene](#graphene) solves for blocks, so the announcement layer could adopt Graphene-style reconciliation without any consensus change.
 
 Block relay today is synchronous with validation: an announced block waits for validation, and a single missing transaction can stall propagation until it is fetched and checked. Templates would add data to that path unless block relay is first decoupled from synchronous validation.
 
@@ -2617,11 +2637,13 @@ There is also a scaling concern analogous to the memory argument for faster bloc
 
 **Complementary, Not an Alternative**
 
-Sunlight does not substitute for consensus-enforced confirmations. Until the enforcement layer is specified, its signals are advisory: a miner may ignore the share stream entirely and still produce valid blocks.
+Sunlight does not substitute for consensus-enforced confirmations.
+Until the enforcement layer is specified, the published stream is non-binding: a miner may ignore it entirely and still produce valid blocks.
+But the design intent is the opposite of advisory: the stream exists so that future consensus rules can handicap conflicting templates the same way parking handicaps competing tips.
 
 But this is a complementarity, not a competition. The synergy with 1-minute blocks is direct:
 
-- **Memory coupling.** Faster blocks reduce outstanding share data quadratically. Because this CHIP holds max TPS constant (blocksize limit scales inversely with block time) and assuming Sunlight targets a constant share interval like 1s, both the number of outstanding shares and each template's size scale linearly with block time, so their product scales quadratically — at the same share interval time a 10-minute block implies ~100× the outstanding share data of a 1-minute block (600 × 32MB vs 60 × 3.2MB). This is the main benefit faster blocks offer Sunlight, and it's what keeps the share/template layer practical.
+- **Memory coupling.** Faster blocks reduce outstanding share data quadratically. Because this CHIP holds max TPS constant (blocksize limit scales inversely with block time) and assuming Sunlight targets a constant share interval like 1s, both the number of outstanding shares and each template's size scale linearly with block time, so their product scales quadratically — at the same share interval time a 10-minute block implies ~100× the outstanding share data of a 1-minute block (in block-data terms, 600 × 32MB versus 60 × 3.2MB). This is the main benefit faster blocks offer Sunlight, and it's what keeps the share/template layer practical.
 - **Orphan margin.** When two tips compete, work-only shares expose within seconds which tip is accumulating more hash. Doomed tips stop being extended sooner, so tip races resolve faster and with less wasted work. The orphan rate itself is not necessarily reduced, but the cost and duration of an orphan race shrink, reducing its effective harm.
 - **1-conf security.** The first confirmation is where Sunlight helps most: once a tip has a clear public share lead, honest miners converge on it, making a subsequent reorg less likely. Counterparties who today demand N confirmations to match the attacker cost of a 10-minute block may feel safe reducing all the way to 1-conf once tip competition is visible within seconds, directly realizing the speed benefit of faster blocks rather than giving it back through increased confirmation counts.
 - **Work-per-confirmation.** A 1-minute block carries less work than a 10-minute block, so visibility becomes a more useful supplement than simply accumulating depth.
