@@ -520,7 +520,7 @@ The floor is scale-invariant — it depends only on the 2x threshold, not on blo
 
 Thus the familiar summary, "the attacker's requirement drops from 51% to 33%," is only half the story: the ~33% applies to maintaining a split that already exists, while initiating one still costs near-majority hashpower, and under faster blocks that initiation is no cheaper and considerably harder to win.
 
-**<a id="stone-s-fork-matching">Stone's fork matching.</a>**
+**Stone's fork matching.**
 [Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) analyzed the drip variant, where the attacker feeds target nodes one block at a time.
 The fork then appears as a live, ongoing race — two tips diverging block by block — rather than the sudden bulk reveal of a pre-mined secret chain, although the end state is still a deep divergence.
 Stone's numbers are often quoted as support for the 33% figure, but they measure a different quantity: his success probability is end-to-end, folding initiation and maintenance into one number, computed for a depth-only finalization rule without the 120-minute aging gate, and for a flat 2x parking penalty rather than the tiered tick schedule proposed here.
@@ -532,7 +532,7 @@ Faster blocks make initiation significantly more expensive — the race to parki
 Running the model at depth-consistent parameters ([source](./extras/stone/stone_all_attacks.py)) confirms this direction quantitatively.
 At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minute blocks), the new scheme's fork-matching success curve with parking sits below BCH's current parking curve across the entire sub-majority range, and above the crossing near 0.60 hashpower the two curves converge to near-certainty, where no parking scheme offers resistance anyway — so the attack is harder everywhere it matters, as the figure below shows.
 
-<p align="center"><img src="img/fork_attack_plot.png" width="400"></img></p>
+<p align="center"><img src="img/fork_attack_plot.png" width="800"></img></p>
 
 **Figure:** Stone's Fork Matching Attack on Parking and Finalization
 
