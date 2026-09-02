@@ -529,7 +529,7 @@ What his analysis does establish, and what remains true here, is that parking re
 That is the cheap-maintenance stage described above, and it does not cheapen initiation.
 Faster blocks make initiation significantly more expensive — the race to parking runs 40 lower-variance rounds instead of 4 higher-variance ones at identical total chainwork — while leaving the maintenance floor untouched.
 
-Running the model at depth-consistent parameters ([source](./extras/stone/stone_all_attacks.py)) confirms this direction quantitatively.
+Running the model at depth-consistent parameters (a re-implementation of Stone's model: [source](./extras/stone/stone_all_attacks.py)) confirms this direction quantitatively.
 At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minute blocks), the new scheme's fork-matching success curve with parking sits below BCH's current parking curve across the entire sub-majority range, and above the crossing near 0.60 hashpower the two curves converge to near-certainty, where no parking scheme offers resistance anyway — so the attack is harder everywhere it matters, as the figure below shows.
 
 <p align="center"><img src="img/fork_attack_plot.png" width="800"></img></p>
@@ -876,6 +876,26 @@ Here we can observe the implausibility of minority hashpower executing a double-
 For majority attackers, the probability increases but the break-even converges towards `X / C = m - 1`.
 This means that required value to make the attack worthwhile grows linearly with number of confirmations.
 With a 1-minute target the `C` will be 1/10th of 10-minute value, and for some absolute `X` the recipient should ask for 10 times more confirmations to have equal security against 67% hashpower double-spend attack.
+
+The same conclusion falls out of the full bounded race rather than the individual break-even rows, and the figures below show the end-to-end success probability under Stone's model, reimplemented from "Attacks Against Auto-finalization and Fork Parking" ([source](./extras/stone/stone_all_attacks.py)) with the tick-scaled parking schedule substituted for his flat 2× rule (the same model file as the fork-matching figure above).
+
+Holding the confirmation count fixed instead of scaling it is a real regression: at 1 confirmation in both regimes, the wall-clock cover shrinks tenfold, from ~10 minutes to ~1 minute, and lower end of the success curve rises because block count runway to parking is greater: 3 blocks runway to full parking vs 9 blocks runway to first tier.
+The trade-off is the extra security against [parking chain split](#security-against-parking-chain-split).
+Scaling the count to preserve wall clock flips the comparison: at a 1-confirmation-equivalent policy (1 × 10 minutes versus 10 × 1 minute), and at a 10-confirmation-equivalent policy (10 × 10 minutes versus 100 × 1 minute), the 1-minute scheme sits strictly below current BCH across the sub-majority range, with and without parking.
+The mechanism is the one already described: ten times as many confirmation events per wall-clock embargo decay a minority attacker's survival probability ten times faster in block-count terms, while the parking penalty ramps earlier in wall-clock time — the first structural tier engages after ~10 minutes rather than ~40, and the full 2× handicap still arrives at the same ~40 minutes but after 40 confirmations instead of 4.
+The shallow-embargo comparison shows the same ordering even before the deeper parking tiers matter, so the gain does not depend on the 2× tier alone.
+
+<p align="center"><img src="img/double_spend_plot_1_1.png" width="800"></img></p>
+
+**Figure:** Double-spend success with the confirmation count held fixed at 1 (no scaling): 10-minute vs 1-minute blocks. Keeping the same block-count requirement without scaling the depth reduces wall-clock security tenfold. Greater block-count distance to parking lifts the lower end of success curve.
+
+<p align="center"><img src="img/double_spend_plot_1_10.png" width="800"></img></p>
+
+**Figure:** A 1-confirmation policy scaled to equal wall-clock (1 × 10 minutes vs 10 × 1 minute): the 1-minute scheme is strictly harder across the minority-hash range with intercept at ~52% hash-power.
+
+<p align="center"><img src="img/double_spend_plot_10_100.png" width="800"></img></p>
+
+**Figure:** A 10-confirmation policy scaled to equal wall-clock (10 × 10 minutes vs 100 × 1 minute): the improvement is concentrated in the minority range, with parking providing strong additional protection and parity at supermajority hashpower. Here parking aids the defender, the opposite of its role in the fork-matching charts.
 
 To conclude, for some deposit value `X`, economic security against supermajority hashpower is preserved (economic security grows linearly with chainwork).
 Against minority hashpower, economic security is reached faster (economic security grows exponentially with chainwork).

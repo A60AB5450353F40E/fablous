@@ -284,8 +284,6 @@ def chart_double_spend(BCH_FIN, BCH_TPB, BCH_EMBARGO,
 
     x = np.linspace(0.01, 0.9, n_points)
 
-    y_classic_bch = [doublespendAttack(BCH_EMBARGO, i) for i in x]
-    y_classic_new = [doublespendAttack(NEW_EMBARGO, i) for i in x]
     y_bch_park = [limitedDoubleSpendAttack_iter(
                     i, BCH_EMBARGO, BCH_FIN, True, BCH_TPB) for i in x]
     y_bch_nopark = [limitedDoubleSpendAttack_iter(
@@ -302,13 +300,22 @@ def chart_double_spend(BCH_FIN, BCH_TPB, BCH_EMBARGO,
     ax.set_xlabel('Attacker hash proportion', fontsize=14)
     ax.set_ylabel('Success probability', fontsize=14)
 
-    # Nakamoto baselines (no finalization, no parking)
-    ax.plot(x, y_classic_bch, 'g-', linewidth=2,
-            label=f'Satoshi ({BCH_EMBARGO}-block embargo, '
-                  f'{bch_block_min}-min)')
-    ax.plot(x, y_classic_new, 'g--', linewidth=2,
-            label=f'Satoshi ({NEW_EMBARGO}-block embargo, '
-                  f'{new_block_min}-min)')
+    # Nakamoto baseline(s) — the analytic Satoshi curve depends only
+    # on the number of confirmations, not on block time.
+    if BCH_EMBARGO == NEW_EMBARGO:
+        y_classic = [doublespendAttack(BCH_EMBARGO, i) for i in x]
+        ax.plot(x, y_classic, 'g-', linewidth=2,
+                label=(f'Satoshi ({BCH_EMBARGO}-block embargo, '
+                       f'any block time)'))
+    else:
+        y_classic_bch = [doublespendAttack(BCH_EMBARGO, i) for i in x]
+        y_classic_new = [doublespendAttack(NEW_EMBARGO, i) for i in x]
+        ax.plot(x, y_classic_bch, 'g-', linewidth=2,
+                label=f'Satoshi ({BCH_EMBARGO}-block embargo, '
+                      f'{bch_block_min}-min)')
+        ax.plot(x, y_classic_new, 'g--', linewidth=2,
+                label=f'Satoshi ({NEW_EMBARGO}-block embargo, '
+                      f'{new_block_min}-min)')
 
     # BCH curves
     ax.plot(x, y_bch_park, 'b-', linewidth=2,
