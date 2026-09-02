@@ -484,7 +484,7 @@ Because a node already retains every header it has received, this check is entir
 #### Security Against Parking Chain Split
 
 Similarly, an attacker could exploit the parking mechanism directly by timing the release of a chain against the honest tip.
-The attack has two delivery modes — a bulk release after secret mining, and Stone's "fork matching" drip — but its hashpower economics always split into two separate stages, initiation and maintenance, and faster blocks affect those two stages very differently.
+The attack has two delivery modes — a bulk release after secret mining, and Stone's "fork matching" drip — but its hashpower economics always splits into two separate stages, initiation and maintenance, and faster blocks affect those two stages very differently.
 
 **Bulk release.**
 The attacker mines a secret chain in parallel with the honest chain and releases it at the moment the honest tip reaches the parking lock-in depth:
@@ -520,7 +520,7 @@ The floor is scale-invariant — it depends only on the 2x threshold, not on blo
 
 Thus the familiar summary, "the attacker's requirement drops from 51% to 33%," is only half the story: the ~33% applies to maintaining a split that already exists, while initiating one still costs near-majority hashpower, and under faster blocks that initiation is no cheaper and considerably harder to win.
 
-**Stone's fork matching.**
+**<a id="stone-s-fork-matching">Stone's fork matching.</a>**
 [Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) analyzed the drip variant, where the attacker feeds target nodes one block at a time.
 The fork then appears as a live, ongoing race — two tips diverging block by block — rather than the sudden bulk reveal of a pre-mined secret chain, although the end state is still a deep divergence.
 Stone's numbers are often quoted as support for the 33% figure, but they measure a different quantity: his success probability is end-to-end, folding initiation and maintenance into one number, computed for a depth-only finalization rule without the 120-minute aging gate, and for a flat 2x parking penalty rather than the tiered tick schedule proposed here.
@@ -528,6 +528,15 @@ His headline value, roughly 48% at 50% hashpower for a parked fork match, is the
 What his analysis does establish, and what remains true here, is that parking relaxes the race for a sustaining attacker: the parked fork may fall up to 2x behind without converting target nodes, and timing or ASERT-drift mishaps become tolerable.
 That is the cheap-maintenance stage described above, and it does not cheapen initiation.
 Faster blocks make initiation significantly more expensive — the race to parking runs 40 lower-variance rounds instead of 4 higher-variance ones at identical total chainwork — while leaving the maintenance floor untouched.
+
+Running the model at depth-consistent parameters ([source](./extras/stone/stone_all_attacks.py)) confirms this direction quantitatively.
+At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minute blocks), the new scheme's fork-matching success curve with parking sits below BCH's current parking curve across the entire sub-majority range, and above the crossing near 0.60 hashpower the two curves converge to near-certainty, where no parking scheme offers resistance anyway — so the attack is harder everywhere it matters, as the figure below shows.
+
+<p align="center"><img src="img/fork_attack_plot.png"></img></p>
+
+**Figure:** Stone's Fork Matching Attack on Parking and Finalization
+
+Remarkably, this also beats the 10-min no-parking scenario across the same sub-majority range. The gain comes from moving the first structural parking tier from 4 to 10 block confirmations, which eliminates the shallow race a lucky minority could win today, and from sharper per-block convergence at finer granularity, which decays a minority attacker's survival probability faster over the same wall-clock embargo. The hashpower requirement for 50% success probability increases from ~52% to ~57%, and at the low end the difference is more radical: the requirement for 10% success probability increases from ~33% to ~45%.
 
 In practice the attacker must sustain the fork for max(depth, 120 minutes), which under normal cadence is the ~120-minute aging floor in both block-time regimes, modestly lengthening the window beyond Stone's depth-only figure.
 
