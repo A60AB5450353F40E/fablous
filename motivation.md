@@ -65,7 +65,7 @@ As faster confirmations draw in users and merchants, the expanded ecosystem coul
 This CHIP doesn’t abandon 0-conf advocacy; instead, it strengthens it by easing the on-ramping friction that holds adoption back.
 
 Similarly, 0-conf DeFi transactions excel within their ecosystem, enabling seamless on-chain trades and smart contract interactions.
-Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions cannot leverage [double-spend proofs (DSPs)](https://upgradespecs.bitcoincashnode.org/dsproof/) or [zero-confirmation escrows (ZCEs)](https://github.com/bitjson/bch-zce).
+Yet, transitioning from DeFi to cash payments introduces friction, as DeFi 0-conf transactions cannot leverage double-spend proofs (DSPs), zero-confirmation forfeits (ZCF), or zero-confirmation escrows (ZCEs): all three mechanisms require all-P2PKH inputs, which a DeFi transaction's covenant or smart-contract ancestry breaks ([Evaluation of Alternatives: Zero-confirmation Transactions](./readme.md#zero-confirmation-transactions)).
 Users looking to spend DeFi proceeds face a 1-conf delay, currently 14+ minutes on every 4th transaction, or merchants accepting 0-conf take on added risk.
 A 1-minute target block time cuts this wait to 1.4 minutes, narrowing the gap between DeFi’s speed and cash’s practicality, allowing smoother transition between the two worlds.
 

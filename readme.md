@@ -85,6 +85,10 @@ These are most sensitive to reversals because the other side of the trade will b
 Instead, their backend will poll all blockchains on regular intervals and update user interfaces only when a transaction gets at least 1 confirmation.
 For example, Trust wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
 
+Even the most advanced 0-conf hardening tools leave the same gap.
+Double-spend proofs (DSPs) detect an attack but do not prevent it, while zero-confirmation forfeits (ZCF) and zero-confirmation escrows (ZCE) deter reversal by having the payer post locked collateral that is slashed only if they sign two conflicting versions of the same spend — a highly localized proof-of-stake (see [Evaluation of Alternatives: Zero-confirmation Transactions](#zero-confirmation-transactions)).
+All three mechanisms require all-P2PKH inputs, so none covers a payment funded by a DeFi or smart-contract transaction: exactly the cases that already fall back to 1-conf today.
+
 Importantly, everyone wants to be a 0‑conf user, but, once a payment has been made, the decision rests entirely with the receiver.
 Even at places that usually accept 0‑conf, a single risk signal or a mempool desync event can downgrade the user to a 1‑conf wait without warning: suddenly the user is stuck with a 10‑minute wait.
 Because these scenarios force a fallback to on‑chain confirmations, the 10‑minute block time becomes the user‑visible speed limit.
@@ -2329,16 +2333,34 @@ For high-value transactions, confirmations remain necessary.
 
 **Zero-confirmation Forfeits**
 
-Zero-confirmation forfeits ([awemany, "Solving the 0-conf problem using forfeits", 2018](https://gist.github.com/awemany/619a5722d129dec25abf5de211d971bd)) propose a mechanism where the sender includes a specially constructed output that can be claimed by miners if a double-spend is detected.
-Using OP_CHECKDATASIG, the forfeit script allows anyone to spend the output by providing two distinct signatures from the same public key; such conflicting signatures can only exist if the sender attempted a double-spend.
+Zero-confirmation forfeits ([awemany, "Solving the 0-conf problem using forfeits", 2018](https://gist.github.com/awemany/619a5722d129dec25abf5de211d971bd)) add a special forfeit output to an otherwise ordinary 0-conf payment.
+Using OP_CHECKDATASIG, that output can be spent either by the payer's own key (recovering the funds once the payment settles) or by anyone who presents two distinct signatures signed by the same input public key — cryptographic proof that the payer attempted to double-spend one of the transaction's inputs.
+The deterrent is therefore passive: the forfeit is never claimed unless the payer cheats, and apart from the temporarily locked collateral the payment behaves like any other.
+
+Forfeits are a proof-of-concept with structural limits that distinguish them from escrows.
+Every input must be a P2PKH output from a distinct address, so a payment funded by a DeFi or smart-contract output cannot be protected, and the scheme covers a single transaction only — there is no mechanism for chaining a forfeit-secured payment into a later unconfirmed one.
+The payer must also hold the forfeit amount idle until settlement, a working-capital lock on top of the payment itself.
+Per the author's status notes, the construction is proof-of-concept quality, was never deployed in a wallet, and would need dedicated mining rules before forfeits could be claimed in practice.
 
 **Zero-confirmation Escrows**
 
-Zero-confirmation escrows ([Dreyzehner J., Alcala M., "CHIP-2021-08-ZCE: Zero-Confirmation Escrows", 2021](https://github.com/bitjson/bch-zce)) extend this concept into a complete payment protocol.
-The payer locks collateral in an escrow contract; if a double-spend is detected, miners can claim the escrow while simultaneously confirming the legitimate transaction, ensuring the merchant receives payment.
+Zero-confirmation escrows ([Dreyzehner J., Alcala M., "CHIP-2021-08-ZCE: Zero-Confirmation Escrows", 2021](https://github.com/bitjson/bch-zce)) build the same double-signature claim into a complete payment protocol.
+The payer locks collateral in an escrow output and immediately broadcasts a companion reclaim transaction; if a double-spend is detected, a miner claims the escrow while simultaneously confirming the legitimate transaction, so the merchant is paid either way.
+Unlike a forfeit, ZCE is a full specification: it defines the contract templates, a JSON Payment Protocol extension, and specialized relay and mining policies, with reference implementations.
 
-While promising, these schemes add complexity: they require additional outputs and reclaim transactions, wallet and merchant software changes, and specialized relay and mining policies.
-They also assume the attacker values the collateral more than the goods obtained through fraud.
+ZCE shares forfeits' P2PKH-only input requirement, so it likewise cannot secure a payment funded by a DeFi or smart-contract output.
+It differs on chaining: a ZCE-secured payment's change outputs may fund further ZCE-secured payments, and the protocol tracks parent ZCE-secured transactions, so payments can chain through an unconfirmed sequence (the escrowed collateral itself should not be immediately reused).
+The cost is the same working-capital lock as a forfeit plus ~295 bytes of overhead for the escrow output and reclaim transaction.
+ZCE has not shipped in a production wallet either; node-side support was still seeking contributors at the spec's last revision.
+
+Both schemes share an observation worth surfacing: the payer posts their own funds as a bond that is forfeited only if they equivocate — that is, sign two conflicting versions of the same spend.
+This is, in effect, a highly localized proof-of-stake.
+In a proof-of-stake system, a validator posts a stake that is slashed for signing two conflicting attestations, and the slashing secures the whole ledger; here the stake is slashed for signing two conflicting transaction inputs, and it secures only the payer's own payment.
+The machinery is the same — a posted stake plus an equivocation proof — but the scope shrinks from the network to a single transaction, and the only party who can be slashed is the party who would profit from the fraud.
+Arguably the one context where proof-of-stake slashing aligns incentive with the party it is meant to constrain.
+
+Together, forfeits and escrows target the use case one step faster than 1-minute confirmations: in-person finality where even a few seconds of network monitoring is too slow.
+That positions them as competitors to Avalanche-style pre-consensus for instant acceptance, not competitors to faster blocks, which instead speed up the confirmation-fallback experience for everything these schemes do not cover.
 
 **Conclusion**
 
