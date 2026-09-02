@@ -23,8 +23,8 @@ The following table summarizes what changes and what remains invariant:
 | FTL | 2 hour future limit, running cost of timestamp manipulation | One-time manipulation cost reduced |
 | DAA | Response rate per unit time, ASERT half life (in seconds) | Blocks between adjustments (more frequent recalculation) |
 | Tie-breaking | "First seen" tie-breaking method for competing chains | |
-| Parking | Lock in at 4 blocks, escalation dynamics | Wall clock time to lock in (~40 min → ~4 min), lower stakes for each race-to-park |
-| Finalization | Wall clock time (~100 min), chainwork threshold | Block count (10 blocks → 100 blocks) |
+| Parking | Wall-clock lock-in unchanged at ~40 min, specified as 2,400 ticks (4 ten-minute block-equivalents), escalation dynamics | Block count (4 blocks → 40 blocks); escalation granularity changes (tiered floors ~50/44/40/33%) |
+| Finalization | Wall-clock time (~120 min via the aging gate), chainwork threshold | Block count (10 blocks → 100 blocks) |
 | Orphan races | Acceptable threshold (<2%), transaction inclusion across competing blocks | Natural rate (modest increase due to ping fraction of block interval) |
 
 The only change is the *granularity of work*: the network adds transactions and purchases chainwork in smaller, more frequent chunks, enabling faster settlement for recipients willing to accept proportionally smaller increments per confirmation.
