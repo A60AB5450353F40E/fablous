@@ -2705,22 +2705,26 @@ This is not a theoretical concern.
 The November 2018 BCH/BSV split demonstrated that external hashrate can be brought in temporarily to influence chain outcomes.
 If Avalanche with past-PoW weighting had been active, that temporary hashrate could have had lasting influence on the pre-consensus mechanism.
 
-As noted in the Storm whitepaper:
+The Storm whitepaper, which evaluates Avalanche alongside other instant-finality approaches, reaches this conclusion about preconsensus schemes generally:
 
 > "This hints at there being a fundamental problem with any preconsensus scheme that does not rely on the very same consensus mechanism as Bitcoin right now: Current POW."
 
 **Complexity Without Necessity**
 
-The primary benefit of Avalanche is fast transaction finality.
-Faster blocks achieve the same user-facing benefit (rapid confirmations) without introducing a second consensus layer.
-A 1-minute block time provides 95% of transactions with a first confirmation in under 3 minutes, using the same Nakamoto consensus that has secured the network since inception.
+The primary benefit of Avalanche is fast transaction finality: roughly one second in the Avalanche whitepaper's large-scale experiments, and a few seconds even in a globally georeplicated setting.
+A 1-minute block time does not match this — 95% of transactions confirm in under 3 minutes — so the honest framing is that faster blocks capture a part of what motivates Avalanche, not all of it.
 
-If sub-minute confirmations become necessary, improvements to propagation technology can push block times lower.
-The hard limit is the speed of light across the planet's diameter (~130ms round-trip), not the consensus mechanism.
-Networks like Nervos already operate with 10-second blocks.
-The ticks abstraction introduced by this CHIP enables future block time reductions without disrupting downstream software.
+The overlap is real: for confirmation-fallback use cases (exchange deposits, cross-chain swaps, payment gateways), faster blocks deliver rapid, consensus-enforced confirmation without introducing a second consensus layer, and the comparison is against the 10-minute status quo rather than against Avalanche-level latency.
+The divergence is equally real: Avalanche's niche is in-store finality, where even a few seconds of network monitoring is too slow.
+For that niche, the alternatives to Avalanche are not 1-minute blocks but the 0-conf mechanisms evaluated above ([zero-confirmation forfeits and escrows](#zero-confirmation-transactions)) and Sunlight-style weak-work visibility ([Sunlight](#sunlight)), which target second-scale confidence without a second consensus layer.
 
-Avalanche's complexity is justified only if finality faster than the physical limits of PoW propagation is essential, and even then, the tradeoffs in security model and system complexity must be weighed carefully.
+If sub-minute confirmations become necessary, improvements to propagation technology can push block times lower, but there is a floor.
+Assuming the planet's diameter, the speed of light in fiber, and zero economic cost, a block must propagate across an antipodal span of roughly 64 ms one-way — about 130 ms round-trip once the announcement-and-request handshake is included.
+Holding the orphan rate to 2% then implies a minimum block interval on the order of 3 seconds, with practical overheads raising this to roughly 6 seconds.
+Nervos (CKB) already operates with 10-second blocks at about 3% orphan rate, consistent with that floor.
+The ticks abstraction introduced by this CHIP makes a future 15–30 second target a parameter change rather than a rewrite, so the gap to Avalanche narrows but never fully closes.
+
+Avalanche's complexity is justified only if finality faster than that physical limit is essential, and even then, the tradeoffs in security model and system complexity must be weighed carefully.
 
 **Unclear Incentives**
 
@@ -2731,7 +2735,8 @@ If participation is mandatory, it increases the operational burden on all node o
 
 **Conclusion**
 
-Faster blocks achieve the confirmation speed benefits that motivate Avalanche without introducing a second consensus mechanism, without relying on past-PoW weighting, and without the complexity of two interacting consensus systems.
+Faster blocks deliver part of what motivates Avalanche — rapid, consensus-enforced confirmation for the confirmation-fallback use cases — without introducing a second consensus mechanism, without relying on past-PoW weighting, and without the complexity of two interacting consensus systems.
+They do not deliver Avalanche's ~1-second finality, and this CHIP does not claim they do: that niche remains contested by forfeits, escrows, and weak-work visibility rather than by block-time reduction.
 The security model remains unchanged: Nakamoto consensus with current proof-of-work.
 
 ### BlockDAG
