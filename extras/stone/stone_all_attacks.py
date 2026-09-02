@@ -351,9 +351,11 @@ if __name__ == "__main__":
     NEW_TPB = 60
 
     # Embargo pairs: (BCH blocks, 1-min blocks).
+    # (1, 1)     1-conf (1-min vs 10-min blocks and parking/finalization thresholds)
     # (1, 10)    ~10 min wall clock
     # (10, 100)  ~100 min wall clock
     EMBARGO_CONFIGS = [
+        (1, 1),
         (1, 10),
         (10, 100),
     ]

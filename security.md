@@ -532,7 +532,7 @@ Faster blocks make initiation significantly more expensive — the race to parki
 Running the model at depth-consistent parameters ([source](./extras/stone/stone_all_attacks.py)) confirms this direction quantitatively.
 At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minute blocks), the new scheme's fork-matching success curve with parking sits below BCH's current parking curve across the entire sub-majority range, and above the crossing near 0.60 hashpower the two curves converge to near-certainty, where no parking scheme offers resistance anyway — so the attack is harder everywhere it matters, as the figure below shows.
 
-<p align="center"><img src="img/fork_attack_plot.png"></img></p>
+<p align="center"><img src="img/fork_attack_plot.png" width="400"></img></p>
 
 **Figure:** Stone's Fork Matching Attack on Parking and Finalization
 
