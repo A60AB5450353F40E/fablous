@@ -1726,8 +1726,7 @@ This further skews things in favor of larger pools, who will not only have a low
 
 <p align="center"><img src="img/fig-orphan-skew.png"></img></p>
 
-The table above models both the current state of the Bitcoin network and a hypothetical scenario showing how increasing the `block_propagation_time / block_interval` ratio could increase orphan rates and widen the gap between the largest and smallest pools.
-The hypothetical scenario uses a 2-second block time to illustrate the extreme of centralization pressure.
+The table above holds the current Bitcoin pool distribution, block size, and propagation time constant while shortening the block interval, so only the `block_propagation_time / block_interval` ratio changes: 600s is the observed baseline, 60s the proposed target, 6s the next 10× step for continuity, and 2s an extreme to illustrate the centralization pressure of skewed orphan loss rates.
 
 The table's estimates are still conservative because they assume competing blocks propagate instantly to the entire network.
 In practice, our pool's block will reach some mining nodes faster than others.
@@ -1738,9 +1737,10 @@ The odds of losing a race are even better than this suggests: if a competitor fi
 Both blocks will race to be first-seen by the remaining 40%, with some joining us and some joining our competitor.
 The actual orphan loss rate will therefore be lower than the formula predicts, especially for pools with good network connectivity.
 
-The table above is based on BTC which has limited blocksize so the effect of bandwidth is minimized and network latency dominates.
-For the same conditions (0.23s propagation time), our proposed 60-second block time would result in only 0.38% network orphan race rate and 0.19% gap between the largest and smallest pools.
-BCH plans to scale, so we will need to examine impact of bigger blocks as well.
+At Bitcoin's small block size the effect of bandwidth is minimized and network latency dominates.
+For the same conditions, the 60s column shows our proposed target holding the network orphan race rate to 0.38% and the largest-to-smallest gap to 0.19%.
+Because the block size is held at BTC's small baseline, shortening the interval also raises throughput — 10×, 10×, then 3× from 6s to 2s — so this progression doubles as an illustration of the alternative growth path (shrink time at fixed size), which runs into the speed-of-light floor rather than the constant-throughput rescaling this CHIP takes.
+BCH plans to scale, so we will need to examine the impact of bigger blocks as well — the 60s column is a latency-heavy reading, distinct from the Impact Assessment's larger-block rows that add the network bandwidth component back in.
 
 Before examining the impact of bigger blocks, we must first answer the question: how much of a gap is tolerable?
 
