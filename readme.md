@@ -264,30 +264,28 @@ With a reduced target block time of 1 minute, the current maximum block size lim
 
 ## Technical Description
 
-Changing the block time target from 10 minutes to 1 minute touches core protocol mechanics, presenting challenges we must solve to deliver faster confirmations with no real negative impact.
+Changing the target block time to 1 minute touches several protocol mechanisms, each addressed in a dedicated section below; where the analysis lives elsewhere in the document, a cross-reference is given instead:
 
-Key areas include:
-
-- Consensus Rules:
-    - Block Subsidy: Halving schedule tied to block height needs recalibration for 10x faster blocks.
-    - Difficulty Adjustment Algorithm (DAA): Must retarget for 1-minute intervals.
-    - Adaptive Blocksize Limit Algorithm (ABLA): May need tuning to align with faster block cadence.
-- Timekeeping:
-    - Median-Time-Past (MTP): Shorter intervals tighten timestamp precision, impacting locktime reliability.
-    - TX Locktime & Script VM Opcodes: Must adjust for backwards-compatibility and finer granularity, unlocking DeFi benefits.
-- Mining Mechanics:
-    - Coinbase Block Height Commitments: Height-based references need redefinition.
-    - Per-Block Sigcheck Limits: Confirm current implementation would scale them proportionately.
-- Network & Clients:
-    - Orphan Rates & Pool Centralization: Shorter blocks might increase orphans, risking miner consolidation. Mitigation is critical.
-    - Block Header Overheads: SPV wallets face 10x more headers (~42 MB/year), testing low-bandwidth resilience.
-    - Explorers/Indexers/SPV Clients: Tools assuming 10-minute blocks need updates.
-    - P2P layer: any changes needed? NODE_NETWORK_LIMITED change from 288 blocks to tick-based definition
-    - RPC API: how to expose info on height / target time in backward-compatible way?
-- Future Flexibility:
-    - Future-Proofing: Could we tweak again or adopt uncle block merging (e.g., for orphan recovery) later?
-
-For this CHIP to succeed, we’ll need rigorous solutions to minimize breakage of client software, preserve security and decentralization while slashing those 20+ minute waits.
+- **Consensus rules:**
+    - [Block subsidy](#block-subsidy) is recast in ticks, preserving the 21M halving schedule.
+    - [Difficulty adjustment (ASERT)](#difficulty-adjustment-algorithm-daa) is retargeted in ticks.
+    - [Adaptive blocksize limit (ABLA)](#adaptive-blocksize-limit-algorithm-abla) is rescaled to preserve throughput.
+    - [Coinbase maturity](#coinbase-maturity) is redefined to 60,000 ticks (1,000 one-minute blocks).
+    - [Block parking](#block-parking) and [finalization](#block-finalization-rolling-checkpoints) are re-expressed in ticks.
+- **Timekeeping:**
+    - [Median-time-past (MTP)](#median-time-past-mtp) narrows from ~110 to ~11 minutes.
+    - [Transaction locktime and sequence](#transaction-locktime-and-input-sequence) are normalized to preserve legacy semantics.
+- **Mining and validation mechanics:**
+    - [Coinbase BIP-34 collision mitigation](#coinbase-transaction-block-height-commitment-bip-34) closes the earlier-arriving collision window.
+    - [Signature check limits](#signature-check-limits) already scale with block size; no change needed.
+- **Network, clients, and APIs:**
+    - [Peer-to-peer layer](#peer-to-peer-layer-changes): NODE_NETWORK_LIMITED is re-expressed as 172,800 ticks.
+    - [Recommended mempool size](#recommended-mempool-size): default residency redefined in terms of hours of full blocks rather than bytes.
+    - [Recommended API changes](#recommended-api-changes): additive tick and target-time fields.
+    - Orphan rates and pool centralization are assessed in [Mining Centralization Risk](#mining-centralization-risk) and [Increased Orphan Rate](#increased-orphan-rate).
+    - SPV header growth and explorer/indexer impact are assessed in [Header Chain Growth](#header-chain-growth) and [Activation Costs](#activation-costs).
+- **Future flexibility:**
+    - The [tick abstraction](#blockchain-height-abstraction) makes future target-time adjustments a parameter change, and uncle-block merging or weak-work visibility remain possible future layers (see [Tailstorm](#tailstorm), [Sunlight](#sunlight)).
 
 ### Adjustable Target Block Time
 
@@ -754,19 +752,30 @@ One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-con
 However, this may interfere with existing miner setups.
 
 We can address the problem in a non-breaking way.
-Our analysis of coinbase transactions found that all potentially colliding historical transactions had locktime set to 0, a sum of coinbase outputs greater than or equal to 50 BCH, and were version 1.
+Our analysis of coinbase transactions found that all potentially colliding historical transactions had locktime set to 0, had a sum of coinbase outputs greater than or equal to 50 BCH, and were version 1.
 Note that since block 470,189 there have been zero coinbase transactions that had sum of coinbase outputs greater than or equal to 50 BCH.
 
 To guarantee that it will be impossible to create a duplicate coinbase transaction we propose this rule:
 
-- If a coinbase transaction has block height greater than 470,189 AND locktime 0 AND version 1 AND sum of coinbase outputs greater or equal than 50 BCH, then it will be considered invalid by consensus rules.
+- If a coinbase transaction has block height greater than 470,189 AND locktime 0 AND version 1 AND sum of coinbase outputs greater than or equal to 50 BCH, then it will be considered invalid by consensus rules.
 
-This will prevent a malicious miner from paying himself enough fees to create a duplicate.
-If for some reason he still wants to mine a coinbase transaction with more than 50 BCH worth of coinbase outputs (extremely unlikely given that fees from users would need to reach that level), then he can simply set the coinbase transaction version to 2 or locktime to any value greater than 0.
+The rule concerns the coinbase transaction itself, not the spending of its outputs, and it is purely forward-looking.
+A duplicate coinbase can only be created when the chain tip sits at a height whose mandatory BIP-34 height commitment byte-encodes to the same script number as a historical pre-BIP-34 coinbase's first push — 1,983,702 for the lowest such coinbase, arriving in 2046 with 10-minute blocks and roughly mid-2029 with 1-minute blocks; either way the rule above is active well before the first collision opportunity.
+Before the tip reaches such a height, a coinbase matching the other criteria cannot collide with anything: its height commitment encodes the current tip height, so no byte-identical duplicate is possible regardless of how large its outputs are.
+A miner who mined one before activation is therefore paid exactly like any other block, and nothing is retroactively invalidated.
+
+The rule disallows the collidable shape — version 1, locktime 0, and total outputs of at least 50 BCH — the threshold at which the collidable set begins, spanning both the block subsidy and transaction fees.
+That uniformity is slightly broader than collision-prevention strictly requires, but it is cheaper than enumerating hazardous heights and, since no such coinbase has occurred since block 470,189, it disallows only shapes that do not arise naturally.
+Should one be needed, the miner can set version 2 or locktime > 0, or keep total outputs below 50 BCH.
 
 ### Signature Check Limits
 
 The per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
+
+### Peer-to-peer Layer Changes
+
+The NODE_NETWORK_LIMITED mode, in which a node serves only the most recent ~2 days of blocks, is re-expressed from its 288-block definition to a tick-based definition: 172,800 ticks (288 × 600).
+This preserves the same 48-hour serving window and remains correct across any future target block time change.
 
 ### Recommended Mempool Size
 
