@@ -757,7 +757,7 @@ Note that since block 470,189 there have been zero coinbase transactions that ha
 
 To guarantee that it will be impossible to create a duplicate coinbase transaction we propose this rule:
 
-- If a coinbase transaction has block height greater than 470,189 AND locktime 0 AND version 1 AND sum of coinbase outputs greater than or equal to 50 BCH, then it will be considered invalid by consensus rules.
+- From the [activation height](#activation-and-tick-schedule) onward, a coinbase transaction is considered invalid by consensus rules if its version is 1 AND its locktime is 0 AND the sum of its outputs is greater than or equal to 50 BCH.
 
 The rule concerns the coinbase transaction itself, not the spending of its outputs, and it is purely forward-looking.
 A duplicate coinbase can only be created when the chain tip sits at a height whose mandatory BIP-34 height commitment byte-encodes to the same script number as a historical pre-BIP-34 coinbase's first push — 1,983,702 for the lowest such coinbase, arriving in 2046 with 10-minute blocks and roughly mid-2029 with 1-minute blocks; either way the rule above is active well before the first collision opportunity.
@@ -883,6 +883,61 @@ Services that target a specific confirmation duration could monitor the `confirm
 This is forward-compatible with any future target time change: the threshold remains 7200 ticks regardless of how many actual blocks accumulate in that interval.
 
 ## Specification
+
+The Technical Description defines the consensus changes in detail; this section fixes the normative bindings between them.
+Where this section and the Technical Description disagree, this section is authoritative for implementation, with the reference implementation resolving any remaining ambiguity in integer arithmetic.
+
+### Activation and tick schedule
+
+One tick is one second of idealized target time at the schedule's current interval.
+
+For each network, activation occurs at the first block satisfying both conditions:
+
+    MTP >= activation_time  AND  tick(block) % 600 == 0
+
+where `tick(block)` is the block's tick height, inclusive of its own contribution.
+
+The second condition is a grid-alignment guard.
+The 600-tick interval divides the tick timeline into a fixed grid, and the halving schedule — 126,000,000 ticks per halving, i.e. 210,000 ten-minute block-equivalents — is pinned to that grid.
+Requiring every schedule change to land on a grid boundary guarantees halvings continue to fall exactly on the original 600*N schedule for any future target block time, matching the factor and alignment constraints in [Block Subsidy](#block-subsidy).
+
+On every activation network, pre-activation blocks each contribute 600 ticks, so the grid condition is satisfied automatically on all activation networks: each pre-activation block's tick count is a multiple of 600, and the condition selects the same block the MTP condition alone would.
+Regtest has no MTP-based activation; its schedule is set directly for local testing.
+
+| Network | Activation MTP |
+|---------|----------------|
+| chipnet | 1794744000 (2026-11-15T12:00:00Z) |
+| mainnet | 1810382400 (2027-05-15T12:00:00Z) |
+| testnet3 | 1810382400 (2027-05-15T12:00:00Z) |
+| testnet4 | 1810382400 (2027-05-15T12:00:00Z) |
+| scalenet | 1810382400 (2027-05-15T12:00:00Z) |
+
+Let `H_a` be the height of the activation block, the first block satisfying both conditions.
+It is mined at the current 600-tick interval, and the next block is the first at the new interval.
+The activation is the single tick-schedule entry `{ H_a, 60 }`: every block at height `<= H_a` contributes 600 ticks, every block at height `> H_a` contributes 60 ticks.
+`H_a` is derived from the observed chain and is per network; the value `1,003,670` used in [Blockchain Height Abstraction](#blockchain-height-abstraction) is an estimate for mainnet, not a hard-coded height.
+
+The schedule convention `{H, tau}` means block `H + 1` and all subsequent blocks contribute `tau` ticks until the next entry, if any; the genesis block sits at tick 0 and contributes no ticks.
+
+### Normative consensus rules
+
+The following rules are normative; each is specified in full in the named subsection of the [Technical Description](#technical-description):
+
+- **Block subsidy.** Halving interval 126,000,000 ticks (210,000 ten-minute block-equivalents); per-block subsidy scales with `target_time / 600`. See [Block Subsidy](#block-subsidy).
+- **Difficulty adjustment.** ASERT is generalized to variable target block time as `next_target = anchor_target * (anchor_ideal_block_time / next_ideal_block_time) * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)`, with the halflife unchanged. See [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa).
+- **Adaptive blocksize limit.** The re-specified ABLA transitions and configuration constants apply with `INTERNAL_SCALING_FACTOR = 1`. See [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla).
+- **Locktime and sequence.** Height-mode `nLocktime`-family values are evaluated against `tick / 600`, preserving legacy ten-minute-block semantics; MTP-mode semantics are unchanged. See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
+- **Coinbase maturity.** Coinbase outputs mature at 60,000 ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks). See [Coinbase Maturity](#coinbase-maturity).
+- **Block parking.** The penalty is keyed to tick depth: below 600 ticks, the competing chain must exceed half the defending tip's latest block; 600–1,799 ticks, half a ten-minute block-equivalent; 1,800–2,399 ticks, one full ten-minute block-equivalent; 2,400 ticks and above, twice the defending tip's work since the fork point. See [Block Parking](#block-parking).
+- **Block finalization.** A block finalizes once it has 6,000 ticks of confirmations (100 one-minute blocks) and is at least 120 minutes old; the aging gate and `max(depth, age)` rule are unchanged. See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
+- **Coinbase duplicate prevention (BIP-34).** From the activation height onward, a coinbase transaction is invalid if its version is 1 and its locktime is 0 and the sum of its outputs is greater than or equal to 50 BCH. See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
+
+[Recommended API Changes](#recommended-api-changes) and [Recommended Mempool Size](#recommended-mempool-size) are recommendations, not consensus rules.
+
+### Arithmetic
+
+All consensus arithmetic is integer-only and performed in the exact order of the reference implementation.
+The DAA exponential and the ABLA transitions approximate their formulas with fixed-size integer operations; the reference implementation is authoritative for the exact procedure (see the implementation notes in the respective sections).
 
 ## Security Analysis
 
