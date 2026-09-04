@@ -375,6 +375,10 @@ This tick-based system replaces raw height in consensus rules (e.g., DAA, nLockt
 If exposed via external node APIs, it allows downstream consumers to become forward-compatible with future block time adjustments.
 It is a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
+Height remains useful as the block's index in the chain — the array offset at which it sits — and nothing here removes that.
+What the tick system decouples is *time and chainwork* from that index: height says "which block," while ticks say "how much idealized time and work it represents."
+Over the long run, software that only needs an ordering can keep counting blocks; software that needs time, confirmations, or chainwork can migrate to ticks — where the `ticks`, `confirmations_ticks`, `target_time`, and `next_target_time` fields in the [Recommended API Changes](#recommended-api-changes) give that migration an explicit bridge.
+
 ### Block Subsidy
 
 Using the tick-based system, we maintain the block subsidy schedule in alignment with Satoshi Nakamoto's original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
