@@ -62,7 +62,22 @@ A dominant pool may already command close to 51%, but attacking would destroy th
 For a minority chain like BCH, the hashpower barrier is lower: a large BTC pool could redirect profitable hardware to temporarily dominate BCH.
 However, if an attacker can redirect hashpower from BTC, so can defenders.
 Honest miners observing an attack in progress could temporarily reinforce BCH with additional hashpower, turning the attack into a costly and unpredictable hash war.
-The attacker faces unknowable risk: he cannot predict how much defensive hashpower might materialize, making cost-benefit calculations unreliable.
+The 2018 BCH–BSV hash war is a notable precedent ([Gonzalez J. G., "Defense by Hash War", 2023](https://nakamoto.observer/Defense_by_Hash_War.pdf)):
+
+>1) On November 15, 2018, the first Bitcoin hash war
+>occurred, in Bitcoin Cash block 556767.
+>
+>The power dispute was declared by a belligerent force
+>that days before the event had a majority of hashpower
+>in BCH. But during this hash war the 14% of BTC
+>hashpower moved to BCH, mining at loss, ignoring the
+>market price in short-term.
+>
+>The result was the victory of the BCH miners.
+>Leaving BSV as a minority split.
+
+Reinforcement of this kind need not come from the miners' own pockets: any party exposed to the chain — a large holder protecting their BCH position, a business with BCH revenue — can subsidize mining at a loss, and the arrangement leaves no on-chain trace of who paid.
+The attacker faces unknowable risk: he cannot predict how much defensive hashpower might materialize, nor who is underwriting it, making cost-benefit calculations unreliable.
 This uncertainty serves as a deterrent beyond the direct economic costs.
 
 Hashpower relationships are independent of target block time: whether the target is 1 minute or 10 minutes, a miner with 50% hashpower has a 50% chance of winning the next block.
