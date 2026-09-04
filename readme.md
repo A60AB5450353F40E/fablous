@@ -1495,10 +1495,14 @@ None of the light wallet architectures are adversely affected by faster blocks.
 All share the common cost of header chain growth (approximately 42 MB/year), with mitigations possible or available.
 Beyond headers, BIP-37 sees increased control message chatter but equivalent payload traffic, Neutrino sees net improvement from smaller block downloads, and Electrum is essentially unaffected.
 
-#### Hash-Keyed Pub/Sub (Hypothetical)
+#### The Common Thread: Hash-Keyed Routing
 
-An alternative architecture addresses BIP-37's scaling limitation: clients send 64-bit hashes of their addresses once, and the server maintains a reverse index for O(n<sub>b</sub>) routing per block, independent of client count.
-Optionally, the server can publish per-block hash lists, allowing clients to verify routing completeness or operate in Neutrino-style pull mode.
+Stepping back, every light-wallet architecture reduces to one of two categories: either the client takes the block (or a compact summary of it) and looks for its own transactions, or the client tells a server what it is looking for and the server scans on the client's behalf.
+BIP-37 and Electrum take the second path; Neutrino takes the first.
+What is less obvious is that both paths rest on the same substrate — a set of element hashes and a membership lookup against it — and each architecture is just a different choice of who holds that set, and how compactly it is encoded.
+
+The substrate made explicit is what this section's research arrived at: the client sends 64-bit hashes of the addresses it watches, and the server keeps a reverse index from hash to the set of subscribed clients, so every block element is matched by a single lookup whose cost is independent of client count.
+Optionally the server can publish per-block hash lists, letting clients verify routing completeness or operate in pull mode.
 
 With 1-minute blocks:
 
@@ -1508,10 +1512,20 @@ With 1-minute blocks:
 - Merkle proofs: ~33% shorter due to shallower trees.
 - Header chain: clients must sync 10x more headers (~42 MB/year); mitigation with header merkle proofs possible.
 
-This architecture is not implemented in any production Bitcoin Cash wallet but demonstrates that faster blocks pose no obstacle to future light client designs.
-It was discovered during research into BIP-37 and BIP-157/158 for this CHIP; see [discussion on Bitcoin Cash Research](https://bitcoincashresearch.org/t/research-compact-position-lists-for-set-membership-filtering/1749).
-This is the same pattern used by email servers, message queues, and search engines: build an index, route by lookup.
-It is perhaps surprising that light wallet architectures have not adopted this approach, given that hash-indexed routing predates Bitcoin by decades.
+BIP-37 is this same model with extra machinery.
+With a shared tweak and a standardized number of hash functions, a server can precompute each element's bit positions once and keep a bit-to-clients index, making per-block work independent of client count too — at the cost of seven 32-bit index entries per address instead of one 64-bit hash.
+The per-client tweak was the only thing preventing that cross-client sharing, and it bought little, since a server that scans for you sees your matches regardless.
+
+Neutrino uses the same substrate from the client side: each element is SipHash'd to a 64-bit value, the values are sorted, and the gaps between them are delta-coded with Golomb-Rice for transmission ([BIP 158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki)).
+Its only difference from the explicit form is that the 64-bit values are first folded into a smaller range `[0, N·M)` — accepting a `1/M` false-positive rate — to shrink them further, where the position list keeps the full 64-bit range and is exact to ~2⁻⁶⁴ at the cost of more bytes per element.
+The encoding is direction-agnostic: the same sorted-hash, delta-coded list could carry a client's watch set to a server in a BIP-37-style protocol just as it carries a block's contents to a client, the only difference being the fold factor that trades false positives against size.
+
+Electrum is the model already deployed without the hashing: its servers keep a reverse index from scripthash to the set of subscribed clients, recompute a scripthash's status whenever the chain or mempool touches it, and push the change to every affected wallet — batched and deduplicated, with newly connected clients handed the current status immediately ([Fulcrum SubsMgr.cpp](https://github.com/cculianu/Fulcrum/blob/master/src/SubsMgr.cpp)); a reconnecting client then drains the mailbox via `get_history`-style queries for whatever it missed while offline.
+
+The routing model is the same shape as e-mail, which has always delivered messages by lookup to a per-address mailbox, then pushed them while the client stays connected or drained the mailbox on reconnect.
+It has served e-mail and message queues at far greater scale for decades, so the concern that 1-minute blocks would overwhelm it does not arise.
+
+This section originated from [research into BIP-37 and BIP-157/158](https://bitcoincashresearch.org/t/research-hash-keyed-pub-sub/1749) prompted by this CHIP, which reached the same routing model by a more roundabout route.
 
 ## Risk Assessment
 
