@@ -98,6 +98,7 @@ To make matters worse, individual block wait times vary due to the random nature
 Even with steady hash power, about one in four transactions waits over 14 minutes, and one in seven waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
 
 Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
+These studies are from 2014 and 2017: as digital payment latency fell, consumer patience fell with it, so the figures above likely overstate users' wait tolerance.
 
 For services where on‑chain confirmations are mandatory, the only available unit of time is the 10‑minute block.
 There is no way to specify, for example, a 2‑minute or 5‑minute confirmation target because every wait must be a multiple of 10 minutes.
@@ -107,8 +108,11 @@ A detailed quantitative breakdown and further scenarios (variance tables, hitchh
 
 ## Benefits
 
-In this section, all 1-confirmation analyses are predicated on services that previously required 1 confirmation continuing to require 1 confirmation after a change to 1-minute target.
+In this section, all 1-confirmation analyses are predicated on services that previously required 1 confirmation continuing to require 1 confirmation after a change to 1-minute target, with the assumption they only needed the smallest nonzero amount of PoW, rather than the specific 10-minute worth of PoW.
+
 All the n-confirmation analyses are predicated on the worst-case situation where services increase their confirmation requirements 10x.
+
+Note that even the worst-case reading still carries a benefit: a service that scales its confirmation requirement 10× gets the same probabilistic security, but the same wall-clock target completes with a fraction of the variance (see Table 4 below), and progress updates arrive ten times more often, so user-visible stalls and uncertainty shrink even though the expected wait is unchanged.
 
 ### Instant Improvement in 1-Confirmation Experience
 
@@ -1227,6 +1231,9 @@ From the network's perspective, this translates to purchasing 0.5% to 1.3% fewer
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
 Even a small increase in price would offset this modest orphan rate impact.
 For example, if the orphan rate increases from approximately 0.1% to approximately 1% and the BCH price is 40,000 USD, a 1% price increase (to 40,400 USD) would offset the impact: the higher price attracts proportionally more mining, but the network receives proportionally less due to orphaning, yielding similar chainwork either way.
+
+This price-drop view bounds the aggregate, but the security-relevant effect is the asymmetry: orphan losses fall unevenly across miners, penalizing smaller pools more than large, and mildly favoring attackers with superior network position.
+That incentive skew — who loses, and whether it nudges hashrate toward consolidation or shifts selfish-mining profitability — is analyzed in [Mining Centralization Risk](#mining-centralization-risk) and [Security Analysis: Selfish Mining](./security.md#selfish-mining).
 
 Given these dynamics, the orphan rate increase is unlikely to meaningfully affect network security.
 
