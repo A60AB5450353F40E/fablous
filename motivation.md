@@ -107,7 +107,7 @@ With 1-minute blocks, the chance of confirmation during that 1-minute gap rises 
 Even if confirmation is missed, the 1-conf wait reliably drops to under 3 minutes (95% of the time), bridging the DeFi-commerce gap seamlessly.
 
 In some cases, wallets may combine a DeFi interaction and merchant payment into a single transaction, such as converting to another asset on the fly while paying.
-This combined transaction cannot leverage DSPs or ZCEs due to its DeFi component.
+This combined transaction cannot leverage DSPs, ZCFs, or ZCEs due to its DeFi component.
 A risk-averse merchant would then demand 1 confirmation, delaying the process.
 With 10-minute blocks, this means cases of 20+ minute waits, while 1-minute blocks reduces it to under 3 minutes.
 Faster confirmations thus enhance the user experience for these hybrid DeFi-commerce transactions.
