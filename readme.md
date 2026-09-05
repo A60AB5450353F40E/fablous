@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-08-24
+        Last Edit Date: 2026-09-05
 
 ## Contents
 
@@ -2071,7 +2071,7 @@ Pools running on current Xeon or EPYC server CPUs with 16–32+ cores will see s
 Single-threaded older hardware will see proportionally less, but mining nodes invariably run multi-core hardware, so single-threaded execution is not a realistic baseline.
 
 For UTXO database lookups, assuming modern NVMe with well-tuned dbcache we can estimate 1M lookups/s so `utxo_validation_speed = 1'000'000`.
-NVMe has fallen to the budget tier — our sample shows a $8.50/month VPS shipping a 75 GB NVMe SSD ([OVH](https://www.ovhcloud.com/en/vps/vps-ssd/), accessed 2026-09-05) — so treating NVMe as the baseline is realistic even for a new entrant.
+NVMe has fallen to the budget tier — an example shows a $8.50/month VPS shipping a 75 GB NVMe SSD ([OVH](https://www.ovhcloud.com/en/vps/vps-ssd/), accessed 2026-09-05) — so treating NVMe as the baseline is realistic even for a new entrant.
 
 Currently, both Bitcoin Core (BTC) and BCHN (BCH) implementations cache the latest block as soon as PoW and Merkle root checks are completed.
 Then, they can use the cached block to efficiently send `cmpctblock` and `blocktxn` to peers.
