@@ -1907,7 +1907,7 @@ In the worst case for `cmpctblock`, where all transactions are missing, `missing
 
 To simplify calculations, we assume a typical transaction size of 219 bytes (Schnorr P2PKH 1-in-2-out), so `block_transaction_count = block_size / 219` and `missing_transactions_count = missing_transactions_size / 219`.
 The `block_transaction_count * 6` term accounts for the 6-byte shortened transaction IDs, which add approximately `6 / 219 = 0.03` (3%) overhead on top of block size.
-The `missing_transactions_count * 4` accounts for the list of missing transaction indices, which add aproximately `4 / 219 = 0.02` (2%) overhead on top of missing transactions size.
+The `missing_transactions_count * 4` accounts for the list of missing transaction indices, which add approximately `4 / 219 = 0.02` (2%) overhead on top of missing transactions size.
 The mempool sync state is expressed as a factor (`missing_transactions_factor`, 0 to 1, where 0 means all transactions are present and 1 means all are missing), yielding:
 
     (0.5 + isMissingTXs) * round_trip_time + block_size * (0.03 + missing_transactions_factor * 1.02) / peer_bandwidth
