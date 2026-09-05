@@ -600,7 +600,7 @@ This is invariant of target block time because internal state is specified in it
 E.g. with scale factor of 1, internal state will remain at 32,000,000 even though block size limit will have changed to 3,200,000 with 60s target block time.
 The minimal ~101 kB step in a single 60s block will move internal state by 1 and block size limit by 0.1 bytes, so 10 faster blocks can still respond to a ~101 kB deviation in a way equivalent to a single 10-minute block.
 
-However, with a 10x reduction in per-block floor limit, the ~100 kB minimum detectable deviation becomes a larger fraction of the floor limit: the algorithm can now only respond to ~3% changes in block fullness at the floor limit (101 kB / 3.2 MB), whereas before it could respond to ~0.3% changes (101 kB / 32 MB).
+However, with a 10x reduction in per-block floor limit, the ~101 kB minimum detectable deviation becomes a larger fraction of the floor limit: the algorithm can now only respond to ~3% changes in block fullness at the floor limit (101 kB / 3.2 MB), whereas before it could respond to ~0.3% changes (101 kB / 32 MB).
 This is still fine enough granularity, but it may become problematic should even faster blocks be sought, which is why we preempt the issue and implement the `INTERNAL_SCALING_FACTOR` right away, even if left at 1 for now.
 
 Should a future CHIP adopt a different `INTERNAL_SCALING_FACTOR`, older blocks must still be verified with the configuration they were originally mined under: due to integer rounding, results under different scaling factors won't match to the bit, even though the algorithm's mathematical parameters and properties are unaffected.
