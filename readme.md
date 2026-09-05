@@ -2603,7 +2603,7 @@ Even if unforeseen issues emerge, our conservative margins mean they would manif
 
 Existing networks demonstrate that 60 seconds on a proof-of-work network is proven and not remarkable:
 
-- Dogecoin has operated with 60-second blocks since 2014, and measured an orphan rate of ~0.62% in 2016 ([Gervais et.al., ETH Zurich, “On the Security and Performance of Proof of Work Blockchains” (2016)](https://eprint.iacr.org/2016/555.pdf)) which later improved to ~0.15% after implementing compact block relay (Lovejoy, ["An empirical analysis of chain reorganizations…"](https://scholar.google.com/citations?view_op=view_citation&user=Aerv-XYAAAAJ&citation_for_view=Aerv-XYAAAAJ:d1gkVwhDpl0C), 2020).
+- Dogecoin has operated with 60-second blocks since 2014, with a measured orphan rate of ~0.62% in 2016 ([Gervais, et al., "On the Security and Performance of Proof of Work Blockchains", 2016](https://eprint.iacr.org/2016/555.pdf)), improving to ~0.15% after compact block relay ([Lovejoy, "An Empirical Analysis of Chain Reorganizations in Proof-of-Work Blockchains", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)).
 - Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
 - Litecoin continues with 150-second blocks.
 - Nervos operates with 10-second blocks and ~3% orphan rate.
