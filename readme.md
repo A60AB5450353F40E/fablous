@@ -20,6 +20,62 @@ Modern networking ensures orphan rates stay below a tolerable 2%, maintaining sc
 The proposal introduces a "tick" system to measure block height with fine-grained units, enabling easy future target block time adjustments while ensuring forward compatibility with consensus rules, such as the original 21M halving schedule, transaction locktimes, difficulty adjustment algorithm, and adaptive blocksize limit algorithm.
 This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain for both cash and DeFi applications.
 
+## Reader's Guide
+
+This CHIP is long because it grew by answering every question and concern raised along the way.
+This guide compresses it into the few claims that matter, and points to where each is supported.
+
+**In one sentence.** Reduce the block target from 10 minutes to 1 minute, re-expressing everything height-sensitive in 1-second "ticks" so this 10× cadence change — and any future one — is a schedule entry rather than a protocol rewrite.
+
+**What changes**
+
+- Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
+- The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
+- Coinbase maturity, parking, and finalization are redefined in ticks so their chainwork and wall-clock meaning is preserved exactly.
+- Median-time-past narrows from ~110 to ~11 minutes.
+- Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
+
+**What does not change**
+
+- The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard.
+- `nLocktime`/`nSequence` semantics for existing contracts, which normalize to the old 10-minute scale.
+- ASERT's timewarp-resistance properties, which depend only on timestamps.
+- Finalization still fires at ~120 minutes; the operator response window stays ~80 minutes.
+- Attack threshold floors: ~33% to maintain a parked split, ~67% to execute a finalization split, both chainwork-scaled.
+- The security model: Nakamoto consensus, hashpower economics, chainwork accumulation per unit time.
+
+**The three questions people often ask**
+
+*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.94%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates. The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
+
+*Can light wallets afford 10× more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size. Dogecoin has run 1-minute blocks since 2013 with continuous indexer and wallet support. See [Header Chain Growth](#header-chain-growth).
+
+*Will it still be Bitcoin?* The fixed 21M supply, the peer-to-peer cash mission, and the no-trusted-third-party promise are all untouched — halving timing is exact by construction. Block time was never one of those promises: it was a practical guess that appears once in the whitepaper as a memory estimate, and Satoshi's pre-release code used 15 minutes. BCH has already replaced its "heartbeat" (the DAA) three times; what hurt in the past was poor execution, not change itself. See [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks).
+
+**What gets safer**
+
+1. Minority double-spend attackers face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo, the end-to-end success curve sits strictly below today's across the sub-majority range.
+2. Parking-split initiation gets harder: the even-odds hashpower threshold rises from ~52% to ~57%, and the 10%-success threshold from ~33% to ~45%.
+3. Accidental escalation to parking becomes vanishingly unlikely (0.5⁹ ≈ 0.2% versus 0.5³ = 12.5% at equal hashpower).
+4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
+
+**The one caveat.** These gains assume confirmation-count policies are scaled with the cadence (6 → 60 for a one-hour target). Holding the count fixed is a deliberate 10× weaker embargo; [Activation Costs](#activation-costs) advises services accordingly.
+
+**Who benefits.** The payoff does not rest on a prediction about adoption. Current users benefit directly: wherever a 0-conf payment degrades to a 1-conf wait — risk-flagged transactions, mempool desyncs, exchanges, multi-coin wallets — the fallback drops from a high-variance ~10-minute wait to under 3 minutes in 95% of cases. This is the baseline improvement; any new users attracted are upside on top of it.
+
+**Where the receipts are**
+
+| Claim | Section |
+|---|---|
+| Variance math and UX scenarios | [Benefits](#benefits), [Motivation: Detailed Analysis](./motivation.md) |
+| Tick mechanics and the activation grid | [Blockchain Height Abstraction](#blockchain-height-abstraction), [Specification](#specification) |
+| Subsidy, DAA, ABLA | respective [Technical Description](#technical-description) sections |
+| Orphan rates and mining centralization | [Mining Centralization Risk](#mining-centralization-risk) |
+| Header chain growth and SPV mitigations | [Header Chain Growth](#header-chain-growth) |
+| Image and "still Bitcoin?" | [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks) |
+| Security and attack scenarios | [Security Analysis](./security.md) |
+| Why not Avalanche, Sunlight, DAG, etc. | [Evaluation of Alternatives](#evaluation-of-alternatives) |
+
 ## Introduction
 
 Bitcoin's 10 minute block time has been an ingrained and mostly unquestioned part of its design since inception.
@@ -727,6 +783,15 @@ Locktime will still benefit when used in MTP mode because MTP will be updated mo
 Sequence in MTP mode will only slightly benefit because it can only be set to multiples of 512 seconds (8 minutes 32 seconds).
 
 To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, which are outside the scope of this proposal.
+
+##### Why Normalize Locktime Rather Than Preserve Raw Height?
+
+Height-mode locktime is the one place this upgrade cannot be purely additive: there are two defensible semantics, and both have a failure mode.
+
+- **Evaluate against raw height.** Live height-mode locks at the moment of activation release their funds ten times earlier than intended. The number of such locks at the activation instant is small, but the principle extends to every contract that self-renews using height-mode fields, and the failure is the worst kind: silent, harmful to the counterparties, and unrecoverable, because the deployed contracts are immutable and cannot be upgraded to match the new chain pace.
+- **Evaluate against normalized `tick / 600`.** Existing contracts keep their exact wall-clock behavior, and the cost moves entirely to software that builds transactions with new locks. That software is fixable. Its mistakes are usually caught at broadcast — a non-final far-future lock is simply rejected and never mines — and only the pre-commit covenant pattern can fail silently, by postponing a lock by exactly 10×, which is still repairable by fixing the wallet.
+
+This CHIP chooses normalization because it is the only option whose failure mode can be remedied after activation: tooling can be fixed, while an immutable contract that releases early cannot be recalled. The residual cost — raw-height inputs fed into normalized fields stalling pre-committed covenant chains — is accepted and is the reason the table and examples above do the double duty of documenting the conversion and warning against the raw-height mistake. A clean solution, native tick-based locks in new transaction or input fields, is out of scope here but reopens the door to fine-grained height-mode time later, as noted above.
 
 ### Coinbase Maturity
 
