@@ -47,7 +47,7 @@ This guide compresses it into the few claims that matter, and points to where ea
 **The four questions people often ask**
 
 *Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.94%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
-The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations in Proof-of-Work Blockchains", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
+The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
 The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
 *Can light wallets afford 10× more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size. Dogecoin has run 1-minute blocks since 2013 with continuous indexer and wallet support. See [Header Chain Growth](#header-chain-growth).
@@ -2603,7 +2603,7 @@ Even if unforeseen issues emerge, our conservative margins mean they would manif
 
 Existing networks demonstrate that 60 seconds on a proof-of-work network is proven and not remarkable:
 
-- Dogecoin has operated with 60-second blocks since 2014, with a measured orphan rate of ~0.62% in 2016 ([Gervais, et al., "On the Security and Performance of Proof of Work Blockchains", 2016](https://eprint.iacr.org/2016/555.pdf)), improving to ~0.15% after compact block relay ([Lovejoy, "An Empirical Analysis of Chain Reorganizations in Proof-of-Work Blockchains", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)).
+- Dogecoin has operated with 60-second blocks since 2014, with a measured orphan rate of ~0.62% in 2016 ([Gervais, et al., "On the Security and Performance of Proof of Work Blockchains", 2016](https://eprint.iacr.org/2016/555.pdf)), improving to ~0.15% after compact block relay ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)).
 - Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
 - Litecoin continues with 150-second blocks.
 - Nervos operates with 10-second blocks and ~3% orphan rate.
