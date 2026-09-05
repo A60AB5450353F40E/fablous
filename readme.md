@@ -694,7 +694,31 @@ Affected script opcodes:
 Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules still evaluate the fields against normalized height scale (`tick / 600`).
 Likewise, contracts using the `nLocktime` or `nSequence` fields for state storage and reading them back with introspection opcodes are unaffected, since the raw values are still returned.
 
-Note that the mechanics of already-set locks continue to function unbroken, but app-layer software that sets new locks from the live chain tip height must account for the block time change and tick normalization; otherwise it may set locks far further into the future than intended, since a raw-height delta now maps to one tenth of its normalized meaning.
+Note that the mechanics of already-set locks continue to function unbroken, but app-layer software that sets new locks from the live chain tip height must account for the block time change and tick normalization; otherwise it may set locks far further into the future than intended, since raw-height and `nLocktime` are now in different units, as illustrated in the table below.
+
+**Table:** Blockchain Progression Unit Conventions (example with faster blocks activation at height 1,000,000)
+
+|Block index|Block “height” in 10 min. units|Block tick in 1 sec. units|
+| --- | --- | --- |
+|999,999|999,999.0|599,999,400|
+|1,000,000|1,000,000.0|600,000,000|
+||||
+|1,000,001|1,000,000.1|600,000,060|
+|1,000,002|1,000,000.2|600,000,120|
+|…|…|…|
+|1,000,010|1,000,001.0|600,000,600|
+
+Someone reading height 1,000,010 off a block explorer and setting a transaction's `nLocktime` to 1,000,011 would not have that transaction unlock after a single 1-minute block, but would have it unlock when the "height" in 10 min. units reaches 1,000,011.0, which would actually happen after 100 minutes and at height 1,000,110.
+In practice this mistake fails loudly rather than silently: the transaction is non-final until that far-future locktime, so it is rejected at broadcast and never mines, and the wallet or dapp must be fixed to set the lock in normalized units before anything can proceed.
+
+A contract that works purely in field units keeps its meaning unchanged.
+The field is written, read back via `OP_TXLOCKTIME` or `OP_INPUTSEQUENCENUMBER`, and enforced against the same normalized 10-minute height, so a +1 offset still means exactly one 10-minute interval, just as under 10-minute blocks.
+For example, a wallet funding a contract at block index 1,000,010 derives the normalized height 1,000,001.0 (e.g. from the block's `ticks` field, 600,000,600 ÷ 600), the contract records it, and a later spend due one interval later is checked against 1,000,002.0, which the chain reaches at block index 1,000,020 — ten blocks later, the same 10-minute delay as before.
+Introspection opcodes expose only the spending transaction's own raw field values; Script has no opcode that returns the block index or normalized height, so this pattern is agnostic to raw block count precisely because it never observes it.
+
+The one case where the mistake is not caught at broadcast is a contract that pre-commits the field value the next transaction must carry.
+There the covenant check compares two field values against each other, so a wallet that feeds a raw-height value into the next transaction can still satisfy the covenant — both sides agree, just in the wrong units — and the next spend can still mine.
+But it has baked a lock 10× too far into the chain, and the spend after it will not unlock until far in the future, silently postponing the contract by the same factor.
 
 This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
 It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
