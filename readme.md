@@ -764,7 +764,7 @@ Note that the mechanics of already-set locks continue to function unbroken, but 
 |…|…|…|
 |1,000,010|1,000,001.0|600,000,600|
 
-Someone reading height 1,000,010 off a block explorer and setting a transaction's `nLocktime` to 1,000,011 would not have that transaction unlock after a single 1-minute block, but would have it unlock when the "height" in 10 min. units reaches 1,000,011.0, which would actually happen after 100 minutes and at height 1,000,110.
+Someone reading height 1,000,010 off a block explorer and setting a transaction's `nLocktime` to 1,000,011 would not have that transaction unlock after a single 1-minute block, but would have it unlock when the "height" in 10 min. units reaches 1,000,011.0, which would actually happen after 100 minutes and at block index 1,000,110.
 In practice this mistake fails loudly rather than silently: the transaction is non-final until that far-future locktime, so it is rejected at broadcast and never mines, and the wallet or dapp must be fixed to set the lock in normalized units before anything can proceed.
 
 A contract that works purely in field units keeps its meaning unchanged.
@@ -784,7 +784,7 @@ Sequence in MTP mode will only slightly benefit because it can only be set to mu
 
 To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, which are outside the scope of this proposal.
 
-##### Why Normalize Locktime Rather Than Preserve Raw Height?
+#### Why Normalize Locktime Rather Than Preserve Raw Height?
 
 Height-mode locktime is the one place this upgrade cannot be purely additive: there are two defensible semantics, and both have a failure mode.
 
