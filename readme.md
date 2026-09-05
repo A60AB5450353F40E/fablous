@@ -44,13 +44,17 @@ This guide compresses it into the few claims that matter, and points to where ea
 - Attack threshold floors: ~33% to maintain a parked split, ~67% to execute a finalization split, both chainwork-scaled.
 - The security model: Nakamoto consensus, hashpower economics, chainwork accumulation per unit time.
 
-**The three questions people often ask**
+**The four questions people often ask**
 
-*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.94%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates. The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
+*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.94%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
+The model is also empirically anchored: an independent nine-month reorg tracker recorded Dogecoin (1-minute blocks) at a 0.15% orphan rate (Lovejoy, ["An empirical analysis of chain reorganizations…"](https://scholar.google.com/citations?view_op=view_citation&user=Aerv-XYAAAAJ&citation_for_view=Aerv-XYAAAAJ:d1gkVwhDpl0C), 2020) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
+The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
 *Can light wallets afford 10× more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size. Dogecoin has run 1-minute blocks since 2013 with continuous indexer and wallet support. See [Header Chain Growth](#header-chain-growth).
 
 *Will it still be Bitcoin?* The fixed 21M supply, the peer-to-peer cash mission, and the no-trusted-third-party promise are all untouched — halving timing is exact by construction. Block time was never one of those promises: it was a practical guess that appears once in the whitepaper as a memory estimate, and Satoshi's pre-release code used 15 minutes. BCH has already replaced its "heartbeat" (the DAA) three times; what hurt in the past was poor execution, not change itself. See [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks).
+
+*What about activation risk — the long tail of software that never updates and silently keeps running?* The one financially consequential silent failure is a service that keeps crediting at 1 confirmation and is now taking 1/10th the chainwork — a policy change, not a bug — which is exactly why the upgrade ships `confirmations_ticks`, a chipnet activation ahead of mainnet, and the same coordination every prior upgrade used. The rest of the long tail is cosmetic drift — stale time estimates, blocks-per-day widgets — whose consequence is a support ticket, not a loss. Monero and Zcash both shipped block-time changes under a live third-party ecosystem without a confirmation-misread loss. See [Silent Assumptions](#silent-assumptions).
 
 **What gets safer**
 
@@ -131,6 +135,7 @@ With 0-conf transactions, the BCH user experience (UX) is instantaneous, so why 
 There are many situations where 0-conf transactions won't be accepted, such as:
 
 - **Risky transactions.** Not all 0‑conf transactions are made equal. Transactions with non‑P2PKH inputs or those for which a double spend proof (DSP) has been emitted carry a greater risk of being reversed. Even an otherwise safe P2PKH payment can be downgraded if it spends from an unconfirmed DeFi transaction (non‑P2PKH ancestor): the parent’s risk cascades, dropping the DSP score to zero. In all these cases the receiver must fall back to 1‑conf even if they normally accept 0‑conf (e.g., [Bitgree](read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
+The fallback is not a rare corner; it is the designed response to the first risk signal. Bitgree, a BCH merchant that accepts 0‑conf by default, documents it explicitly: "If a double-spend attempt appears during the 4-second waiting period, Bitgree simply displays the 1 confirmation required message, just as it did before. The same applies if double-spend proofs are not applicable to a specific transaction due to technical criteria."
 - **Mempool desync.** With public‑access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
 These contracts normally depend on 0‑conf chains for a near‑instantaneous user experience.
 When an [accidental mempool desync](https://t.me/cauldronDEX/1440) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0‑conf UX into a 1‑conf wait.
@@ -170,6 +175,8 @@ In this section, all 1-confirmation analyses are predicated on services that pre
 All the n-confirmation analyses are predicated on the worst-case situation where services increase their confirmation requirements 10x.
 
 Note that even the worst-case reading still carries a benefit: a service that scales its confirmation requirement 10× gets the same probabilistic security, but the same wall-clock target completes with a fraction of the variance (see Table 4 below), and progress updates arrive ten times more often, so user-visible stalls and uncertainty shrink even though the expected wait is unchanged.
+
+Faster blocks are best understood as a sliding scale rather than a single trade-off: they are sometimes a benefit to speed, sometimes a benefit to security, and essentially never a downgrade on either. A service may choose the same wall-clock confirmation policy and get the same security with less variance, or a finer-grained policy across transaction sizes, or keep the same count and accept that narrower window deliberately — in none of these cases is the network worse off at the service's chosen point than it is today.
 
 ### Instant Improvement in 1-Confirmation Experience
 
@@ -1490,6 +1497,7 @@ For continuously connected clients, this adds modest protocol overhead (approxim
 For mobile wallets that sync periodically, the P2P protocol already supports efficient batch requests: a single `getdata` message can request thousands of `merkleblock` items, with the server streaming responses as fast as disk I/O allows.
 A wallet offline for 2 days requests 2880 blocks instead of 288, but these can be batched (e.g. 10 or 100 per `getdata` message) to reduce number of requests; the bottleneck is server disk read speed, not network latency.
 Notably, Flowee Pay [uses batch size of 10](https://codeberg.org/Flowee/thehub/src/branch/master/libs/p2p/Peer.cpp#L373) for its merkleblock queries, and changing this to 100 would prevent doing more round-trips than before.
+This was tested during this CHIP's development and resulted in lifting the measured sync rate from about 5 blocks per second to about 50 blocks per second.
 
 Header synchronization is similarly efficient: the P2P `getheaders` message returns up to 2000 headers per request.
 A wallet catching up on 2 days of 1-minute blocks needs 2 round-trips instead of 1, a negligible difference.
@@ -1750,6 +1758,22 @@ It continued to be supported by [major exchanges](https://coinmarketcap.com/curr
 These examples demonstrate there is no cause for concern in this regard.
 Zcash changing the block time a 2nd time and calling it a “small upgrade” is reassuring.
 It can be seen as a signal that there were no big issues with the first one in 2019.
+
+### Silent Assumptions
+
+A consensus change of this size can be framed as "services can crash visibly or silently misread the chain." Crashes are loud and immediately fixed; silent misreads are the concern. Breaking the class down by consequence × likelihood is more informative than treating "silent breakage" as one homogeneous risk.
+
+The binding assumption downstream services make is **confirmation semantics** — how much work N confirmations represent — and it is the one place where a silent misunderstanding has a financial consequence: crediting a deposit, or releasing funds, on the strength of a confirmation count that no longer means what it did under 10-minute blocks.
+
+There are three ways a service can be wrong about this, and only one has real consequence:
+
+- **The service consumes the node's RPC and scales its counts.** This is the common case the [Exchanges](#exchanges) section assumes, and it is the one with genuine consequence: an exchange that continues to credit at 1 confirmation is now crediting at 1/10th the previous chainwork. This is not a bug — the RPC and the node keep working — but it is a policy change imposed on a service that did not make it. Likelihood is high for a service that does nothing at all; consequence is bounded by the per-deposit exposure, not by the network. This is precisely why the upgrade is announced, why the tick fields exist, and why the `confirmations_ticks` API gives a forward-compatible way to express the policy the service actually intended.
+- **The service tracks height as a proxy for time.** It is wrong by construction post-activation, but the consequences are cosmetic — estimated wait times, "blocks per day" widgets, halving-countdown displays. The wrong number is visible, and its cost is a support ticket, not a loss.
+- **The service runs in height-locktime mode and already-normalized contracts continue to function.** The CHIP deliberately preserves this. A service that never touched the chain's newer APIs keeps working, because the normalization is the compatibility layer.
+
+The precedents above bound the likelihood from the empirical side: Monero and Zcash each shipped block-time changes under a live third-party ecosystem — exchanges, pools, explorers, wallets — and continued to be supported, with no reported funding loss from confirmation misreads. To be precise, those prior changes were smaller in magnitude (a factor of two, not ten), so they bound rather than fully transfer; they show the ecosystem-wide silent-misread failure did not materialize at the smaller magnitudes, not that a 10× change is identical.
+
+So the "long tail of silent breakage" is largely the long tail of cosmetic drift, plus a well-identified policy question around confirmation counting, which is a protocol-visible question the ecosystem has answered on every previous upgrade — by announcing the change, scaling policy, and letting stakeholders, not a new readiness bureau, confirm they are ready through the same coordination the upgrade already uses.
 
 ### Risk of Hampering 0-conf Adoption
 
@@ -2579,7 +2603,7 @@ Even if unforeseen issues emerge, our conservative margins mean they would manif
 
 Existing networks demonstrate that 60 seconds on a proof-of-work network is proven and not remarkable:
 
-- Dogecoin has operated with 60-second blocks since 2014, initially suffering from higher orphan rates (~10%) but later improving to ~0.15% after implementing compact block relay.
+- Dogecoin has operated with 60-second blocks since 2014, and measured an orphan rate of ~0.62% in 2016 ([Gervais et.al., ETH Zurich, “On the Security and Performance of Proof of Work Blockchains” (2016)](https://eprint.iacr.org/2016/555.pdf)) which later improved to ~0.15% after implementing compact block relay (Lovejoy, ["An empirical analysis of chain reorganizations…"](https://scholar.google.com/citations?view_op=view_citation&user=Aerv-XYAAAAJ&citation_for_view=Aerv-XYAAAAJ:d1gkVwhDpl0C), 2020).
 - Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
 - Litecoin continues with 150-second blocks.
 - Nervos operates with 10-second blocks and ~3% orphan rate.
