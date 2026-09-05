@@ -259,7 +259,7 @@ This is within tolerable bounds: miners absorb a modest increase in variance, an
 What the orphan rate affects is fairness of payouts (not everyone gets paid the same for the same work produced) and user experience (occasional confirmation reversals during races).
 However, since both competing blocks are typically built from the same mempool, a user's transaction will usually be confirmed at the same height regardless of which block wins the race.
 At sub-2% rates, these effects remain modest and do not materially impact network operation.
-The impact on mining profitability and risk to decentralization is discussed in [Risks: Orphan Rate](#risks-orphan-rate) section, and impact of selfish mining is discussed below.
+The impact on mining profitability and risk to decentralization is discussed in [Mining Centralization Risk](./readme.md#mining-centralization-risk) and its [Tolerable Orphan Rate](./readme.md#tolerable-orphan-rate) analysis, and impact of selfish mining is discussed below.
 
 ### Nakamoto Consensus Modifications in Bitcoin Cash
 
