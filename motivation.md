@@ -128,12 +128,18 @@ This risk grows as DeFi adoption on BCH increases, threatening reliability for a
 Beyond the cash-to-DeFi friction noted earlier, block times also affect DeFi’s internal consistency.
 Reducing block times from 10 minutes to 1 minute wouldn't eliminate mempool contention, but it would cut the common recovery wait to under 3 minutes, enabling faster retries and improving user experience for all participants.
 
+Architectural choices can also avoid the race, each with its own trade-off.
+A dapp can serialize its own broadcasts — building and sending each spend of the contract's UTXO in strict order, so only one is ever in flight — but unless the contract itself admits only one valid next spender per state, this is a policy rather than an enforcement mechanism.
+With such a contract, a rival spend is invalid by script and never enters the race, and the trade-off becomes liveness: progress stalls if the authorized spender stops acting.
+A contract can also sidestep ordering entirely — a matching design that fills every order regardless of arrangement — but that retains the miner as the arranger (see [Miner Extractable Value (MEV)](#miner-extractable-value-mev)), and it still does not restore safe 0-conf spending: the trader's resulting balance output depends on the chosen arrangement, so a 0-conf spend built against the forecast transaction can see its parent orphaned.
+Whichever design is chosen, a block is still what finally pins down whose state and which output survive, which is why faster blocks shorten the wait for everyone.
+
 ### Miner Extractable Value (MEV)
 
 Smart contract UTXOs, depending on their design, may allow miners to reorder 0-conf transactions for profit—a phenomenon known as Miner Extractable Value (MEV).
 For example, miners could rearrange blind buy or sell offers to maximize their own gains, e.g. by pairing orders to widen the spread.
-If a chain of such transactions is reordered, it could break dependent transactions, similar to the UTXO contention issue above.
-Reducing block times from 10 minutes to 1 minutes wouldn’t eliminate this problem, but it would shorten the average recovery wait to just few minutes, allowing users to retry faster.
+If a chain of such transactions is reordered, it could break dependent transactions.
+Reducing block times from 10 minutes to 1 minute wouldn’t eliminate this problem, but it would shorten the average recovery wait to just a few minutes, allowing users to retry faster.
 
 Additionally, shorter block intervals could reduce the incentive for MEV extraction.
 With less time between blocks, fewer transactions accumulate in the mempool, limiting opportunities for miners to manipulate ordering profitably.
