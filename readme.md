@@ -25,24 +25,37 @@ This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain f
 This CHIP is long because it grew by answering every question and concern raised along the way.
 This guide compresses it into the few claims that matter, and points to where each is supported.
 
-**In one sentence.** Reduce the block target from 10 minutes to 1 minute, re-expressing everything height-sensitive in 1-second "ticks" so this 10× cadence change — and any future one — is a schedule entry rather than a protocol rewrite.
+**In one sentence.** Blocks arrive 10× more often; per-block reward, difficulty, and block-size limit each scale down to 1/10th, so coin issuance, throughput, ABLA, timelocks, and the DAA all keep their meaning. It is fundamentally a change to block frequency, and nothing else.
+
+A 1-second "tick" unit re-expresses everything that is height-sensitive, so this cadence change — and any future one — is a schedule entry rather than a protocol rewrite.
+
+**Who benefits.** The payoff does not rest on a prediction about adoption. Current users benefit directly: wherever a 0-conf payment degrades to a 1-conf wait — risk-flagged transactions, mempool desyncs, exchanges, multi-coin wallets — the fallback drops from a high-variance ~10-minute wait to under 3 minutes in 95% of cases. This is the baseline improvement; any new users attracted are upside on top of it.
 
 **What changes**
 
+- Block frequency rises 10×: a block about every minute instead of every 10.
 - Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
 - The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
 - Coinbase maturity, parking, and finalization are redefined in ticks so their chainwork and wall-clock meaning is preserved exactly.
 - Median-time-past narrows from ~110 to ~11 minutes.
+- Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
 
 **What does not change**
 
 - The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard.
-- `nLocktime`/`nSequence` semantics for existing contracts, which normalize to the old 10-minute scale.
+- `nLocktime` / `nSequence` timelock semantics for existing contracts, which normalize to the old 10-minute scale.
 - ASERT's timewarp-resistance properties, which depend only on timestamps.
-- Finalization still fires at ~120 minutes; the operator response window stays ~80 minutes.
+- Finalization still fires at ~120 minutes and parking at ~40 minutes.
 - Attack threshold floors: ~33% to maintain a parked split, ~67% to execute a finalization split, both chainwork-scaled.
 - The security model: Nakamoto consensus, hashpower economics, chainwork accumulation per unit time.
+
+**What gets safer**
+
+1. Minority double-spend attackers face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo, the end-to-end success curve sits strictly below today's across the sub-majority range.
+2. Parking-split initiation gets harder: the even-odds hashpower threshold rises from ~52% to ~57%, and the 10%-success threshold from ~33% to ~45%.
+3. Accidental escalation to parking becomes vanishingly unlikely (0.5⁹ ≈ 0.2% versus 0.5³ = 12.5% at equal hashpower).
+4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
 
 **The four questions people often ask**
 
@@ -55,17 +68,6 @@ The full analysis is in [Mining Centralization Risk](#mining-centralization-risk
 *Will it still be Bitcoin?* The fixed 21M supply, the peer-to-peer cash mission, and the no-trusted-third-party promise are all untouched — halving timing is exact by construction. Block time was never one of those promises: it was a practical guess that appears once in the whitepaper as a memory estimate, and Satoshi's pre-release code used 15 minutes. BCH has already replaced its "heartbeat" (the DAA) three times; what hurt in the past was poor execution, not change itself. See [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks).
 
 *What about activation risk — the long tail of software that silently keeps running?* The risky failure is confirmation-based crediting (or any block-count timer) now weighting 1/10th the chainwork — a policy change, not a bug, which is why the change ships the `confirmations_ticks` field and a chipnet run ahead of mainnet. The rest of the long tail is cosmetic drift costing support tickets, not losses. Monero and Zcash both shipped block-time changes under a live third-party ecosystem without a confirmation-misread loss. See [Silent Assumptions](#silent-assumptions).
-
-**What gets safer**
-
-1. Minority double-spend attackers face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo, the end-to-end success curve sits strictly below today's across the sub-majority range.
-2. Parking-split initiation gets harder: the even-odds hashpower threshold rises from ~52% to ~57%, and the 10%-success threshold from ~33% to ~45%.
-3. Accidental escalation to parking becomes vanishingly unlikely (0.5⁹ ≈ 0.2% versus 0.5³ = 12.5% at equal hashpower).
-4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
-
-**The one caveat.** These gains assume confirmation-count policies are scaled with the cadence (6 → 60 for a one-hour target). Holding the count fixed is a deliberate 10× weaker embargo; [Activation Costs](#activation-costs) advises services accordingly.
-
-**Who benefits.** The payoff does not rest on a prediction about adoption. Current users benefit directly: wherever a 0-conf payment degrades to a 1-conf wait — risk-flagged transactions, mempool desyncs, exchanges, multi-coin wallets — the fallback drops from a high-variance ~10-minute wait to under 3 minutes in 95% of cases. This is the baseline improvement; any new users attracted are upside on top of it.
 
 **Where the receipts are**
 
