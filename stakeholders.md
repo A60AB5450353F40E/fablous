@@ -697,10 +697,9 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 >If it aint broke, don’t fix it.
 
 <p align="right">&mdash;
-<a href="https://github.com/mainnet-pat">Richard Brady</a>,
-<a href="https://github.com/mainnet-cash">mainnet-cash</a>,
-<a href="https://tapswap.cash/">tapswap.cash</a>,
-<a href="https://bchpump.cash/">bchpump.cash</a>, etc.
+<a href="https://github.com/rnbrady">Richard Brady</a>,
+<a href="https://cashflow.dev/graph">cashflow.dev</a>,
+<a href="https://paryonusd.com/">ParyonUSD</a>.
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/16
