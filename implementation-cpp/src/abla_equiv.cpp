@@ -1,0 +1,421 @@
+// abla_equiv.cpp
+//
+// Time-scaling equivalence runner for the ABLA "ticks" variant.
+//
+// Takes a base 600s JSON test vector (as written by abla_tests) and re-runs it
+// under a target-time schedule specified in tick:tau. Produces a paired _eq.json
+// with:
+//   - testVector:      raw fine-grained blocks (internal scaled units)
+//   - testVector_600:  fine blocks re-bundled into 600-tick chunks for direct
+//                      comparison with the original vector
+//   - deviation:       percent min/max/mean/meanAbs vs the base vector
+//
+// Conventions (all 0-based, matching the old vector's "n"):
+//   - cn:   0-based chunk number (== old "n")
+//   - bn:   0-based fine block height of the block the state governs
+//   - tick: HeightToTick(bn), the tick at which block bn completes
+//   - tau:  interval of the block the state governs
+//
+// Usage:
+//   abla_equiv --base-json json/config1-test2-activation-random32.json \
+//              --tau 300 [--scaling-factor 1000] [--out out.json]
+//   abla_equiv --base-json ... --schedule "59970000:150,59970600:300" ...
+
+#include "abla_ticks.h"
+#include "block_ticks.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using json = nlohmann::ordered_json;
+using namespace abla_ticks;
+
+namespace {
+
+uint64_t parseU64(const std::string& s) { return std::stoull(s); }
+
+struct Spec { uint64_t tick; uint64_t tau; };
+
+std::vector<Spec> parseSpecs(const std::string& s) {
+    std::vector<Spec> out;
+    std::stringstream ss(s);
+    std::string item;
+    while (std::getline(ss, item, ',')) {
+        if (item.empty()) continue;
+        auto colon = item.find(':');
+        if (colon == std::string::npos)
+            throw std::runtime_error("bad schedule item (expected tick:tau): " + item);
+        out.push_back({std::stoull(item.substr(0, colon)),
+                       std::stoull(item.substr(colon + 1))});
+    }
+    return out;
+}
+
+// Build a BlockTicks schedule from tick:tau specs.
+//   - tau must divide 600
+//   - tick must be a multiple of 600
+//   - ticks must be strictly ascending
+// Each spec {T, tau} means "from tick T onwards, blocks get interval tau".
+BlockTicks buildSchedule(const std::vector<Spec>& specs) {
+    BlockTicks current;
+    std::vector<std::pair<uint64_t, uint64_t>> heights;
+    uint64_t prevTick = 0;
+    bool first = true;
+    for (const auto& s : specs) {
+        if (600 % s.tau != 0)
+            throw std::runtime_error("tau must divide 600: " + std::to_string(s.tau));
+        if (s.tick % 600 != 0)
+            throw std::runtime_error("tick must be a multiple of 600: " +
+                                     std::to_string(s.tick));
+        if (!first && s.tick <= prevTick)
+            throw std::runtime_error("schedule ticks must be strictly ascending");
+        uint64_t h = current.TickToHeight(s.tick);
+        if (!heights.empty() && h <= heights.back().first)
+            throw std::runtime_error("schedule entries collapse to same height");
+        heights.push_back({h, s.tau});
+        current = BlockTicks(heights);
+        prevTick = s.tick;
+        first = false;
+    }
+    return current;
+}
+
+// Split x bytes across blocks with the given taus (sum of taus == 600).
+// The pieces sum to x exactly.
+std::vector<uint64_t> expandProportional(uint64_t x,
+                                         const std::vector<uint64_t>& taus) {
+    std::vector<uint64_t> out(taus.size(), 0);
+    uint64_t total = 0;
+    for (size_t j = 0; j < taus.size(); ++j) {
+        out[j] = static_cast<uint64_t>(
+            (static_cast<__uint128_t>(x) * taus[j]) / 600u);
+        total += out[j];
+    }
+    for (size_t j = 0; total < x; ++j, ++total) ++out[j];  // leftover < taus.size()
+    return out;
+}
+
+struct DevStat {
+    double min = 0, max = 0, mean = 0, meanAbs = 0;
+    uint64_t maxAtCn = 0;
+    size_t count = 0;
+};
+
+DevStat computeDev(const std::vector<double>& devs,
+                   const std::vector<uint64_t>& cns) {
+    DevStat st;
+    st.count = devs.size();
+    if (devs.empty()) return st;
+    double sum = 0, sumAbs = 0, maxAbs = -1;
+    st.min = devs[0];
+    st.max = devs[0];
+    for (size_t i = 0; i < devs.size(); ++i) {
+        double d = devs[i];
+        sum += d;
+        sumAbs += std::fabs(d);
+        if (d < st.min) st.min = d;
+        if (d > st.max) st.max = d;
+        if (std::fabs(d) > maxAbs) { maxAbs = std::fabs(d); st.maxAtCn = cns[i]; }
+    }
+    st.mean = sum / static_cast<double>(devs.size());
+    st.meanAbs = sumAbs / static_cast<double>(devs.size());
+    return st;
+}
+
+json devJSON(const DevStat& st) {
+    return json{{"min", st.min}, {"max", st.max}, {"mean", st.mean},
+                {"meanAbs", st.meanAbs}, {"maxAtCn", st.maxAtCn},
+                {"count", st.count}};
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::string baseJsonPath, scheduleStr, outPath;
+    std::optional<uint64_t> tauOpt;
+    uint64_t scalingFactor = 1;
+
+    try {
+        for (int i = 1; i < argc; ++i) {
+            std::string a = argv[i];
+            auto next = [&](const char* name) -> std::string {
+                if (i + 1 >= argc)
+                    throw std::runtime_error(std::string("missing value for ") + name);
+                return argv[++i];
+            };
+            if (a == "--base-json") baseJsonPath = next("--base-json");
+            else if (a == "--tau") tauOpt = std::stoull(next("--tau"));
+            else if (a == "--schedule") scheduleStr = next("--schedule");
+            else if (a == "--scaling-factor")
+                scalingFactor = std::stoull(next("--scaling-factor"));
+            else if (a == "--out") outPath = next("--out");
+            else throw std::runtime_error("unknown argument: " + a);
+        }
+
+        if (baseJsonPath.empty()) throw std::runtime_error("--base-json is required");
+
+        std::vector<Spec> specs;
+        if (tauOpt) {
+            if (600 % *tauOpt != 0) throw std::runtime_error("--tau must divide 600");
+            specs = {{0, *tauOpt}};   // mode 1: minimal schedule
+        } else if (!scheduleStr.empty()) {
+            specs = parseSpecs(scheduleStr);
+        } else {
+            throw std::runtime_error("provide --tau or --schedule");
+        }
+        BlockTicks schedule = buildSchedule(specs);
+
+        std::ifstream in(baseJsonPath);
+        if (!in) throw std::runtime_error("cannot open " + baseJsonPath);
+        json base;
+        in >> base;
+
+        const json& bcfg = base["ABLAConfig"];
+        uint64_t eps0 = parseU64(bcfg["epsilon0"].get<std::string>());
+        uint64_t beta0 = parseU64(bcfg["beta0"].get<std::string>());
+        uint64_t n0   = bcfg["n0"].get<uint64_t>();   // activation height (0-based)
+
+        Config cfg;
+        cfg.epsilon0 = eps0 * scalingFactor;
+        cfg.beta0    = beta0 * scalingFactor;
+        cfg.gammaReciprocal = bcfg["gammaReciprocal"].get<uint64_t>();
+        cfg.zeta_xB7        = bcfg["zeta"].get<uint64_t>();
+        cfg.thetaReciprocal = bcfg["thetaReciprocal"].get<uint64_t>();
+        cfg.delta           = bcfg["delta"].get<uint64_t>();
+        cfg.scalingFactor   = scalingFactor;
+        cfg.SetMax();
+        const char* cerr = nullptr;
+        if (!cfg.IsValid(&cerr))
+            throw std::runtime_error(std::string("config invalid: ") + cerr);
+
+        // Old vector's "n" is 0-based; cn uses the same numbering.
+        uint64_t N0 = base["ABLAStateInitial"]["n"].get<uint64_t>();
+        uint64_t initEps  = parseU64(base["ABLAStateInitial"]["epsilon"].get<std::string>())
+                            * scalingFactor;
+        uint64_t initBeta = parseU64(base["ABLAStateInitial"]["beta"].get<std::string>())
+                            * scalingFactor;
+
+        const json& tv = base["testVector"];
+        size_t T = tv.size();
+        std::vector<uint64_t> x(T);
+        for (size_t i = 0; i < T; ++i)
+            x[i] = parseU64(tv[i]["blocksize"].get<std::string>());
+
+        // ---- chunk pre-pass ----
+        // chunk i (0-based) = base block N0+i, size x[i],
+        // spanning ticks (600*(N0+i-1), 600*(N0+i)].
+        std::vector<std::vector<uint64_t>> chunkTaus(T), chunkSizes(T);
+        for (size_t i = 0; i < T; ++i) {
+            uint64_t a = schedule.TickToHeight(600 * (N0 + i - 1)) + 1;
+            uint64_t b = schedule.TickToHeight(600 * (N0 + i));
+            for (uint64_t m = a; m <= b; ++m)
+                chunkTaus[i].push_back(schedule.GetBlockIntervalTime(m));
+            chunkSizes[i] = expandProportional(x[i], chunkTaus[i]);
+        }
+
+        // ---- initial state ----
+        // Last fine block of chunk 0; its blockSize is the last piece.
+        uint64_t bn0 = schedule.TickToHeight(600 * N0);
+        uint64_t tau0 = schedule.GetBlockIntervalTime(bn0);
+        uint64_t initLimit;
+        {
+            State tmp = State::FromTuple({0, initEps, initBeta, tau0});
+            initLimit = tmp.GetBlockSizeLimit(cfg, true);
+        }
+        State state = State::FromTuple({chunkSizes[0].back(), initEps, initBeta, tau0});
+
+        // State for fine block m is dynamic iff m > Mact.
+        uint64_t Mact = schedule.TickToHeight(600 * n0);
+
+        auto frozen = [&](uint64_t bs, uint64_t tau) {
+            return State::FromTuple({bs, cfg.epsilon0, cfg.beta0, tau});
+        };
+
+        struct RawEntry {
+            uint64_t blocksize, cn, bn, tick, tau, epsilon, beta, limit;
+        };
+        struct ChunkEntry {
+            uint64_t cn, blocksize, epsilon, beta, limit;
+        };
+
+        std::vector<RawEntry> raw;
+        std::vector<ChunkEntry> chunks;
+        raw.reserve(T * 2);
+        chunks.reserve(T);
+
+        uint64_t m = bn0;   // current block whose state we hold
+        for (size_t i = 0; i < T; ++i) {
+            const size_t k = chunkTaus[i].size();
+            // Chunk 0: only its last fine block remains (the initial state);
+            // earlier fine blocks are before the test window.
+            size_t jStart = (i == 0) ? k - 1 : 0;
+            for (size_t j = jStart; j < k; ++j) {
+                uint64_t tau_next = schedule.GetNextBlockIntervalTime(m);
+                bool active = (m >= Mact);   // state for block m+1 dynamic?
+
+                State preview = active ? state.NextBlockState(cfg, 0, tau_next)
+                                       : frozen(0, tau_next);
+
+                RawEntry re;
+                re.blocksize = state.GetBlockSize();   // size of block m
+                re.bn        = m + 1;
+                re.tick      = schedule.HeightToTick(m + 1);
+                re.cn        = (re.tick + 599) / 600;  // chunk of block m+1
+                re.tau       = tau_next;
+                re.epsilon   = preview.GetControlBlockSize();
+                re.beta      = preview.GetElasticBufferSize();
+                re.limit     = preview.GetBlockSizeLimit(cfg, true);
+                raw.push_back(re);
+
+                if (j == k - 1) {
+                    // Chunk i complete; state after chunk i = preview.
+                    ChunkEntry ce;
+                    ce.cn        = re.cn;              // == N0 + i + 1
+                    ce.blocksize = x[i];               // full chunk, == old blocksize
+                    ce.epsilon   = preview.GetControlBlockSize() / scalingFactor;
+                    ce.beta      = preview.GetElasticBufferSize() / scalingFactor;
+                    ce.limit     = ce.epsilon + ce.beta;
+                    chunks.push_back(ce);
+                }
+
+                if (i + 1 < T || j + 1 < k) {
+                    uint64_t rawNext = (j + 1 < k) ? chunkSizes[i][j + 1]
+                                                   : chunkSizes[i + 1][0];
+                    uint64_t nextSize = std::min(rawNext,
+                                                 preview.GetBlockSizeLimit(cfg, true));
+                    state = active ? state.NextBlockState(cfg, nextSize, tau_next)
+                                   : frozen(nextSize, tau_next);
+                }
+                ++m;
+            }
+        }
+
+        // ---- deviations ----
+        struct Series { std::vector<double> dev; std::vector<uint64_t> cn; };
+        Series sCtrl, sElas, sLimit, sSize;
+        for (size_t i = 0; i < T; ++i) {
+            uint64_t beps = parseU64(tv[i]["ABLAStateForNextBlock"]["epsilon"].get<std::string>());
+            uint64_t bbeta = parseU64(tv[i]["ABLAStateForNextBlock"]["beta"].get<std::string>());
+            uint64_t blim = parseU64(tv[i]["blocksizeLimitForNextBlock"].get<std::string>());
+            uint64_t cn = chunks[i].cn;
+            if (beps)  { sCtrl.dev.push_back(100.0*(double(chunks[i].epsilon)-double(beps))/double(beps)); sCtrl.cn.push_back(cn); }
+            if (bbeta) { sElas.dev.push_back(100.0*(double(chunks[i].beta)-double(bbeta))/double(bbeta)); sElas.cn.push_back(cn); }
+            if (blim)  { sLimit.dev.push_back(100.0*(double(chunks[i].limit)-double(blim))/double(blim)); sLimit.cn.push_back(cn); }
+            if (x[i])  { sSize.dev.push_back(100.0*(double(chunks[i].blocksize)-double(x[i]))/double(x[i])); sSize.cn.push_back(cn); }
+        }
+
+        DevStat sc = computeDev(sCtrl.dev, sCtrl.cn);
+        DevStat se = computeDev(sElas.dev, sElas.cn);
+        DevStat sl = computeDev(sLimit.dev, sLimit.cn);
+        DevStat ss = computeDev(sSize.dev, sSize.cn);
+
+        // ---- output ----
+        json cfgJson = {
+            {"epsilon0", std::to_string(eps0)},
+            {"beta0", std::to_string(beta0)},
+            {"n0", n0},
+            {"zeta", cfg.zeta_xB7},
+            {"gammaReciprocal", cfg.gammaReciprocal},
+            {"delta", cfg.delta},
+            {"thetaReciprocal", cfg.thetaReciprocal},
+            {"scalingFactor", scalingFactor},
+            {"options", bcfg.value("options", "")}
+        };
+        json schedJson = json::array();
+        for (const auto& p : schedule.intervalChangeSchedule)
+            schedJson.push_back({{"tick", schedule.HeightToTick(p.first)},
+                                 {"tau", p.second}});
+        cfgJson["schedule"] = schedJson;
+
+        json out;
+        out["ABLAConfig"] = cfgJson;
+        out["testDescription"] = base.value("testDescription", "");
+        out["ABLAStateInitial"] = {
+            {"cn", N0},
+            {"bn", bn0},
+            {"tick", schedule.HeightToTick(bn0)},
+            {"epsilon", std::to_string(initEps)},
+            {"beta", std::to_string(initBeta)},
+            {"tau", tau0}
+        };
+        out["blocksizeLimitInitial"] = std::to_string(initLimit);
+
+        json rawArr = json::array();
+        for (const auto& re : raw) {
+            rawArr.push_back({
+                {"blocksize", std::to_string(re.blocksize)},
+                {"ABLAStateForNextBlock", {
+                    {"cn", re.cn}, {"bn", re.bn}, {"tick", re.tick},
+                    {"epsilon", std::to_string(re.epsilon)},
+                    {"beta", std::to_string(re.beta)},
+                    {"tau", re.tau}
+                }},
+                {"blocksizeLimitForNextBlock", std::to_string(re.limit)}
+            });
+        }
+        out["testVector"] = rawArr;
+
+        json chunkArr = json::array();
+        for (const auto& ce : chunks) {
+            chunkArr.push_back({
+                {"blocksize", std::to_string(ce.blocksize)},
+                {"ABLAStateForNextBlock", {
+                    {"cn", ce.cn},
+                    {"epsilon", std::to_string(ce.epsilon)},
+                    {"beta", std::to_string(ce.beta)}
+                }},
+                {"blocksizeLimitForNextBlock", std::to_string(ce.limit)}
+            });
+        }
+        out["testVector_600"] = chunkArr;
+
+        out["deviation"] = {
+            {"control", devJSON(sc)},
+            {"elastic", devJSON(se)},
+            {"limit", devJSON(sl)},
+            {"size", devJSON(ss)}
+        };
+
+        if (outPath.empty()) {
+            outPath = baseJsonPath;
+            auto dot = outPath.rfind(".json");
+            if (dot != std::string::npos) outPath = outPath.substr(0, dot);
+            outPath += "-eq.json";
+        }
+        std::ofstream of(outPath);
+        if (!of) throw std::runtime_error("cannot write " + outPath);
+        of << out.dump(2) << "\n";
+
+        // ---- report ----
+        std::cout << "=== abla_equiv ===\n";
+        std::cout << "base: " << baseJsonPath << "\n";
+        std::cout << "schedule: " << schedJson.dump() << "\n";
+        std::cout << "scalingFactor: " << scalingFactor << "\n";
+        std::cout << "chunks: " << chunks.size()
+                  << " (raw fine blocks: " << raw.size() << ")\n";
+        std::cout << "deviation (% vs 600s base):\n";
+        auto printMetric = [&](const char* name, const DevStat& st) {
+            std::cout << "  " << name << ": min=" << st.min << " max=" << st.max
+                      << " mean=" << st.mean << " meanAbs=" << st.meanAbs
+                      << " maxAtCn=" << st.maxAtCn << "\n";
+        };
+        printMetric("control", sc);
+        printMetric("elastic", se);
+        printMetric("limit  ", sl);
+        printMetric("size   ", ss);
+        std::cout << "wrote: " << outPath << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "error: " << e.what() << "\n";
+        return 1;
+    }
+    return 0;
+}

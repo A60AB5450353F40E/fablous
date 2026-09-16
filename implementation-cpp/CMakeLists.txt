@@ -41,6 +41,10 @@ add_executable(abla_tests
   src/block_ticks.cpp
   src/abla_ticks.cpp
 )
+add_executable(abla_equiv
+    src/block_ticks.cpp
+    src/abla_ticks.cpp
+    src/abla_equiv.cpp)
 
 # Compile options
 target_compile_options(ticks_test
@@ -48,6 +52,7 @@ target_compile_options(ticks_test
 target_compile_options(abla_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow -Wconversion)
 target_compile_options(abla_tests PRIVATE -Wall -Wextra -pedantic)
+target_compile_options(abla_equiv PRIVATE -Wall -Wextra -pedantic)
 
 # Link libraries
 target_link_libraries(abla_cli
@@ -57,3 +62,4 @@ target_link_libraries(abla_cli
 target_link_libraries(abla_tests
 nlohmann_json::nlohmann_json
 )
+target_link_libraries(abla_equiv nlohmann_json::nlohmann_json)
