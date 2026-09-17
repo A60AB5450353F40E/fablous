@@ -681,6 +681,8 @@ Meme Master, High Priest of BCash
 <a href="https://bchpump.cash/">bchpump.cash</a>, etc.
 </p>
 
+---
+
 >Approve of the concept, if implementation is ready in time.
 >
 >… with notes about future height nomenclature
