@@ -919,32 +919,28 @@ Against minority hashpower, economic security is reached faster (economic securi
 
 Selfish mining (Eyal–Sirer, ["Majority is Not Enough"](https://arxiv.org/abs/1311.0243)) is the attack family behind most "faster blocks reduce the attack threshold" concerns, so it is worth specifying precisely rather than hand-waving.
 
-**The model.** An attacker with hashpower fraction `q` withholds found blocks and reveals them to orphan honest blocks. The protocol's resistance is captured by one parameter, `&gamma;`: the fraction of honest hashpower that, during a race between an honest block and the attacker's withheld block, ends up mining on the attacker's block. The attacker's revenue exceeds their fair share when
+**The model.** An attacker with hashpower fraction q withholds found blocks and reveals them to orphan honest blocks. The protocol's resistance is captured by one parameter, *&gamma;*: the fraction of honest hashpower that, during a race between an honest block and the attacker's withheld block, ends up mining on the attacker's block. The attacker's revenue exceeds their fair share when
 
-```
-q > (1 - &gamma;) / (3 - 2&gamma;)
-```
+*q* > (1 - *&gamma;*) / (3 - 2*&gamma;*)
 
 Two properties of this threshold matter for this CHIP:
 
-- **It is dimensionless.** `q` and `&gamma;` are fractions; the mining interval is normalized out of the model entirely. Difficulty adjustment rescales attacker and honest block rates equally, so it cancels from the revenue ratio. Target block time appears nowhere in the threshold.
-- **`&gamma;` is set by the propagation race, not the mining interval.** `&gamma;` is decided in seconds: how quickly the attacker's block reaches honest miners relative to the competing honest block. That is a property of the attacker's network position and Sybil infrastructure, not of whether blocks target 10 minutes or 1 minute.
+- **It is dimensionless.** *q* and *&gamma;* are fractions; the mining interval is normalized out of the model entirely. Difficulty adjustment rescales attacker and honest block rates equally, so it cancels from the revenue ratio. Target block time appears nowhere in the threshold.
+- **&gamma; is set by the propagation race, not the mining interval.** *&gamma;* is decided in seconds: how quickly the attacker's block reaches honest miners relative to the competing honest block. That is a property of the attacker's network position and Sybil infrastructure, not of whether blocks target 10 minutes or 1 minute.
 
-**How to check any "faster blocks ⇒ X% threshold" claim.** The threshold is invertible: a claimed profitable-attack threshold `q*` corresponds to a single assumed value of `&gamma;`,
+**How to check any "faster blocks ⇒ X% threshold" claim.** The threshold is invertible: a claimed profitable-attack threshold q* corresponds to a single assumed value of *&gamma;*,
 
-```
-&gamma; = (1 - 3q*) / (1 - 2q*)        (q* < 1/2)
-```
+*&gamma;* = (1 - 3*q*) / (1 - *2q*)        (*q* < 1/2)
 
-A claim that faster blocks reduce the threshold is therefore, exactly, a claim that faster blocks raise `&gamma;` from its present value — a network-position claim, not a block-time claim, and one that must be demonstrated rather than asserted. The canonical anchors:
+A claim that faster blocks reduce the threshold is therefore, exactly, a claim that faster blocks raise *&gamma;* from its present value — a network-position claim, not a block-time claim, and one that must be demonstrated rather than asserted. The canonical anchors:
 
-| `&gamma;` | Selfish-mining threshold |
+| *&gamma;* | Selfish-mining threshold |
 | --: | --: |
 | 0 (honest first-seen) | 33.3% |
 | 1/2 (random tie-break) | 25.0% |
 | 1 (full Sybil control) | 0% |
 
-Note that even the most favorable case (`&gamma;` = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces `&gamma;` = 1/2 and raises the threshold to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
+Note that even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces *&gamma;* = 1/2 and raises the threshold to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
 
 **What the threshold is and is not.** It is a threshold for *profitable revenue extraction and mining centralization* — a pool that exceeds it earns more than its fair share and rationally attracts more hashpower. It is **not** a threshold for double-spending, censorship, or reversing payments. Those attacks are governed by the whitepaper's confirmation analysis and by the parking/finalization bounds below; a selfish miner above this threshold still cannot double-spend a confirmed transaction.
 
@@ -955,16 +951,16 @@ Note that even the most favorable case (`&gamma;` = 0) is 33%, not 50%. "Majorit
   - **Worst-case validation cost is consensus-bounded.** BCH's VM limits and per-block signature-check limits cap the validation budget, so the attacker cannot make a block arbitrarily expensive to validate. This bound survives into a fee-dominated regime, where it becomes the primary defense.
   - **The CHIP rescales size and interval together.** Validation time is dominated by per-byte costs (script execution, signature checks, UTXO reads), and the block size limit drops 10× (32 MB → 3.2 MB) alongside the 10× interval reduction. The worst-case validation time for a full block therefore drops ~10×, keeping the *fraction of the interval* consumed by validating a worst-case block unchanged. The reward scales down by the same factor, so the validation cost per unit of reward is also invariant.
 
-  Header-first mining additionally insulates honest miners from validation delay *today*, but that protection only holds while the coinbase subsidy dominates; in a fee-dominated regime it is the consensus-bounded validation budget and the linear rescaling, not header-first behavior, that keep the vector contained. The one component that does not scale — fixed network latency — is the same effect already analyzed under orphan rates and `&gamma;` above, and is not specific to this vector.
-- **Strategic publishing to different miners.** This is `&gamma;` again — the propagation race, whose timescale is network latency, not the mining interval.
+  Header-first mining additionally insulates honest miners from validation delay *today*, but that protection only holds while the coinbase subsidy dominates; in a fee-dominated regime it is the consensus-bounded validation budget and the linear rescaling, not header-first behavior, that keep the vector contained. The one component that does not scale — fixed network latency — is the same effect already analyzed under orphan rates and *&gamma;* above, and is not specific to this vector.
+- **Strategic publishing to different miners.** This is *&gamma;* again — the propagation race, whose timescale is network latency, not the mining interval.
 
 **Validity assumption.** The Eyal–Sirer analysis assumes propagation is negligible compared to the mining interval. At 1-minute blocks, propagation (seconds) is ~1–3% of the interval, versus ~0.3% at 10 minutes. Both sit comfortably inside the regime the model requires; the state machine does not break down at 1 minute.
 
-**Direction of `&gamma;` under this CHIP.** Two effects pull in opposite directions and neither is settled enough to sign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10× so honest blocks propagate faster in absolute terms, and the 10× finer cadence provides more independent samples per unit time. The claim elsewhere in this document that selfish-mining risk increases "modestly" is the conservative worst-case reading, not a derived result. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
+**Direction of *&gamma;* under this CHIP.** Two effects pull in opposite directions and neither is settled enough to sign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10× so honest blocks propagate faster in absolute terms, and the 10× finer cadence provides more independent samples per unit time. The claim elsewhere in this document that selfish-mining risk increases "modestly" is the conservative worst-case reading, not a derived result. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
 
 **What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the measured end-to-end thresholds *rise*: even-odds ~52% → ~57%, 10%-success ~33% → ~45% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
 
-**Bottom line.** The selfish-mining threshold is a function of `&gamma;` — connectivity and tie-breaking — not of target block time. Any claim that faster blocks reduce the threshold must therefore demonstrate that faster blocks raise `&gamma;`; until such a derivation exists, faster blocks leave the threshold unchanged, and the honest-baseline orphan-rate cost (0.41–1.94%) remains the only item of this class that the CHIP actually changes — a cost already priced into the proposal.
+**Bottom line.** The selfish-mining threshold is a function of *&gamma;* — connectivity and tie-breaking — not of target block time. Any claim that faster blocks reduce the threshold must therefore demonstrate that faster blocks raise *&gamma;*; until such a derivation exists, faster blocks leave the threshold unchanged, and the honest-baseline orphan-rate cost (0.41–1.94%) remains the only item of this class that the CHIP actually changes — a cost already priced into the proposal.
 
 #### Timewarp Attacks
 
