@@ -639,6 +639,8 @@ The following public statements have been submitted in response to this CHIP.
 <a href="https://substack.com/@thebchbullet">BCH Bullet</a>.
 </p>
 
+---
+
 >BitcoinCash Autist has done extensive work on mapping all the benefits and fail modes of this project. I believe the architecture change is justified, with the pros far outweighing the cons. The main benefit is developers get an option like a slider to choose the level of security they want vs defaulting to 10 minutes. As he mapped, variance also adds considerable instability to Bitcoin Cash’s UX when apps do not accept 0-conf.
 >
 >For everything that already accepts 0-conf , nothing changes, it remains a viable path for payments, but wider crypto to be sold 0-conf is a hard sell that BCH does not have outreach resources, Its simply easier for crypto apps to accept the common standard of confirmations as security. We cannot predict whether exchanges and so on will raise or lower confirmations, but we know for sure they cannot lower them under 10 minutes under the current design.
@@ -656,6 +658,8 @@ The following public statements have been submitted in response to this CHIP.
 <a href="https://www.bch-1.org/">BCH-1</a>.
 </p>
 
+---
+
 >1 minute blocks is extremely conservative in the modern era by all metrics.
 >
 >If the code isn’t quite ready yet we can easily make it ready, we have the resources.
@@ -665,6 +669,8 @@ The following public statements have been submitted in response to this CHIP.
 <p align="right">&mdash;
 <a href="https://x.com/thelukepryor">Luke Pryor</a>,
 Meme Master, High Priest of BCash
+
+---
 
 >the idea is good, improvement of defi experience and block inclusion time variance is a must. But I am not sure about the proposed implementation. The ticks approach seems to bring more complexity.
 
@@ -698,6 +704,8 @@ Meme Master, High Priest of BCash
 SAFAs, etc.
 </p>
 
+---
+
 >As an SPV user, I like faster confirmations. I don’t see the 10x header growth being an issue. With regard to the nomenclature (ticks/blocks), I don’t care how it is implemented or if it adds more complexity, as long as it works and it is clear.
 
 <p align="right">&mdash;
@@ -722,6 +730,8 @@ SAFAs, etc.
 
 Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/8
 
+---
+
 >Disapprove.
 >
 >If it aint broke, don’t fix it.
@@ -733,6 +743,8 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/16
+
+---
 
 >Disapprove.
 >
