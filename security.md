@@ -928,14 +928,14 @@ Two properties of this threshold matter for this CHIP:
 - **It is dimensionless.** *q* and *&gamma;* are fractions; the mining interval is normalized out of the model entirely. Difficulty adjustment rescales attacker and honest block rates equally, so it cancels from the revenue ratio. Target block time appears nowhere in the threshold.
 - **&gamma; is set by the propagation race, not the mining interval.** *&gamma;* is decided in seconds: how quickly the attacker's block reaches honest miners relative to the competing honest block. That is a property of the attacker's network position and Sybil infrastructure, not of whether blocks target 10 minutes or 1 minute.
 
-**How to check any "faster blocks ⇒ X% threshold" claim.** The threshold is invertible: a claimed profitable-attack threshold q* corresponds to a single assumed value of *&gamma;*,
+**How to check any "faster blocks ⇒ X% threshold" claim.** The threshold is invertible: a claimed profitable-attack threshold *q* corresponds to a single assumed value of *&gamma;*,
 
-*&gamma;* = (1 - 3*q*) / (1 - *2q*)        (*q* < 1/2)
+*&gamma;* = (1 - 3*q*) / (1 - *2q*) `        ` (*q* < 1/2)
 
 A claim that faster blocks reduce the threshold is therefore, exactly, a claim that faster blocks raise *&gamma;* from its present value — a network-position claim, not a block-time claim, and one that must be demonstrated rather than asserted. The canonical anchors:
 
 | *&gamma;* | Selfish-mining threshold |
-| --: | --: |
+| -- | -- |
 | 0 (honest first-seen) | 33.3% |
 | 1/2 (random tie-break) | 25.0% |
 | 1 (full Sybil control) | 0% |
