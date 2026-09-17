@@ -675,6 +675,36 @@ Meme Master, High Priest of BCash
 <a href="https://bchpump.cash/">bchpump.cash</a>, etc.
 </p>
 
+>Approve of the concept, if implementation is ready in time.
+>
+>… with notes about future height nomenclature
+>
+>>Rather than decimal blocks going forward, interfaces could do a 10x block number increase at activatoin and retroactively convert block numbers to the new 10x format. That would greatly simplify the arithmetic by keeping block height conversion linear to genesis. To convert between pre- and post 10 min blocks would be a simple div 10, instead of a linear intercept to the activation height. Old Block New Block Tick 1 10 600 100,000 1,000,000 60,000,000 999,999 9,999,990 599,999,4…
+>(https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878/12)
+>
+>And a more elaborate explanation of time systems and the advantages of height based contract logic.
+>
+>>On bitcoin’s two “times” This is just a follow up on comments in the thread about current wallet nLocktime practices. This is an exposition of height-based computing on bitcoin, and a potential reason it may have a renaissance in the future. The bitcoin network was bootstrapped on it’s own timestamps (blocks). The height a transaction is committed to a block is the ultimate record, and most granular record, of the time it was spent. The standard Unix timestamps in a block header would never …
+>(https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/167)
+
+<p align="right">&mdash;
+<a href="https://github.com/2qx">2qx</a>,
+<a href="https://vox.cash/">vox.cash</a>,
+<a href="https://unspent.cash/">unspent.cash</a>,
+<a href="https://futurebitcoin.cash/">futurebitcoin.cash</a>,
+<a href="https://awesomebitcoin.cash/">futurebitcoin.cash</a>,
+<a href="https://vox.cash/cat">CatDex</a>,
+<a href="https://vox.cash/energy">photons</a>,
+SAFAs, etc.
+</p>
+
+>As an SPV user, I like faster confirmations. I don’t see the 10x header growth being an issue. With regard to the nomenclature (ticks/blocks), I don’t care how it is implemented or if it adds more complexity, as long as it works and it is clear.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/jongoose69">jongoose69</a>,
+"No project, just a user :smiley:".
+</p>
+
 ### Neutral
 
 ### Disapprove
@@ -703,3 +733,14 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/16
+
+>Disapprove.
+>
+>In balance doesn’t seem to be a good idea.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/tom">Tom Zander</a>,
+<a href="https://flowee.org/">Flowee</a>.
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/21
