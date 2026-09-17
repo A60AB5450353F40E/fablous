@@ -930,7 +930,7 @@ Two properties of this threshold matter for this CHIP:
 
 **How to check any "faster blocks ⇒ X% threshold" claim.** The threshold is invertible: a claimed profitable-attack threshold *q* corresponds to a single assumed value of *&gamma;*,
 
-*&gamma;* = (1 - 3*q*) / (1 - *2q*) `        ` (*q* < 1/2)
+*&gamma;* = (1 - 3*q*) / (1 - *2q*), for (*q* < 1/2)
 
 A claim that faster blocks reduce the threshold is therefore, exactly, a claim that faster blocks raise *&gamma;* from its present value — a network-position claim, not a block-time claim, and one that must be demonstrated rather than asserted. The canonical anchors:
 
