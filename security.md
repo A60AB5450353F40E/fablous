@@ -919,7 +919,7 @@ Against minority hashpower, economic security is reached faster (economic securi
 
 Selfish mining (Eyal–Sirer, ["Majority is Not Enough"](https://arxiv.org/abs/1311.0243)) is the attack family behind most "faster blocks reduce the attack threshold" concerns, so it is worth specifying precisely rather than hand-waving.
 
-**The model.** An attacker with hashpower fraction q withholds found blocks and reveals them to orphan honest blocks. The protocol's resistance is captured by one parameter, *&gamma;*: the fraction of honest hashpower that, during a race between an honest block and the attacker's withheld block, ends up mining on the attacker's block. The attacker's revenue exceeds their fair share when
+**The model.** An attacker with hashpower fraction *q* withholds found blocks and reveals them to orphan honest blocks. The protocol's resistance is captured by one parameter, *&gamma;*: the fraction of honest hashpower that, during a race between an honest block and the attacker's withheld block, ends up mining on the attacker's block. The attacker's revenue exceeds their fair share when
 
 *q* > (1 - *&gamma;*) / (3 - 2*&gamma;*)
 
@@ -930,7 +930,7 @@ Two properties of this threshold matter for this CHIP:
 
 **How to check any "faster blocks ⇒ X% threshold" claim.** The threshold is invertible: a claimed profitable-attack threshold *q* corresponds to a single assumed value of *&gamma;*,
 
-*&gamma;* = (1 - 3*q*) / (1 - *2q*), for (*q* < 1/2)
+*&gamma;* = (1 - 3*q*) / (1 - 2*q*), for (*q* < 1/2)
 
 A claim that faster blocks reduce the threshold is therefore, exactly, a claim that faster blocks raise *&gamma;* from its present value — a network-position claim, not a block-time claim, and one that must be demonstrated rather than asserted. The canonical anchors:
 
@@ -942,11 +942,11 @@ A claim that faster blocks reduce the threshold is therefore, exactly, a claim t
 
 Note that even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces *&gamma;* = 1/2 and raises the threshold to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
 
-**What the threshold is and is not.** It is a threshold for *profitable revenue extraction and mining centralization* — a pool that exceeds it earns more than its fair share and rationally attracts more hashpower. It is **not** a threshold for double-spending, censorship, or reversing payments. Those attacks are governed by the whitepaper's confirmation analysis and by the parking/finalization bounds below; a selfish miner above this threshold still cannot double-spend a confirmed transaction.
+**What the threshold is and is not.** It is a threshold for *profitable revenue extraction and mining centralization* — a pool that exceeds it earns more than its fair share and rationally attracts more hashpower. It is **not** a threshold for double-spending, censorship, or reversing payments. Those attacks are governed by the whitepaper's confirmation analysis and by the parking/finalization bounds above; a selfish miner above this threshold still cannot double-spend a confirmed transaction.
 
 **Adversarial propagation ("bad actor") concerns.** The specific vectors raised against faster blocks all reduce to variants of the same mechanism, and none is amplified by the block interval:
 
-- **Withholding and strategic reveal.** The attacker controls when to publish and can delay arbitrarily; there is no protocol bound on this delay. The only cost of withholding is the risk that the honest chain overtakes during the delay, and that risk depends on the delay *relative to the block interval*. A delay of 10% of the interval gives the honest network roughly a `1 - e^(-0.1) ≈ 9.5%` chance of finding a block during the delay, whether 10% is 6 seconds (1-minute blocks) or 60 seconds (10-minute blocks) — and the block reward at stake scales down by the same factor. The optimal withholding strategy is invariant under a uniform rescaling of block time.
+- **Withholding and strategic reveal.** The attacker controls when to publish and can delay arbitrarily; there is no protocol bound on this delay. The only cost of withholding is the risk that the honest chain overtakes during the delay, and that risk depends on the delay *relative to the block interval*. A delay of 10% of the interval gives the honest network roughly a 9.5% chance of finding a block during the delay (1 - e^(-0.1) ≈ 9.5%), whether 10% is 6 seconds (1-minute blocks) or 60 seconds (10-minute blocks) — and the block reward at stake scales down by the same factor. The optimal withholding strategy is invariant under a uniform rescaling of block time.
 - **Poison transactions (novel, slow-to-validate payloads).** An attacker can fill their block with transactions that are expensive to validate, attempting to buy a head start on the next block while honest miners work through the block body. Two mechanisms bound this, and neither depends on block time:
   - **Worst-case validation cost is consensus-bounded.** BCH's VM limits and per-block signature-check limits cap the validation budget, so the attacker cannot make a block arbitrarily expensive to validate. This bound survives into a fee-dominated regime, where it becomes the primary defense.
   - **The CHIP rescales size and interval together.** Validation time is dominated by per-byte costs (script execution, signature checks, UTXO reads), and the block size limit drops 10× (32 MB → 3.2 MB) alongside the 10× interval reduction. The worst-case validation time for a full block therefore drops ~10×, keeping the *fraction of the interval* consumed by validating a worst-case block unchanged. The reward scales down by the same factor, so the validation cost per unit of reward is also invariant.
