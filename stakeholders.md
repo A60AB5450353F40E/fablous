@@ -22,7 +22,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | [Bitcoin Cash Node](https://bitcoincashnode.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin Unlimited](https://www.bitcoinunlimited.info/) | | | | | ✔ | 2023, 2024, 2025 |
 | [Bitcoin Verde](https://bitcoinverde.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Flowee](https://flowee.org/products/hub/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Flowee](https://flowee.org/products/hub/) | | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [Knuth](https://kth.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Libauth](https://libauth.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 
@@ -42,7 +42,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Cake Wallet](https://cakewallet.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashAddress.org](https://cashaddress.org/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Cashonize](https://cashonize.com/) | | | | | ✔ | 2024, 2025, 2026 |
-| [Cashual Wallet](https://gitlab.com/monsterbitar/cashual-wallet) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Cashual Wallet](https://gitlab.com/monsterbitar/cashual-wallet) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Coin Wallet](https://coin.space/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbase Wallet](https://www.coinbase.com/wallet) | | | | | ✔ | 2023, 2024 |
 | [CoinEx Wallet](https://wallet.coinex.com/) | | | | | ✔ | 2025, 2026 |
@@ -54,7 +54,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Electron Cash](https://electroncash.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Ellipal Wallet](https://www.ellipal.com/) | | | | | ✔ | 2025, 2026 |
 | [Exodus](https://www.exodus.com/) | | | | | ✔ | 2023, 2025, 2026 |
-| [Flowee Pay](https://flowee.org/products/pay/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Flowee Pay](https://flowee.org/products/pay/) | | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [FullStack.Cash](https://fullstack.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Guarda](https://guarda.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [imToken](https://token.im/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -77,7 +77,7 @@ Responses from wallets that support Bitcoin Cash.
 | [PurelyPeer](https://purelypeer.cash/) | | | | | ✔ | 2026 |
 | [SafePal](https://safepal.com/) | | | | | ✔ | 2025, 2026 |
 | [Satochip](https://satochip.io/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Selene Wallet](https://selene.cash/) | | | | | ✔ | 2024, 2025, 2026 |
+| [Selene Wallet](https://selene.cash/) | | ✔ | | | | 2024, 2025, 2026 |
 | [SimpleHold](https://simplehold.io/) | | | | | ✔ | 2023 |
 | [Stack Wallet](https://stackwallet.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [StrongCoin](https://strongcoin.com/) | | | | | ✔ | 2023 |
@@ -125,7 +125,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [AscendEX](https://ascendex.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Atani](https://atani.com/) | | | | | ✔ | 2025 |
 | [AtomicDEX](https://atomicdex.io/) | | | | | ✔ | 2023 |
-| [awesomebitcoin.cash](https://awesomebitcoin.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [awesomebitcoin.cash](https://awesomebitcoin.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Azbit](https://azbit.com/) | | | | | ✔ | 2025, 2026 |
 | [B2BinPay](https://b2binpay.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [B2BX](https://www.b2bx.exchange/) | | | | | ✔ | 2023 |
@@ -137,19 +137,21 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH Blaze](https://x.com/bchblaze) | | | | | ✔ | 2026 |
 | [BCH Bliss](https://www.bliss.cash/) | | | | | ✔ | 2025, 2026 |
 | [BCH BULL](https://bchbull.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [BCH Bullet](https://thebchbullet.substack.com/) | | ✔ | | | | 2026 |
 | [BCH DevSuite](https://devsuite.actorforth.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BCH Festival](https://x.com/bchfestival) | | | | | ✔ | 2025, 2026 |
 | [BCH Guru](https://bch.guru/) | | | | | ✔ | 2024, 2025, 2026 |
 | [BCH Latam](https://www.instagram.com/bchlatam/) | | | | | ✔ | 2025, 2026 |
-| [BCH PUMP](https://bchpump.cash/) | | | | | ✔ | 2026 |
+| [BCH PUMP](https://bchpump.cash/) | | ✔ | | | | 2026 |
 | [BCH Works](https://bitcoincashsite.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [BCH-1](https://bch-1.org/) | | ✔ | | | | 2026 |
 | [BCH-Cockpit](https://github.com/hosseinzoda/bchcockpit) | | | | | ✔ | 2026 |
 | [bch-rpc-explorer](https://github.com/sickpig/bch-rpc-explorer) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [bch.domains](https://bch.domains/) | | | | | ✔ | 2023, 2024 |
 | [BCH.games](https://bch.games/) | | | | | ✔ | 2023, 2025, 2026 |
 | [bch.info](https://bch.info/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BCHMempool.cash](https://bchmempool.cash/) | | | | | ✔ | 2023, 2025, 2026 |
-| [BCHNinja](https://bch.ninja/) | | | | | ✔ | 2024, 2025, 2026 |
+| [BCHNinja](https://bch.ninja/) | | ✔ | | | | 2024, 2025, 2026 |
 | [bchportal.cash](https://bchportal.cash/) | | | | | ✔ | 2025 |
 | [bchtipbot](https://github.com/merc1er/bchtipbot) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | | | | | ✔ | 2025, 2026 |
@@ -180,7 +182,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Foundation](https://bitcoincashfoundation.org/) | | | | | ✔ | 2024, 2025, 2026 |
 | [Bitcoin Cash Hangout](https://rss.com/podcasts/fiendishcrypto/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Group SE](https://bitcoingroup.com/) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin India](https://bitcoin-india.org/) | | | | | ✔ | 2025, 2026 |
@@ -245,11 +247,12 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bybit](https://www.bybit.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [BYDFi](https://www.bydfi.com/) | | | | | ✔ | 2025, 2026 |
 | [Cash-Ninjas](https://ninjas.cash/) | | | | | ✔ | 2024, 2025, 2026 |
-| [CashAccount.info](https://www.cashaccount.info/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [CashAccount.info](https://www.cashaccount.info/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [CashChannels.org](http://cashchannels.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [cashflow.dev](https://cashflow.dev/) | | | ✔ | | | 2026 |
 | [CashFusion Red Team](https://fusionstats.redteam.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashFusion.org](https://cashfusion.org/) | | | | | ✔ | 2023, 2025, 2026 |
-| [CashID.info](https://www.cashid.info/) | | | | | ✔ | 2023, 2024 |
+| [CashID.info](https://www.cashid.info/) | | ✔ | | | | 2023, 2024 |
 | [cashlab](https://github.com/hosseinzoda/cashlab) | | | | | ✔ | 2026 |
 | [CashNodes.io](https://cashnodes.io/) | | | | | ✔ | 2023, 2025, 2026 |
 | [cashp](https://github.com/Ekliptor/cashp) | | | | | ✔ | 2025, 2026 |
@@ -281,7 +284,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Coin Center](https://www.coincenter.org/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Coin Dance](https://cash.coin.dance/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Coinbase](https://www.coinbase.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Coinbooth](https://coinbooth.io/) | | | | | ✔ | 2023, 2025, 2026 |
+| [Coinbooth](https://coinbooth.io/) | | | ✔ | | | 2023, 2025, 2026 |
 | [CoinCarp](https://www.coincarp.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [CoinChange](https://coinchange.to/) | | | | | ✔ | 2023 |
 | [Coincheck](https://coincheck.com/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -339,7 +342,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Digital Currency Group](https://dcg.co/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Digital Surge](https://digitalsurge.com.au/) | | | | | ✔ | 2025, 2026 |
 | [Discover.cash](https://discover.cash/) | | | | | ✔ | 2025, 2026 |
-| [Documentation.cash](https://documentation.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Documentation.cash](https://documentation.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Easier Flipstarter](https://gitlab.com/uak/easier-flipstarter) | | | | | ✔ | 2025, 2026 |
 | [EasyBit](https://easybit.com/) | | | | | ✔ | 2025, 2026 |
 | [eatBCH](https://eatbch.org/) | | | | | ✔ | 2023 |
@@ -359,7 +362,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Flipstarter.me](https://flipstarter.me/) | | | | | ✔ | 2023, 2024 |
 | [Flipstarters on Bitcoin Cash](https://flipstarters.bitcoincash.network/) | | | | | ✔ | 2025, 2026 |
 | [Flipwatch](https://flipwatch.org/) | | | | | ✔ | 2025, 2026 |
-| [Flowee Products](https://flowee.org/products/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Flowee Products](https://flowee.org/products/) | | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [FMFW.io](https://fmfw.io/) | | | | | ✔ | 2025, 2026 |
 | [Forward Financial](https://forwardfi.com/) | | | | | ✔ | 2025, 2026 |
 | [Foundry](https://foundrydigital.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -368,13 +371,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [FTX](https://ftx.us/) | | | | | ✔ | 2023 |
 | [Fulcrum](https://github.com/cculianu/Fulcrum) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [FundMe.cash](https://fundme.cash) | | | | | ✔ | 2025, 2026 |
-| [Future Bitcoin Cash](https://futurebitcoin.cash) | | | | | ✔ | 2025, 2026 |
+| [Future Bitcoin Cash](https://futurebitcoin.cash) | | ✔ | | | | 2025, 2026 |
 | [Gambling Apes Club](https://apes.cash/) | | | | | ✔ | 2025, 2026 |
 | [Gate.com](https://gate.com/) | | | | | ✔ | 2026 |
 | [Gate.io](https://gate.io/) | | | | | ✔ | 2023, 2025 |
 | [GateHub](https://gatehub.net/) | | | | | ✔ | 2025, 2026 |
 | [Gemini](https://www.gemini.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [General Protocols](https://generalprotocols.com) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [General Protocols](https://generalprotocols.com) | | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [Genesis Block](https://genesisblockhk.com/) | | | | | ✔ | 2023 |
 | [Genesis Trading](https://genesistrading.com/) | | | | | ✔ | 2023 |
 | [Giottus](https://giottus.com/) | | | | | ✔ | 2026 |
@@ -409,7 +412,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Joystick.club](https://smart.joystick.club/) | | | | | ✔ | 2023 |
 | [Juungle](https://www.juungle.net/) | | | | | ✔ | 2023 |
-| [Kallisti.cash](https://kallisti.cash/) | | | | | ✔ | 2025, 2026 |
+| [Kallisti.cash](https://kallisti.cash/) | | ✔ | | | | 2025, 2026 |
 | [Kanga Exchange](https://kanga.exchange/) | | | | | ✔ | 2026 |
 | [Karsha Exchange](https://karsha.biz/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Keys4Coins](https://www.keys4coins.com/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -435,10 +438,12 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [LocalCryptos](https://localcryptos.com/) | | | | | ✔ | 2023 |
 | [Luno](https://www.luno.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Lykke](https://www.lykke.com/) | | | | | ✔ | 2025, 2026 |
-| [Mainnet.cash](https://mainnet.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Mainnet.cash](https://mainnet.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [MarketCap.cash](https://www.marketcap.cash/) | | | | | ✔ | 2023 |
 | [Matrixport](https://www.matrixport.com/) | | | | | ✔ | 2023, 2025, 2026 |
+| [Maxbit Digital Asset](https://www.maxbit.com/) | | ✔ | | | | 2026 |
 | [MAX Exchange](https://max.maicoin.com/) | | | | | ✔ | 2025, 2026 |
+| [Maxme](https://www.maxme.co.th/) | | ✔ | | | | 2026 |
 | [Meep](https://github.com/gcash/meep) | | | | | ✔ | 2023, 2025, 2026 |
 | [Melroy's BCH Explorer](https://explorer.melroy.org) | | | | | ✔ | 2024, 2025, 2026 |
 | [Member.cash](https://member.cash/) | | | | | ✔ | 2023 |
@@ -489,7 +494,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Panmoni](https://panmoni.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Pantera Crypto](https://www.youtube.com/@PanteraCrypto) | | | | | ✔ | 2025, 2026 |
 | [Paribu](https://www.paribu.com/) | | | | | ✔ | 2025, 2026 |
-| [ParityUSD](https://parityusd.com/) | | | | | ✔ | 2026 |
+| [ParyonUSD](https://paryonusd.com/) | | | | | ✔ | 2025, 2026 |
 | [PassimPay](https://passimpay.io/) | | | | | ✔ | 2025, 2026 |
 | [Paxos](https://paxos.com/) | | | | | ✔ | 2025, 2026 |
 | [Paybis](https://paybis.com) | | | | | ✔ | 2025, 2026 |
@@ -569,7 +574,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Taiwan Bitcoin Cash (台灣比特幣現金)](https://twbitcoin.cash/) | | | | | ✔ | 2025, 2026 |
 | [TangoSwap](https://tangoswap.cash/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Tapbit](https://www.tapbit.com/) | | | | | ✔ | 2025, 2026 |
-| [TapSwap](https://tapswap.cash) | | | | | ✔ | 2025, 2026 |
+| [TapSwap](https://tapswap.cash) | | ✔ | | | | 2025, 2026 |
 | [Taxbit](https://www.taxbit.com/) | | | | | ✔ | 2026 |
 | [Tether](https://tether.to/) | | | | | ✔ | 2023, 2025, 2026 |
 | [The Giving Block](https://thegivingblock.com/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -590,7 +595,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [TxStreet](https://txstreet.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Unbanked](https://unbanked.com/) | | | | | ✔ | 2023 |
 | [Unspent Phi](https://unspent.app/) | | | | | ✔ | 2024, 2025, 2026 |
-| [Unspent.cash](https://unspent.cash/) | | | | | ✔ | 2025, 2026 |
+| [Unspent.cash](https://unspent.cash/) | | ✔ | | | | 2025, 2026 |
 | [Upbit](https://www.upbit.com) | | | | | ✔ | 2024, 2025, 2026 |
 | [Uphold](https://uphold.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Uptick](https://uptick.co/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -601,7 +606,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [ViaBTC](https://www.viabtc.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [VinDAX](https://vindax.com/) | | | | | ✔ | 2026 |
 | [Visionati](https://visionati.com/) | | | | | ✔ | 2023, 2025, 2026 |
-| [Vox.cash](https://vox.cash/) | | | | | ✔ | 2026 |
+| [Vox.cash](https://vox.cash/) | | ✔ | | | | 2026 |
 | [Watchtower](https://watchtower.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Wayex](https://www.wayex.com/) | | | | | ✔ | 2025, 2026 |
 | [WazirX](https://wazirx.com/) | | | | | ✔ | 2025, 2026 |
@@ -617,7 +622,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [WOO X](https://woox.io/) | | | | | ✔ | 2025, 2026 |
 | [XeggeX](https://xeggex.com/) | | | | | ✔ | 2025, 2026 |
 | [XT](https://www.xt.com/) | | | | | ✔ | 2025, 2026 |
-| [XULU.TECH](https://xulu.tech/) | | | | | ✔ | 2025, 2026 |
+| [XULU.TECH](https://xulu.tech/) | | ✔ | | | | 2025, 2026 |
 | [YoBit](https://yobit.net/) | | | | | ✔ | 2026 |
 | [Youhodler](https://www.youhodler.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Zabo](https://zabo.com/) | | | | | ✔ | 2023 |
@@ -700,7 +705,7 @@ Meme Master, High Priest of BCash
 <a href="https://vox.cash/">vox.cash</a>,
 <a href="https://unspent.cash/">unspent.cash</a>,
 <a href="https://futurebitcoin.cash/">futurebitcoin.cash</a>,
-<a href="https://awesomebitcoin.cash/">futurebitcoin.cash</a>,
+<a href="https://awesomebitcoin.cash/">awesomebitcoin.cash</a>,
 <a href="https://vox.cash/cat">CatDex</a>,
 <a href="https://vox.cash/energy">photons</a>,
 SAFAs, etc.
@@ -715,7 +720,146 @@ SAFAs, etc.
 "No project, just a user :smiley:".
 </p>
 
+---
+
+>BTC has already established itself as “digital gold” “strategic reseve asset” etc. lets be frank, that wont change. However, theres still a chance for BCH to become “P2P electronic cash”, Bitcoin’s original goal which started this whole crypto industry. For that to happen BCH has to out-innovate and differentiate itself, BCH is already on the right track fixing scalability with ABLA, now it has to fix UX, and nothing is a better UX improvement than speed. I would even go as far as saying that 1min block is the beginning not the end, just look at what zcash is doing. Also, as someone running an exchange / broker, 2-3 block confirmation is pretty standard for account crediting on fastblock coins like dogecoin and yes we trust it far more than 0 block confirmation. Let me close with this Elon quote:
+>
+>“Ideally, Doge speeds up block time 10X, increases block size 10X & drops fee 100X. Then it wins hands down.”
+>
+>BCH is probably the closest to what Elon is describing, cease this opportunity!
+>
+>Disclosure:
+>
+>* Mainly a BTC holder, but still have a soft spot for BCH (yes we do exist xD)
+>* Made this account just to post this.
+
+<p align="right">&mdash;
+<a href="https://x.com/maxbit_pkr">PKR</a>, founder & CEO,
+<a href="https://www.maxbit.com/">Maxbit Digital Asset</a>: one of the largest SEC regulated crypto brokerage in Thailand,
+<a href="https://www.maxme.co.th">Maxme</a>, one of Thailand’s largest e-wallet with over 500k MAU.
+<a href=https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/26">(source)</a>
+</p>
+
+---
+
+>Hi,
+>
+>I support this CHIP conceptually. On the other hand, I don’t think it is necessary to push it for the next upgrade cycle if the implementation is not ready, ref: [CHIP-2025-03 Faster Blocks: gathering statements of support (and dissent) - #4 by cculianu](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/4)
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/sw9">Shadow Wizard #9 (SW9)</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/28">(source)</a>
+</p>
+
+---
+
+>I have reviewed the faster blocktimes CHIP in depth and believe that the costs and risks to **me** and **my personal projects** are well worth it to reap the benefits of the faster and more reliable block confirmations. Many of my personal projects uses transaction confirmations in ways that would be significantly improved by faster blocks, and personally I regularly use services that do not rely on 0-conf alone, and I frequently find myself waiting for confirmations much longer than the average 10 minutes of today.
+>
+>While I am strongly in favor of the goal of faster blocks, I do have reservation with regards to how we get there, and the CHIP proposal here is extensive and makes changes in many different systems. As such, any implementation carries higher-than-normal risk to malfunctioning and such outcomes could be catastrophic to the reputation of Bitcoin Cash and could cause impacted services like exchanges and mining pools to withdraw from our ecosystem entirely. Implementation experience and running the changes for an extended time is the single most important next step to address that concern. If that is not an option prior to lock-in, then contacting the people who built or maintained the various systems that are being changed is recommended as that calls upon their implementation experience instead.
+>
+>In summary, I absolutely do want faster block times, I think 1-minute is a number to go with today but I am not a subject matter expert in each of the systems that requires changing and my endorsement is therefore conditional on people with implementation and operational experience having reviewed and not found significant objections to the recommended implementation.
+>
+>The endorsment above is for:
+>
+>* [Jonathan Silverblood](https://x.com/monsterbitar)
+>* [CashId](https://gitlab.com/cashid)
+>* [CashAccounts](https://gitlab.com/cash-accounts)
+>* [Electrum-Cash NPM libraries](https://electrum-cash.gitlab.io/application/)
+>* [documentation.cash](http://documentation.cash)
+>* any other project I might’ve missed that is run by me exclusively.
+>
+>It is explicitly **not** for the following:
+>
+>* [GeneralProtocols](https://generalprotocols.com/)
+>* [BCH Bliss](https://bliss.cash/)
+
+<p align="right">&mdash;
+<a href="https://x.com/monsterbitar">Jonathan Silverblood</a>,
+<a href="https://gitlab.com/cashid">CashId</a>,
+<a href="https://gitlab.com/cash-accounts">CashAccounts</a>,
+<a href="https://electrum-cash.gitlab.io/application/">Electrum-Cash NPM libraries</a>,
+<a href="https://documentation.cash">documentation.cash</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/31">(source)</a>
+</p>
+
+---
+
+>I endorse CHIP-2025-03 Faster Blocks for the November 2026/May 2027 BCH upgrade cycle, targeting a 1 minute blocktime.
+>
+>I believe the benefits are clear, the tradeoffs are acceptable, and the risks are known and bounded.
+>
+>Faster blocks would be an essential step to improving the user experience of Bitcoin Cash in many dimensions. While 0-conf is excellent, and we should still utilize 0-conf whenever possible, Bitcoin’s fundamental design and security assumptions still ultimately rely on block confirmations.
+>
+>If we walk through each of BCH’s primary use cases:
+>
+>* P2P Cash: payer and payee are more resilient to dsproof-hostile transactions. Multiparty transactions settle more quickly with less contention.
+>* DeFi: Anyone-Can-Spend UTXOs that power BCH dApps can become contested due to simple latency between users and relay nodes. Faster confirmations means less downtime for dApps that encounter this regularly occuring issue.
+>* Currency exchange: both CEXes and DEXes benefit from faster confirmations. We also have heard from Maxbit, one of the largest exchanges in Thailand, signalling an industry expectation for faster confirmations. This suggests to me that CEXes may potentially consider adjusting their confirmation limits after this change - a clear win for attracting BCH liquidity and facilitating real-world use.
+>* Mining: Miners are afforded more certainty in their future earnings, while also smoothing out overall variance between blocks. Smoother variance also allows better calibration for the DAA and ABLA.
+>
+>Almost every stakeholder can find a reason that faster blocks could benefit them.
+>
+>From my point of view, all technical objections have been adequately addressed, and the problem space has been thoroughly explored. I initially had reservations about SPV header growth due to potential complications with a NFC payment card usecase. I later realized that there are other ways to design such a product where that’s not an issue, dissolving the last remaining concern I had.
+>
+>The only barrier, as others have said, we cannot move forward if the implementation is not sound. I have confidence in our node developers’ capabilities, and if the will to upgrade is overwhelming, the community will find resources to make sure everything is developed and tested on time.
+>
+>The `ticks` abstraction is just the right amount of engineering on paper. However, I expect the realities of implementing such a fundamental change to legacy node software will be fraught with skeletons and dragons. Luckily, our top wizards seem to already be on top of it, with a whole upgraded spellbook to boot.
+>
+>My endorsement is contingent on sound implementation and a safe launch on a separate chipnet BEFORE November 15.
+>
+>On behalf of myself and my enterprises, I offer my approval.
+>
+>2026-09-20; Kallisti#159412⚖️; bitcoincash:qzvj8dvrj52fmnwcxz2dd2e2tgnmgze47u099rchsf
+>
+>* [Kallisti.cash](http://Kallisti.cash) (@kzKallisti, https://kallisti.io)
+>* Selene Wallet, with joint approval from The Bitcoin Cash Podcast (@SeleneWallet, https://selene.cash)
+>* Selene Technology LLC
+>* XULU.TECH LLC (https://xulu.tech)
+>* BCH Ninja (https://bch.ninja)
+>
+>Signature: IPD5rtayVFdhmRutpzpmC+T2OTxT83ekUwDf9p1Nsm/5MgFqCvTbZktJH8lBloFEkfCOucDHgm7hqOazSQa5T/A=
+>Public Address: bitcoincash:qzvj8dvrj52fmnwcxz2dd2e2tgnmgze47u099rchsf
+
+<p align="right">&mdash;
+<a href="https://x.com/kzkallisti">kzKallisti</a>,
+<a href="https://Kallisti.cash">Kallisti.cash</a>,
+<a href="https://kallisti.io">kallisti.io</a>,
+<a href="https://selene.cash">Selene Wallet</a>,
+Selene Technology LLC,
+<a href="https://xulu.tech">XULU.TECH LLC</a>,
+<a href="https://bch.ninja">BCH Ninja</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/33">(source)</a>
+</p>
+
 ### Neutral
+
+>Faster block confirmation is a desirable property and we look forward to a future where Bitcoin Cash has improved on the user experience by significantly reducing block confirmation times. Despite this we choose to ABSTAIN until such time that sufficient review of the implementation costs and risks are done by respective experts. The cost of rushing a proposal far outweighs the cost of not shipping an update for 2027.
+
+Full statement: https://gitlab.com/GeneralProtocols/research/chips/-/blob/master/statements/CHIP-2025-03-Faster-Blocks-for-Bitcoin-Cash_Statement-2026-09-20.md
+
+<p align="right">&mdash;
+<a href="https://generalprotocols.com/">General Protocols</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/32">(source)</a>
+
+---
+
+>My personal statement (not GP): Given everything that I have seen and the immense high-quality work @bitcoincashautist has put into it, 1 minute blocks are a high value change that will happen sooner or later.
+>
+>My conservativism is that as usual with one-way streets that involve severe consequences, there are a few more things that should be considered:
+>
+>* Hard-eyed attempts to break assumptions, reveal hidden costs, etc. from experts who are not necessarily in the BCH ecosystem
+>* Now that the CHIP is in a very well-developed state with significant support, it’s an opportunity to have a rational conversation with businesses who are “passive” BCH stakeholders such as pools, exchanges, processors who normally wouldn’t be aware of things going on.
+>* More explicit analysis of the cost-benefit of the alternative form in which block times are shortened without the tick system. Ticks are non-trivial to implement in the node, and complexity is always best avoided if it doesn’t have excellent backing. A starting point could be “Flexible would be nice, but complexity is dangerous. How much relative value do ticks have in the case that block times are never changed again?”
+>
+>GP and I will try to help with these under BCA’s guidance/organization if desired.
+>
+>If backed into a corner to make a formal statement, I guess it is ABSTAIN, but that really represents a default (that everyone should have for all CHIPs) of REJECT combined with projection of an eventual APPROVE. It is very important not to conflate an eventual endorsement with endorsement of the current CHIP. We have multiple examples of CHIPs undergoing material changes before eventual inclusion into consensus.
+>
+>It’s a great CHIP. Continuing the tradition of having a simultaneously solid and improving foundation under BCH’s feet. BCA is a literal legend.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/emergent_reasons">emergent_reasons</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/34">(source)</a>
 
 ### Disapprove
 
@@ -741,6 +885,7 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <p align="right">&mdash;
 <a href="https://github.com/rnbrady">Richard Brady</a>,
 <a href="https://cashflow.dev/graph">cashflow.dev</a>,
+<a href="https://coinbooth.io/">Coinbooth</a>,
 <a href="https://paryonusd.com/">ParyonUSD</a>.
 </p>
 
