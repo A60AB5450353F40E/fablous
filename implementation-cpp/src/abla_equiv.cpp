@@ -8,7 +8,8 @@
 //   - testVector:      raw fine-grained blocks (internal scaled units)
 //   - testVector_600:  fine blocks re-bundled into 600-tick chunks for direct
 //                      comparison with the original vector
-//   - deviation:       percent min/max/mean/meanAbs vs the base vector
+//   - deviation:       percent min/max/mean/meanAbs vs the base vector,
+//                      plus chunk-to-chunk delta comparisons
 //
 // Conventions (all 0-based, matching the old vector's "n"):
 //   - cn:   0-based chunk number (== old "n")
@@ -17,9 +18,11 @@
 //   - tau:  interval of the block the state governs
 //
 // Usage:
-//   abla_equiv --base-json json/config1-test2-activation-random32.json \
+//   abla_equiv --base-json json/config1-test2-activation-random32.json
 //              --tau 300 [--scaling-factor 1000] [--out out.json]
 //   abla_equiv --base-json ... --schedule "59970000:150,59970600:300" ...
+
+#include <CLI/CLI.hpp>
 
 #include "abla_ticks.h"
 #include "block_ticks.h"
@@ -30,7 +33,6 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
-#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -140,33 +142,38 @@ json devJSON(const DevStat& st) {
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string baseJsonPath, scheduleStr, outPath;
-    std::optional<uint64_t> tauOpt;
+    CLI::App app{"ABLA time-scaling equivalence runner"};
+
+    std::string baseJsonPath;
+    std::string scheduleStr;
+    std::string outPath;
+    uint64_t tau = 0;          // 0 = not provided
     uint64_t scalingFactor = 1;
 
+    app.add_option("--base-json", baseJsonPath,
+                   "Base 600s JSON test vector (from abla_tests)")
+        ->required();
+    auto* tauOpt = app.add_option("--tau", tau,
+        "Target block interval in ticks (must divide 600). "
+        "Mode 1: constant schedule.");
+    auto* schedOpt = app.add_option("--schedule", scheduleStr,
+        "tick:tau pairs, comma-separated (ticks must be multiples of 600). "
+        "Mode 2: explicit schedule.");
+    app.add_option("--scaling-factor", scalingFactor,
+        "Internal scaling factor for epsilon/beta (default 1)")
+        ->check(CLI::PositiveNumber);
+    app.add_option("--out", outPath,
+        "Output JSON path (default: <base-json>-eq.json)");
+
+    tauOpt->excludes(schedOpt);
+
+    CLI11_PARSE(app, argc, argv);
+
     try {
-        for (int i = 1; i < argc; ++i) {
-            std::string a = argv[i];
-            auto next = [&](const char* name) -> std::string {
-                if (i + 1 >= argc)
-                    throw std::runtime_error(std::string("missing value for ") + name);
-                return argv[++i];
-            };
-            if (a == "--base-json") baseJsonPath = next("--base-json");
-            else if (a == "--tau") tauOpt = std::stoull(next("--tau"));
-            else if (a == "--schedule") scheduleStr = next("--schedule");
-            else if (a == "--scaling-factor")
-                scalingFactor = std::stoull(next("--scaling-factor"));
-            else if (a == "--out") outPath = next("--out");
-            else throw std::runtime_error("unknown argument: " + a);
-        }
-
-        if (baseJsonPath.empty()) throw std::runtime_error("--base-json is required");
-
         std::vector<Spec> specs;
-        if (tauOpt) {
-            if (600 % *tauOpt != 0) throw std::runtime_error("--tau must divide 600");
-            specs = {{0, *tauOpt}};   // mode 1: minimal schedule
+        if (tau != 0) {
+            if (600 % tau != 0) throw std::runtime_error("--tau must divide 600");
+            specs = {{0, tau}};   // mode 1: minimal schedule
         } else if (!scheduleStr.empty()) {
             specs = parseSpecs(scheduleStr);
         } else {
@@ -299,7 +306,7 @@ int main(int argc, char** argv) {
             }
         }
 
-        // ---- deviations ----
+        // ---- state-value deviations ----
         struct Series { std::vector<double> dev; std::vector<uint64_t> cn; };
         Series sCtrl, sElas, sLimit, sSize;
         for (size_t i = 0; i < T; ++i) {
@@ -317,6 +324,51 @@ int main(int argc, char** argv) {
         DevStat se = computeDev(sElas.dev, sElas.cn);
         DevStat sl = computeDev(sLimit.dev, sLimit.cn);
         DevStat ss = computeDev(sSize.dev, sSize.cn);
+
+        // ---- delta deviations (chunk-to-chunk) ----
+        struct DeltaSeries { Series bytes, pct; };
+
+        auto deltaOf = [](uint64_t a, uint64_t b) -> __int128_t {
+            return static_cast<__int128_t>(b) - static_cast<__int128_t>(a);
+        };
+
+        DeltaSeries dCtrl, dElas, dLimit, dSize;
+        for (size_t i = 1; i < T; ++i) {
+            uint64_t beps0 = parseU64(tv[i - 1]["ABLAStateForNextBlock"]["epsilon"].get<std::string>());
+            uint64_t beps1 = parseU64(tv[i]["ABLAStateForNextBlock"]["epsilon"].get<std::string>());
+            uint64_t bbeta0 = parseU64(tv[i - 1]["ABLAStateForNextBlock"]["beta"].get<std::string>());
+            uint64_t bbeta1 = parseU64(tv[i]["ABLAStateForNextBlock"]["beta"].get<std::string>());
+            uint64_t blim0 = parseU64(tv[i - 1]["blocksizeLimitForNextBlock"].get<std::string>());
+            uint64_t blim1 = parseU64(tv[i]["blocksizeLimitForNextBlock"].get<std::string>());
+
+            uint64_t cn = chunks[i].cn;
+
+            auto push = [&](DeltaSeries& ds, uint64_t eqPrev, uint64_t eqCur,
+                            uint64_t basePrev, uint64_t baseCur, uint64_t denom) {
+                double diff = static_cast<double>(
+                    deltaOf(eqPrev, eqCur) - deltaOf(basePrev, baseCur));
+                ds.bytes.dev.push_back(diff);
+                ds.bytes.cn.push_back(cn);
+                if (denom) {
+                    ds.pct.dev.push_back(100.0 * diff / static_cast<double>(denom));
+                    ds.pct.cn.push_back(cn);
+                }
+            };
+
+            push(dCtrl, chunks[i - 1].epsilon, chunks[i].epsilon, beps0, beps1, beps1);
+            push(dElas, chunks[i - 1].beta, chunks[i].beta, bbeta0, bbeta1, bbeta1);
+            push(dLimit, chunks[i - 1].limit, chunks[i].limit, blim0, blim1, blim1);
+            push(dSize, chunks[i - 1].blocksize, chunks[i].blocksize, x[i - 1], x[i], x[i]);
+        }
+
+        DevStat dcB = computeDev(dCtrl.bytes.dev, dCtrl.bytes.cn);
+        DevStat dcP = computeDev(dCtrl.pct.dev, dCtrl.pct.cn);
+        DevStat deB = computeDev(dElas.bytes.dev, dElas.bytes.cn);
+        DevStat deP = computeDev(dElas.pct.dev, dElas.pct.cn);
+        DevStat dlB = computeDev(dLimit.bytes.dev, dLimit.bytes.cn);
+        DevStat dlP = computeDev(dLimit.pct.dev, dLimit.pct.cn);
+        DevStat dsB = computeDev(dSize.bytes.dev, dSize.bytes.cn);
+        DevStat dsP = computeDev(dSize.pct.dev, dSize.pct.cn);
 
         // ---- output ----
         json cfgJson = {
@@ -382,7 +434,13 @@ int main(int argc, char** argv) {
             {"control", devJSON(sc)},
             {"elastic", devJSON(se)},
             {"limit", devJSON(sl)},
-            {"size", devJSON(ss)}
+            {"size", devJSON(ss)},
+            {"delta", {
+                {"control", {{"bytes", devJSON(dcB)}, {"pct", devJSON(dcP)}}},
+                {"elastic", {{"bytes", devJSON(deB)}, {"pct", devJSON(deP)}}},
+                {"limit",   {{"bytes", devJSON(dlB)}, {"pct", devJSON(dlP)}}},
+                {"size",    {{"bytes", devJSON(dsB)}, {"pct", devJSON(dsP)}}}
+            }}
         };
 
         if (outPath.empty()) {
@@ -412,6 +470,16 @@ int main(int argc, char** argv) {
         printMetric("elastic", se);
         printMetric("limit  ", sl);
         printMetric("size   ", ss);
+        std::cout << "delta deviation (bytes vs 600s base):\n";
+        printMetric("control", dcB);
+        printMetric("elastic", deB);
+        printMetric("limit  ", dlB);
+        printMetric("size   ", dsB);
+        std::cout << "delta deviation (% of base state):\n";
+        printMetric("control", dcP);
+        printMetric("elastic", deP);
+        printMetric("limit  ", dlP);
+        printMetric("size   ", dsP);
         std::cout << "wrote: " << outPath << "\n";
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\n";

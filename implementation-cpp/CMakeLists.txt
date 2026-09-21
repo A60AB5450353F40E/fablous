@@ -62,4 +62,5 @@ target_link_libraries(abla_cli
 target_link_libraries(abla_tests
 nlohmann_json::nlohmann_json
 )
-target_link_libraries(abla_equiv nlohmann_json::nlohmann_json)
+target_link_libraries(abla_equiv nlohmann_json::nlohmann_json
+CLI11::CLI11)
