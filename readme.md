@@ -1116,15 +1116,15 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 
 Please see:
 
-    - [block_ticks.h](implementation-cpp/src/block_ticks.h) and
-    - [block_ticks.cpp](implementation-cpp/src/block_ticks.cpp).
+- [block_ticks.h](implementation-cpp/src/block_ticks.h) and
+- [block_ticks.cpp](implementation-cpp/src/block_ticks.cpp).
 
 #### Adaptive Blocksize Limit Algorithm (ABLA) Implementation
 
 Please see:
 
-    - [abla_ticks.h](implementation-cpp/src/abla_ticks.h) and
-    - [abla_ticks.cpp](implementation-cpp/src/abla_ticks.cpp).
+- [abla_ticks.h](implementation-cpp/src/abla_ticks.h) and
+- [abla_ticks.cpp](implementation-cpp/src/abla_ticks.cpp).
 
 Note that the implementation is bit-for-bit compatible with the fixed target-block-time implementation: with a 600-tick target time and scaling factor 1, all existing BCHN test vectors must pass unmodified.
 
@@ -1145,17 +1145,17 @@ The shorter-block-time case, and any scaling factor greater than 1, are defined 
 
 Please see:
 
-    - [block_ticks_test.cpp](implementation-cpp/src/block_ticks_test.cpp).
+- [block_ticks_test.cpp](implementation-cpp/src/block_ticks_test.cpp).
 
 ### Adaptive Blocksize Limit Algorithm (ABLA) Tests
 
 Please see `.json` test vectors in:
 
-    - [tests/abla/](tests/abla/)
+- [tests/abla/](tests/abla/)
 
 and note that they were made by expanding existing [BCHN ABLA test vectors](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/tree/master/src/test/data/abla_test_vectors?ref_type=heads) using the tool created for the purpose and available here:
 
-    - [abla_equiv.cpp](implementation-cpp/src/abla_equiv.cpp).
+- [abla_equiv.cpp](implementation-cpp/src/abla_equiv.cpp).
 
 With this tool, we verified the mathematical equivalance of splitting a 600-ticks block to a number of faster block.
 Example report:
