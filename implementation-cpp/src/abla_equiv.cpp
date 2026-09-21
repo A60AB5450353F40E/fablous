@@ -22,6 +22,13 @@
 //              --tau 300 [--scaling-factor 1000] [--out out.json]
 //   abla_equiv --base-json ... --schedule "59970000:150,59970600:300" ...
 
+// Note: Tick values are block *end* ticks, in seconds. ABLA activation height n0 is
+// measured in chunks of 600 ticks: when a chunk is split into finer blocks,
+// ABLA activates at the last block of chunk n0 — the first block whose end tick
+// is at least n0 × 600 — and that block establishes the initial ABLA state.
+// Earlier blocks, including earlier pieces of the same chunk, use the
+// pre-activation default state.
+
 #include <CLI/CLI.hpp>
 
 #include "abla_ticks.h"

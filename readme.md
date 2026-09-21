@@ -1110,7 +1110,78 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 
 ## Implementations
 
+### Reference Implementation (C++)
+
+#### Blockchain Height Abstraction (Ticks Mapper) Implementation
+
+Please see:
+
+    - [block_ticks.h](implementation-cpp/src/block_ticks.h) and
+    - [block_ticks.cpp](implementation-cpp/src/block_ticks.cpp).
+
+#### Adaptive Blocksize Limit Algorithm (ABLA) Implementation
+
+Please see:
+
+    - [abla_ticks.h](implementation-cpp/src/abla_ticks.h) and
+    - [abla_ticks.cpp](implementation-cpp/src/abla_ticks.cpp).
+
+Note that the implementation is bit-for-bit compatible with the fixed target-block-time implementation: with a 600-tick target time and scaling factor 1, all existing BCHN test vectors must pass unmodified.
+
+When the target block time differs from 600 ticks, results are expected to differ from the 600-tick case, even at scaling factor 1.
+This is intentional and has two sources:
+
+- Different discretization granularity.
+  A single 600-tick block is replaced by several finer blocks, so the algorithm performs several state transitions, each subject to its own integer rounding, instead of one.
+  In addition, the block size limit is derived by dividing the internal state by the block-time ratio (for example, by 10 for 60-tick blocks), which is itself a further rounding step.
+- Increased internal precision, when scaling factor is greater than 1.
+
+The 600-tick, scaling-factor-1 case is therefore pinned to the existing BCHN implementation.
+The shorter-block-time case, and any scaling factor greater than 1, are defined normatively by the reference implementation and the test vectors below.
+
 ## Test Cases
+
+### Blockchain Height Abstraction (Ticks Mapper) Tests
+
+Please see:
+
+    - [block_ticks_test.cpp](implementation-cpp/src/block_ticks_test.cpp).
+
+### Adaptive Blocksize Limit Algorithm (ABLA) Tests
+
+Please see `.json` test vectors in:
+
+    - [tests/abla/](tests/abla/)
+
+and note that they were made by expanding existing [BCHN ABLA test vectors](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/tree/master/src/test/data/abla_test_vectors?ref_type=heads) using the tool created for the purpose and available here:
+
+    - [abla_equiv.cpp](implementation-cpp/src/abla_equiv.cpp).
+
+With this tool, we verified the mathematical equivalance of splitting a 600-ticks block to a number of faster block.
+Example report:
+
+    === abla_equiv ===
+    base: config1-test2-random8196.json
+    schedule: [{"tick":60000000,"tau":60}]
+    scalingFactor: 1
+    chunks: 99 (raw fine blocks: 981)
+    deviation (% vs 600s base):
+      control: min=-0.00060193 max=-0.000597912 mean=-0.000599373 meanAbs=0.000599373 maxAtCn=2100099
+      elastic: min=-0.00142584 max=-0.00138215 mean=-0.00140228 meanAbs=0.00140228 maxAtCn=2100099
+      limit  : min=-0.00110817 max=-0.00107984 mean=-0.0010927 meanAbs=0.0010927 maxAtCn=2100099
+      size   : min=0 max=0 mean=0 meanAbs=0 maxAtCn=2100001
+    delta deviation (bytes vs 600s base):
+      control: min=-9 max=10 mean=-1.26531 meanAbs=4.97959 maxAtCn=2100025
+      elastic: min=-88 max=11 mean=-24.4796 meanAbs=30.2143 maxAtCn=2100036
+      limit  : min=-97 max=20 mean=-25.7449 meanAbs=35.1939 maxAtCn=2100036
+      size   : min=0 max=0 mean=0 meanAbs=0 maxAtCn=2100002
+    delta deviation (% of base state):
+      control: min=-2.59657e-07 max=2.88495e-07 mean=-3.65024e-08 meanAbs=1.43658e-07 maxAtCn=2100025
+      elastic: min=-1.59292e-06 max=1.99129e-07 mean=-4.43166e-07 meanAbs=5.46985e-07 maxAtCn=2100036
+      limit  : min=-1.07887e-06 max=2.22478e-07 mean=-2.86369e-07 meanAbs=3.91475e-07 maxAtCn=2100036
+      size   : min=0 max=0 mean=0 meanAbs=0 maxAtCn=2100002
+    wrote: config1-test2-random8196-eq.json
+    [ABLA Ticks] Auto-configured epsilonMax: 2837960626724546304, betaMax: 9459868755748488064
 
 ## Activation Costs
 
