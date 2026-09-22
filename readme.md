@@ -994,6 +994,31 @@ This is due to timestamp drift, a consequence of past and current DAA mechanics.
 
 Services that target a specific confirmation duration could monitor the `confirmations_ticks` field and accept the deposit once it reaches the desired threshold (e.g. 7200 ticks for a 2-hour window, equivalent to today's 12-confirmation policy at 10-minute blocks).
 This is forward-compatible with any future target time change: the threshold remains 7200 ticks regardless of how many actual blocks accumulate in that interval.
+See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-thresholds) for the caveat that a tick threshold preserves chainwork but not confirmation count, and the guidance to keep a confirmation-count floor alongside it.
+
+### Confirmation Count vs Tick Thresholds
+
+Ticks and confirmations measure different things, and the distinction matters if the target block time is ever changed again.
+
+- **Ticks measure idealized time and, through difficulty, chainwork.** A fixed tick threshold (e.g. a `confirmations_ticks` of 7,200) preserves the amount of work buried above a transaction, and therefore the cost of a majority-hashpower rewrite, regardless of how many blocks that work is spread across.
+- **Confirmations measure block count.** A minority attacker's catch-up probability decays exponentially with each additional confirmation, independent of how long each block took.
+A fixed tick threshold does not preserve confirmation count when the target time changes, so it does not by itself preserve statistical finality against a minority attacker.
+
+The two dimensions are not interchangeable, and the current design leans on both in different places:
+
+- **Height-mode locktime and sequence** are normalized to 10-minute units (600 ticks), so a contract asking for +1 gets one 10-minute block today and ten 1-minute blocks after activation: the same target wall-clock delay, but more underlying confirmations and therefore more statistical finality against minority hashpower.
+This holds as long as the target block time stays at or below 10 minutes, which the specification guarantees structurally: the DAA's integer-ratio rule requires future target times to divide 600, and the subsidy section lists factors of 600 for exact halving alignment (see [Block Subsidy](#block-subsidy) and [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa)), so the ceiling is 600 seconds.
+- **Time-mode (MTP) locks** were already exposed to block-count variance — a +40-minute lock could be satisfied by 1, 4, or 8 ten-minute blocks depending on mining luck — and that exposure is unchanged.
+
+If the target block time is ever increased within the 0–10 minute ceiling (e.g. from 1 minute to 2 minutes):
+
+- Height-mode contracts keep their wall-clock meaning but are satisfied by fewer underlying blocks, so a contract that assumed a minimum confirmation count from its height-mode lock would see that assumption weaken.
+Contract authors should not treat a height-mode lock as a confirmation-count guarantee.
+- Services that gate on `confirmations_ticks` keep their chainwork guarantee but see the same threshold met by fewer confirmations, weakening statistical finality against minority hashpower.
+A service that cares about both should require a minimum confirmation-count floor alongside any tick threshold, rather than relying on ticks alone.
+
+This CHIP does not promise that the target block time will only ever decrease; it fixes the ceiling at 10 minutes and leaves the range below it open to future manual adjustment.
+A dynamic, algorithmically adjusted target time is evaluated and rejected in [Algorithmic Target Time](#algorithmic-target-time), but if it were ever adopted the same two-dimension guidance would apply, since the tick schedule would express it as data rather than as a fixed parameter.
 
 ## Specification
 
