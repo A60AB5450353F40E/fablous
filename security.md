@@ -224,6 +224,11 @@ In any case, the hash war will be resolved and there will be an objectively corr
 A node that has been offline and comes back after any such war will have a clear view of who won it and cannot be confused by being shown the loser's tip.
 
 Changing target block time does not affect this mechanism, although it increases the probability of ties naturally occurring (increased orphan rate).
+The first-seen rule is an assumption the rest of this analysis relies on, and it is worth stating as one.
+It is miner's policy rather than consensus: a node can adopt a different same-height rule without becoming invalid.
+Every result in this document that turns on who wins a shallow race — the orphan-race escalation table, partition detection, the parking and finalization thresholds — assumes first-seen.
+Under the block-reward regime that assumption is safe, because tie-breaking cannot affect revenue when all blocks are worth the same.
+It is not safe once block values diverge; see [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking).
 
 #### Orphan Races
 
@@ -273,6 +278,8 @@ Finalization puts a constraint on the duration of a hash-war and introduces [wea
 When a node receives a block that would cause a reorganization deeper than one block, the node "parks" the incoming block, holding it in a special state rather than immediately switching to it.
 For shallow reorgs the unparking penalty is deliberately small: at depths 1–2 a competing chain needs half a block of extra work to unpark, and at depth 3 one full block, so normal reorg dynamics still apply.
 These amounts are measured in the defending chain's recent block work; since the unpark check is a strict inequality over continuously-varying chainwork, a competing tip whose blocks carry slightly less work than the defending chain's, from slower solvetimes or timestamp drift under ASERT, may need one additional block to clear the depth-3 threshold, making it one or two blocks of extra work in practice.
+This shallow tier is a re-expression of the legacy first-seen behaviour through the parking formulation: a competing same-height tip cannot displace the defending tip on a luckier hash, it must out-work it by half a block, so it always needs the extra block that first-seen would have required.
+It is not designed as a defence against fee-based tie-breaking, and no analysis here establishes that it functions as one; that surface is discussed in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking).
 
 The critical threshold is at depth 4 (2,400 ticks).
 Once a competing chain would cause a reorg of 4 or more blocks, the unparking penalty jumps dramatically: the parked chain must exceed twice the defending tip's work since the fork point.
@@ -919,7 +926,10 @@ Against minority hashpower, economic security is reached faster (economic securi
 
 Selfish mining (Eyal–Sirer, ["Majority is Not Enough"](https://arxiv.org/abs/1311.0243)) is the attack family behind most "faster blocks reduce the attack threshold" concerns, so it is worth specifying precisely rather than hand-waving.
 
-**The model.** An attacker with hashpower fraction *q* withholds found blocks and reveals them to orphan honest blocks. The protocol's resistance is captured by one parameter, *&gamma;*: the fraction of honest hashpower that, during a race between an honest block and the attacker's withheld block, ends up mining on the attacker's block. The attacker's revenue exceeds their fair share when
+**The model.** An attacker with hashpower fraction *q* withholds found blocks and reveals them to orphan honest blocks.
+The protocol's resistance is captured by one parameter, *&gamma;*: the fraction of honest hashpower that, during a race between an honest block and the attacker's withheld block, ends up mining on the attacker's block.
+The block-reward regime is assumed throughout: every block carries the same reward, so a miner's revenue is a function of block *count* alone; where that holds, the threshold below is a function of &gamma; only, and where it does not — the fee-dominant regime — block value is heterogeneous, &gamma; stops being the binding constraint, and the threshold must be re-derived.
+The attacker's revenue exceeds their fair share when
 
 *q* > (1 - *&gamma;*) / (3 - 2*&gamma;*)
 
@@ -960,7 +970,65 @@ Note that even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majorit
 
 **What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the measured end-to-end thresholds *rise*: even-odds ~52% → ~57%, 10%-success ~33% → ~45% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
 
-**Bottom line.** The selfish-mining threshold is a function of *&gamma;* — connectivity and tie-breaking — not of target block time. Any claim that faster blocks reduce the threshold must therefore demonstrate that faster blocks raise *&gamma;*; until such a derivation exists, faster blocks leave the threshold unchanged, and the honest-baseline orphan-rate cost (0.41–1.94%) remains the only item of this class that the CHIP actually changes — a cost already priced into the proposal.
+**Bottom line.** Under the Eyal–Sirer assumptions — uniform per-block reward, non-atomic miners, vanilla selfish mining — the threshold is a function of *&gamma;*, connectivity and tie-breaking, not of target block time, and any claim that faster blocks reduce it under those assumptions must demonstrate that faster blocks raise *&gamma;*.
+The uniform-reward assumption is what makes this a *&gamma;*-only statement, and it is the assumption Carlsten et al. relax: in the fee-dominant regime a selfish miner can profit with arbitrarily low hashpower and arbitrarily poor connectivity by choosing which blocks to withhold based on their fee content, so *&gamma;* is no longer the binding constraint.
+That regime is characterised in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking), including its distance from today's regime and the ways this proposal either preserves or improves its properties.
+Until fees dominate, the honest-baseline orphan-rate cost (0.41–1.94%) remains the only item of this class that the CHIP actually changes.
+
+#### The Fee-Dominant Regime: Undercutting and Tie-Breaking
+
+Everything above assumes miners are paid a uniform block reward, so revenue is a function of block *count* alone.
+Carlsten et al. ([Carlsten M., Kalodner H., Weinberg S.M., Narayanan A., "On the Instability of Bitcoin Without the Block Reward", ACM CCS 2016](https://doi.org/10.1145/2976749.2978408)) show that assumption is load-bearing: once transaction fees dominate the coinbase, block value is no longer uniform and a richer strategy space opens up.
+Three findings are relevant here:
+
+- **Petty-compliant tie-breaking.** "First seen" is client policy, not consensus.
+Once fees dominate, a miner is strictly better off breaking a same-height tie in favour of the block that *claimed the fewest fees*, because that leaves more for their own block.
+Benign on its own, it is the coordination prerequisite for what follows.
+- **Undercutting.** If a block's own fee content `Gap_H` exceeds the fees accumulated since it was mined (`Rem(Most_H)`), a miner is better off forking its parent and re-mining the same height with a *smaller* block than extending it.
+The fork must leave more unclaimed than the incumbent to win the tie-break, so it can never be the fuller block.
+Which side wins is decided by how petty-compliant miners tie-break, not by chainwork.
+Their Theorem 5.1 shows that once at least a third of hashpower is petty-compliant, a Lambert-W-shaped fee-claiming function is a best response, and that the resulting equilibrium leaves a transaction backlog growing as Θ(√n).
+- **Mining gaps.** With no block reward, expected reward in the instant after a block is zero while electricity cost is not, so a miner idles until fees re-accumulate.
+Effective hashrate degrades by `1/(1+pk)` and the rig count needed to deliver a given fraction of maximum supportable effective hashrate blows up proportionally.
+The paper assumes instantaneous toggling and concedes that doing so every interval "may be practically infeasible"; that hedge is now dated, since Luxor's LuxOS curtails a miner to ~25 W in under 5 seconds and restores it in under 10 seconds ([D-central's LuxOS Firmware Guide](https://d-central.tech/luxos-firmware-guide/)), though site-wide ramp remains slow (10–15 minutes across 27 modular data centers at Soluna) because of shared electrical infrastructure ([LuxOS case study](https://luxor.tech/case-studies/luxos-soluna-case-study)).
+
+**Why the undercutting surface does not change.** The paper's model is dimensionless: fees arrive at rate 1 per block interval, a block is found every 1 interval, block value is exponential with mean 1.
+Rescaling the target interval `t → t/k` while holding total hashrate, fee arrival per unit wall-clock, and throughput constant divides every fee quantity and every work quantity by `k`, leaving every ratio in the paper unchanged: `Rem`, `Gap`, the argument to `f(·)`, `p` as cost per interval, and `β` as a value cutoff.
+The same coinbase-per-hour and the same cost-per-hour are in play, so the same strategies are profitable by the same margins; only block counts change.
+
+| Quantity | Scaling | Direction |
+|---|---|---|
+| Undercut / petty-compliant decisions per unit of chainwork | invariant | no change |
+| Temptation window, in blocks | invariant | no change |
+| Temptation window, in wall-clock | ÷ k | 10× shorter |
+| Extra wait per undercut confirmation | ÷ k | 10× shorter |
+| Θ(√n) backlog delay at fixed wall-clock horizon | ÷ √k | ~3.2× shorter |
+| Chain advance rate, as a fraction of target | invariant | no change |
+
+**Our limit bounds the worst case, but only where it binds.**
+The paper analyses an unconstrained block size, where miners can always include every available fee; a size limit can only suppress the undercut trigger, since it caps the tip's own fee content while leaving a truncated remainder in the pool the trigger compares against.
+That is the axis the paper's own caveat points at when it notes that a binding constraint would leave its qualitative results intact but "mitigate" the quantitative impact, so our exposure is bounded above by its model rather than equal to it.
+The bound is not tight in steady state, though: ABLA deliberately maintains headroom, settling at roughly **2.2–2.3×** average block size (the ABLA CHIP's scenarios 17 and 18, in [Evaluation of Alternatives: Based on Past Blocksizes](https://gitlab.com/0353F40E/ebaa#based-on-past-blocksizes)), which leaves the limit binding only on intervals beyond ~2.2× the mean — about `e^−2.2 ≈ 11%` of them under exponential intervals.
+The headroom ratio is invariant under this proposal's rescaling, so whatever mitigation exists is a property of ABLA's configuration and survives the change rather than depending on the target time.
+The paper also finds the equilibrium mildest for atomic miners, since a miner can still win outright by finding two blocks in a row.
+
+**Where faster blocks do help: the mining gap.** Every other surface above is scale-free, but the mining gap is not, because it pits an interval-proportional gain against a fixed physical cost.
+The gap a miner must wait out before mining becomes profitable again is `p·c` intervals, and because effective hashpower is capped at `c ≤ 1/p`, that gap is bounded at roughly one interval — so in wall-clock terms it cannot exceed the target time and shrinks tenfold when the target does.
+The cost of toggling does not shrink with it: per-miner curtailment and recovery take roughly 15 seconds round-trip (~5 s down, ~10 s up), and site-wide ramp is minutes, both being properties of hardware and shared electrical infrastructure rather than of block cadence.
+At the 60-second target the fixed cost is a material fraction of a gap that can never exceed 60 seconds, whereas at 600 seconds it is a rounding error against a gap that can run to 600, so a strategy that is marginal under the paper's idealized zero-latency assumption becomes uneconomic in practice.
+This is a genuine argument in favour of faster blocks, and it rests on real-world engineering limits rather than on the theory the paper develops.
+
+**What bounds the risk.** Three things.
+First, this is not today's regime and not an imminent one: under the [subsidy schedule](#block-subsidy), the coinbase does not become negligible for at least a few decades, and this proposal leaves issuance per hour unchanged.
+Second, both undercutting and petty-compliant tie-breaking are coordination attacks rather than chainwork attacks — they require a third of hashpower to *change its tie-break policy* — and we are not aware of a documented instance of either on a live chain in the decade since publication.
+Third, the paper's own prescription, permanent inflation to keep the block reward non-negligible, would break the 21M cap, which is not open to this or any BCH CHIP.
+
+**Relationship to the rest of this document.**
+[Tie Breaker Rule](#tie-breaker-rule) describes the first-seen rule but did not previously flag it as an assumption; the analysis above depends on it, and this section is the flag.
+Parking's shallow tier is not a different kind of object: it is a chain-selection policy in the same sense that first-seen is, so it is the same thing the coordination attack targets rather than a barrier standing in front of it.
+A miner willing to deviate from first-seen is equally willing to deviate from the half-block out-work requirement, and swapping in a fee-minimizing criterion is the same move Theorem 5.1 already models — the tier decides which tip wins a tie, but the choice of tie-break rule stays a miner-local policy that a third of hashpower can switch.
+The tier therefore does not raise the cost of undercutting; it relocates the knob, and everything the analysis above says about first-seen applies to it verbatim.
+This holds for pure undercutting, which never diverges deeper than one block and so never reaches parking's deeper tiers; the 2× tier would bind only if undercutting were compounded with withholding to build a private fork, and the paper explicitly excludes that combination from its model.
 
 #### Timewarp Attacks
 
