@@ -991,6 +991,27 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 ### Neutral
 
+>Stance: **NEUTRAL**
+>
+>As said previously, I always keep my word. Even if I don’t use the word “promise”
+>
+>Also on a second thought:
+>
+>Would it be possible to separate the tick mechanism from the change to blocktime and make it two separate changes?
+>
+>I mean it’s such a great invention and a great idea, we could (for example) have ticks early and then decide on the precise blocktime later.
+>
+>Just a suggestion.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/shadowofharbringer">ShadowOfHarbringer</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/5">(source)</a>
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/9
+
+---
+
 >Faster block confirmation is a desirable property and we look forward to a future where Bitcoin Cash has improved on the user experience by significantly reducing block confirmation times. Despite this we choose to ABSTAIN until such time that sufficient review of the implementation costs and risks are done by respective experts. The cost of rushing a proposal far outweighs the cost of not shipping an update for 2027.
 
 Full statement: https://gitlab.com/GeneralProtocols/research/chips/-/blob/master/statements/CHIP-2025-03-Faster-Blocks-for-Bitcoin-Cash_Statement-2026-09-20.md
