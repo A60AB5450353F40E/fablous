@@ -5,11 +5,14 @@ proposed for the November 2026 lock-in (May 2027 activation).
 
 This outreach list combines every organisation formally asked about a Bitcoin Cash upgrade
 since 2023 ([CashTokens](https://github.com/cashtokens/cashtokens/blob/master/stakeholders.md), [ABLA (adaptive block size)](https://gitlab.com/0353F40E/ebaa/-/blob/main/stakeholders.md), [VM Limits](https://github.com/bitjson/bch-vm-limits/blob/master/stakeholders.md), [BigInt](https://github.com/bitjson/bch-bigint/blob/master/stakeholders.md), [Loops](https://github.com/bitjson/bch-loops/blob/master/stakeholders.md), [Functions](https://github.com/bitjson/bch-functions/blob/master/stakeholders.md), [Bitwise](https://github.com/bitjson/bch-bitwise/blob/master/stakeholders.md), [Pay-to-Script](https://github.com/bitjson/bch-p2s/blob/master/stakeholders.md)).
-Every stakeholder is currently marked **Not yet contacted** (✔ in that column). As outreach proceeds,
+Every stakeholder is first marked **Not yet contacted** (✔ in that column). As outreach proceeds,
 the tick moves to Approve, Disapprove or Neutral; a row with no tick means asked, no response yet;
 the last column records which earlier upgrades they were asked about.
 
 ## Stakeholder Responses
+
+Note for the tables below:
+- (1) conditional (see statement)
 
 ### Node & VM Implementations
 
@@ -23,7 +26,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | [Bitcoin Unlimited](https://www.bitcoinunlimited.info/) | | | | | ✔ | 2023, 2024, 2025 |
 | [Bitcoin Verde](https://bitcoinverde.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | | ✔ | | | 2023, 2024, 2025, 2026 |
-| [Knuth](https://kth.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Knuth](https://kth.cash/) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [Libauth](https://libauth.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 
 ### Wallets
@@ -42,7 +45,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Cake Wallet](https://cakewallet.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashAddress.org](https://cashaddress.org/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Cashonize](https://cashonize.com/) | | | | | ✔ | 2024, 2025, 2026 |
-| [Cashual Wallet](https://gitlab.com/monsterbitar/cashual-wallet) | | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [Cashual Wallet](https://gitlab.com/monsterbitar/cashual-wallet) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [Coin Wallet](https://coin.space/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbase Wallet](https://www.coinbase.com/wallet) | | | | | ✔ | 2023, 2024 |
 | [CoinEx Wallet](https://wallet.coinex.com/) | | | | | ✔ | 2025, 2026 |
@@ -73,11 +76,11 @@ Responses from wallets that support Bitcoin Cash.
 | [Opal Wallet](https://opalwallet.cash) | | | | | ✔ | 2025, 2026 |
 | [OPTN](https://www.optnlabs.com/) | | | | | ✔ | 2026 |
 | [Payperless](https://www.payperless.com/) | | | | | ✔ | 2023, 2025, 2026 |
-| [Paytaca](https://www.paytaca.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [PurelyPeer](https://purelypeer.cash/) | | | | | ✔ | 2026 |
+| [Paytaca](https://www.paytaca.com/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [PurelyPeer](https://purelypeer.cash/) | | ✔ | | | | 2026 |
 | [SafePal](https://safepal.com/) | | | | | ✔ | 2025, 2026 |
 | [Satochip](https://satochip.io/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Selene Wallet](https://selene.cash/) | | ✔ | | | | 2024, 2025, 2026 |
+| [Selene Wallet](https://selene.cash/) | | ✔ (1) | | | | 2024, 2025, 2026 |
 | [SimpleHold](https://simplehold.io/) | | | | | ✔ | 2023 |
 | [Stack Wallet](https://stackwallet.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [StrongCoin](https://strongcoin.com/) | | | | | ✔ | 2023 |
@@ -102,6 +105,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | Stakeholder | As of Version | Approve | Disapprove | Neutral | Not yet contacted | Previously asked |
 | --- | --- | :---: | :---: | :---: | :---: | --- |
 | [1BCH.com](https://1bch.com/) | | | | | ✔ | 2023, 2024 |
+| [1KBCH](https://1kbch.com/) | | | | ✔ (1) | | 2026 |
 | [2Miners](https://2miners.com/) | | | | | ✔ | 2026 |
 | [365 Cash](https://365cash.co/) | | | | | ✔ | 2023 |
 | [3xpl](https://3xpl.com/) | | | | | ✔ | 2024, 2025, 2026 |
@@ -112,6 +116,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Alagoria](https://alagoria.com/) | | | | | ✔ | 2023, 2025 |
 | [ALFAcoins](https://www.alfacoins.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Alfatop](https://alfa.top/) | | | | | ✔ | 2023 |
+| [All IN APE](https://ph.all-in-ape.com/shop/) | | | | ✔ (1) | | 2026 |
 | [Allodium](https://allodium.is/) | | | | | ✔ | 2023, 2024 |
 | [Amagi Finance](https://amagi.finance/) | | | | | ✔ | 2025, 2026 |
 | [Antpool](https://www.antpool.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -125,7 +130,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [AscendEX](https://ascendex.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Atani](https://atani.com/) | | | | | ✔ | 2025 |
 | [AtomicDEX](https://atomicdex.io/) | | | | | ✔ | 2023 |
-| [awesomebitcoin.cash](https://awesomebitcoin.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [awesomebitcoin.cash](https://awesomebitcoin.cash/) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [Azbit](https://azbit.com/) | | | | | ✔ | 2025, 2026 |
 | [B2BinPay](https://b2binpay.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [B2BX](https://www.b2bx.exchange/) | | | | | ✔ | 2023 |
@@ -142,7 +147,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH Festival](https://x.com/bchfestival) | | | | | ✔ | 2025, 2026 |
 | [BCH Guru](https://bch.guru/) | | | | | ✔ | 2024, 2025, 2026 |
 | [BCH Latam](https://www.instagram.com/bchlatam/) | | | | | ✔ | 2025, 2026 |
-| [BCH PUMP](https://bchpump.cash/) | | ✔ | | | | 2026 |
+| [BCH PUMP](https://bchpump.cash/) | | ✔ (1) | | | | 2026 |
 | [BCH Works](https://bitcoincashsite.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BCH-1](https://bch-1.org/) | | ✔ | | | | 2026 |
 | [BCH-Cockpit](https://github.com/hosseinzoda/bchcockpit) | | | | | ✔ | 2026 |
@@ -150,12 +155,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [bch.domains](https://bch.domains/) | | | | | ✔ | 2023, 2024 |
 | [BCH.games](https://bch.games/) | | | | | ✔ | 2023, 2025, 2026 |
 | [bch.info](https://bch.info/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [BCHExplorer.info](https://bchexplorer.info/) | | ✔ | | | | 2025, 2026 |
 | [BCHMempool.cash](https://bchmempool.cash/) | | | | | ✔ | 2023, 2025, 2026 |
-| [BCHNinja](https://bch.ninja/) | | ✔ | | | | 2024, 2025, 2026 |
+| [BCHNinja](https://bch.ninja/) | | ✔ (1) | | | | 2024, 2025, 2026 |
 | [bchportal.cash](https://bchportal.cash/) | | | | | ✔ | 2025 |
 | [bchtipbot](https://github.com/merc1er/bchtipbot) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | | | | | ✔ | 2025, 2026 |
-| [BCMR Indexer](https://github.com/paytaca/bcmr-indexer) | | | | | ✔ | 2025, 2026 |
+| [BCMR Indexer](https://github.com/paytaca/bcmr-indexer) | | ✔ | | | | 2025, 2026 |
 | [BenSwap](https://benswap.cash/) | | | | | ✔ | 2023, 2025, 2026 |
 | [BEQUANT](https://bequant.io/) | | | | | ✔ | 2025, 2026 |
 | [bestbchwallets.com](https://www.bestbchwallets.com/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -177,6 +183,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcartCC](https://bitcartcc.com/) | | | | | ✔ | 2023, 2024 |
 | [Bitcash](https://github.com/pybitcash/bitcash) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | | | | | ✔ | 2025, 2026 |
+| [Bitcoin Cash Arequipa](https://t.me/bcharequipa) | | | ✔ (1) | | | 2026 |
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | | | | | ✔ | 2024, 2025, 2026 |
 | [Bitcoin Cash City](https://bchcity.com) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | ✔ | 2025, 2026 |
@@ -233,7 +240,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BlockNG](https://blockng.money/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Blockonomics](https://www.blockonomics.co/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Blockpit](https://www.blockpit.io/) | | | | | ✔ | 2026 |
-| [Bmap.app](https://bmap.app/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Bmap.app](https://bmap.app/) | | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
 | [BNS](https://bitbns.com/) | | | | | ✔ | 2025, 2026 |
 | [BTC Markets](https://www.btcmarkets.net/) | | | | | ✔ | 2025, 2026 |
 | [BTC.com](https://btc.com/) | | | | | ✔ | 2023 |
@@ -247,12 +254,12 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bybit](https://www.bybit.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [BYDFi](https://www.bydfi.com/) | | | | | ✔ | 2025, 2026 |
 | [Cash-Ninjas](https://ninjas.cash/) | | | | | ✔ | 2024, 2025, 2026 |
-| [CashAccount.info](https://www.cashaccount.info/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [CashAccounts](https://gitlab.com/cash-accounts) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [CashChannels.org](http://cashchannels.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [cashflow.dev](https://cashflow.dev/) | | | ✔ | | | 2026 |
 | [CashFusion Red Team](https://fusionstats.redteam.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashFusion.org](https://cashfusion.org/) | | | | | ✔ | 2023, 2025, 2026 |
-| [CashID.info](https://www.cashid.info/) | | ✔ | | | | 2023, 2024 |
+| [CashID.info](https://www.cashid.info/) | | ✔ (1) | | | | 2023, 2024 |
 | [cashlab](https://github.com/hosseinzoda/cashlab) | | | | | ✔ | 2026 |
 | [CashNodes.io](https://cashnodes.io/) | | | | | ✔ | 2023, 2025, 2026 |
 | [cashp](https://github.com/Ekliptor/cashp) | | | | | ✔ | 2025, 2026 |
@@ -261,9 +268,10 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CashShuffle](https://cashshuffle.com/) | | | | | ✔ | 2023 |
 | [CashTags](https://tags.infra.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashTokens Airdrop Tool](https://github.com/mr-zwets/airdrop-tool) | | | | | ✔ | 2025, 2026 |
-| [CashTokens Studio](https://cashtokens.studio/) | | | | | ✔ | 2025, 2026 |
+| [CashTokens Studio](https://cashtokens.studio/) | | ✔ | | | | 2025, 2026 |
 | [CashTokens.org](https://cashtokens.org/) | | | | | ✔ | 2024, 2025, 2026 |
 | CasualBCH Podcast | | | | | ✔ | 2025, 2026 |
+| [CatDex](https://vox.cash/cat) | | ✔ (1) | | | | 2026 |
 | [Catex](https://www.catex.io/) | | | | | ✔ | 2026 |
 | [Cauldron](https://www.cauldron.quest/) | | | | | ✔ | 2024, 2025, 2026 |
 | [Centre](https://www.centre.io/) | | | | | ✔ | 2023 |
@@ -342,12 +350,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Digital Currency Group](https://dcg.co/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Digital Surge](https://digitalsurge.com.au/) | | | | | ✔ | 2025, 2026 |
 | [Discover.cash](https://discover.cash/) | | | | | ✔ | 2025, 2026 |
-| [Documentation.cash](https://documentation.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [Documentation.cash](https://documentation.cash/) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [Easier Flipstarter](https://gitlab.com/uak/easier-flipstarter) | | | | | ✔ | 2025, 2026 |
 | [EasyBit](https://easybit.com/) | | | | | ✔ | 2025, 2026 |
 | [eatBCH](https://eatbch.org/) | | | | | ✔ | 2023 |
 | [EDX Markets](https://edxmarkets.com/) | | | | | ✔ | 2026 |
 | [eGifter](https://www.egifter.com/) | | | | | ✔ | 2023, 2025, 2026 |
+| [Electrum-Cash NPM libraries](https://electrum-cash.gitlab.io/application/) | | ✔ (1) | | | | 2026 |
 | [EmberSwap](https://www.emberswap.com/) | | | | | ✔ | 2023 |
 | [Emerald DAO](https://emerald-dao-redemption.vercel.app/) | | | | | ✔ | 2025, 2026 |
 | [Emirex](https://emirex.com/) | | | | | ✔ | 2025, 2026 |
@@ -371,13 +380,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [FTX](https://ftx.us/) | | | | | ✔ | 2023 |
 | [Fulcrum](https://github.com/cculianu/Fulcrum) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [FundMe.cash](https://fundme.cash) | | | | | ✔ | 2025, 2026 |
-| [Future Bitcoin Cash](https://futurebitcoin.cash) | | ✔ | | | | 2025, 2026 |
+| [Future Bitcoin Cash](https://futurebitcoin.cash) | | ✔ (1) | | | | 2025, 2026 |
 | [Gambling Apes Club](https://apes.cash/) | | | | | ✔ | 2025, 2026 |
 | [Gate.com](https://gate.com/) | | | | | ✔ | 2026 |
 | [Gate.io](https://gate.io/) | | | | | ✔ | 2023, 2025 |
 | [GateHub](https://gatehub.net/) | | | | | ✔ | 2025, 2026 |
 | [Gemini](https://www.gemini.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [General Protocols](https://generalprotocols.com) | | | | ✔ | | 2023, 2024, 2025, 2026 |
+| [General Protocols](https://generalprotocols.com) | | | | ✔ (1) | | 2023, 2024, 2025, 2026 |
 | [Genesis Block](https://genesisblockhk.com/) | | | | | ✔ | 2023 |
 | [Genesis Trading](https://genesistrading.com/) | | | | | ✔ | 2023 |
 | [Giottus](https://giottus.com/) | | | | | ✔ | 2026 |
@@ -412,12 +421,12 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Joystick.club](https://smart.joystick.club/) | | | | | ✔ | 2023 |
 | [Juungle](https://www.juungle.net/) | | | | | ✔ | 2023 |
-| [Kallisti.cash](https://kallisti.cash/) | | ✔ | | | | 2025, 2026 |
+| [Kallisti.cash](https://kallisti.cash/) | | ✔ (1) | | | | 2025, 2026 |
 | [Kanga Exchange](https://kanga.exchange/) | | | | | ✔ | 2026 |
 | [Karsha Exchange](https://karsha.biz/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Keys4Coins](https://www.keys4coins.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [KickEx](https://kickex.com/) | | | | | ✔ | 2026 |
-| [Knuth Libraries](https://github.com/k-nuth) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Knuth Libraries](https://github.com/k-nuth) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [Koinly](https://koinly.io/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Konk](https://konk.market/) | | | | | ✔ | 2026 |
 | [Korbit](https://www.korbit.co.kr/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -438,7 +447,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [LocalCryptos](https://localcryptos.com/) | | | | | ✔ | 2023 |
 | [Luno](https://www.luno.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Lykke](https://www.lykke.com/) | | | | | ✔ | 2025, 2026 |
-| [Mainnet.cash](https://mainnet.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [Mainnet.cash](https://mainnet.cash/) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [MarketCap.cash](https://www.marketcap.cash/) | | | | | ✔ | 2023 |
 | [Matrixport](https://www.matrixport.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Maxbit Digital Asset](https://www.maxbit.com/) | | ✔ | | | | 2026 |
@@ -504,6 +513,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Pepi](https://pepi.cash/) | | | | | ✔ | 2025, 2026 |
 | [Permissionless Software Foundation](https://psfoundation.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Phemex](https://phemex.com/) | | | | | ✔ | 2023, 2025, 2026 |
+| [photons](https://vox.cash/energy) | | ✔ (1) | | | | 2026 |
 | [Pionex](https://www.pionex.com/) | | | | | ✔ | 2025, 2026 |
 | [Plisio](https://plisio.net/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Plus500](https://www.plus500.com/) | | | | | ✔ | 2025, 2026 |
@@ -534,6 +544,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Rocketr](https://rocketr.net/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Rostrum](https://gitlab.com/bitcoinunlimited/rostrum) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [rust-bitcoincash](https://gitlab.com/rust-bitcoincash/rust-bitcoincash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [SAFAs](https://vox.cash/) | | ✔ (1) | | | | 2026 |
 | [Satoshi's Angels](https://www.satoshisangels.com/) | | | | | ✔ | 2023, 2024 |
 | [SatoshiDice](https://satoshidice.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [SBICrypto Pool](https://sbicrypto.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -571,14 +582,15 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Swissquote](https://www.swissquote.com/) | | | | | ✔ | 2025, 2026 |
 | [Switchere](https://switchere.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Swyftx](https://swyftx.com/) | | | | | ✔ | 2025, 2026 |
-| [Taiwan Bitcoin Cash (台灣比特幣現金)](https://twbitcoin.cash/) | | | | | ✔ | 2025, 2026 |
+| [Taiwan Bitcoin Cash (台灣比特幣現金)](https://twbitcoin.cash/) | | | | ✔ (1) | | 2025, 2026 |
 | [TangoSwap](https://tangoswap.cash/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Tapbit](https://www.tapbit.com/) | | | | | ✔ | 2025, 2026 |
-| [TapSwap](https://tapswap.cash) | | ✔ | | | | 2025, 2026 |
+| [TapSwap](https://tapswap.cash) | | ✔ (1) | | | | 2025, 2026 |
 | [Taxbit](https://www.taxbit.com/) | | | | | ✔ | 2026 |
 | [Tether](https://tether.to/) | | | | | ✔ | 2023, 2025, 2026 |
 | [The Giving Block](https://thegivingblock.com/) | | | | | ✔ | 2023, 2025, 2026 |
-| [The Real Bitcoin Club](https://therealbitcoin.club/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [The Real Bitcoin Cash](https://therealbitcoin.cash/) | | ✔ | | | | 2026 |
+| [The Real Bitcoin Club](https://therealbitcoin.club/) | | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
 | [The Reapers](https://reapers.cash/) | | | | | ✔ | 2025, 2026 |
 | [The Rock Trading](https://www.therocktrading.com/) | | | | | ✔ | 2023 |
 | [THORSwap](https://thorswap.finance/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -592,10 +604,11 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Travala.com](https://www.travala.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Trijo](https://trijo.co/) | | | | | ✔ | 2025, 2026 |
 | [TruBit](https://www.trubit.com/) | | | | | ✔ | 2025, 2026 |
+| [True Node](https://truenode.xyz/) | | | | ✔ (1) | | 2026 |
 | [TxStreet](https://txstreet.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Unbanked](https://unbanked.com/) | | | | | ✔ | 2023 |
 | [Unspent Phi](https://unspent.app/) | | | | | ✔ | 2024, 2025, 2026 |
-| [Unspent.cash](https://unspent.cash/) | | ✔ | | | | 2025, 2026 |
+| [Unspent.cash](https://unspent.cash/) | | ✔ (1) | | | | 2025, 2026 |
 | [Upbit](https://www.upbit.com) | | | | | ✔ | 2024, 2025, 2026 |
 | [Uphold](https://uphold.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Uptick](https://uptick.co/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -603,10 +616,10 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [vegabch](https://github.com/hosseinzoda/vegabch) | | | | | ✔ | 2026 |
 | [Venmo](https://venmo.com/) | | | | | ✔ | 2025, 2026 |
 | [Verse](https://verse.bitcoin.com/) | | | | | ✔ | 2023 |
-| [ViaBTC](https://www.viabtc.com/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [ViaBTC](https://www.viabtc.com/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [VinDAX](https://vindax.com/) | | | | | ✔ | 2026 |
 | [Visionati](https://visionati.com/) | | | | | ✔ | 2023, 2025, 2026 |
-| [Vox.cash](https://vox.cash/) | | ✔ | | | | 2026 |
+| [Vox.cash](https://vox.cash/) | | ✔ (1) | | | | 2026 |
 | [Watchtower](https://watchtower.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Wayex](https://www.wayex.com/) | | | | | ✔ | 2025, 2026 |
 | [WazirX](https://wazirx.com/) | | | | | ✔ | 2025, 2026 |
@@ -622,7 +635,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [WOO X](https://woox.io/) | | | | | ✔ | 2025, 2026 |
 | [XeggeX](https://xeggex.com/) | | | | | ✔ | 2025, 2026 |
 | [XT](https://www.xt.com/) | | | | | ✔ | 2025, 2026 |
-| [XULU.TECH](https://xulu.tech/) | | ✔ | | | | 2025, 2026 |
+| [XULU.TECH](https://xulu.tech/) | | ✔ (1) | | | | 2025, 2026 |
 | [YoBit](https://yobit.net/) | | | | | ✔ | 2026 |
 | [Youhodler](https://www.youhodler.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Zabo](https://zabo.com/) | | | | | ✔ | 2023 |
@@ -831,6 +844,151 @@ Selene Technology LLC,
 <a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/33">(source)</a>
 </p>
 
+---
+
+>It’s broke, and it’s past time to fix it, approve.
+>
+>Confirmation time is one of the main considerations new users value when choosing a blockchain to use, let’s make BCH a coin that cannot be glanced over by them.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/CashDragon">CashDragon</a>,
+<a href="https://realbitcoin.cash/">realbitcoin.cash</a>.
+
+---
+
+>I need this.
+>
+>I’ve read the CHIP, and all my concerns are resolved.
+>
+>10 min block frequency is obsolete and broken. I understand not everyone uses BCH, but whoever makes more than 1 transaction per month has faced the pain that 10 min block time brings. It’s not about making exchanges reduce number of confirmations, I’m perfectly fine with exchanges increasing number of confirmations 10x. It’s not about replacing the 0-conf payments. I still plan to use it wherever it’s supported, and continue to prefer the services that offer 0-conf payments.
+>
+>It’s about continuously reevaluating what’s appropriate, and making changes that make the system keep up with time. 10 min block time was appropriate and more than good enough in 2009-2015 period, and we could have left it alone if adoption continued to capture the world, especially if we had no fork. It’s not good enough today anymore. 1 min blocks are technically achievable relatively easily, and similarly like the block size increase, we should make them a reality.
+>
+>Bonus story, this is personal:
+>My biggest issue (but definitely not the only one) I have with 10 min blocks are shitty services that expect the payment to be made on-chain in certain time limit, usually 15 minutes. You may think this is made up, but I’ve faced this multiple times, last time when topping up [bitcoin.com](http://bitcoin.com) debit Mastercard! (but that’s definitely not the only example!). Please anyone share if you’ve experienced this as well. It looks somewhat like this: When you go to make a payment, the website shows the address QR code (bonus if no amount included in QR, additional bonus if old address format), and counts down second by second from 15:00 to 00:00. The most important thing - it doesn’t recognize the transaction in the mempool, it waits for the confirmed transaction on-chain. It must be confirmed in those 15 minutes! If it’s confirmed under 15 minutes - fine, you don’t ever notice the issue. You then wait for the needed 6 confirmations it requires, and everything is fine. But if it counts down all the way to 0:00 with no transaction detected on-chain - you get transaction timed out message, and transaction is never processed! Then you need to contact the shitty support to credit your transaction manually, if they are even capable of doing this. 1 min blocks would instantly fix this! This is not about number of confirmations, it’s time to first confirmation to even detect the transaction. I’ve never heard anyone talk about this, but this was the most irritating experience I’ve ever had when using any blockchain so far! Any new user experiencing payment fail like this will disregard BCH instantly and forever.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/9500">9500/devetipo/Toma</a>,
+<a href="https://github.com/9500/bch-ipfs-scrape">bch-ipfs-scrape</a>.
+
+---
+
+>This CHIP contains engineering improvements and removes a friction point for both developers and users. It also improves security for a given hash power. To assume that the block time will remain 10 minutes for the next 100 years and that all applications going forward will be built with that assumption doesn’t make sense. If the block time will eventually become an engineering choice, the question becomes when and how we make the change.
+>
+>If we make the change prematurely, then we can’t guarantee that everything will be taken into account in the design. If we make the change too late, then the ecosystem and risks simply grow, and indeed we may become obsolete by not changing fast enough.
+>
+>I think the time is right. Five years ago, we didn’t have Starlink, AI, or DeFi on BCH. Data centers weren’t a measurable portion of GDP. Today, however, hardware and global connectivity are increasing faster than anyone in 2017 could have imagined. The decentralization risk of a miner with slow connectivity in a remote oil field has transitioned to the risk that the price of oil has changed 10% within that same time.
+>
+>The question of whether we need to be able to change the block time seems to be an obvious yes, and then the second question of what that time should be doesn’t seem very difficult either. Other chains have already taken the risk and proven that block times on the order of a minute work well. An orphan rate of a percentage or two is in the noise compared to market fluctuations and the cost of hardware and energy. One minute covers Earth and the Moon, and can be changed in the future in case of an issue.
+>
+>So the main question is the implementation and transition plan. To me, the CHIP implementation that I read seems to cover the necessary bases. Others will have to provide extreme technical implementation analysis. My main item was to ensure that we have a carefully planned-out conceptual model going forward for how we define and handle confirmation and time so that contracts and apps get exactly the security they need. We should have some kind of developer guide and roadmap for how we think about this, and maybe what we might want to add in the future.
+>
+>So, as mentioned, I think the timing is right and the 1 minute itself is not an issue; the key thing is the implementation and, long term, how we think about this and how we build on top of it.
+>
+>Other items:
+>
+>One thing I’d like to bring up is we always need to be considering the scenario of a global war, cut undersea cables, or solar flare which damages or balkanizes the internet. This is one risk area I would like to see some thinking and analysis on, and what our contingency plan would be if that were to happen. Would block time make a difference here? What would make a difference?
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/vac">vac</a>.
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/193
+
+---
+
+>After careful consideration, I’ve changed my opinion on CHIP-2025-03 (Faster Blocks). I now approve it.
+>
+>As I stated in my earlier opinion statement:
+>
+>>My main concern is the security represented by the first confirmation. A 1-minute first confirmation is faster, but it is not equivalent to today’s 10-minute first confirmation. At approximately the same hashrate, it represents roughly 1/10th the expected PoW. Equivalent accumulated PoW still takes approximately the same amount of time.
+>
+>Reading the security section of the CHIP, the questions and responses on the subject, and private conversations with @bitcoincashautist narrowed my concerns down to specific assertions I thought needed further scrutiny. So I proceeded to work out the details independently, primarily for my own understanding.
+>
+>Here’s what I found:
+>
+>The PoW arithmetic is still correct: a single 1-minute block contains 1/10th the chainwork of a 10-minute block. However, in a minority-attacker scenario it doesn’t matter, because at the same number of confirmations the reversal probability depends only on the count, not on chainwork. On the other hand, in the majority-attacker scenario it does matter: redoing the work of one 1-minute block costs 1/10th that of a 10-minute block, but the chainwork needed per minute is unchanged, so just requiring ten 1-minute block confirmations erases that difference.
+>
+>In the end, I realized what really mattered was whether a 1-minute block results in so much less security that even minority attackers could easily double-spend transactions with 1 confirmation. This turned out not to be the case.
+>
+>If anyone is interested on the analysis I did, the complete report is here:
+>
+>https://github.com/joemarct/bch-faster-blocks-security/blob/master/REPORT.md
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/joemar_taganna">Joemar Taganna</a>,
+<a href="https://www.paytaca.com/">Paytaca</a>,
+<a href="https://purelypeer.cash/">PurelyPeer</a>,
+<a href="https://cashtokens.studio/">CashTokens Studio</a>,
+<a href="https://github.com/paytaca/bcmr-indexer">BCMR Indexer</a>,
+<a href="https://bchexplorer.info/">BCHExplorer.info</a>.
+
+---
+
+>I personally endorse CHIP-2025-03 Faster Blocks for Bitcoin Cash.
+>
+>Ten-minute blocks and a variance that often sees much longer waits are below the expectations of the masses. Permissionless money is the USP, but the UX needs to be much closer to fiat for any meaningful success of global money. People place convenience very highly on their priorities, and BCH should aim to meet that as best as possible while remaining decentralised permissionless money.
+>
+>One-minute blocks would cut that wait sharply and give a more modern first confirmation that many sites and services that cannot or do not support 0-conf transactions. The implementation offers exchanges and BCH services more granular control over their own security rules. I am convinced that for platforms that require confirmations, this extra control will lower waiting times in practice rather than only on paper.
+>
+>This endorsement depends on the software being ready for deployment, and see not urgent rush to deploy at the expense of careful node work, review, and testing.
+>
+>I also want to recognise the author, bitcoincashautist. The research, the written CHIP, and the effort to reach stakeholders are serious, detailed, and in the open. That is how a change of this size should be done.
+>
+>Bitcoin Cash is in a hard race, and competition, especially from fiat and centralised chains, has never been tougher. BCH has to keep adapting and improving. Although I think the larger part of that battle now lies in tooling, services and products rather than on the base layer, there are still several key improvements that can be made to improve BCH as sound money, and faster blocks is one of them.
+>
+>BCH also has to protect the stability that global sound money needs. This CHIP, handled with that balance, is a step forward. Thank you to everyone who has argued for it, argued against it, and stayed in the process with care and signal. This is how healthy consensus is formed.
+>
+>This is my personal endorsement and does not represent any other organisation or project I am affiliated with.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/TheElliotPrice">Elliot Price</a>.
+
+---
+
+>ViaBTC Customer Support replied on 28th September 2026 to BCH Alliance reach out regarding CHIP-2025-03
+>
+>> Dear Elliot Price ,
+>>
+>>
+>>
+>> Thank you for contacting us.
+>>
+>>
+>>
+>> We have reviewed the proposal and support this initiative.
+>>
+>>
+>>
+>> Please keep us updated, and feel free to reach out if there are any dedicated testnets or testing tools available for pool operators in the future.
+>>
+>>
+>>
+>> Kind regards,
+>>
+>>
+>>
+>> ViaBTC Customer Support
+
+<p align="right">&mdash;
+<a href="https://www.viabtc.com/en">ViaBTC</a>.
+<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/87">(source)</a>
+
+---
+
+>As a Bitcoin Cash user, I support one-minute blocks: I don’t just want them; I need them.
+>
+>I understand the idea behind *“If it ain’t broke, don’t fix it,”* but in this case, it depends on what we consider broken and from whose perspective we evaluate it. When I can use zero-conf, the experience is excellent. However, there are situations and services where zero-conf is unavailable or not accepted, and the experience can become deeply frustrating. From that perspective, there is a real problem worth solving.
+>
+>One-minute blocks do not compete with zero-conf or seek to replace it. They complement it and significantly improve the experience when we must rely on confirmations.
+>
+>My support reflects a clear need as a user, not an independent technical validation of the implementation. I have not yet reviewed the BCHN implementation or begun implementing the change in Knuth, so I cannot assess its current state. If Calin says it is not ready yet, we should take that seriously. With the lock-in so close, the time available to complete, review, and adequately test the change appears very limited.
+>
+>I strongly support the move to one-minute blocks, but I remain neutral on the November 2026 lock-in until the implementation is complete and adequately tested.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/fpelliccioni">Fernando Pelliccioni</a>,
+<a href="https://kth.cash/">kth.cash</a>.
+
 ### Neutral
 
 >Faster block confirmation is a desirable property and we look forward to a future where Bitcoin Cash has improved on the user experience by significantly reducing block confirmation times. Despite this we choose to ABSTAIN until such time that sufficient review of the implementation costs and risks are done by respective experts. The cost of rushing a proposal far outweighs the cost of not shipping an update for 2027.
@@ -861,6 +1019,45 @@ Full statement: https://gitlab.com/GeneralProtocols/research/chips/-/blob/master
 <a href="https://bitcoincashresearch.org/u/emergent_reasons">emergent_reasons</a>.
 <a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/34">(source)</a>
 
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/35
+
+---
+
+>This will happen soon — Research is solid.
+>
+>I’ll flip to support once：
+>
+>1. Cculianu (BCHN)
+>2. Paytaca’s CEO Joemar_taganna or EmergentReasons confirm code ready. (That’s Time! LFG!)
+>
+>BUT Honestly Real UX Gain also base on Binance/OKX/Kraken conf-count Policy.
+>
+>Public Post:
+>
+>https://x.com/twbitcoincash/status/2102803394989846957?s=20
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/1KBCH">1KBCH</a>,
+<a href="https://1kbch.com/">1KBCH</a>,
+<a href="https://ph.all-in-ape.com/shop/">All IN APE</a>,
+<a href="https://truenode.xyz/">True Node</a>,
+<a href="https://www.facebook.com/twbitcoincash/">Bitcoin Cash Taiwan</a>.
+
+---
+
+>This is my personal statement and view [not a statement on behalf of OPTN Lab].
+>
+>I’ve reviewed the CHIP again, and I think @bitcoincashautist has put a lot of quality work into it on multiple fronts, including the proposal itself, the honest evaluation of alternatives, the well-studied effects on light wallets that use BIP37, and the infrastructure around it. I’ve personally worked on integrating SHV/MMR on OPTN Wallet in anticipation of 1-minute blocks.
+>
+>Overall, I endorse the CHIP. However, implementation readiness, raised by Calin is what concerns me. I’d like to see this happen, but I don’t think there’s any need to rush if more time is needed for review and testing.
+>
+>>code is not ready and likely to have new and exciting bugs.
+>
+>So I’m **Neutral on activation for now** , and will move to **Approve** once there’s enough confidence that the implementation is ready and safe.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/ABLA">ABLA</a>.
+
 ### Disapprove
 
 >Disapprove (for now). Rationale:
@@ -869,7 +1066,7 @@ Full statement: https://gitlab.com/GeneralProtocols/research/chips/-/blob/master
 >* it feels fundamentally wrong to take a chain with like ~200 txns per block and .025% hash divide it by 10x — ~20tx per block and far less secure blocks at 0.0025% hash. Hmm.
 
 <p align="right">&mdash;
-<a href="https://gitlab.com/cculianu">Calin Culianu</a>,
+<a href="https://gitlab.com/cculianu">Calin Culianu</a> (individual position),
 <a href="https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node">BCHN</a> lead developer,
 <a href="https://github.com/cculianu/Fulcrum">Fulcrum</a> maintainer.
 </p>
@@ -886,7 +1083,7 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <a href="https://github.com/rnbrady">Richard Brady</a>,
 <a href="https://cashflow.dev/graph">cashflow.dev</a>,
 <a href="https://coinbooth.io/">Coinbooth</a>,
-<a href="https://paryonusd.com/">ParyonUSD</a>.
+<a href="https://paryonusd.com/">ParyonUSD (team member)</a>.
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/16
@@ -903,3 +1100,102 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/21
+
+---
+
+>Disapprove.
+>
+>If it aint broke, don’t fix it.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/kanat">kanat</a>.
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/37
+
+---
+
+>I personally use sideshift to swap BCH to USDT on a regular basis, these swaps are done within one minute as sideshift has implemented 0-conf
+>
+>Then i also use Trust Wallet, which does not recognize 0-conf and tx show up after one confirmation, but its because of their implementation that i do not use BCH within Trust Wallet, different block time wouldn’t change that because blocks would still be unreliable as that is the nature of mathematical variance
+>
+>Even if blocks would confirm between 10 seconds and two minutes that would still not make me use Trust Wallet for BCH
+>
+>I use cashonize with cauldron and paryon and had the most satisfying DeFi experience that is so fast and reliable with 0-conf that i can not see how faster blocks could improve that user experience
+>
+>I also interact with Binance regularly, not that i have an account myself, but i frequently, every single day several times, deposit USDT to merchants Binance account, I use USDT because BCH deposits are just way too slow on Binance, they require two confirmations to acknowledge the deposit
+>
+>Anyway nobody of the merchants that I frequently visit, which are ~20, would prefer to be paid in BCH as USDT has achieved to be the standard in Venezuela, the commerce has chosen that they want dollar pegged tokens, except if I would insist to pay with BCH then they would accept it, but why should I make them uncomfortable as I already enjoy absolute self custodial payments everywhere I go and I am grateful being able to live unbanked
+>
+>In Venezuela the situation is that fifty percent of merchants accept Binance and everyone is using Binance as their “wallet”
+>
+>I wonder what would Binance do when the block times change from ten to one minute, would they simply ramp up the deposit confirmations 10x?
+>
+>That is a major question for me, if Binance would not ramp it up, then it would have some kind of benefit to lower the confirmation time, but I doubt that as Binance has no interest in helping BCH, they want users to rely on their Binance Smart Chain, so if I wanted to have quick deposits of BCH i could just convert BCH on the Bitcoin Cash chain to BCH on Binance Smart Chain and then have instant payments when i go to the merchants
+>
+>In summary, my user experience would not improve at all by lower block confirmation times
+>
+>I would not experience ANY practical advantage
+>
+>I would want to have statements from mayor stakeholders, especially from Binance, to figure out how they would react on lower block conf times so that at least in theory there might be a benefit even if that would not affect my daily routine at all
+>
+>Binance has the biggest BCH wallet of any other user, they should definitely be contacted and be asked for a binding statement
+>
+>I am against the update as long as there is not absolute clarity that it would improve user experience more than it would hurt it
+>
+>Because in the end, BCH will not be Bitcoin anymore as it would not follow the white paper anymore and that is a major emotional damage as that is what the BCH community has always been fighting for, to be the “real” bitcoin would not be an argument anymore
+
+<p align="right">&mdash;
+<a href="https://therealbitcoin.club/">realbitcoinclub</a>,
+<a href="https://bmap.app/">Bmap.app</a>.
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/43
+
+---
+
+>This argument and its author should be a show stopper.
+>
+>Disapprove (for now). Rationale:
+>>
+>>
+>>
+>> * code is not ready and likely to have new and exciting bugs. We can throw AI at it to catch any potential bugs but that has risks too ai is not perfect — moreover bchn has been busy with other assorted tasks.
+>
+>I propose that BCHN and API compatible implementations develops and releases the addition of `ticks` to its JSON-RPC interface in the near future and postpone the block time adjustment for 2028.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/robchank">robchank</a>.
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/47
+
+---
+
+>**I do not approve of this CHIP in its current form.**
+>
+>I agree that we need to improve Bitcoin Cash confirmation times, especially for users interacting with exchanges, custodians, and other services that do not use 0-conf.
+>However, I am not convinced that reducing the target from 10 minutes to 1 minute is the right solution. It seems to me that 1 minute is too fast.
+>Rather than a speed issue, I believe we have a problem with hashrate variability, which causes block times to fluctuate significantly.
+>
+>I see two possible solutions:
+>
+>**1. Status Quo**
+>Maintain the current 10-minute target.
+>If BCH manages to significantly increase its value—and consequently its hashrate and economic security—we could expect greater stability in block times, similar to Bitcoin’s.
+>Furthermore, a network with a higher hashrate would be more secure against certain attacks; this could help boost the confidence of exchanges and other services in Bitcoin Cash, potentially leading them to accept 0-conf transactions.
+>
+>**2. Increase speed conservatively**
+>Reducing the target to 5 minutes per block seems reasonable to me.
+>This would be a significant reduction from the current 10 minutes without going to the extreme of 1 minute, while still allowing for faster confirmations.
+>It should be understood that users, exchanges, and other services interacting with Bitcoin Cash will sooner or later have to adopt 0-conf, since waiting for confirmations always takes time and Bitcoin Cash lacks a second layer for instant payments.
+>
+>Bitcoin Cash Arequipa Educational Portal on Telegram (in Spanish)
+>BCH donations and donations via CashTokens (BCA, SDO, and SAT)
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/Bigplayermaster">Bigplayermaster</a>,
+<a href="https://t.me/bcharequipa">Bitcoin Cash Arequipa Educational Portal</a>
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/54
