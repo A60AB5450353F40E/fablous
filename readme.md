@@ -2718,6 +2718,42 @@ For Bitcoin Cash with 1-minute blocks, space hash power integrates smoothly, wit
 
 If block times were reduced further, lunar latency (fixed at 1.35 seconds) could cap the minimum achievable block time.
 
+### System Rigidity and Catastrophic Resilience
+
+A recurring concern is that shorter block times reduce the system's safety margin: a fixed network-latency component that is a small fraction of a 10-minute interval becomes a 10× larger fraction of a 1-minute interval, so a severe degradation of the internet — undersea cable cuts, routing collapse, a Carrington-type event — would hurt a faster chain more than a slow one.
+This is a real consideration and worth stating plainly, but it does not change the failure mode in the way the framing implies.
+
+**Latency events are not hashpower events.** A degraded internet slows propagation; it does not split hashpower.
+Blocks arrive slower and orphan rate rises, but the chain keeps producing, and when connectivity is restored the shorter branch is abandoned and the network heals.
+This healing is a property of proof-of-work's *gradual* finality, not of block time: as [Jason Dreyzehner argues](https://x.com/bitjson/status/2000944904394920082), a chain that arbitrates over hours rather than seconds can reassemble consensus "even under extreme global conditions," where "even very sporadic, low-bandwidth connectivity heals the network."
+Block time does not change that — the hour-scale finalization gate is what makes recovery possible, and this CHIP leaves it in place.
+A *permanent* split into two coins requires a sustained hashpower split — a group deliberately continuing to mine a minority chain indefinitely — which latency alone does not produce.
+The [Network Partitions](./security.md#network-partitions) analysis works through the timing: at 10:90 or 33:67 hashpower splits, the minority chain is abandoned automatically on reconnection; only near-even splits (49:51) risk escalation to manual intervention.
+Parking and finalization are chainwork-scaled, so the ~80-minute response window and ~120-minute finalization horizon are unchanged by block time.
+A storm that doubles or quadruples latency degrades us; it does not fracture us.
+More frequent blocks also spread confirmed throughput across 10× more points in time, which Jason notes would "meaningfully harden node security and tx censorship resistance" — resilience improves with this change rather than being traded away by it.
+
+**The margin is quantifiable and stays within Satoshi's own anchor.** The worst-case orphan model (1.94% at 1-minute blocks) already includes the fixed terms at issue: full block download, 100% of transactions missing from the peer's mempool, the ~25 ms internal relay constant, and `getblocktxn` / `blocktxn` processing overhead.
+Multiplying propagation times by 2–4× — a severe, sustained degradation — pushes the worst case to roughly 4–8%, still inside the ~10% Satoshi [reasoned with](https://bitcointalk.org/index.php?topic=134451.msg1432372#msg1432372) as acceptable when he justified the 10-minute choice.
+
+**Shorter than the field.** Relative to competitors, 60 seconds is the conservative option: Zcash is moving to 25s, Kaspa runs ~1s, Nervos ~10s, and we would merely equal Dogecoin.
+We are not the risky outlier; we are the cautious one.
+
+**The contingency plan.** If a sustained global degradation occurred, the options, roughly in order of preference: (1) ride it out if transient; (2) improve relay infrastructure — dedicated relay links, better topology, work-only share sharing — and keep the same parameters, turning the crisis into an optimization opportunity; (3) produce smaller blocks, which miners can do at any time without a consensus change (ABLA would then lower the limit as it observes sub-limit blocks), trading throughput for faster propagation; or (4) increase the target block time.
+The last option is where the tick abstraction pays off: block time becomes a *schedule entry*, so slowing the chain to 2, 5, or 10 minutes in a crisis is a parameter change, not the multi-year consensus-engineering effort this CHIP itself required.
+
+**This makes us less rigid, not more.** The rigidity framing gets the adaptation direction backwards.
+A chain frozen at a 10-minute cadence has no lever under catastrophe — it cannot slow down when it needs to, nor speed up when it can.
+A chain whose cadence is a live parameter can be adjusted to the situation.
+Ticks convert block time from a hardcoded constant into an adjustable parameter: more flexibility, available precisely when it matters most.
+
+**The larger risk is the opposite one.** The most consequential threat to BCH is not a storm that degrades the network for a while; it is becoming irrelevant while other chains improve their user experience.
+We recover from a slow week; we do not recover from users who never gave us a chance.
+And the "hold 10-minute blocks as catastrophe insurance" strategy does not pay out, because if we lose the user base, no one is left to benefit from our robustness during the crisis.
+The competitor that won those users has the resources and the dominance to adapt to the crisis themselves — they weather the storm from a position of strength, while we preserve a capability nobody is using.
+A robust chain with no users does not save the day; it lingers in obsolescence.
+Plan for the best, prepare for the worst — and the "worst" that would actually strand us is ossification, not latency.
+
 ## Evaluation of Alternatives
 
 ### Status Quo
