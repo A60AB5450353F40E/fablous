@@ -37,7 +37,7 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 - Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
 - The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
 - Coinbase maturity, parking, and finalization are redefined in ticks so their chainwork and wall-clock meaning is preserved exactly.
-- Median-time-past narrows from ~110 to ~11 minutes.
+- Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
 - Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
 
@@ -361,7 +361,7 @@ Changing the target block time to 1 minute touches several protocol mechanisms, 
 ### Adjustable Target Block Time
 
 Alongside changing the target block time from 10 minutes to 1 minute, this proposal makes future adjustments easier by re-specifying height-sensitive parts of the protocol to assume a changeable target block time.
-This proposal does NOT implement an automatically adjustable target block time (as with ABLA or DAA).
+This proposal does NOT implement an automatically adjustable target block time (in the manner of ABLA's blocksize limit adjustment or DAA's difficulty adjustment).
 Rather, this change reduces the burden of a future adjustment through a future CHIP.
 
 ### Blockchain Height Abstraction
@@ -369,7 +369,7 @@ Rather, this change reduces the burden of a future adjustment through a future C
 To support future block time adjustments, we introduce 1-second "ticks": a height-based unit tied to idealized target time (e.g., 600 ticks per 10-minute block), distinct from variable real-world time.
 The new tick unit is paired with a "tick" height, similar to the usage of "blocks" as both a unit and a height.
 This abstraction allows not only this upgrade but also potential future target block time changes to be simple, consistent, and backwards compatible with existing users of the related mechanics.
-Initially, each block contributes 600 ticks, representing a 10-minute target time:
+Initially (blocks `1..H_a`), each block contributes 600 ticks, representing a 10-minute target time:
 
     tick = height * 600
 
@@ -391,13 +391,13 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
         +-------+ height 1,003,672, tick 602,202,120
         |  +60  |
         +-------+ height 1,003,671, tick 602,202,060
-        |  +60  |                                         <-- first post-activation block interval (#1,003,671)
-        +-------+ height 1,003,670, tick 602,202,000      <-- activation point
+        |  +60  |                                       <-- first post-activation block interval (H_a + 1, #1,003,671)
+        +-------+ height 1,003,670, tick 602,202,000    <-- activation point
         |       |
         |       |
         |       |
         |       |
-        | +600  |                                         <-- last pre-activation block interval (#1,003,670)
+        | +600  |                                       <-- last pre-activation block interval (H_a, #1,003,670)
         |       |
         |       |
         |       |
@@ -418,13 +418,13 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
         |       |
         |       |
         |       |
-    ----+-------+---- height 0, tick 0                    <-- height is the blockchain height after the block is added
-        |   0   |                                         <-- genesis block: tick 0 is anchored here; tau = 0
-        +-------+                                             by convention, no ticks added to the chain
+    ----+-------+---- height 0, tick 0                  <-- height is the blockchain height after the block is added
+        |   0   |                                       <-- genesis block: tick 0 is anchored here; target_time = 0
+        +-------+                                           by convention, no ticks added to the chain
 
 Activation switching is expressed as a schedule of overrides to the base 600-tick interval.
 Each entry `{H, tau}` in the schedule means: "the block at height after `H`, and all subsequent blocks, contribute `tau` ticks until the next override (if any)."
-The initial activation is thus a single-entry schedule:
+The initial activation is thus a single-entry schedule, for example:
 
     { {1'003'670, 60} }
 
@@ -436,7 +436,7 @@ and tick height would continue to progress at the new target interval durations:
 
     tick(H_b + k) = tick(H_b) + k * 30               for k > 0
 
-Alternatively, ticks could be implemented as per-block state, but that is not necessary since this change and future changes are expected to be stateless and depend on pre-scheduled, hard-coded switching points.
+Alternatively, ticks could be implemented as per-block state, but that is not necessary: once the schedule is set, it is a fixed list of switching points, so a block's tick is a pure function of its height (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 
 This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, ABLA), allowing future block time adjustments without breaking dependencies.
 If exposed via external node APIs, it allows downstream consumers to become forward-compatible with future block time adjustments.
@@ -444,45 +444,56 @@ It is a one-time change for long-term adaptability, with ticks serving as a cons
 
 Height remains useful as the block's index in the chain — the array offset at which it sits — and nothing here removes that.
 What the tick system decouples is *time and chainwork* from that index: height says "which block," while ticks say "how much idealized time and work it represents."
-Over the long run, software that only needs an ordering can keep counting blocks; software that needs time, confirmations, or chainwork can migrate to ticks — where the `ticks`, `confirmations_ticks`, `target_time`, and `next_target_time` fields in the [Recommended API Changes](#recommended-api-changes) give that migration an explicit bridge.
+Over the long run, software that only needs an ordering can keep counting blocks; software that needs time or chainwork depth can migrate to ticks — where the `ticks`, `confirmations_ticks`, `target_time`, and `next_target_time` fields in the [Recommended API Changes](#recommended-api-changes) give that migration an explicit bridge.
 
 #### Schedule constraints
 
-The schedule is a normative part of consensus for the BCH networks defined in this proposal, and the following constraints are part of its definition.
-Entries must be strictly ascending in height.
-Every entry must satisfy `1 <= tau <= 600`.
-Every entry must satisfy that `tau` divides `600`.
-Every entry must satisfy `tick(H) % 600 == 0`, where `tick(H)` is the entry height's own tick, inclusive of its contribution.
+The schedule is a normative part of consensus for the BCH networks defined in this proposal.
+Its entries must satisfy:
+
+- Entries are strictly ascending in height.
+- Every entry satisfies `1 <= tau <= 600`.
+- Every entry satisfies that `tau` divides `600`.
+- Every entry satisfies `tick(H) % 600 == 0`, where `tick(H)` is the entry height's own tick, inclusive of its own contribution.
+
 Implementations MUST reject a schedule that violates any of these constraints, at construction time rather than at first use, so that a non-conforming schedule can never reach validation.
 
-These four constraints are the implementation of a forward commitment to the 600-tick range and to halving alignment for BCH mainnet and its activation networks.
-The commitment is stated as guidance for future BCH schedules rather than as a rule this CHIP imposes on them, because no CHIP can bind a later CHIP, and what is normative here is the validation behaviour that implementations must exhibit.
-A chain forked from BCH for experimentation is outside the commitment and may adopt a different schedule, and the general form in [Forward compatibility](#forward-compatibility) describes what such a schedule must satisfy to keep halving alignment.
-Regtest is likewise outside the commitment and sets its schedule directly for local testing.
+Together these constraints pin every halving to the original 600-tick grid and guarantee that a fixed threshold of `600 * n` ticks is always met by at least `n` real blocks; the ceiling and the divisor rule are revisited in [Forward guidance](#forward-guidance).
 
-Two accessor conventions follow from the definition and are normative.
+Four accessor conventions follow from the definition and are normative.
 `GetBlockIntervalTime(h)` returns the interval contributed by block `h` itself, not by block `h + 1`.
 `GetNextBlockIntervalTime(h)` returns the interval that block `h + 1` will contribute.
 `HeightToTick(h)` returns the cumulative ticks of block `h`, inclusive of its own interval, and `TickToHeight(t)` returns the greatest height whose cumulative ticks do not exceed `t`.
 The genesis block contributes no ticks, so `GetBlockIntervalTime(0)` is 0 by convention and `GetNextBlockIntervalTime(0)` is the target interval of block 1.
 
-#### Why the constraints are what they are
+#### Activation and schedule solidification
 
-The divisibility and grid constraints together guarantee that every halving tick is also a block boundary, and that each halving period contains an integer number of blocks.
-A halving tick is a multiple of 126,000,000, and therefore a multiple of 600, and therefore a multiple of every conforming `tau`.
-The halving schedule is thus pinned to the original 600-tick grid for any conforming schedule, which is what allows the emission schedule to survive an arbitrary number of future cadence changes without re-derivation.
-The `tau <= 600` ceiling plays a second, independent role in the locktime rules: because no interval exceeds 600 ticks, a normalized `n`-unit height-mode lock is always satisfied by at least `n` real blocks, so normalization can never reduce the number of confirmations a deployed lock receives.
-That property is discussed further in [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
+The schedule's switching points are discovered from the chain, not hard-coded at the moment of activation.
+Activation occurs at the first block satisfying both `MTP >= activation_time` and `tick(block) % 600 == 0`, and `H_a` is that block's height, per network.
+On the activation networks pre-activation blocks each contribute 600 ticks, so grid-alignment is satisfied automatically and the two conditions select the same block the MTP condition alone would.
+Subsequent schedule changes are derived the same way: the first block satisfying the new MTP threshold, snapped up to the nearest height whose tick is a multiple of 600.
+`H_a` is a bootstrap value rather than a permanent consensus rule.
 
-#### Forward compatibility
+Once `H_a` is finalized and cannot be reorged, a later release solidifies it: the MTP predicate is dropped and `H_a` is hard-coded as the schedule entry.
+This is sound because every block at height `<= H_a` contributes 600 ticks regardless of how `H_a` was found, so the solidified schedule is observationally identical to the discovery rule on any chain that contains the activation.
+Until solidification, the discovery rule is the only way a node syncing from genesis can place `H_a`; afterwards, a block's tick is a pure function of its height.
 
-If a future CHIP relaxes the ceiling on `tau`, the constraints above generalize, and the general form is the one that is actually load-bearing.
-First, `tau` must divide 126,000,000.
-Second, every entry height must satisfy `tick(H) % lcm(600, tau) == 0`.
-Third, the tick distance between consecutive change points, and the distance from the last scheduled change point to the next halving, must each be divisible by the interval in force over that span.
-For any `tau` that divides 600 the least common multiple is 600 and both derived conditions follow from the constraints above, so implementations may enforce the general form directly and obtain the specific form for free.
-A `tau` above 600 is the case the general form exists for: a 1,800-tick block claims three grid intervals at once, so landing on the 600-grid no longer implies halving alignment, and the least-common-multiple condition is what restores it.
-This subsection is guidance for a future CHIP or for an experimental chain forked from BCH, and it imposes no requirement on the schedules defined here.
+Regtest sets its schedule directly for local testing.
+
+The normative conditions and constraints are in [Activation and tick schedule](#activation-and-tick-schedule).
+
+#### Forward guidance
+
+The constraints are a forward commitment for BCH mainnet and its activation networks, stated as guidance rather than as a rule this CHIP imposes on later CHIPs, because no CHIP can bind a later CHIP.
+A future CHIP or an experimental fork that relaxes them — whether by allowing `tau > 600` or by dropping the divisor rule — does not automatically keep the emission schedule aligned.
+
+To keep halvings on the original tick grid under a relaxed schedule, two further conditions are required: `tau` must divide 126,000,000, and every entry height must satisfy `tick(H) % lcm(600, tau) == 0`.
+The first ensures a run of blocks at interval `tau` can land on a halving tick, every halving tick being a multiple of 126,000,000; the second ensures the run's boundaries are aligned with the halving grid rather than merely with the 600-grid, and it reduces to the existing grid rule when `tau` divides 600.
+
+Relaxing `tau <= 600` has downstream consequences beyond halving alignment: it removes the guarantee that a fixed threshold of `600 * n` ticks is met by at least `n` real blocks, so height-mode locktime and sequence, coinbase maturity, and block finalization would each need their block-count floors re-examined, and the block-parking band edges would need re-deriving, since a single block could then advance the divergence depth past the shallowest band.
+Relaxing the ceiling therefore requires re-specifying those mechanisms alongside the schedule.
+
+This subsection is guidance for a future CHIP or for an experimental chain forked from BCH, and it imposes no requirement on the schedules defined in this proposal.
 
 #### Candidate block ticks
 
@@ -506,20 +517,22 @@ The below example code shows how subsidy is calculated agnostic of block height.
         return (subsidy >> halvings);
     }
 
-Since 10 minutes divides evenly into 1 minute, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
+Note: The pseudocode assumes a type wide enough for the full tick range, e.g. 64 bits; the normative specification is in tick arithmetic, not in this sketch.
+
+Since 1 minute divides 10 minutes, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
 Exact alignment requires that every halving tick coincide with a block boundary, and that each halving period contain an integer number of blocks.
 Both conditions follow from the [schedule constraints](#schedule-constraints): every halving tick is a multiple of 126,000,000, hence of 600, hence of every conforming `tau`, and every entry height sits on the 600-tick grid.
-No separate alignment rule is therefore needed, and future target time changes satisfy the requirement automatically as long as they satisfy the general form of the schedule constraints.
+No separate alignment rule is therefore needed, and future target time changes satisfy the requirement automatically as long as they satisfy the schedule constraints.
 The original 21M supply and the halving cadence are preserved by construction rather than by convention.
 
 The values admitted by the `tau` divides 600 rule are the factors of the original 600-tick target time: 600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1.
-A future change from a 1-minute target to a 30-second target could for example happen at tick 85,556,400 and continue to match the original halving points exactly.
+A future change from a 1-minute target to a 30-second target could for example happen at tick 855,564,000 and continue to match the original halving points exactly.
 
 #### Block Subsidy Shortfall
 
 With 1-minute blocks (60 ticks per block), integer division reduces the subsidy by 1 to 9 satoshis per original 10-minute period after the 9th halving, depending on the era.
-This creates a total shortfall of 0.2499 BCH (24,990,000 satoshis) over all remaining halvings.
-It also reduces the reward to zero after the 28th halving (year 2124) instead of the 32nd (year 2140), a tail-end shortfall of 0.0336 BCH (3,360,000 satoshis).
+Over all affected halvings — the 24 eras spanning 2044 to 2140, 96 years — this accumulates to a total shortfall of 0.2499 BCH (24,990,000 satoshis).
+Of that total, 0.0336 BCH (3,360,000 satoshis) is the tail-end portion: the reward for the four final eras that the 60-tick schedule stops short of paying, because it reaches zero after the 29th halving (year 2124) instead of the 33rd (year 2140).
 These differences are negligible relative to losses from miner burns ([unclaimed rewards](https://bitcoin.stackexchange.com/questions/38994/will-there-be-21-million-bitcoins-eventually/38998#38998)) and are documented for completeness.
 
 Further block time reductions would increase the shortfall and end the block subsidy earlier, as shown below.
@@ -554,32 +567,13 @@ Target Time (s) | First Affected Era<sup>1</sup> | First Affected Year | Total M
 1 | 1 | 2009 | 20,999,984.0400 | 15.9369 | 2100
 
 <sup>1</sup> First Affected Era: Halving era where integer division first reduces the subsidy.
+Era numbering is 1-based: era 1 is the genesis era (2009–2012).
 
 This can be mitigated by introducing fractional satoshis before the year 2044, a [feasible future upgrade](https://bitcoincashresearch.org/t/chip-2025-01-txv5-transaction-version-5/1490).
 
 ### Difficulty Adjustment Algorithm (DAA)
 
-Bitcoin Cash's ASERT DAA currently targets 10-minute blocks using the following formula ([reference](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation)):
-
-    next_target = anchor_target * 2**((time_delta - ideal_block_time * (height_delta + 1)) / halflife)
-
-where:
-
-- `anchor_target` is the unsigned 256 bit integer equivalent of the `nBits` value in
-  the header of the anchor block.
-- `time_delta` is the difference, in signed integer seconds, between the
-  timestamp in the header of the current block and the timestamp in the
-  parent of the anchor block.
-- `ideal_block_time` is a constant: 600 seconds, the targeted
-  average time between blocks.
-- `height_delta` is the difference in block height between the current
-  block and the anchor block.
-- `halflife` is a constant parameter with a value of 172800 (seconds) on mainnet.
-- `next_target` is the integer value of the target computed for the block
-  after the current block.
-
-This assumes a fixed `ideal_block_time` (600 seconds) and uses block height to estimate ideal elapsed time since the anchor.
-To support variable block times with the tick system, the height term becomes a tick term and the anchor's target is rescaled to the interval of the block being computed:
+Bitcoin Cash's ASERT DAA targets the block interval using the following formula, re-expressed in ticks so the height term tracks the schedule rather than a fixed 600-second interval ([reference](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation)):
 
     next_target = max(1, min(powLimit,
         anchor_target
@@ -587,43 +581,21 @@ To support variable block times with the tick system, the height term becomes a 
             * anchor_ideal_block_time / next_ideal_block_time
     ))
 
-where, in addition to the symbols above:
+where:
 
-- `anchor_ideal_block_time` is the target block time of the anchor block, in ticks.
-- `next_ideal_block_time` is the target block time scheduled for the block being computed, in ticks, obtained from the tick schedule at that block's height.
-- `tick_delta` is the difference in ticks between the current block and the anchor block.
+- `anchor_target` is the unsigned 256 bit integer equivalent of the `nBits` value in the header of the anchor block, which is unchanged — the existing fixed anchor at the ASERT activation height.
+- `time_delta` is the difference, in signed integer seconds, between the timestamp in the header of the current block and the timestamp in the parent of the anchor block.
+- `anchor_ideal_block_time` and `next_ideal_block_time` are the target block times, in seconds, of the anchor block and of the block being computed; the latter is obtained from the tick schedule at that block's height.
+- `tick_delta` is `T(current) - T(anchor)`, where `T` is the cumulative tick of a block including its own interval.
+- `halflife` is a constant parameter with a value of 172800 (seconds) on mainnet.
 
-The factor `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) rescales the anchor's target to the block's own interval, matching the 1/10th interval time, 1/10th difficulty and 1/10th subsidy of the post-activation steady state, so hash power remains stable across the transition rather than drifting until the DAA corrects it.
-The exponent uses `tick_delta` instead of `height_delta`, with `anchor_ideal_block_time` replacing the `+ 1` offset to align with the anchor's parent timestamp reference, while `time_delta` and `halflife` stay unchanged.
-ASERT's responsiveness is therefore intact: difficulty doubles if 2 days ahead and halves if 2 days behind, at any block time.
+`tick_delta + anchor_ideal_block_time` replaces the original formula's `ideal_block_time * (height_delta + 1)` and equals it on a uniform 600-tick chain, because it measures the idealized elapsed time between the current block and the anchor's parent, with `anchor_ideal_block_time` supplying the `+ 1` offset.
+The ratio `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) rescales the anchor's target to the block's own interval, matching the 1/10th interval time, 1/10th difficulty and 1/10th subsidy of the post-activation steady state, so hash power remains stable across the transition rather than drifting until the DAA corrects it.
+`time_delta` and `halflife` are unchanged, so responsiveness is intact: difficulty doubles if 2 days ahead and halves if 2 days behind, at any block time.
+The result is defined for any positive intervals, whether or not the ratio is an integer.
 
-The computation is defined by three steps, in this order: the exponential term, its multiplication by the interval ratio, and a single final clamp to the proof-of-work limit together with a floor at 1.
-Written out, with integer division and an exact integer comparison for the clamp:
-
-    v           = anchor_target * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife)
-    next        = v * anchor_ideal_block_time / next_ideal_block_time
-    next_target = max(1, min(next, powLimit))
-
-The result is defined for any positive intervals whether or not the ratio is an integer.
-The order of the clamp matters only when the ratio is below 1.
-Clamping the exponential term to the proof-of-work limit before multiplying by a sub-unity ratio would discard a value that the final clamp would have preserved, and the result would be artificially hard.
-An implementation that bounds the intermediate for overflow safety MUST choose a bound that cannot alter the final clamped result.
-For the schedules this proposal defines, the numerator is 600 and the denominator divides 600, so the ratio is an integer and at least 1, and the intermediate bound is unconstrained in practice; the requirement exists so that the algorithm stays well defined for the fractional ratios that a re-anchoring or a future ceiling change could produce.
-The floor at 1 exists because a target of zero cannot be met by any amount of hashing, which would be unsatisfiable rather than merely difficult.
-
-No precision management is needed for a fractional ratio.
-Targets are 256-bit values bounded by `powLimit` and therefore carry at most about 224 significant bits on mainnet, so a floor division by the denominator costs under one unit in the last place, a relative error far below the one already introduced by ASERT's integer approximation of the exponential.
-
-Notes:
-
-- On BCH the anchor block precedes activation, so the numerator is 600 for every block, and the schedule constraints make the denominator a divisor of 600, so the ratio is an exact integer for every conforming entry; integrality is a property of the schedule rather than a requirement of the algorithm.
-- A future CHIP that re-anchored the difficulty algorithm, or that relaxed the 600-tick ceiling, would produce a ratio that need not be integral; the formula and the precision argument above both still hold, so only the intermediate bound needs revisiting.
-- With 1-minute blocks, sampling approximately every 1 minute (versus 10 minutes) smooths adjustments and reduces hash rate tracking lag.
-
-In the table below, we give example changes in block time (to 60 seconds, then to 30 seconds) to show how the halving schedule would be preserved throughout and how subsidy would match changes in target block time and difficulty.
-
-**Table: Example Block Time Changes Schedule**
-<p align="center"><img src="img/tab-halvings-daa.png"></img></p>
+The integer procedure is inherited unchanged from the deployed ASERT implementation (16 fractional exponent bits, the existing cubic approximation of the fractional power).
+With `next_ideal_block_time = 600` the ratio is 1, so the algorithm is bit-for-bit identical to the current BCHN implementation on a uniform 600-tick chain; the reference implementation is authoritative for the exact rounding.
 
 #### Testnet Minimum Difficulty
 
@@ -705,9 +677,11 @@ In summary, the only structural change is that input, output, and rate parameter
 With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and s = 1, the algorithm reduces exactly to the original ABLA formulation.
 If INTERNAL_SCALING_FACTOR is maintained at default value of 1 (as proposed), then the parametrized algorithm will exactly match the non-parametrized algorithm when target block time is constant 600.
 
-Every transition above is specified as an exact rational operation on the block times, so the algorithm is defined for any positive intervals and assumes nothing about one interval dividing another.
+Every transition above is specified as rational operation on the block times, so the algorithm is defined for any positive intervals and assumes nothing about one interval dividing another.
 Every interval-dependent term enters through a multiplication and a division that the fixed-point helper evaluates at 128-bit intermediate width.
 Integrality of `600 / t_{n-1}` is therefore a property of the schedule rather than an assumption of the algorithm, and implementations MUST NOT rely on it.
+
+At the activation height the ABLA internal state (&epsilon;, &beta;) continues unchanged; only the block‑by‑block scaling of input, output, and rate parameters changes from that point forward.
 
 #### Per-Unit-Time Invariance
 
@@ -774,7 +748,9 @@ so that (&epsilon;<sub>0</sub> + &beta;<sub>0</sub>) / `INTERNAL_SCALING_FACTOR`
 
 The algorithm is defined for any `INTERNAL_SCALING_FACTOR >= 1`, and the configuration proposed here uses 1.
 Because a future CHIP may raise the factor to recover precision at shorter block times, the test vectors exercise the scaling arithmetic as well as the proposed configuration: the vectors with a factor of 1 are normative for this proposal, and the vectors with a factor greater than 1 are normative for the scaling behaviour, so that a later precision change has a regression guard already in place.
-Results are not required to agree across different factors; two nodes evaluating the same historical block must use the factor that was in force at that height, which is what the configuration-at-height requirement elsewhere in this section means.
+
+Results are not required to agree across different factors.
+A change of factor is a deliberate one-off event, not an automated schedule: a future CHIP that raises the factor must specify the activation point and an explicit ABLA state hand-over to the new configuration, and nodes evaluating a historical block use the factor that was in force at that block's height.
 
 #### Mathematical Characteristics
 
@@ -799,7 +775,8 @@ The [reference implementation](./implementation-cpp/src/abla_ticks.h) specifies 
 - **Fixed-point arithmetic.** All multiplication-then-division operations use 128-bit intermediate values to avoid overflow.
 The reference implementation provides a `muldiv` helper that computes `x * y / z` via uint128 internally.
 - **Scaling factor floor.** Implementations MUST reject a configuration with `INTERNAL_SCALING_FACTOR == 0`, because the block size limit computation divides by `600 * s`.
-- **Interval floor.** Implementations MUST reject a block interval below 1 tick at the ABLA entry points, because the input normalization divides by the block's own interval; the genesis block's interval is 0 by convention, which makes this guard load-bearing rather than merely defensive.
+- **Interval floor.** Implementations MUST reject a block interval below 1 tick at the ABLA entry points, because the input normalization divides by the block's own interval.
+  Under the current activation schedule this never fires; it is defensive, and becomes load-bearing if ABLA is later extended down to the genesis block, whose interval is 0 by convention.
 - **Intermediate range.** Implementations MUST ensure that the product of the base target block time and the scaling factor cannot overflow the intermediate width.
 - **State representability.** Implementations MUST ensure that &epsilon;<sub>max</sub> and &beta;<sub>max</sub> are representable in the width used to store the internal state, because a wrapped state value would trip every node's validity assertion simultaneously.
 
@@ -822,16 +799,19 @@ A floor scaled by the ABLA formula would fall below `MAX_TX_SIZE` on chipnet and
 
 #### Block Download
 
-The lookahead-guess mechanism from the original ABLA proposal continues to function unchanged.
-The reference implementation computes the lookahead by repeatedly applying `NextBlockState` for N = `BLOCK_DOWNLOAD_WINDOW * 2` iterations.
-Because per-block adjustment magnitude shrinks proportionally with the target time, the lookahead window in *blocks* may need to be widened post-activation to cover an equivalent *wall-clock* window; the reference implementation's current value of `BLOCK_DOWNLOAD_WINDOW * 2` may be revisited as part of activation-time tuning.
+The lookahead window is defined in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours).
+The implementation counts how many blocks the schedule places in the next `BLOCK_DOWNLOAD_TICK_WINDOW` ticks, applies `NextBlockState` that many times, with each future block's mined size pinned to the current limit (full blocks) so the guess is a conservative upper bound, and uses the largest block-size limit encountered — the one at the end of the window — as the download guess.
+This keeps the window at a fixed wall‑clock depth regardless of target time and handles mixed‑interval spans correctly.
 
 ### Median Time Past (MTP)
 
-The MTP definition remains the median timestamp of the past 11 blocks.
-With 1-minute blocks, MTP will trail real time by about 6 minutes on average, compared to about 60 minutes with 10-minute blocks.
-During the transition, MTP will advance in steps as 1-minute blocks replace 10-minute blocks in the 11-block window, with up to six shifts of roughly 9 minutes each.
-These shifts are unlikely to cause issues, as larger timestamp jumps already occur due to natural block time variance.
+The MTP definition is unchanged: it is the median timestamp of the past 11 blocks.
+Consensus still requires that a block's own header timestamp be strictly greater than the MTP of its 11 predecessors, and a time-mode `nLocktime` is only binding when it is not below that MTP — a lock set strictly below the current MTP is already final and releases immediately (it is admissible to the mempool and may be mined in an upcoming block), while a lock equal to the current MTP is still non-final and releases once a later block's MTP exceeds it.
+
+Because the 11-block (10 intervals) window covers less wall-clock time at a 1-minute target, MTP trails real time by about 5 minutes on average rather than about 50 minutes.
+
+During the transition the MTP-to-wall-clock gap closes as 1-minute blocks replace 10-minute blocks in the window, in up to five steps of roughly 9 minutes each.
+These are smaller than the jumps that already occur from natural block-time variance and are not expected to cause issues.
 
 ### UTXO Database
 
@@ -959,26 +939,33 @@ With every interval equal to 600 this reduces to `b - c >= 100`, the current rul
 
 Parking resists a reorganization by requiring the competing chain to exceed the current tip's accumulated work by a penalty that grows with the depth of the reorg, rather than requiring merely one more unit of work.
 Today, the penalty function can be expressed in whole blocks: a competing chain must exceed the current tip by half a block of extra work at reorg depths 1–2, by one full block at depth 3, and by twice the tip's work since the fork point at depth 4 or more.
-The fork point is the deepest block that the defending chain and the competing chain have in common, and the comparison is over the work of blocks coming after it.
+The fork point is the most recent block common to both chains, and the comparison is over the work of blocks coming after it.
 
 Write `d` for the divergence depth in ticks, measured as the defending tip's tick minus the fork point's tick, `GetBlockWork(tip)` for the chainwork of the defending tip's newest block, `GetBlockIntervalTime(tip)` for that block's own interval in ticks, `D` for the defending tip's work since the fork point, and `E` for the competing chain's work over that same span.
 The competing chain is accepted only if `E > D + P`, where the required excess `P` is:
 
-        P = GetBlockWork(tip) / 2                                  for d < 600
-        P = GetBlockWork(tip) * 300 / GetBlockIntervalTime(tip)    for 600 <= d < 1800
-        P = GetBlockWork(tip) * 600 / GetBlockIntervalTime(tip)    for 1800 <= d < 2400
-        P = D                                                      for d >= 2400
+        P = GetBlockWork(tip) / 2                                    for d < 600
+        P = (GetBlockWork(tip) * 300) / GetBlockIntervalTime(tip)    for 600 <= d < 1800
+        P = (GetBlockWork(tip) * 600) / GetBlockIntervalTime(tip)    for 1800 <= d < 2400
+        P = D                                                        for d >= 2400
 
 `GetBlockWork(tip)` is one block's worth of chainwork at the defending tip's difficulty, and `GetBlockWork(tip) / GetBlockIntervalTime(tip)` is therefore chainwork per tick at that difficulty.
+
+The first band is deliberately keyed to the defending tip's own block rather than to a tick amount, so a one-to-two block reorg costs the same half-block excess it does today and a first-seen tip sticks without a growing penalty at shallow depth.
 The 300-tick and 600-tick bands consequently fix the difficulty at the defending tip's newest block and require 300 or 600 ticks' worth of chainwork mined at that difficulty.
 Equivalently, the competing chain must exceed the defending tip's accumulated work by `P`: `competingWork > tipWork + P`.
 For the first three bands `P` is a fixed amount, so the requirement is a fixed excess over the defending tip.
 For the fourth band `P` equals the defending tip's own work since the fork point, so the requirement is the fixed ratio `E > 2D`: the competing chain must accumulate twice the defending tip's work since the fork point, and that ratio is what gives parking its ~1/3 hashpower maintenance floor.
 
 At a 600-tick defending tip the bands reproduce the legacy amounts exactly: reorgs of 1 and 2 blocks give `d = 600` and `d = 1200`, both in the half-block band, a reorg of 3 blocks gives `d = 1800` in the one-block band, and a reorg of 4 blocks gives `d = 2400` in the ratio band.
-The first tier is the only band that differs from the block-keyed legacy rule, and it is unreachable before activation because a pre-activation one-block divergence is already 600 ticks, so no pre-activation behaviour changes.
+The first band (`d < 600`) is keyed to ticks rather than blocks and is unreachable before activation: a pre‑activation one‑block divergence is already 600 ticks, which lands in the second band (`600 ≤ d < 1800`).
+There the formula reduces to `GetBlockWork(tip) / 2` — the same half‑block excess the legacy rule applies at depth 1–2 — so no pre‑activation behaviour changes despite the re‑expression.
 All fixed excess tiers compute their amount from the actual chainwork of the latest defending block at its own interval, so those amounts remain defined under ASERT difficulty drift, and are consistent whether the defending tip consists of 10-minute blocks, 1-minute blocks, or a mix across the activation boundary.
 At the 1-minute steady state, `d < 600` corresponds to the first 9 blocks of a split, the 600–1,799 band to 10–29 blocks, the 1,800–2,399 band to 30–39 blocks, and `d >= 2400` to 40 blocks and beyond.
+
+The band edges are absolute tick amounts, and the widths 600, 1,200, and 600 are sized to the 600-tick interval: because every interval is at most 600 ticks, each additional block advances the divergence depth by at most the narrowest band, so a reorg cannot skip a band and a single block can never reach the one-block or ratio tiers.
+This makes `tau <= 600` load-bearing for parking as well as for the locktime bound, and is a second independent reason the ceiling is normative.
+If the ceiling were ever relaxed, a single block could cross a band edge outright — a 1,800-tick block would reach the one-block band and a 2,400-tick block the ratio band on its own — so the bands would have to be re-examined and re-specified, most naturally by re-deriving the edges from whole intervals, before such a schedule could be adopted.
 
 See also [Security Analysis: Block Parking](./security.md#block-parking).
 
@@ -1091,7 +1078,8 @@ However, 300 MB is absurdly small for 2026 hardware and can cause frustrating mi
 [There's an outstanding BCHN issue to raise the default mempool size](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/518).
 
 With this in mind, we recommend defining and re-implementing it in terms of hours it would take to clear it if mining full blocks, and then set it to 2 hours worth of full blocks.
-With current block size limit (32 MB with 10-minute blocks or 3.2 MB with 1-minute blocks) this would put it at 1229 MB, and it would automatically grow with adaptive blocksize limit algorithm (ABLA).
+With the current block size limit (32 MB at 10-minute blocks, or 3.2 MB at 1-minute blocks) two hours of full blocks is 384 MB serialized, which the node holds at roughly 3.2x in-memory overhead, i.e. about 1229 MB of default mempool.
+The recommendation is defined in units of hours-of-full-blocks so it grows automatically with ABLA.
 
 ### Recommended API Changes
 
@@ -1155,7 +1143,7 @@ Using `getblockheader 912123` as an example:
 
 With this, using the genesis block timestamp (1231006505) and `ticks`, we can calculate the scheduled timestamp for the block without needing knowledge of past or future target block time changes:
 
-- 1231006505 + 547273800 = 1778280305 (May 9th 2026, 10:45:05).
+- 1231006505 + 547273800 = 1778280305 (May 8th 2026, 22:45:05).
 
 Note that the example block's mined timestamp corresponds to August 18th 2025, 02:39:13.
 This is due to timestamp drift, a consequence of past and current DAA mechanics.
@@ -1206,9 +1194,9 @@ where `tick(block)` is the block's tick height, inclusive of its own contributio
 
 The second condition is a grid-alignment guard.
 The 600-tick interval divides the tick timeline into a fixed grid, and the halving schedule — 126,000,000 ticks per halving, i.e. 210,000 ten-minute block-equivalents — is pinned to that grid.
-Requiring every schedule change to land on a grid boundary guarantees halvings continue to fall exactly on the original 600*N schedule for any future target block time, matching the factor and alignment constraints in [Block Subsidy](#block-subsidy).
+Requiring every schedule change to land on a grid boundary guarantees halvings continue to fall exactly on the original `600 * N` schedule for any future target block time, matching the factor and alignment constraints in [Block Subsidy](#block-subsidy).
 
-On every activation network, pre-activation blocks each contribute 600 ticks, so the grid condition is satisfied automatically on all activation networks: each pre-activation block's tick count is a multiple of 600, and the condition selects the same block the MTP condition alone would.
+On every activation network, pre-activation blocks each contribute 600 ticks, so grid-alignment is satisfied automatically on all activation networks: each pre-activation block's tick count is a multiple of 600, and the condition selects the same block the MTP condition alone would.
 Regtest has no MTP-based activation; its schedule is set directly for local testing, and an implementation MUST NOT infer an MTP-based activation on regtest.
 
 | Network | Activation MTP |
@@ -1221,10 +1209,14 @@ Regtest has no MTP-based activation; its schedule is set directly for local test
 
 Let `H_a` be the height of the activation block, the first block satisfying both conditions.
 It is mined at the current 600-tick interval, and the next block is the first at the new interval.
-The activation is the single tick-schedule entry `{ H_a, 60 }`: every block at height `<= H_a` contributes 600 ticks, every block at height `> H_a` contributes 60 ticks.
+The base interval is 600 ticks per block.
+The activation is the single tick-schedule override `{ H_a, 60 }`, so every block at height `<= H_a` contributes 600 ticks and every block at height `> H_a` contributes 60 ticks.
 `H_a` is derived from the observed chain and is per network; the value `1,003,670` used in [Blockchain Height Abstraction](#blockchain-height-abstraction) is an estimate for mainnet, not a hard-coded height.
 
-The schedule convention `{H, tau}` means block `H + 1` and all subsequent blocks contribute `tau` ticks until the next entry, if any; the genesis block sits at tick 0 and contributes no ticks.
+The MTP predicate governs only the window between activation and solidification: it determines `H_a` for the release that introduces the tick schedule, and for any node syncing from genesis during that window.
+Once `H_a` is finalized, a later release may replace the predicate with the fixed height, because every block at height `<= H_a` contributes 600 ticks and the two rules are therefore observationally identical.
+
+The genesis block sits at tick 0 and contributes no ticks, so `GetBlockIntervalTime(0)` returns 0 by convention, per [Schedule constraints](#schedule-constraints); this is an accessor special case, not a schedule entry, and schedule entries remain subject to `1 <= tau <= 600`.
 
 The schedule is subject to the following constraints, which are normative for the schedules defined by this proposal and are a forward commitment for the BCH networks and for any future BCH schedule whose entries divide 600:
 
@@ -1234,14 +1226,15 @@ The schedule is subject to the following constraints, which are normative for th
 - Every entry satisfies `tick(H) % 600 == 0`, inclusive of the entry block's own contribution.
 
 Implementations MUST reject a schedule that violates any of these constraints, at construction time rather than at first use.
+The activation entry satisfies these constraints by construction and needs no separate validation.
+
 `GetBlockIntervalTime(h)` returns the interval contributed by block `h` itself; `GetNextBlockIntervalTime(h)` returns the interval that block `h + 1` will contribute; `GetBlockIntervalTime(0)` is 0 by convention.
 Implementations MUST obtain the tick of a not-yet-mined block from the schedule, and MUST NOT extrapolate it by adding the tip's own interval to the tip's tick.
 
-The activation entry satisfies these constraints by construction and needs no separate validation.
-`H_a` is defined as the first block whose tick is a multiple of 600, and every block up to it contributes 600 ticks, so `tick(H_a)` is a multiple of 600 and `H_a` is a valid entry height.
-An implementation validates declared schedule entries and derives the activation entry; it does not validate a height it cannot know before the chain reaches it.
+The grid-alignment guard exists for future schedule changes, which will not begin from a uniform 600-tick past.
+Subsequent entries are derived the same way as the activation entry: the first block satisfying the MTP condition is snapped up to the nearest height whose tick is a multiple of 600, and that height becomes the new entry.
 
-A chain forked from BCH for experimentation is outside the commitment and may adopt a different schedule, and the general form of these constraints is guidance for such a chain and for any future CHIP that relaxes the ceiling.
+A chain forked from BCH for experimentation is outside the commitment and may adopt a different schedule, and the general form in [Forward guidance](#forward-guidance) describes what such a schedule must satisfy if the constraints on tau are relaxed.
 
 ### Normative consensus rules
 
@@ -1253,7 +1246,7 @@ The following rules are normative; each is specified in full in the named subsec
 - **Adaptive blocksize limit.** The re-specified ABLA transitions and configuration constants apply with `INTERNAL_SCALING_FACTOR = 1`, and are defined for any positive intervals. See [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla).
 - **Locktime and sequence.** Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLocktime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`, a transaction is final in block `b` if and only if `T(b) > 600 * L`, and the input is mature in block `b` if and only if `T(b) - T(c) >= 600 * n`; the mempool applies each predicate to the upcoming block, namely at `T(tip + 1)`; MTP-mode semantics are unchanged. See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
 - **Coinbase maturity.** Coinbase outputs mature at 60,000 ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks). See [Coinbase Maturity](#coinbase-maturity).
-- **Block parking.** With `D` the defending tip's work since the fork point and `E` the competing chain's work over the same span, the competing chain is accepted only if `E > D + P`, where the required excess `P` is `GetBlockWork(tip) / 2` for a divergence depth below 600 ticks, `GetBlockWork(tip) * 300 / GetBlockIntervalTime(tip)` from 600 to 1,799 ticks, `GetBlockWork(tip) * 600 / GetBlockIntervalTime(tip)` from 1,800 to 2,399 ticks, and `D` at 2,400 ticks and above, with the divergence depth measured as the defending tip's tick minus the fork point's tick. See [Block Parking](#block-parking).
+- **Block parking.** With `D` the defending tip's work since the fork point and `E` the competing chain's work over the same span, the competing chain is accepted only if `E > D + P`, where the required excess `P` is `GetBlockWork(tip) / 2` for a divergence depth below 600 ticks, `(GetBlockWork(tip) * 300) / GetBlockIntervalTime(tip)` from 600 to 1,799 ticks, `(GetBlockWork(tip) * 600) / GetBlockIntervalTime(tip)` from 1,800 to 2,399 ticks, and `D` at 2,400 ticks and above, with the divergence depth measured as the defending tip's tick minus the fork point's tick. See [Block Parking](#block-parking).
 - **Block finalization.** A block finalizes once it has 6,000 ticks of confirmations (100 one-minute blocks) and is at least 120 minutes old; the aging gate and `max(depth, age)` rule are unchanged. See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 - **Coinbase duplicate prevention (BIP-34).** From the block built on the activation block `H_a` onward, a coinbase transaction is invalid if its version is 1 and its locktime is 0 and the sum of its outputs is greater than or equal to 50 BCH. See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 
