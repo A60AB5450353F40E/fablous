@@ -35,6 +35,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -103,7 +104,7 @@ BlockTicks buildSchedule(const std::vector<Spec>& specs) {
 }
 
 // Split x bytes across blocks with the given taus (sum of taus == 600).
-// The pieces sum to x exactly.
+// The pieces sum to x exactly. Note: __uint128_t is GCC/Clang only.
 std::vector<uint64_t> expandProportional(uint64_t x,
                                          const std::vector<uint64_t>& taus) {
     std::vector<uint64_t> out(taus.size(), 0);
@@ -220,6 +221,22 @@ int main(int argc, char** argv) {
         cfg.thetaReciprocal = bcfg["thetaReciprocal"].get<uint64_t>();
         cfg.delta           = bcfg["delta"].get<uint64_t>();
         cfg.scalingFactor   = scalingFactor;
+
+        // SetMax() divides by gammaReciprocal and assumes zeta_xB7 >= B7.
+        // The base JSON is untrusted, so reject malformed rates here rather
+        // than let SetMax() assert (debug) or underflow / divide by zero
+        // (release) before IsValid() gets a chance to reject them.
+        if (cfg.gammaReciprocal < MIN_GAMMA_RECIPROCAL ||
+            cfg.gammaReciprocal > MAX_GAMMA_RECIPROCAL)
+            throw std::runtime_error("config invalid: gammaReciprocal out of range");
+        if (cfg.zeta_xB7 < MIN_ZETA_XB7 || cfg.zeta_xB7 > MAX_ZETA_XB7)
+            throw std::runtime_error("config invalid: zeta out of range");
+        if (cfg.thetaReciprocal < MIN_THETA_RECIPROCAL ||
+            cfg.thetaReciprocal > MAX_THETA_RECIPROCAL)
+            throw std::runtime_error("config invalid: thetaReciprocal out of range");
+        if (cfg.delta > MAX_DELTA)
+            throw std::runtime_error("config invalid: delta out of range");
+
         cfg.SetMax();
         const char* cerr = nullptr;
         if (!cfg.IsValid(&cerr))
@@ -229,6 +246,9 @@ int main(int argc, char** argv) {
         uint64_t N0 = base["ABLAStateInitial"]["n"].get<uint64_t>();
         if (N0 == 0)
             throw std::runtime_error("initial n must be > 0");
+        if (N0 > std::numeric_limits<uint64_t>::max() / BASE_BLOCK_INTERVAL_TIME)
+            throw std::runtime_error("N0 * 600 overflows uint64");
+
         uint64_t initEps = parseU64(base["ABLAStateInitial"]["epsilon"].get<std::string>());
         uint64_t initBeta = parseU64(base["ABLAStateInitial"]["beta"].get<std::string>());
         if (initEps > std::numeric_limits<uint64_t>::max() / scalingFactor)
@@ -273,6 +293,27 @@ int main(int argc, char** argv) {
         auto frozen = [&](uint64_t bs, uint64_t tau) {
             return State::FromTuple({bs, cfg.epsilon0, cfg.beta0, tau});
         };
+
+        // ---- initial-state & activation handling ----
+        // `state` is the state of fine block bn0 (the last fine block of the
+        // window's first 600-tick chunk), read from the vector's
+        // ABLAStateInitial. `initEps`/`initBeta` may already be evolved, so
+        // windows starting after activation (N0 > n0) need no special casing.
+        //
+        // Whether a fine block is governed by the dynamic ABLA state or the
+        // frozen pre-activation state is decided per-block by
+        // `active = m >= Mact` in the loop, where
+        // Mact = TickToHeight(600 * n0) is the fine block whose end tick first
+        // reaches n0 * 600. This is uniform for N0 < n0, N0 == n0, and N0 > n0.
+        //
+        // `jStart = k - 1` for chunk 0 only skips fine blocks that complete
+        // before the window's first fine block (the block `state` already
+        // represents); it is an initial-state simplification, not an
+        // activation special case. On mainnet the N0 == n0 edge cannot occur
+        // (ABLA activates before faster blocks); when it is exercised here,
+        // the frozen last fine block of chunk n0 feeds the first dynamic step
+        // at its own partial rate, which slightly increases chunk-0 deviation
+        // when re-bundling — accepted.
 
         struct RawEntry {
             uint64_t blocksize, cn, bn, tick, tau, epsilon, beta, limit;
@@ -355,6 +396,7 @@ int main(int argc, char** argv) {
         struct DeltaSeries { Series bytes, pct; };
 
         auto deltaOf = [](uint64_t a, uint64_t b) -> __int128_t {
+            // __int128_t: GCC/Clang only.
             return static_cast<__int128_t>(b) - static_cast<__int128_t>(a);
         };
 
