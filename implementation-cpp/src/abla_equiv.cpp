@@ -2,9 +2,8 @@
 //
 // Time-scaling equivalence runner for the ABLA "ticks" variant.
 //
-// Takes a base 600s JSON test vector (as written by abla_tests) and re-runs it
-// under a target-time schedule specified in tick:tau. Produces a paired _eq.json
-// with:
+// Takes a pinned base 600s JSON test vector and re-runs it under a target-time
+// schedule specified in tick:tau. Produces a paired _eq.json with:
 //   - testVector:      raw fine-grained blocks (internal scaled units)
 //   - testVector_600:  fine blocks re-bundled into 600-tick chunks for direct
 //                      comparison with the original vector
@@ -40,6 +39,8 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -70,25 +71,28 @@ std::vector<Spec> parseSpecs(const std::string& s) {
 }
 
 // Build a BlockTicks schedule from tick:tau specs.
+//   - tau in [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME]
 //   - tau must divide 600
 //   - tick must be a multiple of 600
 //   - ticks must be strictly ascending
 // Each spec {T, tau} means "from tick T onwards, blocks get interval tau".
 BlockTicks buildSchedule(const std::vector<Spec>& specs) {
     BlockTicks current;
-    std::vector<std::pair<uint64_t, uint64_t>> heights;
+    std::vector<IntervalChange> heights;
     uint64_t prevTick = 0;
     bool first = true;
     for (const auto& s : specs) {
-        if (600 % s.tau != 0)
+        if (s.tau < MIN_BLOCK_INTERVAL_TIME || s.tau > MAX_BLOCK_INTERVAL_TIME)
+            throw std::runtime_error("tau out of range: " + std::to_string(s.tau));
+        if (BASE_BLOCK_INTERVAL_TIME % s.tau != 0)
             throw std::runtime_error("tau must divide 600: " + std::to_string(s.tau));
-        if (s.tick % 600 != 0)
+        if (s.tick % BASE_BLOCK_INTERVAL_TIME != 0)
             throw std::runtime_error("tick must be a multiple of 600: " +
                                      std::to_string(s.tick));
         if (!first && s.tick <= prevTick)
             throw std::runtime_error("schedule ticks must be strictly ascending");
         uint64_t h = current.TickToHeight(s.tick);
-        if (!heights.empty() && h <= heights.back().first)
+        if (!heights.empty() && h <= heights.back().height)
             throw std::runtime_error("schedule entries collapse to same height");
         heights.push_back({h, s.tau});
         current = BlockTicks(heights);
@@ -106,10 +110,13 @@ std::vector<uint64_t> expandProportional(uint64_t x,
     uint64_t total = 0;
     for (size_t j = 0; j < taus.size(); ++j) {
         out[j] = static_cast<uint64_t>(
-            (static_cast<__uint128_t>(x) * taus[j]) / 600u);
+            (static_cast<__uint128_t>(x) * taus[j]) / BASE_BLOCK_INTERVAL_TIME);
         total += out[j];
     }
-    for (size_t j = 0; total < x; ++j, ++total) ++out[j];  // leftover < taus.size()
+    // Leftover (from integer truncation) is strictly less than the number of
+    // pieces because sum(taus) == 600; distribute one byte per piece.
+    assert(x - total < taus.size());
+    for (size_t j = 0; total < x; ++j, ++total) ++out[j];
     return out;
 }
 
@@ -154,33 +161,35 @@ int main(int argc, char** argv) {
     std::string baseJsonPath;
     std::string scheduleStr;
     std::string outPath;
-    uint64_t tau = 0;          // 0 = not provided
+    std::optional<uint64_t> tauOpt;
     uint64_t scalingFactor = 1;
 
     app.add_option("--base-json", baseJsonPath,
-                   "Base 600s JSON test vector (from abla_tests)")
+                   "Base 600s JSON test vector (pinned)")
         ->required();
-    auto* tauOpt = app.add_option("--tau", tau,
+    auto* tauArg = app.add_option("--tau", tauOpt,
         "Target block interval in ticks (must divide 600). "
         "Mode 1: constant schedule.");
-    auto* schedOpt = app.add_option("--schedule", scheduleStr,
+    auto* schedArg = app.add_option("--schedule", scheduleStr,
         "tick:tau pairs, comma-separated (ticks must be multiples of 600). "
         "Mode 2: explicit schedule.");
     app.add_option("--scaling-factor", scalingFactor,
         "Internal scaling factor for epsilon/beta (default 1)")
-        ->check(CLI::PositiveNumber);
+        ->check(CLI::Range(uint64_t{1},
+                           std::numeric_limits<uint64_t>::max() / BASE_BLOCK_INTERVAL_TIME));
     app.add_option("--out", outPath,
         "Output JSON path (default: <base-json>-eq.json)");
 
-    tauOpt->excludes(schedOpt);
+    tauArg->excludes(schedArg);
 
     CLI11_PARSE(app, argc, argv);
 
     try {
         std::vector<Spec> specs;
-        if (tau != 0) {
-            if (600 % tau != 0) throw std::runtime_error("--tau must divide 600");
-            specs = {{0, tau}};   // mode 1: minimal schedule
+        if (tauOpt) {
+            if (BASE_BLOCK_INTERVAL_TIME % *tauOpt != 0)
+                throw std::runtime_error("--tau must divide 600");
+            specs = {{0, *tauOpt}};   // mode 1: minimal schedule
         } else if (!scheduleStr.empty()) {
             specs = parseSpecs(scheduleStr);
         } else {
@@ -198,6 +207,11 @@ int main(int argc, char** argv) {
         uint64_t beta0 = parseU64(bcfg["beta0"].get<std::string>());
         uint64_t n0   = bcfg["n0"].get<uint64_t>();   // activation height (0-based)
 
+        if (eps0 > std::numeric_limits<uint64_t>::max() / scalingFactor)
+            throw std::runtime_error("epsilon0 * scalingFactor overflows uint64");
+        if (beta0 > std::numeric_limits<uint64_t>::max() / scalingFactor)
+            throw std::runtime_error("beta0 * scalingFactor overflows uint64");
+
         Config cfg;
         cfg.epsilon0 = eps0 * scalingFactor;
         cfg.beta0    = beta0 * scalingFactor;
@@ -213,10 +227,16 @@ int main(int argc, char** argv) {
 
         // Old vector's "n" is 0-based; cn uses the same numbering.
         uint64_t N0 = base["ABLAStateInitial"]["n"].get<uint64_t>();
-        uint64_t initEps  = parseU64(base["ABLAStateInitial"]["epsilon"].get<std::string>())
-                            * scalingFactor;
-        uint64_t initBeta = parseU64(base["ABLAStateInitial"]["beta"].get<std::string>())
-                            * scalingFactor;
+        if (N0 == 0)
+            throw std::runtime_error("initial n must be > 0");
+        uint64_t initEps = parseU64(base["ABLAStateInitial"]["epsilon"].get<std::string>());
+        uint64_t initBeta = parseU64(base["ABLAStateInitial"]["beta"].get<std::string>());
+        if (initEps > std::numeric_limits<uint64_t>::max() / scalingFactor)
+            throw std::runtime_error("initial epsilon * scalingFactor overflows uint64");
+        if (initBeta > std::numeric_limits<uint64_t>::max() / scalingFactor)
+            throw std::runtime_error("initial beta * scalingFactor overflows uint64");
+        initEps *= scalingFactor;
+        initBeta *= scalingFactor;
 
         const json& tv = base["testVector"];
         size_t T = tv.size();
@@ -263,7 +283,6 @@ int main(int argc, char** argv) {
 
         std::vector<RawEntry> raw;
         std::vector<ChunkEntry> chunks;
-        raw.reserve(T * 2);
         chunks.reserve(T);
 
         uint64_t m = bn0;   // current block whose state we hold
@@ -390,9 +409,9 @@ int main(int argc, char** argv) {
             {"options", bcfg.value("options", "")}
         };
         json schedJson = json::array();
-        for (const auto& p : schedule.intervalChangeSchedule)
-            schedJson.push_back({{"tick", schedule.HeightToTick(p.first)},
-                                 {"tau", p.second}});
+        for (const auto& p : schedule.GetSchedule())
+            schedJson.push_back({{"tick", schedule.HeightToTick(p.height)},
+                                 {"tau", p.tau}});
         cfgJson["schedule"] = schedJson;
 
         json out;

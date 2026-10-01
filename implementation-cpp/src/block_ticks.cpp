@@ -3,19 +3,41 @@
 #include <stdexcept>
 
 void BlockTicks::validate() const {
-    uint64_t prev_height = 0;
+    uint64_t prev_height = 0;                        // previous entry's height
+    uint64_t prev_tau = BASE_BLOCK_INTERVAL_TIME;    // interval in force up to current entry
+    uint64_t prev_tick = 0;                          // tick(prev_height)
     bool first = true;
-    for (const auto& [h, tau] : intervalChangeSchedule) {
-        // height 0 is allowed (sets tau for block 1)
-        if (tau < MIN_BLOCK_INTERVAL_TIME || tau > MAX_BLOCK_INTERVAL_TIME) {
+
+    for (const IntervalChange& e : intervalChangeSchedule) {
+        if (e.tau < MIN_BLOCK_INTERVAL_TIME || e.tau > MAX_BLOCK_INTERVAL_TIME) {
             throw std::invalid_argument(
                 "Scheduled target block interval out of range");
         }
-        if (!first && h <= prev_height) {
+        if (BASE_BLOCK_INTERVAL_TIME % e.tau != 0) {
+            throw std::invalid_argument(
+                "tau must divide BASE_BLOCK_INTERVAL_TIME");
+        }
+        if (e.height > MAX_TICK_HEIGHT) {
+            throw std::invalid_argument(
+                "Schedule entry height exceeds MAX_TICK_HEIGHT");
+        }
+        if (!first && e.height <= prev_height) {
             throw std::invalid_argument(
                 "Schedule must be strictly ascending in height");
         }
-        prev_height = h;
+
+        // tick(e.height) = tick(prev_height) + (e.height - prev_height) * prev_tau.
+        // Blocks prev_height+1 .. e.height use prev_tau (the interval in force before this entry takes effect),
+        // so block e.height's own interval is prev_tau -- matching the "inclusive of its own interval" grid rule.
+        uint64_t tick = prev_tick + (e.height - prev_height) * prev_tau;
+        if (tick % BASE_BLOCK_INTERVAL_TIME != 0) {
+            throw std::invalid_argument(
+                "Schedule entry tick must be aligned to the BASE grid");
+        }
+
+        prev_height = e.height;
+        prev_tau = e.tau;
+        prev_tick = tick;
         first = false;
     }
 }
@@ -25,23 +47,27 @@ uint64_t BlockTicks::GetBlockIntervalTime(uint64_t height) const noexcept {
         // Genesis block contributes 0 ticks
         return 0;
     }
-    // An entry {n, tau} sets the interval for blocks > n,
-    // so for block 'height' we look for the last entry with n < height.
-    // Equivalent: upper_bound of (height - 1)
+    // An entry {height, tau} sets the interval for blocks > height, so for block `height` we look for
+    // the last entry with n < height.
+    // Equivalent: upper_bound of (height - 1).
     auto it = std::upper_bound(
         intervalChangeSchedule.begin(), intervalChangeSchedule.end(),
         height - 1,
-        [](uint64_t h, const std::pair<uint64_t, uint64_t>& e) {
-            return h < e.first;
+        [](uint64_t h, const IntervalChange& e) {
+            return h < e.height;
         });
     if (it == intervalChangeSchedule.begin()) {
         return BASE_BLOCK_INTERVAL_TIME;
     }
     --it;
-    return it->second;
+    return it->tau;
 }
 
 uint64_t BlockTicks::GetNextBlockIntervalTime(uint64_t height) const noexcept {
+    if (height == UINT64_MAX) {
+        // No next block exists; the interval in force for the last block carries forward (final schedule segment).
+        return GetBlockIntervalTime(UINT64_MAX);
+    }
     return GetBlockIntervalTime(height + 1);
 }
 
@@ -52,18 +78,18 @@ uint64_t BlockTicks::HeightToTick(uint64_t height) const noexcept {
     uint64_t cursor = 1;          // first block contributing ticks
     uint64_t current_tau = BASE_BLOCK_INTERVAL_TIME;
 
-    // Walk overrides that affect blocks ≤ height.
+    // Walk overrides that affect blocks <= height.
     auto it = intervalChangeSchedule.begin();
-    while (it != intervalChangeSchedule.end() && it->first < height) {
-        // This override changes tau for blocks > it->first.
-        // So blocks from 'cursor' up to 'it->first' (inclusive) use current_tau.
-        uint64_t segment_end = it->first;
+    while (it != intervalChangeSchedule.end() && it->height < height) {
+        // This override changes tau for blocks > it->height.
+        // So blocks from 'cursor' up to 'it->height' (inclusive) use current_tau.
+        uint64_t segment_end = it->height;
         if (cursor <= segment_end) {
             uint64_t blocks = segment_end - cursor + 1;
             total += blocks * current_tau;
             cursor = segment_end + 1;
         }
-        current_tau = it->second;
+        current_tau = it->tau;
         ++it;
     }
     // Remaining blocks up to 'height'
@@ -76,15 +102,21 @@ uint64_t BlockTicks::HeightToTick(uint64_t height) const noexcept {
 uint64_t BlockTicks::TickToHeight(uint64_t ticks) const noexcept {
     if (ticks == 0) return 0;
 
+    // Beyond this point the answer would exceed the representable height domain;
+    // clamp to the maximum rather than wrap in the final division.
+    if (ticks >= HeightToTick(MAX_TICK_HEIGHT)) {
+        return MAX_TICK_HEIGHT;
+    }
+
     uint64_t cumulative = 0;
     uint64_t cursor = 1;
     uint64_t current_tau = BASE_BLOCK_INTERVAL_TIME;
 
     auto it = intervalChangeSchedule.begin();
     while (it != intervalChangeSchedule.end()) {
-        // This override changes tau for blocks > it->first.
-        // Blocks from cursor up to it->first (inclusive) use current_tau.
-        uint64_t segment_end = it->first;
+        // This override changes tau for blocks > it->height.
+        // Blocks from cursor up to it->height (inclusive) use current_tau.
+        uint64_t segment_end = it->height;
         if (cursor <= segment_end) {
             uint64_t blocks = segment_end - cursor + 1;
             uint64_t segment_ticks = blocks * current_tau;
@@ -95,7 +127,9 @@ uint64_t BlockTicks::TickToHeight(uint64_t ticks) const noexcept {
             cumulative += segment_ticks;
         }
         cursor = segment_end + 1;
-        current_tau = it->second;
+        // Interval in force for blocks > it->height. Applies even when the entry's own segment
+        // was empty (cursor > segment_end), e.g. a height-0 entry with cursor already at 1.
+        current_tau = it->tau;
         ++it;
     }
     // After the last override, remaining blocks use current_tau.

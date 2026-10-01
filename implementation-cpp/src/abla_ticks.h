@@ -4,9 +4,7 @@
 
 #pragma once
 
-#include <algorithm>
 #include <cstdint>
-#include <string>
 #include <tuple>
 #include "block_ticks.h"
 
@@ -68,6 +66,8 @@ struct Config {
 /// Intended to be used such that this State is associated with block N, and the block size limit for block N is to
 /// be given by `state_N.GetBlockSizeLimit()`. Thus, when checking the limit for the next block N + 1, given the state
 /// for N, one must do: `state_N.NextBlockState().GetBlockSizeLimit()`
+///
+/// Default is not a valid consensus state; use State(config, size) or FromTuple
 class State {
     /// Saved with the state -- the actual block size in bytes for this block
     uint64_t blockSize{};
@@ -81,7 +81,7 @@ class State {
     uint64_t blockIntervalTime{};
 
 public:
-    State() = default;
+    State() : blockIntervalTime(BASE_BLOCK_INTERVAL_TIME) {}
 
     /// Construct a state using defaults from Config (suitable for all blocks before ABLA activation)
     State(const Config &config, uint64_t blkSize)
@@ -99,12 +99,33 @@ public:
 
     /// Advance the algorithm's state to the next block (N + 1), given the next block (N + 1) block size,
     /// algorithm state for this block (N), and global algorithm configuration.
+    ///
+    /// nextBlockIntervalTime must be > 0.
     State NextBlockState(const Config &config, uint64_t nextBlockSize, uint64_t nextBlockIntervalTime) const;
 
-    /// Calculate algorithm's look-ahead block size limit, for a block N blocks ahead of current one. This is a
-    /// "worst-case" calculation for the block size limit N blocks ahead. In other words, this function
-    /// returns the limit for block with current+N height, assuming all blocks 100% full.
+    /// Worst-case look-ahead for download-window sizing.
+    ///
+    /// Drives `count` full blocks at THIS state's own interval.
+    /// For a window that spans mixed intervals, use CalcLookaheadOverWindow,
+    /// which drives ceil(T / tauMin) steps at tauMin and evaluates at tauMax.
     uint64_t CalcLookaheadBlockSizeLimit(const Config &config, size_t count, bool disable2GBCap = false) const;
+
+    /// Worst-case look-ahead block size limit over a tick window that may span multiple target intervals,
+    /// starting from this state.
+    ///
+    /// ABLA is schedule-agnostic (it is fed each block's interval), so callers whose lookahead window spans mixed
+    /// intervals should use this instead of CalcLookaheadBlockSizeLimit, which assumes a constant interval.
+    ///
+    /// The bound drives ceil(T / tauMin) full blocks at tauMin to maximize internal-state
+    /// growth (Euler: more-frequent compounding grows faster), then evaluates the compounded state
+    /// at tauMax -- exact, because the block size limit is linear in tau.
+    /// This over-approximates the true maximum and is the safe bound for "never reject a valid block".
+    ///
+    /// Preconditions:
+    ///   - tauMin, tauMax in [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME];
+    ///   - tauMin <= tauMax.
+    uint64_t CalcLookaheadOverWindow(const Config& config, uint64_t tickWindow, uint64_t tauMin, uint64_t tauMax,
+                                     bool disable2GBCap = false) const;
 
     /// Query this block's size
     uint64_t GetBlockSize() const { return blockSize; }
@@ -112,6 +133,8 @@ public:
     uint64_t GetControlBlockSize() const { return controlBlockSize; }
     /// Query this state's "elastic buffer size"
     uint64_t GetElasticBufferSize() const { return elasticBufferSize; }
+    /// Query this state's block interval time (ticks)
+    uint64_t GetBlockIntervalTime() const { return blockIntervalTime; }
 
     /// Returns true if this state is valid relative to `config`. On false return, optional out `err` is set
     /// to point to a constant string explaining the reason that this state is invalid.

@@ -1,17 +1,18 @@
 #pragma once
 #include <cstdint>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 /*
 Height-tick convention
 -----------------------
-Genesis block (height 0) contributes 0 ticks.
+Genesis block (height 0) contributes 0 ticks.
 Each subsequent block contributes a number of ticks equal to its target
-interval τ (tau). The total ticks at height h is the sum of τ for blocks
-1…h.
+interval tau. The total ticks at height h is the sum of tau for blocks
+1..h.
 
-The default τ for every block is BASE_BLOCK_INTERVAL_TIME = 600 ticks.
+The default tau for every block is BASE_BLOCK_INTERVAL_TIME = 600 ticks.
 
 Schedule semantics
 ------------------
@@ -21,49 +22,80 @@ Each entry {n, tau} means:
    interval of tau ticks, and every subsequent block does too until the next
    override (if any)."
 
-Height 0 entries are permitted, setting the interval of block 1.
-Entries must be strictly ascending in n. tau must be in
-[MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].
+Height 0 entries are permitted, setting the interval of block 1.
+Entries must be strictly ascending in n.
+tau must be in [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME].
+tau must divide BASE_BLOCK_INTERVAL_TIME.
+BASE_BLOCK_INTERVAL_TIME must divide tick(n)
+    (tick(n) inclusive of block n's own interval).
+Height of entry must not exceed MAX_TICK_HEIGHT.
 */
 
 // Maximum block interval (ticks = seconds), 600 == 10 minutes
-inline constexpr uint64_t MAX_BLOCK_INTERVAL_TIME = 600u;
-// Base block interval (ticks = seconds), 600 == 10 minutes
+inline constexpr uint64_t MAX_BLOCK_INTERVAL_TIME  = 600u;
+// Base block interval (ticks = seconds), 600 == 10 minutes, default tau
 inline constexpr uint64_t BASE_BLOCK_INTERVAL_TIME = 600u;
 // Minimum block interval (ticks = seconds), 1 == 1 second
-inline constexpr uint64_t MIN_BLOCK_INTERVAL_TIME = 1u;
+inline constexpr uint64_t MIN_BLOCK_INTERVAL_TIME  = 1u;
+
+// Sanity checks
+static_assert(MIN_BLOCK_INTERVAL_TIME <= MAX_BLOCK_INTERVAL_TIME);
+static_assert(MIN_BLOCK_INTERVAL_TIME <= BASE_BLOCK_INTERVAL_TIME);
+static_assert(BASE_BLOCK_INTERVAL_TIME <= MAX_BLOCK_INTERVAL_TIME);
+
+// Largest height whose cumulative tick is guaranteed representable in uint64_t.
+// With the default 600-tick interval this is ~3.07e16 blocks, i.e. ~585 billion years at 10-minute blocks.
+// That is effectively unreachable, but it makes HeightToTick/TickToHeight and the grid check well-defined.
+inline constexpr uint64_t MAX_TICK_HEIGHT = UINT64_MAX / MAX_BLOCK_INTERVAL_TIME;
+
+struct IntervalChange {
+    uint64_t height; // entry applies to blocks > height
+    uint64_t tau;    // ticks contributed by each such block
+};
 
 struct BlockTicks {
-    // Sorted by height, strictly ascending. May be empty.
-    // Each entry {n, tau} sets the interval for blocks > n
-    // (i.e., block n+1 and onwards) to tau, until the next override.
-    std::vector<std::pair<uint64_t, uint64_t>> intervalChangeSchedule;
-
     // Default: empty schedule, every block uses BASE_BLOCK_INTERVAL_TIME
     BlockTicks() = default;
 
-    // Initialize from a schedule. Heights must be strictly ascending,
-    // tau must be in [MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].
-    explicit BlockTicks(std::vector<std::pair<uint64_t, uint64_t>> schedule)
+    // Initialize from a schedule. Constraints are as documented at the top;
+    // throws std::invalid_argument on violation.
+    explicit BlockTicks(std::vector<IntervalChange> schedule)
         : intervalChangeSchedule(std::move(schedule)) { validate(); }
 
-    // Throws std::invalid_argument on an ill-formed schedule.
-    void validate() const;
+    // Read-only view of the schedule (sorted, validated). Cannot be mutated
+    // through this interface.
+    [[nodiscard]] const std::vector<IntervalChange>& GetSchedule() const noexcept {
+        return intervalChangeSchedule;
+    }
 
     // Based on configured schedule, convert height to tick.
-    // Height 0 → 0 ticks. For h > 0, sum tau of blocks 1…h.
-    uint64_t HeightToTick(uint64_t height) const noexcept;
+    // Height 0 -> 0 ticks. For h > 0, sum tau of blocks 1..h.
+    [[nodiscard]] uint64_t HeightToTick(uint64_t height) const noexcept;
 
     // Based on configured schedule, convert tick to height.
-    // Returns the highest height whose cumulative ticks ≤ ticks.
-    // (Tick 0 → height 0.)
-    uint64_t TickToHeight(uint64_t ticks) const noexcept;
+    // Returns the highest height whose cumulative ticks <= ticks.
+    // (Tick 0 -> height 0.)
+    // Inputs at or beyond HeightToTick(MAX_TICK_HEIGHT) saturate to MAX_TICK_HEIGHT,
+    // since larger heights are not representable.
+    [[nodiscard]] uint64_t TickToHeight(uint64_t ticks) const noexcept;
 
     // Tick interval (tau) contributed by the block reaching `height`.
     // Genesis (height 0) returns 0.
-    uint64_t GetBlockIntervalTime(uint64_t height) const noexcept;
+    [[nodiscard]] uint64_t GetBlockIntervalTime(uint64_t height) const noexcept;
 
     // Tick interval (tau) that the block coming after this one will have.
     // Equivalent to GetBlockIntervalTime(height + 1).
-    uint64_t GetNextBlockIntervalTime(uint64_t height) const noexcept;
+    // At height == UINT64_MAX the next block does not exist; returns the interval of the final schedule segment
+    // (the interval in force for block UINT64_MAX).
+    [[nodiscard]] uint64_t GetNextBlockIntervalTime(uint64_t height) const noexcept;
+
+private:
+    // Sorted by height, strictly ascending. May be empty.
+    // Each entry {height, tau} sets the interval for blocks > height
+    // (i.e., block height+1 and onwards) to tau, until the next override.
+    // Invariant maintained by the constructor via validate().
+    std::vector<IntervalChange> intervalChangeSchedule;
+
+    // Throws std::invalid_argument on an ill-formed schedule.
+    void validate() const;
 };

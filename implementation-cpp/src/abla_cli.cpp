@@ -1,8 +1,9 @@
-// abla_cli.cpp
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <sstream>
 #include <string>
-#include <optional>
+#include <tuple>
 #include <cstdint>
 
 #include <CLI/CLI.hpp>
@@ -16,19 +17,20 @@ void printHeader() {
               << "next_blocksizelimit,next_epsilon,next_beta,next_intervaltime\n";
 }
 
-void printState(uint64_t height, const State& state, const Config& config, uint64_t nextIntervalTime) {
+void printState(uint64_t height, const State& state, const Config& config,
+                uint64_t nextIntervalTime, bool disableCap) {
     State nextState = state.NextBlockState(config, 0, nextIntervalTime);
 
     std::cout << height << ","
               << state.GetBlockSize() << ","
-              << state.GetBlockSizeLimit(config) << ","
+              << state.GetBlockSizeLimit(config, disableCap) << ","
               << state.GetControlBlockSize() << ","
               << state.GetElasticBufferSize() << ","
-              << std::get<3>(state.ToTuple()) << ","
-              << nextState.GetBlockSizeLimit(config) << ","
+              << state.GetBlockIntervalTime() << ","
+              << nextState.GetBlockSizeLimit(config, disableCap) << ","
               << nextState.GetControlBlockSize() << ","
               << nextState.GetElasticBufferSize() << ","
-              << std::get<3>(nextState.ToTuple()) << "\n";
+              << nextState.GetBlockIntervalTime() << "\n";
 }
 
 struct ParsedInput {
@@ -68,43 +70,56 @@ std::optional<ParsedInput> parseLine(const std::string& line) {
 int main(int argc, char** argv) {
     CLI::App app{"ABLA Interactive Tester"};
 
-    // Config options
-    uint64_t epsilon0 = 0;
-    uint64_t beta0 = 0;
-    uint64_t gammaReciprocal = 0;
-    uint64_t zeta_xB7 = 0;
-    uint64_t thetaReciprocal = 0;
-    uint64_t delta = 0;
-    uint64_t epsilonMax = 0;
-    uint64_t betaMax = 0;
+    // Config options. Use optionals so "not provided" is unambiguous:
+    // 0 is a legal value for delta, and a partial config must not zero out
+    // rates that SetMax() divides by.
+    std::optional<uint64_t> epsilon0Opt;
+    std::optional<uint64_t> beta0Opt;
+    std::optional<uint64_t> gammaReciprocalOpt;
+    std::optional<uint64_t> zetaOpt;
+    std::optional<uint64_t> thetaReciprocalOpt;
+    std::optional<uint64_t> deltaOpt;
+    std::optional<uint64_t> epsilonMaxOpt;
+    std::optional<uint64_t> betaMaxOpt;
+    std::optional<uint64_t> scalingFactorOpt;
     bool fixedSize = false;
     uint64_t defaultBlockSize = DEFAULT_BLOCK_SIZE;
 
     auto* configGroup = app.add_option_group("Config", "ABLA configuration parameters");
-    configGroup->add_option("--epsilon0", epsilon0, "Initial control block size");
-    configGroup->add_option("--beta0", beta0, "Initial elastic buffer size");
-    configGroup->add_option("--gamma-reciprocal", gammaReciprocal, "Reciprocal of control function forget factor");
-    configGroup->add_option("--zeta", zeta_xB7, "Asymmetry factor (multiplied by 128)");
-    configGroup->add_option("--theta-reciprocal", thetaReciprocal, "Reciprocal of elastic buffer decay rate");
-    configGroup->add_option("--delta", delta, "Elastic buffer gear factor");
-    configGroup->add_option("--epsilon-max", epsilonMax, "Maximum control block size");
-    configGroup->add_option("--beta-max", betaMax, "Maximum elastic buffer size");
+    configGroup->add_option("--epsilon0", epsilon0Opt, "Floor control block size");
+    configGroup->add_option("--beta0", beta0Opt, "Floor elastic buffer size");
+    configGroup->add_option("--gamma-reciprocal", gammaReciprocalOpt, "Reciprocal of control function forget factor")
+        ->check(CLI::Range(MIN_GAMMA_RECIPROCAL, MAX_GAMMA_RECIPROCAL));
+    configGroup->add_option("--zeta", zetaOpt, "Asymmetry factor (multiplied by 128)")
+        ->check(CLI::Range(MIN_ZETA_XB7, MAX_ZETA_XB7));
+    configGroup->add_option("--theta-reciprocal", thetaReciprocalOpt, "Reciprocal of elastic buffer decay rate")
+        ->check(CLI::Range(MIN_THETA_RECIPROCAL, MAX_THETA_RECIPROCAL));
+    configGroup->add_option("--delta", deltaOpt, "Elastic buffer gear factor")
+        ->check(CLI::Range(MIN_DELTA, MAX_DELTA));
+    configGroup->add_option("--epsilon-max", epsilonMaxOpt, "Maximum control block size");
+    configGroup->add_option("--beta-max", betaMaxOpt, "Maximum elastic buffer size");
+    configGroup->add_option("--scaling-factor", scalingFactorOpt, "Internal state scaling factor")
+        ->check(CLI::Range(uint64_t{1},
+                           std::numeric_limits<uint64_t>::max() / BASE_BLOCK_INTERVAL_TIME));
     configGroup->add_flag("--fixed-size", fixedSize, "Use fixed size configuration (no growth)");
     configGroup->add_option("--default-block-size", defaultBlockSize, "Default block size for MakeDefault()");
 
-    // Initial state options
-    uint64_t initialHeight = 0;
-    uint64_t initialBlockSize = 0;
-    uint64_t initialEpsilon = 0;
-    uint64_t initialBeta = 0;
-    uint64_t initialIntervalTime = BASE_BLOCK_INTERVAL_TIME;
+    // Initial state options. Optionals make "provided" explicit: 0 is a
+    // meaningful value (an empty block), and --epsilon 0 / --beta 0 should
+    // be rejected by IsValid rather than silently replaced with defaults.
+    std::optional<uint64_t> heightOpt;
+    std::optional<uint64_t> blockSizeOpt;
+    std::optional<uint64_t> epsilonOpt;
+    std::optional<uint64_t> betaOpt;
+    std::optional<uint64_t> intervalTimeOpt;
 
     auto* stateGroup = app.add_option_group("InitialState", "Initial ABLA state");
-    stateGroup->add_option("--height", initialHeight, "Initial block height");
-    stateGroup->add_option("--block-size", initialBlockSize, "Initial block size");
-    stateGroup->add_option("--epsilon", initialEpsilon, "Initial control block size state");
-    stateGroup->add_option("--beta", initialBeta, "Initial elastic buffer size state");
-    stateGroup->add_option("--interval-time", initialIntervalTime, "Initial block interval time");
+    stateGroup->add_option("--height", heightOpt, "Initial block height");
+    stateGroup->add_option("--block-size", blockSizeOpt, "Initial block size");
+    stateGroup->add_option("--epsilon", epsilonOpt, "Initial control block size state");
+    stateGroup->add_option("--beta", betaOpt, "Initial elastic buffer size state");
+    stateGroup->add_option("--interval-time", intervalTimeOpt, "Initial block interval time")
+        ->check(CLI::Range(MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME));
 
     // Lookahead mode
     uint64_t lookahead = 0;
@@ -118,26 +133,41 @@ int main(int argc, char** argv) {
 
     CLI11_PARSE(app, argc, argv);
 
-    // Build config
-    Config config;
-    bool useCustomConfig = epsilon0 || beta0 || gammaReciprocal || zeta_xB7 ||
-                           thetaReciprocal || delta || epsilonMax || betaMax;
+    // Build config: start from a sane base, override only what was provided.
+    Config config = Config::MakeDefault(defaultBlockSize, fixedSize);
 
-    if (useCustomConfig) {
-        config.epsilon0 = epsilon0;
-        config.beta0 = beta0;
-        config.gammaReciprocal = gammaReciprocal;
-        config.zeta_xB7 = zeta_xB7;
-        config.thetaReciprocal = thetaReciprocal;
-        config.delta = delta;
-        config.epsilonMax = epsilonMax;
-        config.betaMax = betaMax;
+    bool hasCustom = epsilon0Opt || beta0Opt || gammaReciprocalOpt || zetaOpt ||
+                     thetaReciprocalOpt || deltaOpt || epsilonMaxOpt ||
+                     betaMaxOpt || scalingFactorOpt;
 
-        if (epsilonMax == 0 && betaMax == 0 && !fixedSize) {
+    if (hasCustom) {
+        if (scalingFactorOpt) {
+            config.scalingFactor = *scalingFactorOpt;
+            // epsilon0/beta0 defaults are expressed in scaled internal units;
+            // epsilon0 = 16MB-equivalent * scalingFactor
+            // re-derive them unless an explicit value was given.
+            if (!epsilon0Opt) config.epsilon0 = (defaultBlockSize / 2u) * config.scalingFactor;
+            if (!beta0Opt)  config.beta0  = (defaultBlockSize / 2u) * config.scalingFactor;
+        }
+        if (epsilon0Opt)         config.epsilon0         = *epsilon0Opt;
+        if (beta0Opt)            config.beta0            = *beta0Opt;
+        if (gammaReciprocalOpt)  config.gammaReciprocal  = *gammaReciprocalOpt;
+        if (zetaOpt)             config.zeta_xB7         = *zetaOpt;
+        if (thetaReciprocalOpt)  config.thetaReciprocal  = *thetaReciprocalOpt;
+        if (deltaOpt)            config.delta            = *deltaOpt;
+        if (epsilonMaxOpt)       config.epsilonMax       = *epsilonMaxOpt;
+        if (betaMaxOpt)          config.betaMax          = *betaMaxOpt;
+
+        if (fixedSize) {
+            // Fixed-size: maxima track the (possibly overridden) floors.
+            config.epsilonMax = config.epsilon0;
+            config.betaMax    = config.beta0;
+        } else if (!epsilonMaxOpt && !betaMaxOpt &&
+                   config.zeta_xB7 >= B7 && config.gammaReciprocal != 0) {
+            // No explicit maxima: re-derive from the (possibly overridden)
+            // rates. Skip if rates are already invalid; IsValid will reject.
             config.SetMax();
         }
-    } else {
-        config = Config::MakeDefault(defaultBlockSize, fixedSize);
     }
 
     const char* err = nullptr;
@@ -148,19 +178,15 @@ int main(int argc, char** argv) {
 
     // Build initial state
     State currentState;
-    uint64_t currentHeight = initialHeight;
-    uint64_t currentNextIntervalTime = initialIntervalTime;
+    uint64_t currentHeight = heightOpt.value_or(0);
+    uint64_t currentNextIntervalTime = intervalTimeOpt.value_or(BASE_BLOCK_INTERVAL_TIME);
 
-    bool useCustomState = initialEpsilon || initialBeta ||
-                          initialIntervalTime != BASE_BLOCK_INTERVAL_TIME ||
-                          initialBlockSize || initialHeight;
-
-    if (useCustomState) {
+    if (blockSizeOpt || epsilonOpt || betaOpt || intervalTimeOpt || heightOpt) {
         auto tup = std::make_tuple(
-            initialBlockSize,
-            initialEpsilon ? initialEpsilon : config.epsilon0,
-            initialBeta ? initialBeta : config.beta0,
-            initialIntervalTime
+            blockSizeOpt.value_or(0),
+            epsilonOpt.value_or(config.epsilon0),
+            betaOpt.value_or(config.beta0),
+            intervalTimeOpt.value_or(BASE_BLOCK_INTERVAL_TIME)
         );
         currentState = State::FromTuple(tup);
 
@@ -188,7 +214,7 @@ int main(int argc, char** argv) {
     }
 
     // Print initial state
-    printState(currentHeight, currentState, config, currentNextIntervalTime);
+    printState(currentHeight, currentState, config, currentNextIntervalTime, disableCap);
 
     // Read lines and process
     std::string line;
@@ -228,7 +254,7 @@ int main(int argc, char** argv) {
         currentNextIntervalTime = nextBlockIntervalTime;
 
         // Print new state with next state preview
-        printState(currentHeight, currentState, config, currentNextIntervalTime);
+        printState(currentHeight, currentState, config, currentNextIntervalTime, disableCap);
     }
 
     return 0;

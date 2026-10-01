@@ -4,6 +4,7 @@
 
 #include "abla_ticks.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <limits>
@@ -25,14 +26,19 @@ inline uint64_t muldiv(uint64_t x, uint64_t y, uint64_t z) {
 } // namespace
 
 void Config::SetMax() {
+    // Derives epsilonMax/betaMax from zeta, gamma, theta, delta.
+    // Callers must configure these first (MakeDefault does).
+    assert(zeta_xB7 >= B7);        // (zeta_xB7 - B7) must not underflow
+    assert(gammaReciprocal != 0);  // the ratio below divides by gammaReciprocal
+
     const uint64_t maxSafeBlocksizeLimit = std::numeric_limits<uint64_t>::max() / zeta_xB7 * B7;
 
     // elastic_buffer_ratio_max = (delta * gamma / theta * (zeta - 1)) / (gamma / theta * (zeta - 1) + 1)
     const uint64_t maxElasticBufferRatioNumerator = delta * ((zeta_xB7 - B7) * thetaReciprocal / gammaReciprocal);
     const uint64_t maxElasticBufferRatioDenominator = (zeta_xB7 - B7) * thetaReciprocal / gammaReciprocal + B7;
 
-    epsilonMax = muldiv(maxSafeBlocksizeLimit / (maxElasticBufferRatioNumerator + maxElasticBufferRatioDenominator) * maxElasticBufferRatioDenominator, BASE_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME);
-    betaMax = muldiv(maxSafeBlocksizeLimit, BASE_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME) - epsilonMax;
+    epsilonMax = maxSafeBlocksizeLimit / (maxElasticBufferRatioNumerator + maxElasticBufferRatioDenominator) * maxElasticBufferRatioDenominator;
+    betaMax = maxSafeBlocksizeLimit - epsilonMax;
 
 #ifndef NDEBUG
     fprintf(stderr, "[ABLA Ticks] Auto-configured epsilonMax: %llu, betaMax: %llu\n",
@@ -41,6 +47,18 @@ void Config::SetMax() {
 }
 
 bool Config::IsValid(const char **err) const {
+    if (scalingFactor == 0) {
+        if (err) *err = "Error, scalingFactor must be non-zero";
+        return false;
+    }
+    if (scalingFactor > std::numeric_limits<uint64_t>::max() / BASE_BLOCK_INTERVAL_TIME) {
+        if (err) *err = "Error, scalingFactor too large (BASE_BLOCK_INTERVAL_TIME * scalingFactor overflow)";
+        return false;
+    }
+    if (epsilonMax > std::numeric_limits<uint64_t>::max() - betaMax) {
+        if (err) *err = "Error, epsilonMax + betaMax overflows uint64";
+        return false;
+    }
     if (epsilon0 > epsilonMax) {
         if (err) *err = "Error, initial control block size limit sanity check failed (epsilonMax)";
         return false;
@@ -110,6 +128,11 @@ uint64_t State::GetBlockSizeLimit(const Config &config, bool disable2GBCap) cons
 }
 
 State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, const uint64_t nextBlockIntervalTime) const {
+    assert(this->blockIntervalTime >= MIN_BLOCK_INTERVAL_TIME &&
+           this->blockIntervalTime <= MAX_BLOCK_INTERVAL_TIME);
+    assert(nextBlockIntervalTime >= MIN_BLOCK_INTERVAL_TIME &&
+           nextBlockIntervalTime <= MAX_BLOCK_INTERVAL_TIME);
+
     State ret;
     ret.blockSize = nextBlockSize; // save the blocksize for the next block to its State
 
@@ -117,12 +140,13 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
 
     // internally, we increase precision so we can maintain enough granularity at lower blocksizes
     // with config.scalingFactor = 1000 and default config, the algorithm can respond to increments of ~101 bytes
-    const uint64_t scaledBlockSize = this->blockSize * config.scalingFactor;
+    const __uint128_t scaledBlockSize = static_cast<__uint128_t>(this->blockSize) * config.scalingFactor;
 
     // For safety: we clamp this current block's blocksize to the maximum value this algorithm expects. Normally this
     // won't happen unless the node is run with some -excessiveblocksize parameter that permits larger blocks than this
     // algo's current state expects.
-    const uint64_t clampedBlockSize = std::min(scaledBlockSize, muldiv(this->controlBlockSize + this->elasticBufferSize, this->blockIntervalTime, BASE_BLOCK_INTERVAL_TIME));
+    const uint64_t scaledLimit = muldiv(this->controlBlockSize + this->elasticBufferSize, this->blockIntervalTime, BASE_BLOCK_INTERVAL_TIME);
+    const uint64_t clampedBlockSize = scaledBlockSize > scaledLimit ? scaledLimit : static_cast<uint64_t>(scaledBlockSize);
 
     // zeta * x_{n-1}
     // Note: We determine the amplified block size from `clampedBlockSize`, not from `nextBlockSize`.
@@ -168,6 +192,9 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
     // if zeta * x_{n-1} > epsilon_{n-1} then increase
     if (amplifiedCurrentBlockSize > this->controlBlockSize) {
         // (epsilon_{n} - epsilon_{n-1}) * delta
+        // Plain multiply is safe: delta <= MAX_DELTA (32), and the control step is gamma-limited to a small fraction of
+        // the internal state, so the product stays orders of magnitude below 2^64 even at epsilonMax / betaMax.
+        // Mirrors abla_legacy.
         const uint64_t bytesToAdd = (ret.controlBlockSize - this->controlBlockSize) * config.delta;
 
         // beta_{n-1} - beta_{n-1} * theta + (epsilon_{n} - epsilon_{n-1}) * delta
@@ -197,15 +224,49 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
 uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count, bool disable2GBCap) const {
     State lookaheadState{*this};
     for (size_t i = 0; i < count; ++i) {
-        const uint64_t maxSize = lookaheadState.GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
-        lookaheadState = lookaheadState.NextBlockState(config, maxSize, BASE_BLOCK_INTERVAL_TIME);
+        const uint64_t tau = lookaheadState.GetBlockIntervalTime();
+        const uint64_t maxSize = lookaheadState.GetNextBlockSizeLimit(config, tau, disable2GBCap);
+        lookaheadState = lookaheadState.NextBlockState(config, maxSize, tau);
     }
     return lookaheadState.GetBlockSizeLimit(config, disable2GBCap);
 }
 
+uint64_t State::CalcLookaheadOverWindow(const Config& config, uint64_t tickWindow, uint64_t tauMin, uint64_t tauMax,
+                                        bool disable2GBCap) const {
+    assert(tauMin >= MIN_BLOCK_INTERVAL_TIME && tauMin <= MAX_BLOCK_INTERVAL_TIME);
+    assert(tauMax >= MIN_BLOCK_INTERVAL_TIME && tauMax <= MAX_BLOCK_INTERVAL_TIME);
+    assert(tauMin <= tauMax);
+
+    State s = *this;
+    s.blockIntervalTime = tauMin;   // drive every step at the smallest tau
+
+    // ceil(tickWindow / tauMin), overflow-safe.
+    const uint64_t steps = tickWindow / tauMin + (tickWindow % tauMin != 0);
+
+    // Full blocks grow the internal state until the control function saturates
+    // at epsilonMax; beyond that point a full block only drains the elastic
+    // buffer, so the peak of epsilon+beta is the moment saturation is reached
+    // (or the starting state, if it is already saturated). For fixed-size
+    // configs epsilon0 == epsilonMax, so the loop body never runs.
+    for (uint64_t i = 0; i < steps && s.GetControlBlockSize() < config.epsilonMax; ++i) {
+        const uint64_t full = s.GetNextBlockSizeLimit(config, tauMin, disable2GBCap);
+        s = s.NextBlockState(config, full, tauMin);
+    }
+
+    // Evaluate the compounded internal state at tauMax. Exact (single
+    // muldiv, same rounding as GetBlockSizeLimit) because the limit is
+    // linear in tau.
+    uint64_t limit = muldiv(s.GetControlBlockSize() + s.GetElasticBufferSize(),
+                            tauMax, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
+    if (!disable2GBCap) {
+        limit = std::min(limit, MAX_BLOCK_SIZE);
+    }
+    return limit;
+}
+
 bool State::IsValid(const Config &config, const char **err) const {
     if (blockIntervalTime < MIN_BLOCK_INTERVAL_TIME || blockIntervalTime > MAX_BLOCK_INTERVAL_TIME) {
-        if (err) *err = "Error, invalid blockIntervalTime state. Must be in allowed range [MIN_BLOCK_INTERVAL_TIME, BASE_BLOCK_INTERVAL_TIME].";
+        if (err) *err = "Error, invalid blockIntervalTime state. Must be in allowed range [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME].";
         return false;
     }
     if (controlBlockSize < config.epsilon0 || controlBlockSize > config.epsilonMax) {
