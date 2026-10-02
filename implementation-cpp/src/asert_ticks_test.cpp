@@ -1,0 +1,445 @@
+// implementation-cpp/src/asert_ticks_test.cpp
+// Copyright (c) 2009-2010 Satoshi Nakamoto
+// Copyright (c) 2009-2016 The Bitcoin Core developers
+// Copyright (c) 2017-2020 The Bitcoin developers
+// Distributed under the MIT software license, see the accompanying
+// file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
+// ASERT (ticks variant) golden-vector self-test and vector generator.
+//
+// Self-test mode (default) verifies asert_ticks::CalculateASERT against the
+// golden vectors reproduced verbatim from BCHN's pow_tests.cpp
+// (calculate_asert_test::calculate_args), re-expressed in tick form:
+//
+//   tickDelta             = 600 * heightDiff
+//   anchorIdealBlockTime  = 600
+//   nextIdealBlockTime    = 600
+//   nTimeDiff             = 600 + timeDiff   (parent_time_diff == 600)
+//
+// Generator mode (--generate) first runs the self-test, then emits the golden
+// vectors plus tick-specific vectors (anchor steady state, activation
+// boundary, negative/positive solvetime, testnet half-life) as JSON for BCHN
+// to consume. The golden vectors carry independent hardcoded expectations; the
+// tick-specific vectors carry analytic expectations; testnet half-life vectors
+// are reference output with no independent golden.
+
+#include "asert_ticks.h"
+
+#include <CLI/CLI.hpp>
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace asert_ticks;
+using json = nlohmann::ordered_json;
+
+namespace {
+
+// Hex literals are chunked in 8-nibble groups so the length is auditable.
+// Every group after the first "00000000" holds 8 nibbles; the final short
+// group balances the total to 64 characters (256 bits).
+
+constexpr const char* POW_LIMIT_HEX =
+    "00000000"
+    "ffffffff" "ffffffff" "ffffffff" "ffffffff"
+    "ffffffff" "ffffffff" "ffffffff";
+
+// powLimit >> 1
+constexpr const char* POW_1_HEX =
+    "00000000"
+    "7fffffff"
+    "ffffffff" "ffffffff" "ffffffff"
+    "ffffffff" "ffffffff" "ffffffff";
+
+// powLimit >> 2
+constexpr const char* POW_2_HEX =
+    "00000000"
+    "3fffffff"
+    "ffffffff" "ffffffff" "ffffffff"
+    "ffffffff" "ffffffff" "ffffffff";
+
+// powLimit >> 3
+constexpr const char* POW_3_HEX =
+    "00000000"
+    "1fffffff"
+    "ffffffff" "ffffffff" "ffffffff"
+    "ffffffff" "ffffffff" "ffffffff";
+
+// powLimit >> 4
+constexpr const char* POW_4_HEX =
+    "00000000"
+    "0fffffff"
+    "ffffffff" "ffffffff" "ffffffff"
+    "ffffffff" "ffffffff" "ffffffff";
+
+constexpr const char* ONE_HEX =
+    "00000000" "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000" "00000001";
+
+constexpr const char* TWO_HEX =
+    "00000000" "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000" "00000002";
+
+constexpr const char* THREE_HEX =
+    "00000000" "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000" "00000003";
+
+// BCHN SINGLE_300_TARGET (300s behind schedule at heightDiff 1).
+constexpr const char* SINGLE_300_HEX =
+    "00000000"
+    "ffb1ffff"
+    "ffffffff" "ffffffff" "ffffffff"
+    "ffffffff" "ffffffff" "ffffffff";
+
+// BCHN FUNNY_REF_TARGET, verbatim (60 hex chars; SetHex zero-pads the high
+// 16 bits). Input only, so it is exempt from the 64-char guard.
+constexpr const char* FUNNY_REF_HEX =
+    "000000008000000000000000000fffffffffffffffffffffffffffffffffffff";
+
+// 0xffff8 << 204 == 2^224 - 2^207 (nibbles 55..51 = "ffff8").
+constexpr const char* ROW18_HEX =
+    "00000000"   // nibbles 63..56
+    "ffff8"      // nibbles 55..51
+    "00000000"   // nibbles 50..43
+    "00000000"   // nibbles 42..35
+    "00000000"   // nibbles 34..27
+    "00000000"   // nibbles 26..19
+    "00000000"   // nibbles 18..11
+    "00000000"   // nibbles 10..3
+    "000";       // nibbles 2..0
+
+// 2^200 (byte 25 = 0x01)
+constexpr const char* REF_2_200_HEX =
+    "00000000"
+    "0000"
+    "01"
+    "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000"
+    "00";
+
+// 10 * 2^200 == 2^203 + 2^201 (byte 25 = 0x0a)
+constexpr const char* REF_10X2_200_HEX =
+    "00000000"
+    "0000"
+    "0a"
+    "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000"
+    "00";
+
+// 2^199 (byte 24 = 0x80)
+constexpr const char* REF_2_199_HEX =
+    "00000000"
+    "000000"
+    "80"
+    "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000";
+
+// 2^201 (byte 25 = 0x02)
+constexpr const char* REF_2_201_HEX =
+    "00000000"
+    "0000"
+    "02"
+    "00000000" "00000000" "00000000"
+    "00000000" "00000000" "00000000"
+    "00";
+
+struct Vec {
+    const char* name;
+    const char* refTarget;
+    int64_t nTimeDiff;
+    int64_t tickDelta;
+    int64_t anchorIdealBlockTime;
+    int64_t nextIdealBlockTime;
+    int64_t nHalfLife;
+    const char* expectedTarget;
+    uint32_t expectednBits;
+};
+
+// BCHN pow_tests.cpp calculate_args, re-expressed in tick form. All rows use
+// mainnet half-life 172800 and uniform 600-tick intervals. nTimeDiff already
+// includes the parent_time_diff of 600.
+const std::vector<Vec> GOLDEN_VECS = {
+    {"calc_args[00]", POW_LIMIT_HEX,      600,  172800, 600, 600, 172800, POW_1_HEX,      0x1c7fffff},
+    {"calc_args[01]", POW_LIMIT_HEX,      600,  345600, 600, 600, 172800, POW_2_HEX,      0x1c3fffff},
+    {"calc_args[02]", POW_1_HEX,          600,  172800, 600, 600, 172800, POW_2_HEX,      0x1c3fffff},
+    {"calc_args[03]", POW_2_HEX,          600,  172800, 600, 600, 172800, POW_3_HEX,      0x1c1fffff},
+    {"calc_args[04]", POW_3_HEX,          600,  172800, 600, 600, 172800, POW_4_HEX,      0x1c0fffff},
+    {"calc_args[05]", POW_LIMIT_HEX,      600, 38361600, 600, 600, 172800, THREE_HEX,     0x01030000},
+    {"calc_args[06]", POW_LIMIT_HEX,      600, 38433000, 600, 600, 172800, THREE_HEX,     0x01030000},
+    {"calc_args[07]", POW_LIMIT_HEX,      600, 38433600, 600, 600, 172800, TWO_HEX,       0x01020000},
+    {"calc_args[08]", POW_LIMIT_HEX,      600, 38533800, 600, 600, 172800, TWO_HEX,       0x01020000},
+    {"calc_args[09]", POW_LIMIT_HEX,      600, 38534400, 600, 600, 172800, ONE_HEX,       0x01010000},
+    {"calc_args[10]", POW_LIMIT_HEX,      600, 38707200, 600, 600, 172800, ONE_HEX,       0x01010000},
+    {"calc_args[11]", ONE_HEX,            600, 38707200, 600, 600, 172800, ONE_HEX,       0x01010000},
+    {"calc_args[12]", POW_LIMIT_HEX,   138840,        0, 600, 600, 172800, POW_LIMIT_HEX, 0x1d00ffff},
+    {"calc_args[13]", ONE_HEX,        38707800,        0, 600, 600, 172800, POW_LIMIT_HEX, 0x1d00ffff},
+    {"calc_args[14]", POW_LIMIT_HEX,      900,      600, 600, 600, 172800, SINGLE_300_HEX,0x1d00ffb1},
+    {"calc_args[15]", FUNNY_REF_HEX,  5703000,        0, 600, 600, 172800, POW_LIMIT_HEX, 0x1d00ffff},
+    {"calc_args[16]", ONE_HEX,        44237400,        0, 600, 600, 172800, POW_LIMIT_HEX, 0x1d00ffff},
+    {"calc_args[17]", ONE_HEX,        38707799,        0, 600, 600, 172800, ROW18_HEX,     0x1d00ffff},
+};
+
+// Tick-specific vectors with analytic (hand-derivable) expectations.
+// All tickDelta >= 0, matching asert_ticks' assert (== BCHN's nHeightDiff >= 0).
+const std::vector<Vec> TICK_VECS = {
+    // Anchor steady state: prev = anchor (tickDelta = 0), anchor mined on
+    // schedule (nTimeDiff == its own interval), next interval == anchor
+    // interval -> no drift. Proves the "+1" is the anchor's OWN interval: if
+    // the base 600 (or a differing parent interval) were wrongly used, the
+    // exponent would be non-zero and the target would drift.
+    {"anchor_steady_600", REF_2_200_HEX, 600, 0, 600, 600, 172800,
+     REF_2_200_HEX, 0x1a010000},
+    {"anchor_steady_60", REF_2_200_HEX, 60, 0, 60, 60, 172800,
+     REF_2_200_HEX, 0x1a010000},
+    // Activation boundary: first 60-tick block after a 600-tick anchor, on
+    // schedule -> exponent 0, ratio 600/60 -> target x10.
+    {"activation_600_to_60", REF_2_200_HEX, 660, 60, 600, 60, 172800,
+     REF_10X2_200_HEX, 0x1a0a0000},
+    // Negative solvetime: 2 days behind schedule -> target halves.
+    {"negative_solvetime_halve", REF_2_200_HEX, -172200, 0, 600, 600, 172800,
+     REF_2_199_HEX, 0x1a008000},
+    // Positive solvetime: 2 days ahead of schedule -> target doubles.
+    {"positive_solvetime_double", REF_2_200_HEX, 173400, 0, 600, 600, 172800,
+     REF_2_201_HEX, 0x1a020000},
+};
+
+std::string nbitsHex(uint32_t n) {
+    std::ostringstream ss;
+    ss << "0x" << std::hex << std::setw(8) << std::setfill('0') << n;
+    return ss.str();
+}
+
+bool verify(const Vec& v, const arith_uint256& powLimit, bool verbose) {
+    arith_uint256 expected(v.expectedTarget);
+    arith_uint256 actual = CalculateASERT(
+        arith_uint256(v.refTarget), v.nTimeDiff, v.tickDelta,
+        v.anchorIdealBlockTime, v.nextIdealBlockTime, powLimit, v.nHalfLife);
+    const uint32_t actualNBits = actual.GetCompact();
+    const bool ok = (actual == expected) && (actualNBits == v.expectednBits);
+
+    if (verbose) {
+        std::cout << (ok ? "PASS " : "FAIL ") << v.name << "\n";
+        if (!ok) {
+            std::cout << "  actual   target=" << actual.GetHex()
+                      << " nBits=" << nbitsHex(actualNBits) << "\n";
+            std::cout << "  expected target=" << expected.GetHex()
+                      << " nBits=" << nbitsHex(v.expectednBits) << "\n";
+        }
+    }
+    return ok;
+}
+
+bool runEquivalenceCheck(const arith_uint256& powLimit) {
+    // Activation at height 1,000,000 (last 600-tick block) used as the local
+    // anchor: T(1M) = 600,000,000, interval 600, nPrevBlockTime = 0 (parent
+    // of 1M), block 1M mined on schedule at t = 600.
+    //
+    // Scenario 1 (no faster blocks): block 1,000,001 is a 600-tick block that
+    // arrives 30 min after 1M (t = 2400), i.e. 20 min late.
+    // Scenario 2 (faster blocks): ten 60-tick blocks after 1M; the 10th
+    // (block 1,000,010) arrives at the same t = 2400.
+    //
+    // Both prev blocks sit at T = 600,000,600 and t = 2400, so the schedule
+    // drift is identical:
+    //   nTimeDiff = 2400 - 0                   = 2400
+    //   tickDelta = 600,000,600 - 600,000,000  = 600
+    //   drift     = 2400 - (600 + 600)         = 1200 (20 min late)
+    // The only difference is the next block's interval (600 vs 60), so the
+    // target must be exactly 10x (difficulty exactly 1/10).
+    const arith_uint256 ref(REF_2_200_HEX);
+    const int64_t nTimeDiff = 2400;
+    const int64_t tickDelta = 600;
+    const int64_t anchorIdeal = 600;
+    const int64_t halfLife = 172800;
+
+    const arith_uint256 target600 = CalculateASERT(
+        ref, nTimeDiff, tickDelta, anchorIdeal, /*nextIdeal=*/600, powLimit,
+        halfLife);
+    const arith_uint256 target60 = CalculateASERT(
+        ref, nTimeDiff, tickDelta, anchorIdeal, /*nextIdeal=*/60, powLimit,
+        halfLife);
+
+    // Same ratio step the algorithm applies: * anchorIdeal / nextIdeal.
+    const arith_uint256 expected =
+        target600 * uint32_t(600) / arith_uint256(uint64_t(60));
+    const bool ok = (target60 == expected);
+
+    std::cout << (ok ? "PASS " : "FAIL ") << "equiv_activation_1M\n";
+    std::cout << "  target_600 = " << target600.GetHex()
+              << " nBits=" << nbitsHex(target600.GetCompact())
+              << " difficulty=" << std::setprecision(16)
+              << GetDifficulty(target600.GetCompact()) << "\n";
+    std::cout << "  target_60  = " << target60.GetHex()
+              << " nBits=" << nbitsHex(target60.GetCompact())
+              << " difficulty=" << std::setprecision(16)
+              << GetDifficulty(target60.GetCompact()) << "\n";
+    if (!ok) {
+        std::cout << "  expected (x10) = " << expected.GetHex() << "\n";
+    }
+    return ok;
+}
+
+int runSelfTest() {
+    const arith_uint256 powLimit(POW_LIMIT_HEX);
+    int failures = 0;
+
+    // Catch any transcription error in the expected-target literals early.
+    for (const Vec& v : GOLDEN_VECS) {
+        if (std::strlen(v.expectedTarget) != 64) {
+            std::cerr << "BAD LITERAL: " << v.name << " expectedTarget len "
+                      << std::strlen(v.expectedTarget) << "\n";
+            ++failures;
+        }
+    }
+    for (const Vec& v : TICK_VECS) {
+        if (std::strlen(v.expectedTarget) != 64) {
+            std::cerr << "BAD LITERAL: " << v.name << " expectedTarget len "
+                      << std::strlen(v.expectedTarget) << "\n";
+            ++failures;
+        }
+    }
+
+    std::cout << "golden vectors (600s, half-life 172800):\n";
+    for (const Vec& v : GOLDEN_VECS) {
+        if (!verify(v, powLimit, /*verbose=*/true)) {
+            ++failures;
+        }
+    }
+    std::cout << "tick-specific identity vectors:\n";
+    for (const Vec& v : TICK_VECS) {
+        if (!verify(v, powLimit, /*verbose=*/true)) {
+            ++failures;
+        }
+    }
+
+    std::cout << "equivalence (activation at height 1,000,000):\n";
+    if (!runEquivalenceCheck(powLimit)) {
+        ++failures;
+    }
+
+    std::cout << (failures == 0
+                      ? "ALL PASS\n"
+                      : "FAILURES: " + std::to_string(failures) + "\n");
+    return failures == 0 ? 0 : 1;
+}
+
+json makeVector(const char* name, const char* refHex, int64_t nTimeDiff,
+                int64_t tickDelta, int64_t anchorIdeal, int64_t nextIdeal,
+                int64_t halfLife, const arith_uint256& powLimit) {
+    const arith_uint256 ref(refHex);
+    const arith_uint256 target = CalculateASERT(
+        ref, nTimeDiff, tickDelta, anchorIdeal, nextIdeal, powLimit, halfLife);
+    return json{
+        {"name", name},
+        {"refTarget", ref.GetHex()},
+        {"nTimeDiff", nTimeDiff},
+        {"tickDelta", tickDelta},
+        {"anchorIdealBlockTime", anchorIdeal},
+        {"nextIdealBlockTime", nextIdeal},
+        {"nHalfLife", halfLife},
+        {"expectedTarget", target.GetHex()},
+        {"expectednBits", nbitsHex(target.GetCompact())},
+    };
+}
+
+int runGenerator(const std::string& outPath) {
+    const arith_uint256 powLimit(POW_LIMIT_HEX);
+
+    // Never emit vectors unless the reference reproduces the golden pins.
+    for (const Vec& v : GOLDEN_VECS) {
+        if (!verify(v, powLimit, /*verbose=*/false)) {
+            std::cerr << "golden vector failed, refusing to emit: " << v.name
+                      << "\n";
+            return 1;
+        }
+    }
+    for (const Vec& v : TICK_VECS) {
+        if (!verify(v, powLimit, /*verbose=*/false)) {
+            std::cerr << "identity vector failed, refusing to emit: " << v.name
+                      << "\n";
+            return 1;
+        }
+    }
+
+    json out;
+    out["description"] =
+        "ASERT (ticks variant) vectors generated by the reference "
+        "implementation. powLimit and all targets are canonical 64-char hex; "
+        "expectednBits is compact-format hex.";
+    out["powLimit"] = POW_LIMIT_HEX;
+
+    json arr = json::array();
+    for (const Vec& v : GOLDEN_VECS) {
+        arr.push_back(makeVector(v.name, v.refTarget, v.nTimeDiff, v.tickDelta,
+                                 v.anchorIdealBlockTime,
+                                 v.nextIdealBlockTime, v.nHalfLife, powLimit));
+    }
+    for (const Vec& v : TICK_VECS) {
+        arr.push_back(makeVector(v.name, v.refTarget, v.nTimeDiff, v.tickDelta,
+                                 v.anchorIdealBlockTime,
+                                 v.nextIdealBlockTime, v.nHalfLife, powLimit));
+    }
+
+    out["description"] =
+        "ASERT (ticks variant) vectors generated by the reference "
+        "implementation. powLimit and all targets are canonical 64-char hex; "
+        "expectednBits is compact-format hex. The equiv_1M_600s / "
+        "equiv_1M_60s pair share every input except nextIdealBlockTime; a "
+        "consumer MUST additionally assert target(equiv_1M_60s) == "
+        "target(equiv_1M_600s) * 10 exactly.";
+    // Equivalence pair: same prev state (20 min late at T = 600,000,600),
+    // next interval 600 vs 60. Consumers must assert target_60 == target_600
+    // * 10 (difficulty exactly 1/10).
+    arr.push_back(makeVector("equiv_1M_600s", REF_2_200_HEX, 2400, 600, 600,
+                             600, 172800, powLimit));
+    arr.push_back(makeVector("equiv_1M_60s", REF_2_200_HEX, 2400, 600, 600,
+                             60, 172800, powLimit));
+
+    // Testnet half-life (3600). Reference output; no independent golden.
+    arr.push_back(makeVector("testnet_halflife_steady", REF_2_200_HEX,
+                             1200, 600, 600, 600, 3600, powLimit));
+    arr.push_back(makeVector("testnet_halflife_fast", REF_2_200_HEX,
+                             2400, 600, 600, 600, 3600, powLimit));
+    arr.push_back(makeVector("testnet_halflife_60tick", REF_2_200_HEX,
+                             660, 60, 600, 60, 3600, powLimit));
+
+    out["vectors"] = arr;
+
+    const std::string text = out.dump(2) + "\n";
+    if (outPath.empty()) {
+        std::cout << text;
+    } else {
+        std::ofstream of(outPath);
+        if (!of) {
+            std::cerr << "cannot write " << outPath << "\n";
+            return 1;
+        }
+        of << text;
+        std::cout << "wrote: " << outPath << "\n";
+    }
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    CLI::App app{"ASERT ticks golden-vector self-test / generator"};
+    bool generate = false;
+    std::string outPath;
+    app.add_flag("--generate", generate,
+                 "Emit vectors as JSON (self-test is the default mode)");
+    app.add_option("--out", outPath, "Output JSON path (default: stdout)");
+    CLI11_PARSE(app, argc, argv);
+
+    if (generate) {
+        return runGenerator(outPath);
+    }
+    return runSelfTest();
+}

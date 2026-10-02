@@ -1346,6 +1346,49 @@ This is intentional and has two sources:
 The 600-tick, scaling-factor-1 case is therefore pinned to the existing BCHN implementation.
 The shorter-block-time case, and any scaling factor greater than 1, are defined normatively by the reference implementation and the test vectors below.
 
+#### Difficulty Adjustment Algorithm (ASERT) Implementation
+
+Please see:
+
+- [asert_ticks.h](implementation-cpp/src/asert_ticks.h) and
+- [asert_ticks.cpp](implementation-cpp/src/asert_ticks.cpp).
+
+The 256-bit arithmetic needed by ASERT lives in:
+
+- [asert_common.h](implementation-cpp/src/asert_common.h).
+
+For reference, the original BCHN ASERT code is kept verbatim (with only the
+`CBlockIndex`/`CBlockHeader`/`Consensus::Params` plumbing replaced by plain
+scalar arguments) in:
+
+- [asert_legacy.h](implementation-cpp/src/asert_legacy.h) and
+- [asert_legacy.cpp](implementation-cpp/src/asert_legacy.cpp).
+
+The tick-aware implementation differs from the legacy one in exactly three places,
+which are the three changes the [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa)
+section specifies:
+
+- The exponent is computed from `tick_delta + anchor_ideal_block_time` instead of
+  `nPowTargetSpacing * (nHeightDiff + 1)`.
+- The result is multiplied by `anchor_ideal_block_time / next_ideal_block_time`
+  before the final clamp (the ratio is skipped, and therefore bit-exact, when the
+  two intervals are equal).
+- The testnet minimum-difficulty threshold is `2 * next_ideal_block_time` instead
+  of `2 * nPowTargetSpacing`.
+
+On a uniform 600-tick schedule the three deltas reduce to the legacy formula, so
+the 600-tick case is bit-for-bit identical to the deployed BCHN ASERT.
+
+Like `abla_ticks`, the module is schedule-agnostic: the caller supplies the tip's
+cumulative tick (`nPrevTick`), the next block's target interval
+(`nextIdealBlockTime`), and an anchor struct carrying the anchor's own tick and
+interval. The wrapper derives `tickDelta = nPrevTick - anchor.nTick` internally,
+mirroring how the legacy wrapper derives `nHeightDiff` from the tip height.
+
+An interactive harness for experimenting with schedules is provided in:
+
+- [asert_cli.cpp](implementation-cpp/src/asert_cli.cpp).
+
 ## Test Cases
 
 ### Blockchain Height Abstraction (Ticks Mapper) Tests
@@ -1389,6 +1432,40 @@ Example report:
       size   : min=0 max=0 mean=0 meanAbs=0 maxAtCn=2100002
     wrote: config1-test2-random8196-eq.json
     [ABLA Ticks] Auto-configured epsilonMax: 2837960626724546304, betaMax: 9459868755748488064
+
+### Difficulty Adjustment Algorithm (ASERT) Tests
+
+Please see:
+
+- [asert_ticks_test.cpp](implementation-cpp/src/asert_ticks_test.cpp)
+
+and the JSON test vectors it generates:
+
+- [tests/asert/asert.json](tests/asert/asert.json).
+
+`asert_ticks_test` reproduces the `CalculateASERT` golden vectors from BCHN's
+`pow_tests.cpp` (`calculate_asert_test::calculate_args`), re-expressed in tick
+form (`tickDelta = 600 * nHeightDiff`, `nTimeDiff = 600 + timeDiff`), and asserts
+them bit-for-bit. It then verifies the tick-specific identities:
+
+- Anchor steady state at the anchor's own interval (proves the `+1` term is the
+  anchor block's own interval, not the base 600).
+- The activation boundary: the first 60-tick block after a 600-tick anchor, on
+  schedule, produces a target exactly 10 times the 600-tick target.
+- Negative and positive solvetime produce exact halving and doubling.
+
+It also runs an equivalence check at a hypothetical activation height of
+1,000,000: two blocks arriving at the same timestamp and tick, one at 600-tick
+and one at 60-tick interval, must produce targets in an exact 10:1 ratio
+(difficulty 1/10th).
+
+Running `./asert_ticks_test` verifies the reference implementation against the
+golden vectors; running `./asert_ticks_test --generate` emits the vectors in
+`tests/asert/asert.json` for BCHN to consume, and refuses to emit if any golden
+vector fails. The `equiv_1M_600s` / `equiv_1M_60s` pair shares every input except
+`nextIdealBlockTime`; a consumer MUST additionally assert that
+`target(equiv_1M_60s) == target(equiv_1M_600s) * 10` exactly, since that
+relationship is the normative equivalence claim rather than a per-vector field.
 
 ## Activation Costs
 

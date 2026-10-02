@@ -5,13 +5,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
-# Fetch spdlog for logging
-FetchContent_Declare(
-    spdlog
-    GIT_REPOSITORY https://github.com/gabime/spdlog
-    GIT_TAG v1.17.0
-)
-FetchContent_MakeAvailable(spdlog)
 
 # Fetch CLI11 for argument parsing
 FetchContent_Declare(
@@ -39,6 +32,12 @@ add_executable(abla_equiv
     src/block_ticks.cpp
     src/abla_ticks.cpp
     src/abla_equiv.cpp)
+add_executable(asert_cli
+    src/asert_cli.cpp
+    src/asert_ticks.cpp)
+add_executable(asert_ticks_test
+    src/asert_ticks.cpp
+    src/asert_ticks_test.cpp)
 
 # Compile options
 target_compile_options(ticks_test
@@ -46,11 +45,19 @@ target_compile_options(ticks_test
 target_compile_options(abla_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow -Wconversion)
 target_compile_options(abla_equiv PRIVATE -Wall -Wextra -pedantic)
+target_compile_options(asert_cli
+    PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(asert_ticks_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow)
 
 # Link libraries
 target_link_libraries(abla_cli
-#    spdlog::spdlog
-    CLI11::CLI11
-)
-target_link_libraries(abla_equiv nlohmann_json::nlohmann_json
-CLI11::CLI11)
+    CLI11::CLI11)
+target_link_libraries(asert_cli
+    CLI11::CLI11)
+target_link_libraries(abla_equiv
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+target_link_libraries(asert_ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
