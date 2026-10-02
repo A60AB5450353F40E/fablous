@@ -86,7 +86,7 @@ bool Config::IsValid(const char **err) const {
     if (epsilon0 < muldiv(gammaReciprocal, B7, zeta_xB7 - B7)) {
         // Required due to truncation of integer ops.
         // With this we ensure that the control size can be adjusted for at least 1 byte.
-        // Also, with this we ensure that divisior bytesMax in State::NextBlockState() can't be 0.
+        // Also, with this we ensure that divisor bytesMax in State::NextBlockState() can't be 0.
         if (err) *err = "Error, epsilon0 sanity check failed. Too low relative to gamma and zeta.";
         return false;
     }
@@ -237,26 +237,32 @@ uint64_t State::CalcLookaheadOverWindow(const Config& config, uint64_t tickWindo
     assert(tauMax >= MIN_BLOCK_INTERVAL_TIME && tauMax <= MAX_BLOCK_INTERVAL_TIME);
     assert(tauMin <= tauMax);
 
-    State s = *this;
-    s.blockIntervalTime = tauMin;   // drive every step at the smallest tau
+    State lookaheadState{*this};
 
     // ceil(tickWindow / tauMin), overflow-safe.
     const uint64_t steps = tickWindow / tauMin + (tickWindow % tauMin != 0);
 
-    // Full blocks grow the internal state until the control function saturates
-    // at epsilonMax; beyond that point a full block only drains the elastic
-    // buffer, so the peak of epsilon+beta is the moment saturation is reached
-    // (or the starting state, if it is already saturated). For fixed-size
-    // configs epsilon0 == epsilonMax, so the loop body never runs.
-    for (uint64_t i = 0; i < steps && s.GetControlBlockSize() < config.epsilonMax; ++i) {
-        const uint64_t full = s.GetNextBlockSizeLimit(config, tauMin, disable2GBCap);
-        s = s.NextBlockState(config, full, tauMin);
+    // The key point here is: the tip's own size and interval govern the first
+    // transition (exactly as in CalcLookaheadBlockSizeLimit), because those
+    // are already fixed by the chain. From the next block onward, every block
+    // is assumed full at tauMin to maximize internal-state growth
+    // (Euler: more-frequent compounding grows faster). Do NOT clobber the
+    // tip's interval with tauMin -- it was mined at its real tau, and the
+    // transition out of it must use that tau. Full blocks grow the internal
+    // state until the control function saturates at epsilonMax; beyond that
+    // point a full block only drains the elastic buffer, so the peak of
+    // epsilon+beta is the moment saturation is reached (or the starting state,
+    // if it is already saturated). For fixed-size configs
+    // epsilon0 == epsilonMax, so the loop body never runs.
+    for (uint64_t i = 0; i < steps && lookaheadState.GetControlBlockSize() < config.epsilonMax; ++i) {
+        const uint64_t full = lookaheadState.GetNextBlockSizeLimit(config, tauMin, disable2GBCap);
+        lookaheadState = lookaheadState.NextBlockState(config, full, tauMin);
     }
 
     // Evaluate the compounded internal state at tauMax. Exact (single
     // muldiv, same rounding as GetBlockSizeLimit) because the limit is
     // linear in tau.
-    uint64_t limit = muldiv(s.GetControlBlockSize() + s.GetElasticBufferSize(),
+    uint64_t limit = muldiv(lookaheadState.GetControlBlockSize() + lookaheadState.GetElasticBufferSize(),
                             tauMax, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
     if (!disable2GBCap) {
         limit = std::min(limit, MAX_BLOCK_SIZE);
