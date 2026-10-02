@@ -1,7 +1,7 @@
 {
   "ABLAConfig": {
-    "epsilon0": "16000000",
-    "beta0": "16000000",
+    "epsilon0": "160000000",
+    "beta0": "160000000",
     "n0": 100000,
     "zeta": 192,
     "gammaReciprocal": 37938,

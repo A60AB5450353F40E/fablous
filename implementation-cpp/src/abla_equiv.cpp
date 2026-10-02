@@ -10,6 +10,25 @@
 //   - deviation:       percent min/max/mean/meanAbs vs the base vector,
 //                      plus chunk-to-chunk delta comparisons
 //
+// Unit conventions (normative for consumers of the _eq.json):
+//   - ABLAConfig.epsilon0/beta0 are INTERNAL SCALED units
+//     (base value * scalingFactor), matching Config::epsilon0/beta0 in
+//     abla_ticks.h. A 600s legacy value of 16,000,000 with scalingFactor
+//     1000 is written as 16000000000.
+//   - ABLAStateInitial.epsilon/beta are likewise internal scaled units,
+//     so ABLAStateInitial.epsilon == ABLAConfig.epsilon0 whenever the
+//     vector starts from the floor state.
+//   - testVector[*].ABLAStateForNextBlock.epsilon/beta are internal scaled
+//     units (the raw fine-grained series).
+//   - testVector_600[*].epsilon/beta are re-expressed in scalingFactor == 1
+//     units (internal state divided by scalingFactor). This is the one
+//     deliberate "lie": it exists solely so the re-bundled chunks can be
+//     diffed 1:1 against the legacy 600s vectors, isolating the deviation
+//     caused by (a) finer block granularity and (b) finer internal
+//     precision. scalingFactor is the bridge between the two columns.
+//   - blocksize and blocksizeLimit* are always plain bytes (output
+//     quantities), in every series.
+//
 // Conventions (all 0-based, matching the old vector's "n"):
 //   - cn:   0-based chunk number (== old "n")
 //   - bn:   0-based fine block height of the block the state governs
@@ -439,9 +458,13 @@ int main(int argc, char** argv) {
         DevStat dsP = computeDev(dSize.pct.dev, dSize.pct.cn);
 
         // ---- output ----
+        // epsilon0/beta0 are emitted in INTERNAL SCALED units (matching
+        // Config::epsilon0/beta0 and ABLAStateInitial), not in the base
+        // vector's raw values. scalingFactor is the bridge back to the
+        // legacy 600s units used in testVector_600.
         json cfgJson = {
-            {"epsilon0", std::to_string(eps0)},
-            {"beta0", std::to_string(beta0)},
+            {"epsilon0", std::to_string(eps0 * scalingFactor)},
+            {"beta0", std::to_string(beta0 * scalingFactor)},
             {"n0", n0},
             {"zeta", cfg.zeta_xB7},
             {"gammaReciprocal", cfg.gammaReciprocal},
@@ -459,6 +482,9 @@ int main(int argc, char** argv) {
         json out;
         out["ABLAConfig"] = cfgJson;
         out["testDescription"] = base.value("testDescription", "");
+        // Initial state in internal scaled units, so
+        // ABLAStateInitial.epsilon == ABLAConfig.epsilon0 for floor-state
+        // vectors. blocksizeLimitInitial is plain bytes.
         out["ABLAStateInitial"] = {
             {"cn", N0},
             {"bn", bn0},
@@ -484,6 +510,10 @@ int main(int argc, char** argv) {
         }
         out["testVector"] = rawArr;
 
+        // testVector_600 is the only deliberately s=1 "lie": epsilon/beta
+        // are re-expressed in scalingFactor == 1 units (internal state divided
+        // by scalingFactor) so the re-bundled chunks diff 1:1 against the
+        // legacy 600s vectors. blocksize and blocksizeLimit stay plain bytes.
         json chunkArr = json::array();
         for (const auto& ce : chunks) {
             chunkArr.push_back({
