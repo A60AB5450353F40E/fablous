@@ -248,8 +248,11 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        // Advance state
-        currentState = currentState.NextBlockState(config, parsed->blockSize, currentNextIntervalTime);
+        // Advance state. The optional tau field on this line is the interval
+        // OF THE BLOCK BEING CREATED (the block whose size is parsed->blockSize),
+        // not of the following block. The printed next_* preview assumed the
+        // carried-over tau; providing a tau here overrides it for this block.
+        currentState = currentState.NextBlockState(config, parsed->blockSize, nextBlockIntervalTime);
         currentHeight++;
         currentNextIntervalTime = nextBlockIntervalTime;
 

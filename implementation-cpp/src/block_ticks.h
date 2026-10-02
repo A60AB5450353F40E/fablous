@@ -43,6 +43,12 @@ static_assert(MIN_BLOCK_INTERVAL_TIME <= MAX_BLOCK_INTERVAL_TIME);
 static_assert(MIN_BLOCK_INTERVAL_TIME <= BASE_BLOCK_INTERVAL_TIME);
 static_assert(BASE_BLOCK_INTERVAL_TIME <= MAX_BLOCK_INTERVAL_TIME);
 
+// ABLA can support MAX_BLOCK_INTERVAL_TIME > BASE_BLOCK_INTERVAL_TIME but overflow guards
+// haven't been implemented since above constants satisfy the equality guarded below.
+// Before removing this guard, revisit Config::SetMax(), Config::IsValid(), and
+// the clamping in State::GetBlockSizeLimit()/NextBlockState().
+static_assert(BASE_BLOCK_INTERVAL_TIME == MAX_BLOCK_INTERVAL_TIME);
+
 // Largest height whose cumulative tick is guaranteed representable in uint64_t.
 // With the default 600-tick interval this is ~3.07e16 blocks, i.e. ~585 billion years at 10-minute blocks.
 // That is effectively unreachable, but it makes HeightToTick/TickToHeight and the grid check well-defined.

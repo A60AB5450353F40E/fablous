@@ -227,6 +227,9 @@ int main(int argc, char** argv) {
         uint64_t beta0 = parseU64(bcfg["beta0"].get<std::string>());
         uint64_t n0   = bcfg["n0"].get<uint64_t>();   // activation height (0-based)
 
+        if (n0 > std::numeric_limits<uint64_t>::max() / BASE_BLOCK_INTERVAL_TIME)
+            throw std::runtime_error("n0 * 600 overflows uint64");
+
         if (eps0 > std::numeric_limits<uint64_t>::max() / scalingFactor)
             throw std::runtime_error("epsilon0 * scalingFactor overflows uint64");
         if (beta0 > std::numeric_limits<uint64_t>::max() / scalingFactor)
