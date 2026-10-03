@@ -1446,7 +1446,15 @@ and the JSON test vectors it generates:
 `asert_ticks_test` reproduces the `CalculateASERT` golden vectors from BCHN's
 `pow_tests.cpp` (`calculate_asert_test::calculate_args`), re-expressed in tick
 form (`tickDelta = 600 * nHeightDiff`, `nTimeDiff = 600 + timeDiff`), and asserts
-them bit-for-bit. It then verifies the tick-specific identities:
+them bit-for-bit. On top of those 600-tick golden vectors it derives a 60-tick
+sibling for each, by feeding the identical inputs with `nextIdealBlockTime = 60`
+and requiring the target to equal the 600-tick target scaled by exactly 10 and
+clamped to `powLimit`. Two golden vectors are exempt from this derivation:
+`calc_args[10]` and `calc_args[11]`, whose 600-tick pre-clamp target underflows
+to zero and is floored to 1, so the simple ×10 relationship does not apply (their
+60-tick result is also 1, not 10).
+
+It then verifies the tick-specific identities:
 
 - Anchor steady state at the anchor's own interval (proves the `+1` term is the
   anchor block's own interval, not the base 600).
@@ -1457,15 +1465,31 @@ them bit-for-bit. It then verifies the tick-specific identities:
 It also runs an equivalence check at a hypothetical activation height of
 1,000,000: two blocks arriving at the same timestamp and tick, one at 600-tick
 and one at 60-tick interval, must produce targets in an exact 10:1 ratio
-(difficulty 1/10th).
+(difficulty 1/10th). Finally, it emits three reference vectors at the testnet
+half-life of 3600 seconds, which carry no independent golden values but pin the
+half-life-dependent path for the test networks.
 
-Running `./asert_ticks_test` verifies the reference implementation against the
-golden vectors; running `./asert_ticks_test --generate` emits the vectors in
-`tests/asert/asert.json` for BCHN to consume, and refuses to emit if any golden
-vector fails. The `equiv_1M_600s` / `equiv_1M_60s` pair shares every input except
-`nextIdealBlockTime`; a consumer MUST additionally assert that
-`target(equiv_1M_60s) == target(equiv_1M_600s) * 10` exactly, since that
-relationship is the normative equivalence claim rather than a per-vector field.
+The generated `asert.json` contains:
+
+- `calc_args[00]` through `calc_args[17]`: the 18 BCHN golden vectors
+  (600-tick).
+- `calc_args[*]_60s`: 16 siblings at `nextIdealBlockTime = 60`, one per golden
+  vector except `calc_args[10]` and `calc_args[11]`. Each must equal
+  `clamp(target(calc_args[*]) * 10, powLimit)` exactly.
+- `anchor_steady_600`, `anchor_steady_60`, `activation_600_to_60`,
+  `negative_solvetime_halve`, `positive_solvetime_double`: analytic identities.
+- `equiv_1M_600s` / `equiv_1M_60s`: the activation-equivalence pair. They share
+  every input except `nextIdealBlockTime`, and a consumer MUST additionally
+  assert `target(equiv_1M_60s) == target(equiv_1M_600s) * 10` exactly, since
+  that relationship is the normative equivalence claim rather than a per-vector
+  field.
+- `testnet_halflife_steady`, `testnet_halflife_fast`,
+  `testnet_halflife_60tick`: reference output at the 3600-second half-life, with
+  no independent golden values.
+
+Running `./asert_ticks_test` verifies the reference implementation against all of
+the above; running `./asert_ticks_test --generate` emits `tests/asert/asert.json`
+for BCHN to consume, and refuses to emit if any golden or identity vector fails.
 
 ## Activation Costs
 

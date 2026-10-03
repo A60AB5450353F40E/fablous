@@ -16,6 +16,16 @@
 //   nextIdealBlockTime    = 600
 //   nTimeDiff             = 600 + timeDiff   (parent_time_diff == 600)
 //
+// The 600s golden vectors are BCHN's own (independent ground truth).
+// The generator additionally derives a 60s variant of every golden vector by
+// scaling its expected target by exactly 10 and clamping to powLimit
+// (nextIdealBlockTime = 60, everything else unchanged); this exercises the
+// 600/60 interval ratio across every golden scenario, including the
+// clamp/overflow edge rows. The two underflow-to-zero rows (calc_args[10] and
+// calc_args[11], skip60) are exempt: their 600s pre-clamp target underflowed
+// to zero and was floored to 1, so the simple 10x derivation does not apply
+// (their 60s result is also 1, not 10).
+//
 // Generator mode (--generate) first runs the self-test, then emits the golden
 // vectors plus tick-specific vectors (anchor steady state, activation
 // boundary, negative/positive solvetime, testnet half-life) as JSON for BCHN
@@ -160,6 +170,9 @@ struct Vec {
     int64_t nHalfLife;
     const char* expectedTarget;
     uint32_t expectednBits;
+    // Underflow-to-zero rows: the 600s pre-clamp target was 0 and was floored
+    // to 1, so the 10x 60s derivation does not apply (0 * 10 also floors to 1).
+    bool skip60 = false;
 };
 
 // BCHN pow_tests.cpp calculate_args, re-expressed in tick form. All rows use
@@ -176,8 +189,8 @@ const std::vector<Vec> GOLDEN_VECS = {
     {"calc_args[07]", POW_LIMIT_HEX,      600, 38433600, 600, 600, 172800, TWO_HEX,       0x01020000},
     {"calc_args[08]", POW_LIMIT_HEX,      600, 38533800, 600, 600, 172800, TWO_HEX,       0x01020000},
     {"calc_args[09]", POW_LIMIT_HEX,      600, 38534400, 600, 600, 172800, ONE_HEX,       0x01010000},
-    {"calc_args[10]", POW_LIMIT_HEX,      600, 38707200, 600, 600, 172800, ONE_HEX,       0x01010000},
-    {"calc_args[11]", ONE_HEX,            600, 38707200, 600, 600, 172800, ONE_HEX,       0x01010000},
+    {"calc_args[10]", POW_LIMIT_HEX,      600, 38707200, 600, 600, 172800, ONE_HEX,       0x01010000, true},
+    {"calc_args[11]", ONE_HEX,            600, 38707200, 600, 600, 172800, ONE_HEX,       0x01010000, true},
     {"calc_args[12]", POW_LIMIT_HEX,   138840,        0, 600, 600, 172800, POW_LIMIT_HEX, 0x1d00ffff},
     {"calc_args[13]", ONE_HEX,        38707800,        0, 600, 600, 172800, POW_LIMIT_HEX, 0x1d00ffff},
     {"calc_args[14]", POW_LIMIT_HEX,      900,      600, 600, 600, 172800, SINGLE_300_HEX,0x1d00ffb1},
@@ -231,6 +244,49 @@ bool verify(const Vec& v, const arith_uint256& powLimit, bool verbose) {
                       << " nBits=" << nbitsHex(actualNBits) << "\n";
             std::cout << "  expected target=" << expected.GetHex()
                       << " nBits=" << nbitsHex(v.expectednBits) << "\n";
+        }
+    }
+    return ok;
+}
+
+// 60s variant of a golden 600s vector: identical inputs except
+// nextIdealBlockTime = 60. The expected target is clamp(target600 * 10,
+// powLimit), because the ratio step multiplies by anchorIdeal/nextIdeal = 10
+// before the final clamp. This is exact for every row except the two whose
+// 600s pre-clamp target underflowed to zero and was floored to 1
+// (calc_args[10] and [11]); those are skipped (skip60), since 0 * 10 = 0
+// also floors to 1, so the simple 10x derivation does not apply.
+bool verify60(const Vec& v, const arith_uint256& powLimit, bool verbose) {
+    if (v.skip60) {
+        if (verbose) {
+            std::cout << "SKIP " << v.name
+                      << "_60s (underflow-to-zero row; 600s target floored 0->1, 10x not applicable)\n";
+        }
+        return true;
+    }
+
+    arith_uint256 expected(v.expectedTarget);
+    expected *= uint32_t(10);
+    if (expected > powLimit) {
+        expected = powLimit;
+    }
+
+    arith_uint256 actual = CalculateASERT(
+        arith_uint256(v.refTarget), v.nTimeDiff, v.tickDelta,
+        v.anchorIdealBlockTime, /*nextIdealBlockTime=*/60, powLimit,
+        v.nHalfLife);
+    const uint32_t actualNBits = actual.GetCompact();
+    const uint32_t expectedNBits = expected.GetCompact();
+    const bool ok = (actual == expected) && (actualNBits == expectedNBits);
+
+    if (verbose) {
+        const std::string name = std::string(v.name) + "_60s";
+        std::cout << (ok ? "PASS " : "FAIL ") << name << "\n";
+        if (!ok) {
+            std::cout << "  actual   target=" << actual.GetHex()
+                      << " nBits=" << nbitsHex(actualNBits) << "\n";
+            std::cout << "  expected target=" << expected.GetHex()
+                      << " nBits=" << nbitsHex(expectedNBits) << "\n";
         }
     }
     return ok;
@@ -312,6 +368,12 @@ int runSelfTest() {
             ++failures;
         }
     }
+    std::cout << "golden vectors (60s, derived x10 from 600s):\n";
+    for (const Vec& v : GOLDEN_VECS) {
+        if (!verify60(v, powLimit, /*verbose=*/true)) {
+            ++failures;
+        }
+    }
     std::cout << "tick-specific identity vectors:\n";
     for (const Vec& v : TICK_VECS) {
         if (!verify(v, powLimit, /*verbose=*/true)) {
@@ -359,6 +421,11 @@ int runGenerator(const std::string& outPath) {
                       << "\n";
             return 1;
         }
+        if (!verify60(v, powLimit, /*verbose=*/false)) {
+            std::cerr << "golden vector 60s variant failed, refusing to emit: "
+                      << v.name << "\n";
+            return 1;
+        }
     }
     for (const Vec& v : TICK_VECS) {
         if (!verify(v, powLimit, /*verbose=*/false)) {
@@ -372,7 +439,16 @@ int runGenerator(const std::string& outPath) {
     out["description"] =
         "ASERT (ticks variant) vectors generated by the reference "
         "implementation. powLimit and all targets are canonical 64-char hex; "
-        "expectednBits is compact-format hex.";
+        "expectednBits is compact-format hex. The calc_args[*] vectors are "
+        "BCHN's pow_tests golden vectors (600-tick); each except calc_args[10] "
+        "and calc_args[11] has a calc_args[*]_60s sibling with "
+        "nextIdealBlockTime = 60 whose target is exactly 10x the 600s target, "
+        "clamped to powLimit. calc_args[10]/[11] have no 60s sibling: their "
+        "600s pre-clamp target underflowed to zero and was floored to 1, so the "
+        "10x derivation does not apply (their 60s result is also 1). The "
+        "equiv_1M_600s / equiv_1M_60s pair share every input except "
+        "nextIdealBlockTime; a consumer MUST additionally assert "
+        "target(equiv_1M_60s) == target(equiv_1M_600s) * 10 exactly.";
     out["powLimit"] = POW_LIMIT_HEX;
 
     json arr = json::array();
@@ -381,19 +457,22 @@ int runGenerator(const std::string& outPath) {
                                  v.anchorIdealBlockTime,
                                  v.nextIdealBlockTime, v.nHalfLife, powLimit));
     }
+    for (const Vec& v : GOLDEN_VECS) {
+        if (v.skip60) {
+            continue;
+        }
+        const std::string name = std::string(v.name) + "_60s";
+        arr.push_back(makeVector(name.c_str(), v.refTarget, v.nTimeDiff,
+                                 v.tickDelta, v.anchorIdealBlockTime,
+                                 /*nextIdealBlockTime=*/60, v.nHalfLife,
+                                 powLimit));
+    }
     for (const Vec& v : TICK_VECS) {
         arr.push_back(makeVector(v.name, v.refTarget, v.nTimeDiff, v.tickDelta,
                                  v.anchorIdealBlockTime,
                                  v.nextIdealBlockTime, v.nHalfLife, powLimit));
     }
 
-    out["description"] =
-        "ASERT (ticks variant) vectors generated by the reference "
-        "implementation. powLimit and all targets are canonical 64-char hex; "
-        "expectednBits is compact-format hex. The equiv_1M_600s / "
-        "equiv_1M_60s pair share every input except nextIdealBlockTime; a "
-        "consumer MUST additionally assert target(equiv_1M_60s) == "
-        "target(equiv_1M_600s) * 10 exactly.";
     // Equivalence pair: same prev state (20 min late at T = 600,000,600),
     // next interval 600 vs 60. Consumers must assert target_60 == target_600
     // * 10 (difficulty exactly 1/10).
