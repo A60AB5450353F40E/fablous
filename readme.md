@@ -1395,7 +1395,38 @@ An interactive harness for experimenting with schedules is provided in:
 
 Please see:
 
-- [block_ticks_test.cpp](implementation-cpp/src/block_ticks_test.cpp).
+- [block_ticks_test.cpp](implementation-cpp/src/block_ticks_test.cpp)
+
+and the JSON test vectors it generates:
+
+- [tests/ticks/ticks.json](tests/ticks/ticks.json).
+
+`block_ticks_test` verifies the tick mapper against hand-derived golden pins and
+emits them as JSON. Every `expected` value in `ticks.json` is a hand-authored
+pin, mirrored by the self-test's own assertions; the generator re-verifies the
+reference implementation against the pins before writing, and refuses to emit
+if any pin fails. All integer values are emitted as decimal strings to preserve
+full 64-bit precision.
+
+`ticks.json` contains:
+
+- `constants`: the normative interval bounds (`MIN_BLOCK_INTERVAL_TIME`,
+  `BASE_BLOCK_INTERVAL_TIME`, `MAX_BLOCK_INTERVAL_TIME`) and
+  `MAX_TICK_HEIGHT`.
+- `schedules`: one entry per named schedule — `empty` (default 600-tick),
+  `chip_activation` (`{1,003,670, 60}`), `height_zero_entry` (`{0, 60}`), and
+  `multi_entry` (300/600/60/600). Each entry lists `queries` over the four
+  accessors (`GetBlockIntervalTime`, `GetNextBlockIntervalTime`,
+  `HeightToTick`, `TickToHeight`) with hand-derived expected values, plus
+  `roundTrips` asserting the `TickToHeight(HeightToTick(h)) == h` identity.
+- `validation`: accept/reject cases for malformed schedules — `tau` of 0 or
+  above the 600-tick ceiling, `tau` not dividing 600, duplicate or descending
+  heights, grid misalignment, entry heights above `MAX_TICK_HEIGHT` (including
+  `UINT64_MAX`), the height-0 entry, and a valid multi-entry schedule.
+
+Running `./ticks_test` verifies the reference implementation against all of the
+above; running `./ticks_test --generate` emits `tests/ticks/ticks.json` and
+refuses to emit if any pin fails.
 
 ### Adaptive Blocksize Limit Algorithm (ABLA) Tests
 

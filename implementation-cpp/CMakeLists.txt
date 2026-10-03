@@ -61,3 +61,6 @@ target_link_libraries(abla_equiv
 target_link_libraries(asert_ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
+target_link_libraries(ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
