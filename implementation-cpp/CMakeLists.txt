@@ -38,6 +38,12 @@ add_executable(asert_cli
 add_executable(asert_ticks_test
     src/asert_ticks.cpp
     src/asert_ticks_test.cpp)
+add_executable(timelock_ticks_test
+    src/block_ticks.cpp
+    src/timelock_ticks_test.cpp)
+add_executable(timelock_cli
+    src/block_ticks.cpp
+    src/timelock_cli.cpp)
 
 # Compile options
 target_compile_options(ticks_test
@@ -48,6 +54,10 @@ target_compile_options(abla_equiv PRIVATE -Wall -Wextra -pedantic)
 target_compile_options(asert_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(asert_ticks_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(timelock_ticks_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(timelock_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 
 # Link libraries
@@ -62,5 +72,11 @@ target_link_libraries(asert_ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+target_link_libraries(timelock_ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+target_link_libraries(timelock_cli
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
