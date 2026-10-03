@@ -828,6 +828,7 @@ It also supplies the funding coin's tick, which the height-mode `nSequence` pred
 
 To ensure userspace backwards compatibility, transaction height-mode `nLocktime` values are evaluated against the block's tick and compared against `600 * nLocktime`, which normalizes them to the original 10-minute block scale.
 Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a transaction is final in block `b` if and only if `T(b) > 600 * L`.
+As with the current rule, the predicate above is the active-locktime branch: a transaction with `nLocktime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLocktime`; the absolute locktime is only enforced when at least one input has a non-final `nSequence`.
 The comparison is exact and MUST NOT be floored or otherwise rounded, because the predicate is on the tick itself rather than on the tick's normalized quotient.
 The mempool applies the same predicate to the block that would be mined next, so a transaction is accepted to the mempool if and only if `T(tip + 1) > 600 * L`, where the tick of block `tip + 1` is obtained from the schedule rather than by adding the tip's own interval.
 Using one predicate for both the block being validated and the upcoming block gives exact parity with legacy behaviour, which evaluates finality at `tip + 1`.
@@ -1389,6 +1390,31 @@ An interactive harness for experimenting with schedules is provided in:
 
 - [asert_cli.cpp](implementation-cpp/src/asert_cli.cpp).
 
+#### Transaction Locktime, Sequence, and Coinbase Maturity Implementation
+
+Please see:
+
+- [timelock_ticks.h](implementation-cpp/src/timelock_ticks.h)
+
+for the shared reference evaluators. They port the BCHN checks in
+`consensus/tx_verify.cpp` — `IsFinalTx`, `CalculateSequenceLocks` /
+`EvaluateSequenceLocks` (BIP 68), and the coinbase-maturity branch of
+`Consensus::CheckTxInputs` — and apply tick normalization only to the
+height-mode predicates (`T(b) > 600 * nLocktime`, `T(b) - T(funding) >=
+600 * nSequence`, `T(b) - T(creation) >= 60,000`), leaving the time-mode
+branches and the `LOCKTIME_THRESHOLD` split unchanged.
+
+An interactive comparator for evaluating a single transaction and schedule
+under both the legacy (BCHN height) and tick-normalized semantics is provided
+in:
+
+- [timelock_cli.cpp](implementation-cpp/src/timelock_cli.cpp).
+
+The self-test and vector generator, which pin the shared evaluators against
+hand-derived golden vectors, are in:
+
+- [timelock_ticks_test.cpp](implementation-cpp/src/timelock_ticks_test.cpp).
+
 ## Test Cases
 
 ### Blockchain Height Abstraction (Ticks Mapper) Tests
@@ -1521,6 +1547,61 @@ The generated `asert.json` contains:
 Running `./asert_ticks_test` verifies the reference implementation against all of
 the above; running `./asert_ticks_test --generate` emits `tests/asert/asert.json`
 for BCHN to consume, and refuses to emit if any golden or identity vector fails.
+
+### Transaction Locktime, Sequence, and Coinbase Maturity Tests
+
+Please see:
+
+- [timelock_ticks.h](implementation-cpp/src/timelock_ticks.h) (shared reference evaluators)
+- [timelock_ticks_test.cpp](implementation-cpp/src/timelock_ticks_test.cpp) (self-test and generator)
+- [timelock_cli.cpp](implementation-cpp/src/timelock_cli.cpp) (legacy-vs-ticks comparator)
+
+and the JSON test vectors they generate:
+
+- [tests/timelock/timelock.json](tests/timelock/timelock.json).
+
+The tick-normalized height-mode predicates live in `timelock_ticks.h` and are
+shared by both the test runner and the CLI, so the vectors below pin the exact
+code the tools run:
+
+- `nLocktime` is strict and absolute: a transaction is final in block `b` iff
+  `T(b) > 600 * lockTime`.
+- `nSequence` is weak and relative: an input is mature in block `b` iff
+  `T(b) - T(fundingBlock) >= 600 * relativeLock`.
+- Coinbase maturity is weak and absolute: a coinbase is spendable in block `b`
+  iff `T(b) - T(creationBlock) >= 60,000`.
+
+The mempool forms of all three evaluate at the upcoming block `tip + 1`, using
+`T(tip + 1)` obtained from the schedule and never `T(tip) + tau(tip)`; the
+`seq_post_fund_Ha_n1` vector pins this at the activation boundary, where the
+two differ. The BCHN escape clauses are preserved and pinned by dedicated
+vectors: `nLockTime == 0` is final everywhere, and a transaction whose inputs
+are all `SEQUENCE_FINAL` is final regardless of `nLockTime` — the absolute
+locktime only binds when at least one input opts in with a non-final sequence.
+Time-mode `nLocktime`, time-mode BIP 68, and the `LOCKTIME_THRESHOLD` split are
+unchanged and out of scope.
+
+`timelock.json` contains:
+
+- `constants`: the interval bounds, `LOCK_UNIT_TICKS` (600), and
+  `COINBASE_MATURITY_TICKS` (60,000).
+- `schedules`: the default 600-tick schedule, the activation schedule
+  `{1,000,000, 60}`, and a multi-entry 300/600/60/600 schedule for off-grid
+  ticks.
+- `vectors`: one entry per scenario, keyed by `kind` (`locktime`, `sequence`,
+  or `maturity`), with its arguments, the hand-derived `releaseBlock`, and
+  block/mempool spot checks. Coverage spans legacy equivalence (600-tick
+  release at `L+1`, `c+n`, `c+100`), the activation boundary (including the
+  CHIP's worked example of `nLocktime = 1,000,011` releasing at block
+  1,000,111), straddling cases funded before activation and released at it,
+  and off-grid thresholds inside 300-tick segments.
+
+Running `./timelock_ticks_test` verifies the shared evaluators against all of
+the above; running `./timelock_ticks_test --generate` emits
+`tests/timelock/timelock.json` and refuses to emit if any pin fails.
+`./timelock_cli` compares the legacy (BCHN height) and tick-normalized results
+for a single transaction and schedule, and is intended for exploration rather
+than as a normative source.
 
 ## Activation Costs
 

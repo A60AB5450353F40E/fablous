@@ -304,6 +304,24 @@ VerifyResult verifyAll(bool verbose) {
             ok = false;
         }
 
+        // Lower-bound guard: for the relative predicates (sequence, maturity),
+        // the predicate must be false at every block strictly before the
+        // funding/creation block. This catches uint64-underflow regressions in
+        // T(b) - T(funding) — the bug that previously read as "mature at
+        // block 0". HeightToTick is monotone, so correct code never returns
+        // true here; the old underflowing code returned true at b=0 for every
+        // a > 0.
+        if (v.kind == VecKind::Sequence || v.kind == VecKind::Maturity) {
+            for (uint64_t b = 0; b < v.a; ++b) {
+                if (evalTicks(bt, v.kind, tx, b)) {
+                    reportMismatch(r, v.name, "preFundingGuard", "false",
+                                   "true at block " + u64s(b));
+                    ok = false;
+                    break; // one true below the funding block is enough to signal
+                }
+            }
+        }
+
         for (const auto& sc : v.blockChecks) {
             const bool got = evalTicks(bt, v.kind, tx, sc.at);
             if (got != sc.expected) {
