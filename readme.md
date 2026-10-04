@@ -1090,7 +1090,8 @@ Any response that returns `confirmations` should additionally return:
 
 `confirmations_ticks` is the tick depth of the block containing the transaction, inclusive of that block's own interval: `T(tip) - T(b) + GetBlockIntervalTime(b)`, which equals `600 * confirmations` on a 600-tick chain and `60 * confirmations` on a 60-tick chain.
 It uses the same `-1` sentinel as `confirmations`, and it must: `0` is already meaningful in the field, because a transaction in the mempool has no blockchain burial and reports `0`, so `0` cannot also mean "not on the main chain" without collapsing two different states into one value.
-For a block, the value is `0` only for the genesis block when it is itself the tip, since the genesis block contributes no ticks.
+For a block the value is never `0`: the genesis block as its own tip yields its own interval (600), not `0` — it contributes no cumulative ticks but still carries the default interval.
+The only `0` in the field is an unconfirmed (mempool) transaction.
 For any query that aggregates over an address, label, or wallet, the field is the maximum over the transactions considered, using the same sentinel as `confirmations`, so the aggregate reports the best state among them rather than the first one encountered.
 
 Any response that returns `difficulty` should additionally return:
