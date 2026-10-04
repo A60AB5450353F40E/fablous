@@ -7,10 +7,12 @@
 /*
 Height-tick convention
 -----------------------
-Genesis block (height 0) contributes 0 ticks.
+The genesis block (height 0) ends at tick 0 and contributes no ticks to the
+cumulative tick. Its own target interval is the default
+BASE_BLOCK_INTERVAL_TIME (600), because no schedule entry precedes it.
 Each subsequent block contributes a number of ticks equal to its target
-interval tau. The total ticks at height h is the sum of tau for blocks
-1..h.
+interval tau. The total ticks at height h is the sum of tau for blocks 1..h
+(equivalently, T(h) = T(h-1) + tau(h), with T(0) = 0).
 
 The default tau for every block is BASE_BLOCK_INTERVAL_TIME = 600 ticks.
 
@@ -85,8 +87,9 @@ struct BlockTicks {
     // since larger heights are not representable.
     [[nodiscard]] uint64_t TickToHeight(uint64_t ticks) const noexcept;
 
-    // Tick interval (tau) contributed by the block reaching `height`.
-    // Genesis (height 0) returns 0.
+    // Target interval (tau) of the block at `height`.
+    // Genesis (height 0) returns the default BASE_BLOCK_INTERVAL_TIME, since no
+    // schedule entry precedes it.
     [[nodiscard]] uint64_t GetBlockIntervalTime(uint64_t height) const noexcept;
 
     // Tick interval (tau) that the block coming after this one will have.

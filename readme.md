@@ -419,8 +419,12 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
         |       |
         |       |
     ----+-------+---- height 0, tick 0                  <-- height is the blockchain height after the block is added
-        |   0   |                                       <-- genesis block: tick 0 is anchored here; target_time = 0
-        +-------+                                           by convention, no ticks added to the chain
+        |       |                                       <-- genesis block: ends at tick 0, so its tick is 0;
+        |       |                                           target_time = 600 (the default interval, since no
+        |       |                                           schedule entry precedes it)
+        +-------+                                       <-- genesis contributes no ticks to the cumulative tick
+                                                            (T(0) = 0): as if it started at tick -600 (height -1)
+                                                            and contributed 600 to reach tick 0.
 
 Activation switching is expressed as a schedule of overrides to the base 600-tick interval.
 Each entry `{H, tau}` in the schedule means: "the block at height after `H`, and all subsequent blocks, contribute `tau` ticks until the next override (if any)."
@@ -461,10 +465,10 @@ Implementations MUST reject a schedule that violates any of these constraints, a
 Together these constraints pin every halving to the original 600-tick grid and guarantee that a fixed threshold of `600 * n` ticks is always met by at least `n` real blocks; the ceiling and the divisor rule are revisited in [Forward guidance](#forward-guidance).
 
 Four accessor conventions follow from the definition and are normative.
-`GetBlockIntervalTime(h)` returns the interval contributed by block `h` itself, not by block `h + 1`.
+`GetBlockIntervalTime(h)` returns the target interval of block `h` itself, not of block `h + 1`.
 `GetNextBlockIntervalTime(h)` returns the interval that block `h + 1` will contribute.
 `HeightToTick(h)` returns the cumulative ticks of block `h`, inclusive of its own interval, and `TickToHeight(t)` returns the greatest height whose cumulative ticks do not exceed `t`.
-The genesis block contributes no ticks, so `GetBlockIntervalTime(0)` is 0 by convention and `GetNextBlockIntervalTime(0)` is the target interval of block 1.
+The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); its own target interval is the default 600, since no schedule entry precedes it, so `GetBlockIntervalTime(0)` returns 600 by convention. `GetNextBlockIntervalTime(0)` is the target interval of block 1.
 
 #### Activation and schedule solidification
 
@@ -776,7 +780,8 @@ The [reference implementation](./implementation-cpp/src/abla_ticks.h) specifies 
 The reference implementation provides a `muldiv` helper that computes `x * y / z` via uint128 internally.
 - **Scaling factor floor.** Implementations MUST reject a configuration with `INTERNAL_SCALING_FACTOR == 0`, because the block size limit computation divides by `600 * s`.
 - **Interval floor.** Implementations MUST reject a block interval below 1 tick at the ABLA entry points, because the input normalization divides by the block's own interval.
-  Under the current activation schedule this never fires; it is defensive, and becomes load-bearing if ABLA is later extended down to the genesis block, whose interval is 0 by convention.
+  No conforming schedule produces a zero interval: the genesis block's interval is the default 600, and every schedule entry satisfies `1 <= tau <= 600`.
+  The floor therefore never fires on a schedule-derived interval; it is defensive against a caller that constructs a state with a zero or out-of-range interval, and `muldiv`'s zero-divisor check backs it up.
 - **Intermediate range.** Implementations MUST ensure that the product of the base target block time and the scaling factor cannot overflow the intermediate width.
 - **State representability.** Implementations MUST ensure that &epsilon;<sub>max</sub> and &beta;<sub>max</sub> are representable in the width used to store the internal state, because a wrapped state value would trip every node's validity assertion simultaneously.
 
@@ -1202,7 +1207,7 @@ The activation is the single tick-schedule override `{ H_a, 60 }`, so every bloc
 The MTP predicate governs only the window between activation and solidification: it determines `H_a` for the release that introduces the tick schedule, and for any node syncing from genesis during that window.
 Once `H_a` is finalized, a later release may replace the predicate with the fixed height, because every block at height `<= H_a` contributes 600 ticks and the two rules are therefore observationally identical.
 
-The genesis block sits at tick 0 and contributes no ticks, so `GetBlockIntervalTime(0)` returns 0 by convention, per [Schedule constraints](#schedule-constraints); this is an accessor special case, not a schedule entry, and schedule entries remain subject to `1 <= tau <= 600`.
+The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); `GetBlockIntervalTime(0)` returns 600, the default interval, because no schedule entry precedes it. This is an accessor convention, not a schedule entry, and schedule entries remain subject to `1 <= tau <= 600`.
 
 The schedule is subject to the following constraints, which are normative for the schedules defined by this proposal and are a forward commitment for the BCH networks and for any future BCH schedule whose entries divide 600:
 
@@ -1214,7 +1219,7 @@ The schedule is subject to the following constraints, which are normative for th
 Implementations MUST reject a schedule that violates any of these constraints, at construction time rather than at first use.
 The activation entry satisfies these constraints by construction and needs no separate validation.
 
-`GetBlockIntervalTime(h)` returns the interval contributed by block `h` itself; `GetNextBlockIntervalTime(h)` returns the interval that block `h + 1` will contribute; `GetBlockIntervalTime(0)` is 0 by convention.
+`GetBlockIntervalTime(h)` returns the target interval of block `h` itself; `GetNextBlockIntervalTime(h)` returns the target interval of block `h + 1`; `GetBlockIntervalTime(0)` is 600 by convention.
 Implementations MUST obtain the tick of a not-yet-mined block from the schedule, and MUST NOT extrapolate it by adding the tip's own interval to the tip's tick.
 
 The grid-alignment guard exists for future schedule changes, which will not begin from a uniform 600-tick past.

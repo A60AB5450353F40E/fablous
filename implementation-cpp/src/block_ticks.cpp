@@ -44,8 +44,10 @@ void BlockTicks::validate() const {
 
 uint64_t BlockTicks::GetBlockIntervalTime(uint64_t height) const noexcept {
     if (height == 0) {
-        // Genesis block contributes 0 ticks
-        return 0;
+        // Genesis block: no schedule entry precedes it, so the default
+        // target interval applies. (Handled explicitly because the lookup
+        // below would underflow height - 1.)
+        return BASE_BLOCK_INTERVAL_TIME;
     }
     // An entry {height, tau} sets the interval for blocks > height, so for block `height` we look for
     // the last entry with n < height.

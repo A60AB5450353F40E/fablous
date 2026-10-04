@@ -83,7 +83,7 @@ std::vector<SchedSpec> makeSchedSpecs() {
         {"empty",
          {},
          {
-             {"GetBlockIntervalTime", 0, 0, "genesis contributes 0 ticks"},
+             {"GetBlockIntervalTime", 0, 600, "genesis has the default 600 interval"},
              {"GetBlockIntervalTime", 1, 600, "first block uses default tau"},
              {"GetBlockIntervalTime", UINT64_MAX, 600,
               "default carries to max height"},
@@ -130,7 +130,7 @@ std::vector<SchedSpec> makeSchedSpecs() {
         {"height_zero_entry",
          {{0, 60}},
          {
-             {"GetBlockIntervalTime", 0, 0, "genesis"},
+             {"GetBlockIntervalTime", 0, 600, "genesis"},
              {"GetBlockIntervalTime", 1, 60, "block 1 uses 60"},
              {"GetBlockIntervalTime", 2, 60, ""},
              {"HeightToTick", 0, 0, ""},
@@ -152,7 +152,7 @@ std::vector<SchedSpec> makeSchedSpecs() {
          },
          {
              // GetBlockIntervalTime
-             {"GetBlockIntervalTime", 0, 0, ""},
+             {"GetBlockIntervalTime", 0, 600, ""},
              {"GetBlockIntervalTime", 1, 600, ""},
              {"GetBlockIntervalTime", 49'999, 600, ""},
              {"GetBlockIntervalTime", 50'000, 600,
