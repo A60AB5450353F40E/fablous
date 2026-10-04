@@ -987,59 +987,33 @@ See also [Security Analysis: Block Finalization](./security.md#block-finalizatio
 
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
-Recall that [BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) introduced a mandatory height commitment in coinbase transactions that was intended to prevent miners from creating duplicate coinbase transactions (having same TXID as some historical coinbase transaction).
-The first block with this commitment was block #227,836.
+[BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) added a mandatory height commitment to coinbase transactions, starting at block #227,836, to prevent miners from recreating a historical coinbase transaction ID.
+It fails to close the gap completely, because many pre-BIP-34 coinbases already encode a future height as their first push, and BIP-30's no-duplicate rule does not apply: those outputs are long spent.
 
-However, there are a great many pre-BIP-34 coinbase transactions that encode some script number as the first push.
+height | coinbase_script | height_push | total_sats_out | version | locktime
+-- | -- | -- | -- | -- | --
+164384 | 03d6441e014b0136 | 1983702 | 17001300000 | 1 | 0
+169895 | 031395380280070136 | 3708179 | 5002000010 | 1 | 0
+171896 | 03dea73802180e0107 | 3712990 | 5005370306 | 1 | 0
+... | ... | ... | ... | ... | ...
 
-height | coinbase_script | height_push | total_sats_out | version | locktime | output_count | tx_size
--- | -- | -- | -- | -- | -- | -- | --
-164384 | 03d6441e014b0136 | 1983702 | 17001300000 | 1 | 0 | 7 | 297
-169895 | 031395380280070136 | 3708179 | 5002000010 | 1 | 0 | 6 | 264
-170307 | 03ff983802f0000107 | 3709183 | 5000100000 | 1 | 0 | 6 | 264
-171896 | 03dea73802180e0107 | 3712990 | 5005370306 | 1 | 0 | 8 | 332
-172069 | 0385a93801600107 | 3713413 | 5001060000 | 1 | 0 | 9 | 365
-... | ... | ... | ... | ... | ... | ... | ...
+A miner could, once the chain reaches such a height, intentionally craft a coinbase that collides with one of them.
+There are 192,401 collidable coinbases under the loosest plausible reading, with 189,023 independently confirmed by [darosior](https://gist.githubusercontent.com/darosior/3a5ac0a8d935fa9d3e90310590ca6699/raw/69b87217e9053807d4b1365743ccb5efbb075dcb/cb_dup.md) ([forum post](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710/4)); the full audit is in [extras/bip-34/](./extras/bip-34/readme.md), with the data extracted by [aggi](https://gitlab.com/0353F40E/aggi).
 
-The full pre-BIP-34 coinbase first-push table, the audit queries, and their results are published in [extras/bip-34/](./extras/bip-34/readme.md), with the non-filtered data extracted by [aggi](https://gitlab.com/0353F40E/aggi) and independently verified against [darosior's scan](https://gist.githubusercontent.com/darosior/3a5ac0a8d935fa9d3e90310590ca6699/raw/69b87217e9053807d4b1365743ccb5efbb075dcb/cb_dup.md) ([forum post](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710/4)).
-Under the loosest plausible reading the collidable set holds 192,401 coinbases, of which darosior's independent minimal-int32 scan confirms 189,023 with zero rows missing in either direction.
+Every collidable coinbase is version 1, locktime 0, and carries at least 25 BCH of outputs.
+The rule is therefore:
 
-This means that in the future miners would have the opportunity to intentionally create a colliding coinbase transaction, a transaction with exact same TXID as the historical one.
-This problem must be solved before the blockchain height reaches the lowest pre-BIP-34 coinbase height push naming a height that remains to be mined (#1,983,702).
-With 10-minute target block time, this height is scheduled for Jan 1st 2046.
-However, with 1-minute target block time, the height will be reached much sooner, some time early 2029, exact time depending on faster blocks activation height.
+- From the block built on the activation block `H_a`, a coinbase transaction is invalid if its version is 1 AND its locktime is 0 AND the sum of its outputs is at least 25 BCH.
 
-For this reason, this CHIP is proposing a solution now, as part of the upgrade to 1-minute blocks.
-The objective is a chain with no duplicate transaction IDs.
-BIP-30 already forbids recreating a transaction whose outputs are unspent, but the 192,401 pre-BIP-34 coinbases identified above are long spent and so fall outside its reach, while BIP-34's height commitment closes the gap only for coinbases that did not already pre-commit a future height — which this scan shows they did.
-Forbidding a literal list of the vulnerable transaction IDs would be exact, but it would place a large consensus-critical table at the heart of every node's validation, so this proposal instead forbids the handful of properties shared by every vulnerable coinbase: the same protection, with no table and no lookup.
+This forbids the shared shape rather than a list of transaction IDs, so no consensus-critical table or lookup is needed; a miner avoiding the shape can never produce a duplicate.
+The alternative suggested [by Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#p-1996-bip30-verification-12) — enforcing `locktime == height` on coinbases — is equally simple but may interfere with existing miner templates, so this shape-based rule is preferred.
+It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH.
+The activation block `H_a` itself is exempt, because it is still constructed under the pre-activation rules.
 
-One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#bip30-verification-12), was to enforce `locktime == height` for coinbase transactions.
-However, this may interfere with existing miner setups.
+The first remaining collision opportunity is height 1,983,702 — January 2046 with 10-minute blocks, or early 2029 with 1-minute blocks — so the rule is active long before it matters.
+One lower encoded height, 490,897, was already mined in 2017 without being exploited.
 
-We can address the problem in a non-breaking way.
-Our analysis of coinbase transactions found that all potentially colliding historical transactions had locktime set to 0, had a sum of coinbase outputs greater than or equal to 25 BCH, and were version 1.
-Note that since block 470,189 there have been zero coinbase transactions that had sum of coinbase outputs greater than or equal to 25 BCH.
-
-The superset includes one already-mined height: coinbase #176,684 encodes height 490,897, which the chain reached in 2017, so its collision opportunity came and went without being exploited.
-It is kept in the CSV for archival completeness; the lowest encoded height that remains to be mined is 1,983,702.
-
-To guarantee that it will be impossible to create a duplicate coinbase transaction we propose this rule:
-
-- From the first block whose parent has `IsUpgrade2027Enabled` true, that is, the block built on the activation block `H_a`, a coinbase transaction is considered invalid by consensus rules if its version is 1 AND its locktime is 0 AND the sum of its outputs is greater than or equal to 25 BCH.
-
-The activation block `H_a` itself is exempt, because it is the last block at the 600-tick interval and is constructed under the pre-activation rules.
-Gating enforcement on the parent's activation status places it at `H_a + 1` and matches every other activation-gated rule in this proposal.
-The rule concerns the coinbase transaction itself, not the spending of its outputs, and it is purely forward-looking.
-A duplicate coinbase can only be created when the chain tip sits at a height whose mandatory BIP-34 height commitment byte-encodes to the same script number as a historical pre-BIP-34 coinbase's first push — 1,983,702 for the lowest potential coinbase, arriving in 2046 with 10-minute blocks and roughly mid-2029 with 1-minute blocks; either way the rule above is active well before the first collision opportunity.
-The only lower encoded height, 490,897, was already mined in 2017 without creating a collision.
-Before the tip reaches such a height, a coinbase matching the other criteria cannot collide with anything: its height commitment encodes the current tip height, so no byte-identical duplicate is possible regardless of how large its outputs are.
-A miner who mined one before activation is therefore paid exactly like any other block, and nothing is retroactively invalidated.
-
-The rule disallows the collidable shape — version 1, locktime 0, and total outputs of at least 25 BCH — the threshold at which the collidable set begins, spanning both the block subsidy and transaction fees.
-The rule is deliberately broader than the exact collision set: it also rejects the disallowed shape at the vast majority of heights where no historical collision is possible.
-That over-breadth is the price of avoiding a consensus-critical blacklist, and it costs nothing in practice: no coinbase has carried 25 BCH of outputs since block 470,189, and a miner who does construct one can comply by setting version 2, a non-zero locktime, or outputs below 25 BCH.
-Should fee revenue one day make 25 BCH coinbases routine, the rule can be tightened to a per-height or per-transaction-ID blacklist, or retired once UTXO commitments make historical transaction IDs impossible to reproduce.
+This rule can be retired in a future upgrade if a later change makes colliding coinbases structurally impossible — for example, a UTXO commitment that forces every coinbase into a shape historical transactions cannot reproduce — at which point the shape restriction can be dropped.
 
 ### Signature Check Limits
 
