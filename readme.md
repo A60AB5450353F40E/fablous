@@ -1010,6 +1010,9 @@ With 10-minute target block time, this height is scheduled for Jan 1st 2046.
 However, with 1-minute target block time, the height will be reached much sooner, some time early 2029, exact time depending on faster blocks activation height.
 
 For this reason, this CHIP is proposing a solution now, as part of the upgrade to 1-minute blocks.
+The objective is a chain with no duplicate transaction IDs.
+BIP-30 already forbids recreating a transaction whose outputs are unspent, but the 192,401 pre-BIP-34 coinbases identified above are long spent and so fall outside its reach, while BIP-34's height commitment closes the gap only for coinbases that did not already pre-commit a future height — which this scan shows they did.
+Forbidding a literal list of the vulnerable transaction IDs would be exact, but it would place a large consensus-critical table at the heart of every node's validation, so this proposal instead forbids the handful of properties shared by every vulnerable coinbase: the same protection, with no table and no lookup.
 
 One suggestion, [from Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#bip30-verification-12), was to enforce `locktime == height` for coinbase transactions.
 However, this may interfere with existing miner setups.
@@ -1034,8 +1037,9 @@ Before the tip reaches such a height, a coinbase matching the other criteria can
 A miner who mined one before activation is therefore paid exactly like any other block, and nothing is retroactively invalidated.
 
 The rule disallows the collidable shape — version 1, locktime 0, and total outputs of at least 25 BCH — the threshold at which the collidable set begins, spanning both the block subsidy and transaction fees.
-That uniformity is slightly broader than collision-prevention strictly requires, but it is cheaper than enumerating the 11,276 distinct hazardous heights the audit identified and, since no such coinbase has occurred since block 470,189, it disallows only shapes that do not arise naturally.
-Should one be needed, the miner can set version 2 or locktime > 0, or keep total outputs below 25 BCH.
+The rule is deliberately broader than the exact collision set: it also rejects the disallowed shape at the vast majority of heights where no historical collision is possible.
+That over-breadth is the price of avoiding a consensus-critical blacklist, and it costs nothing in practice: no coinbase has carried 25 BCH of outputs since block 470,189, and a miner who does construct one can comply by setting version 2, a non-zero locktime, or outputs below 25 BCH.
+Should fee revenue one day make 25 BCH coinbases routine, the rule can be tightened to a per-height or per-transaction-ID blacklist, or retired once UTXO commitments make historical transaction IDs impossible to reproduce.
 
 ### Signature Check Limits
 
