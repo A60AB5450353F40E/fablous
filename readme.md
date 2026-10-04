@@ -43,7 +43,7 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 
 **What does not change**
 
-- The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard.
+- The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard; the only deviation is the integer-division shortfall (1–9 sats less per 10-minute block) documented in [Block Subsidy](#block-subsidy).
 - `nLocktime` / `nSequence` timelock semantics for existing contracts, which normalize to the old 10-minute scale.
 - ASERT's timewarp-resistance properties, which depend only on timestamps.
 - Finalization still fires at ~120 minutes and parking at ~40 minutes.
@@ -968,6 +968,8 @@ At the 1-minute steady state, `d < 600` corresponds to the first 9 blocks of a s
 The band edges are absolute tick amounts, and the widths 600, 1,200, and 600 are sized to the 600-tick interval: because every interval is at most 600 ticks, each additional block advances the divergence depth by at most the narrowest band, so a reorg cannot skip a band and a single block can never reach the one-block or ratio tiers.
 This makes `tau <= 600` load-bearing for parking as well as for the locktime bound, and is a second independent reason the ceiling is normative.
 If the ceiling were ever relaxed, a single block could cross a band edge outright — a 1,800-tick block would reach the one-block band and a 2,400-tick block the ratio band on its own — so the bands would have to be re-examined and re-specified, most naturally by re-deriving the edges from whole intervals, before such a schedule could be adopted.
+
+The parking trigger itself is unchanged: a newly received block is marked parked when it would cause a reorg deeper than one block, measured in block count, not ticks.
 
 See also [Security Analysis: Block Parking](./security.md#block-parking).
 
@@ -2935,7 +2937,8 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 90% | 0.48 | 1.97 | 3.23%
 100% | 0.48 | 2.03 | 3.32%
 
-As we see, announcing via Tor pays a slight premium for privacy, but it is not a prohibitive disadvantage.
+The Tor table shows the first case in this document where the 2% tolerable orphan rate is exceeded rather than merely approached: from the 1%-missing-transactions row upward, a Tor-announcing miner sits at 2.4–3.3%, versus the clearnet worst case just under 2%.
+The premium is bounded — it exceeds the threshold only when mempool sync is imperfect and stays a single-digit percentage — so a privacy miner pays a modest, quantifiable cost rather than a prohibitive one.
 
 ### Viability of Space Mining
 

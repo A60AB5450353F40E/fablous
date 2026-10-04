@@ -49,6 +49,10 @@
 // keyed those tiers to the first block(s) after the fork point.
 //
 // All arithmetic uses arith_uint256 from asert_common.h.
+//
+// The deep-reorg parking trigger (AcceptBlock's
+// `pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based
+// and is unchanged by this proposal; only the unpark penalty is tick-scaled.
 
 #pragma once
 

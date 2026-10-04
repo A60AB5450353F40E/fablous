@@ -560,7 +560,7 @@ At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minu
 
 Remarkably, this also beats the 10-min no-parking scenario across the same sub-majority range. The gain comes from moving the first structural parking tier from 4 to 10 block confirmations, which eliminates the shallow race a lucky minority could win today, and from sharper per-block convergence at finer granularity, which decays a minority attacker's survival probability faster over the same wall-clock embargo. The hashpower requirement for 50% success probability increases from ~52% to ~57%, and at the low end the difference is more radical: the requirement for 10% success probability increases from ~33% to ~45%.
 
-In practice the attacker must sustain the fork for max(depth, 120 minutes), which under normal cadence is the ~120-minute aging floor in both block-time regimes, modestly lengthening the window beyond Stone's depth-only figure.
+In practice the attacker must sustain the fork for `max(depth, 120 minutes)`, which under normal cadence is the ~120-minute aging floor in both block-time regimes, modestly lengthening the window beyond Stone's depth-only figure and making the model's success probabilities upper bounds on the actual end-to-end outcome.
 
 **Why the drip is hard.**
 Parking and the aging gate together force the dripping model, for two complementary reasons.
