@@ -956,17 +956,13 @@ The competing chain is accepted only if `E > D + P`, where the required excess `
         P = D                                                        for d >= 2400
 
 `GetBlockWork(tip)` is one block's worth of chainwork at the defending tip's difficulty, and `GetBlockWork(tip) / GetBlockIntervalTime(tip)` is therefore chainwork per tick at that difficulty.
+For the first three bands `P` is a fixed amount, so the requirement is a fixed excess over the defending tip; for the fourth band `P` equals the defending tip's own work since the fork point, so the requirement is the fixed ratio `E > 2D`, which is what gives parking its ~1/3 hashpower maintenance floor.
 
-The first band is deliberately keyed to the defending tip's own block rather than to a tick amount, so a one-to-two block reorg costs the same half-block excess it does today and a first-seen tip sticks without a growing penalty at shallow depth.
-The 300-tick and 600-tick bands consequently fix the difficulty at the defending tip's newest block and require 300 or 600 ticks' worth of chainwork mined at that difficulty.
-Equivalently, the competing chain must exceed the defending tip's accumulated work by `P`: `competingWork > tipWork + P`.
-For the first three bands `P` is a fixed amount, so the requirement is a fixed excess over the defending tip.
-For the fourth band `P` equals the defending tip's own work since the fork point, so the requirement is the fixed ratio `E > 2D`: the competing chain must accumulate twice the defending tip's work since the fork point, and that ratio is what gives parking its ~1/3 hashpower maintenance floor.
-
-At a 600-tick defending tip the bands reproduce the legacy amounts exactly: reorgs of 1 and 2 blocks give `d = 600` and `d = 1200`, both in the half-block band, a reorg of 3 blocks gives `d = 1800` in the one-block band, and a reorg of 4 blocks gives `d = 2400` in the ratio band.
-The first band (`d < 600`) is keyed to ticks rather than blocks and is unreachable before activation: a pre‑activation one‑block divergence is already 600 ticks, which lands in the second band (`600 ≤ d < 1800`).
-There the formula reduces to `GetBlockWork(tip) / 2` — the same half‑block excess the legacy rule applies at depth 1–2 — so no pre‑activation behaviour changes despite the re‑expression.
-All fixed excess tiers compute their amount from the actual chainwork of the latest defending block at its own interval, so those amounts remain defined under ASERT difficulty drift, and are consistent whether the defending tip consists of 10-minute blocks, 1-minute blocks, or a mix across the activation boundary.
+The fixed tiers are keyed to the defending tip's own block: the first two bands require half the tip's block work, the third one full block, expressed in ticks at the tip's difficulty.
+Keying the shallow tiers to a fixed fraction of the tip's block — rather than to a growing tick amount — is what lets a first-seen tip stick at shallow depth without an escalating penalty, and it keeps every tier defined under ASERT difficulty drift, whether the tip consists of 10-minute blocks, 1-minute blocks, or a mix across the activation boundary.
+At a 600-tick tip the bands land at the same depths as the legacy rule — reorgs of 1 and 2 blocks in the half-block band, of 3 blocks in the one-block band, of 4 or more in the ratio band — and at uniform difficulty the amounts are identical.
+The one difference is which block's work the fixed tiers measure: the legacy implementation computed the depth-2 and depth-3 penalties from the first block(s) after the fork point, while this specification uses the tip's own block, a difference bounded by the difficulty drift across those two blocks and absent at uniform difficulty.
+The first band (`d < 600`) is unreachable before activation, because a pre-activation one-block divergence is already 600 ticks and lands in the second band (`600 <= d < 1800`), where the formula reduces to `GetBlockWork(tip) / 2` — the half-block excess the legacy rule applies at depth 1–2.
 At the 1-minute steady state, `d < 600` corresponds to the first 9 blocks of a split, the 600–1,799 band to 10–29 blocks, the 1,800–2,399 band to 30–39 blocks, and `d >= 2400` to 40 blocks and beyond.
 
 The band edges are absolute tick amounts, and the widths 600, 1,200, and 600 are sized to the 600-tick interval: because every interval is at most 600 ticks, each additional block advances the divergence depth by at most the narrowest band, so a reorg cannot skip a band and a single block can never reach the one-block or ratio tiers.
@@ -1406,6 +1402,39 @@ hand-derived golden vectors, are in:
 
 - [timelock_ticks_test.cpp](implementation-cpp/src/timelock_ticks_test.cpp).
 
+#### Block Parking Implementation
+
+Please see:
+
+- [parking_ticks.h](implementation-cpp/src/parking_ticks.h)
+
+for the reference implementation of the tick-scaled parking penalty. It
+mirrors the structure of `validation.cpp`'s `FindMostWorkChain` automatic
+unparking block so the tick-scaled logic slots in with minimal modification:
+
+```cpp
+const arith_uint256 requiredWork = parking_ticks::RequiredWorkToUnpark(
+    pindexTip->nChainWork,
+    pindexFork->nChainWork,
+    GetBlockProof(*pindexTip),
+    blockTicks.GetBlockIntervalTime(pindexTip->nHeight),
+    blockTicks.HeightToTick(pindexTip->nHeight) -
+        blockTicks.HeightToTick(pindexFork->nHeight));
+if (pindexNew->nChainWork > requiredWork) {
+    UnparkBlock(pindexTest);
+}
+```
+
+`GetBlockProof` is byte-for-byte equivalent to BCHN's `chain.cpp`
+implementation. The divergence depth is measured in ticks rather than blocks,
+and the switch keys on that tick depth; the strict `>` comparison is
+unchanged.
+
+The self-test and vector generator, which pin the shared evaluators against
+hand-derived golden vectors, are in:
+
+- [parking_ticks_test.cpp](implementation-cpp/src/parking_ticks_test.cpp).
+
 ## Test Cases
 
 ### Blockchain Height Abstraction (Ticks Mapper) Tests
@@ -1593,6 +1622,44 @@ the above; running `./timelock_ticks_test --generate` emits
 `./timelock_cli` compares the legacy (BCHN height) and tick-normalized results
 for a single transaction and schedule, and is intended for exploration rather
 than as a normative source.
+
+### Block Parking Tests
+
+Please see:
+
+- [parking_ticks_test.cpp](implementation-cpp/src/parking_ticks_test.cpp)
+
+and the JSON test vectors it generates:
+
+- [tests/parking/parking.json](tests/parking/parking.json).
+
+`parking_ticks_test` verifies the tick-scaled parking penalty against
+hand-derived golden pins and emits them as JSON. Every `expected` value in
+`parking.json` is a hand-authored pin, mirrored by the self-test's own
+assertions; the generator re-verifies the reference implementation against the
+pins before writing, and refuses to emit if any pin fails. All chainwork
+values are emitted as 64-character hex strings (`arith_uint256`), and heights
+and ticks as decimal strings.
+
+`parking.json` contains:
+
+- `constants`: the band edges (600, 1,800, 2,400 ticks) and the uniform
+  `nBits` used by every scenario.
+- `schedules`: the default 600-tick schedule, the activation schedule
+  `{1,000, 60}`, and a 300-tick segment for mixed-interval coverage.
+- `vectors`: one entry per scenario, keyed by `fork`, `defenderTip`, and
+  `competitorTip`, with the defender's and competitor's `nBits`, the derived
+  `tickDepth`, `tipIntervalTime`, `tipChainWork`, `forkChainWork`,
+  `competingChainWork`, `penalty`, `requiredWork`, `band`, and the
+  `accept`/reject outcome. The reject/accept pairs sit exactly on
+  `competingChainWork == requiredWork`, pinning the strict `>` comparison.
+  Coverage spans legacy 600-tick equivalence (depths 1–4), the 60-tick steady
+  state (depths 9/10/30/40), divergence straddling the activation boundary,
+  and the 300-tick mixed segment.
+
+Running `./parking_ticks_test` verifies the reference implementation against
+all of the above; running `./parking_ticks_test --generate` emits
+`tests/parking/parking.json` and refuses to emit if any pin fails.
 
 ## Activation Costs
 
