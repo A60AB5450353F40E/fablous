@@ -80,7 +80,7 @@ The full analysis is in [Mining Centralization Risk](#mining-centralization-risk
 | Header chain growth and SPV mitigations | [Header Chain Growth](#header-chain-growth) |
 | Image and "still Bitcoin?" | [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks) |
 | Security and attack scenarios | [Security Analysis](./security.md) |
-| Why not Avalanche, Sunlight, DAG, etc. | [Evaluation of Alternatives](#evaluation-of-alternatives) |
+| Why not Avalanche, NC-MAX, DAG, Sunlight, etc. | [Evaluation of Alternatives](#evaluation-of-alternatives) |
 
 ## Introduction
 
@@ -3003,22 +3003,38 @@ This healing is a property of proof-of-work's *gradual* finality, not of block t
 Block time does not change that — the hour-scale finalization gate is what makes recovery possible, and this CHIP leaves it in place.
 A *permanent* split into two coins requires a sustained hashpower split — a group deliberately continuing to mine a minority chain indefinitely — which latency alone does not produce.
 The [Network Partitions](./security.md#network-partitions) analysis works through the timing: at 10:90 or 33:67 hashpower splits, the minority chain is abandoned automatically on reconnection; only near-even splits (49:51) risk escalation to manual intervention.
-Parking and finalization are chainwork-scaled, so the ~80-minute response window and ~120-minute finalization horizon are unchanged by block time.
+Parking and finalization are chainwork-scaled — 2,400 ticks and 6,000 ticks respectively, matching their 10-minute-block equivalents exactly — so the ~80-minute response window and ~120-minute finalization horizon are unchanged by block time.
 A storm that doubles or quadruples latency degrades us; it does not fracture us.
 More frequent blocks also spread confirmed throughput across 10× more points in time, which Jason notes would "meaningfully harden node security and tx censorship resistance" — resilience improves with this change rather than being traded away by it.
 
 **The margin is quantifiable and stays within Satoshi's own anchor.** The worst-case orphan model (1.94% at 1-minute blocks) already includes the fixed terms at issue: full block download, 100% of transactions missing from the peer's mempool, the ~25 ms internal relay constant, and `getblocktxn` / `blocktxn` processing overhead.
 Multiplying propagation times by 2–4× — a severe, sustained degradation — pushes the worst case to roughly 4–8%, still inside the ~10% Satoshi [reasoned with](https://bitcointalk.org/index.php?topic=134451.msg1432372#msg1432372) as acceptable when he justified the 10-minute choice.
 
-**Shorter than the field.** Relative to competitors, 60 seconds is the conservative option: Zcash is moving to 25s, Kaspa runs ~1s, Nervos ~10s, and we would merely equal Dogecoin.
-We are not the risky outlier; we are the cautious one.
+**Base rates.** In the ~17 years since Bitcoin's launch, there has been no catastrophic global network outage, and peer chains running 1-minute or faster blocks — Dogecoin since 2013, and others — have operated continuously under the same class of latency events without fracturing.
+A 1-minute interval also means a transient disruption resolves in minutes, not hours, so the exposure window per event is a fraction of what it would be at 10 minutes.
+The realistic risk profile for 1-minute blocks is therefore low even before any mitigation is considered.
 
-**The contingency plan.** If a sustained global degradation occurred, the options, roughly in order of preference: (1) ride it out if transient; (2) improve relay infrastructure — dedicated relay links, better topology, work-only share sharing — and keep the same parameters, turning the crisis into an optimization opportunity; (3) produce smaller blocks, which miners can do at any time without a consensus change (ABLA would then lower the limit as it observes sub-limit blocks), trading throughput for faster propagation; or (4) increase the target block time.
-The last option is where the tick abstraction pays off: block time becomes a *schedule entry*, so slowing the chain to 2, 5, or 10 minutes in a crisis is a parameter change, not the multi-year consensus-engineering effort this CHIP itself required.
+**Not the aggressive end of the field.** Relative to peer chains, 60 seconds is the conservative option: Zcash is moving to 25s, Nervos runs ~10s, and we would merely equal Dogecoin.
+We are not the risky outlier among chains.
+
+**The contingency plan.** If a sustained global degradation occurred, the options, roughly in order of preference:
+
+1. **Ride it out** if transient.
+2. **Improve relay infrastructure** — dedicated relay links, better topology, faster block propagation — and keep the same parameters, turning the crisis into an optimization opportunity.
+3. **Produce smaller blocks.** Miners can do this at any time without a consensus change; ABLA then observes sub-limit blocks and lowers the limit on its own, trading throughput for faster propagation.
+4. **Increase the target block time.** This one requires coordination — a release, miner adoption, exchange support — so it is not instant, but it is possible: with ticks, block time is a schedule entry, so slowing the chain to 2, 5, or 10 minutes is a parameter change, not the multi-year consensus-engineering effort this CHIP itself required.
+
+Step 4 could be automated later, by a future CHIP: an algorithmic target time that reads observed orphan rates on-chain and adjusts the interval automatically within the `[60s, 600s]` range, with the floor still movable only by CHIP (see [Evaluation of Alternatives: Algorithmic Target Time](#algorithmic-target-time)).
+The point is not to add complexity now, but to keep an emergency consensus change as a last resort rather than the only tool.
+If the network can respond to degradation on its own, within bounded limits, then a crisis never forces a hard fork under time pressure.
+An emergency consensus change would be needed only if the automated response failed to address the problem — for instance if the floor itself had to move, which is a CHIP matter by design.
+
+This is why the automation is out of scope here: 1 minute is a conservative setting with a low base rate of catastrophic risk and multiple manual levers available, so it does not need an automated response to be safe.
+It is only if we later become more aggressive — dropping the floor toward the 10-second range, where the latency terms become a large fraction of the interval — that automated adjustment stops being optional and starts being a prerequisite.
 
 **This makes us less rigid, not more.** The rigidity framing gets the adaptation direction backwards.
 A chain frozen at a 10-minute cadence has no lever under catastrophe — it cannot slow down when it needs to, nor speed up when it can.
-A chain whose cadence is a live parameter can be adjusted to the situation.
+A chain whose cadence is a live parameter can be adjusted to the situation, manually now and automatically later.
 Ticks convert block time from a hardcoded constant into an adjustable parameter: more flexibility, available precisely when it matters most.
 
 **The larger risk is the opposite one.** The most consequential threat to BCH is not a storm that degrades the network for a while; it is becoming irrelevant while other chains improve their user experience.
@@ -3215,22 +3231,26 @@ One minute is fast enough to deliver meaningful user experience improvements, sl
 
 ### Algorithmic Target Time
 
-Nervos employs an interesting approach: automatically adjusting the target block time based on reported orphan rates.
-In principle, this allows the network to find an optimal block time dynamically, tightening it when conditions allow and relaxing it when orphan rates rise.
+Nervos employs an interesting approach: automatically adjusting the target block time from on-chain orphan statistics (Nervos RFC-0020, ["Utilizing the Shortened Latency for Higher Throughput"](https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0020-ckb-consensus-protocol/0020-ckb-consensus-protocol.md#utilizing-the-shortened-latency-for-higher-throughput)).
+Blocks commit full uncle headers — 80 bytes, PoW-verifiable — so individual reports can be validated by any node, and the sensor is objective rather than trust-based.
+It also restructures transaction confirmation into propose and commit zones, and incorporates uncles into difficulty adjustment so that the new difficulty is independent of the orphan rate.
 
-However, this approach requires an incentive scheme that departs from the Nakamoto Consensus proof-of-work model we are comfortable with.
-Miners must honestly report orphan rates, introducing a new trust assumption.
+The mechanism has a known limitation: the reported orphan count is a lower bound.
+Nothing can prove that a reporter omitted orphans it saw, and inclusion is unpriced — committing someone else's orphan earns the proposer nothing — so non-inclusion is costless and unreported orphans are invisible.
+Any resulting bias points toward shorter intervals, never longer.
+Whether miners would withhold is an open behavioral question, and in a degradation the incentive plausibly reverses, since every miner is then losing orphans and stands to gain from a longer interval.
+Combined with a second effect — a centralized network exhibits lower orphan rates, which signals that shorter intervals are safe, while shorter intervals raise orphan costs more for smaller pools — the mechanism can drift toward its lower bound.
 
-More concerning is the game-theoretic feedback loop.
-A centralized network exhibits lower orphan rates, which would signal to the algorithm that conditions are favorable for shorter block times.
-Shorter block times increase orphan rates for smaller pools more than larger ones, encouraging further centralization.
-The algorithm would then observe low orphan rates again, potentially continuing the cycle.
+That drift is usually framed as the problem: the algorithm cannot distinguish "low orphan rates because networking is excellent" from "low orphan rates because mining is centralized."
+But it is bounded by a hard floor on the interval, and a floor is a simpler way to protect decentralization than a game-theoretic mechanism whose long-term dynamics are uncertain.
+Maintaining decentralization is not this mechanism's job, and should not be.
 
-In other words, the algorithm cannot distinguish between "low orphan rates because networking is excellent" and "low orphan rates because mining is centralized."
-It optimizes for a metric that can be gamed by the very centralization we seek to avoid.
+For Bitcoin Cash, adopting NC-MAX wholesale would mean taking on the transaction-restructure and difficulty changes as well, and a stateful feedback loop in the base protocol — a much larger change than a target-time adjustment, and not one this CHIP is the right vehicle for.
 
-A fixed target time, chosen conservatively based on worst-case analysis, avoids this feedback loop.
-The ticks abstraction introduced by this CHIP preserves the option for future manual adjustments if networking technology improves, without relying on game-theoretic mechanisms whose long-term dynamics are uncertain.
+There is nevertheless an angle worth preserving for a future CHIP.
+Sitting near the floor is what we want in normal times, and the mechanism's real value would be as a safety valve in abnormal ones: a way to let the network respond to a sustained connectivity crisis without needing an emergency consensus change.
+A future CHIP could reintroduce this idea on top of the tick abstraction, so that the interval becomes a parameter the network can adjust within bounded limits.
+It is not needed now: 1 minute is a conservative choice, sitting five times inside the ~10% orphan rate Satoshi reasoned with, and this CHIP does not foreclose the option.
 
 ### Hard-fork vs Soft-fork
 
