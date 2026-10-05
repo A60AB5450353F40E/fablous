@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-09-05
+        Last Edit Date: 2026-10-05
 
 ## Contents
 
