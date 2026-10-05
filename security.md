@@ -19,7 +19,7 @@ The following table summarizes what changes and what remains invariant:
 | Coinbase maturity | Wall clock time (~1000 min) | Block count (100 blocks → 1000 blocks) |
 | Bandwidth | Transactions per second capacity, bandwidth load | Block size (1/10th per block, same throughput) |
 | ABLA | Growth and decay rates per unit time | Per block adjustment magnitude (1/10th per block) |
-| MTP | 11 block window, running cost of timestamp manipulation | Wall clock span (~110 min → ~11 min), one-time manipulation cost reduced |
+| MTP | 11 block window (10 intervals), running cost of timestamp manipulation | Wall clock span (~100 min → ~10 min), one-time manipulation cost reduced |
 | FTL | 2 hour future limit, running cost of timestamp manipulation | One-time manipulation cost reduced |
 | DAA | Response rate per unit time, ASERT half life (in seconds) | Blocks between adjustments (more frequent recalculation) |
 | Tie-breaking | "First seen" tie-breaking method for competing chains | |
@@ -155,7 +155,7 @@ Conversely, a miner reporting late timestamps can make blocks appear slower, cau
 There has been [independent research](https://github.com/zawy12/difficulty-algorithms/issues/30) on the subject, and neither Bitcoin nor Bitcoin Cash have resolved it.
 
 The MTP rule (median of previous 11 blocks) remains unchanged in block count.
-With 1-minute blocks, MTP spans approximately 11 minutes of wall clock time rather than 110 minutes.
+With 1-minute blocks, MTP spans approximately 10 minutes of wall clock time rather than 100 minutes (11 blocks, 10 intervals).
 A majority attacker setting timestamps to MTP+1 second advances MTP by approximately 1 second per 6 blocks.
 With 10-minute blocks this means ~1 second per hour; with 1-minute blocks, ~10 seconds per hour.
 This "frozen clock" edge case remains regardless of target block time, though faster blocks make the frozen clock advance slightly faster.
@@ -163,8 +163,8 @@ Also, faster blocks increase the number of opportunities (per hour) for honest m
 
 The manipulation ceiling does not shift with block time.
 Miners can still report timestamps up to 2 hours in the future, but with 1-minute blocks the baseline MTP lags less behind wall clock time.
-If a majority attacker reports ceiling timestamps for 6 consecutive blocks, MTP advances toward FTL. With 10-minute blocks, MTP spans ~110 minutes and settles roughly 1 hour behind FTL.
-With 1-minute blocks, MTP spans only ~11 minutes and settles roughly 6 minutes behind FTL, placing it ~1:54 ahead of real time.
+If a majority attacker reports ceiling timestamps for 6 consecutive blocks, MTP advances toward FTL. With 10-minute blocks, MTP spans ~100 minutes and settles roughly 50 minutes behind FTL.
+With 1-minute blocks, MTP spans only ~10 minutes and settles roughly 5 minutes behind FTL, placing it ~1:55 ahead of real time.
 This slightly changes edge cases with BCH ASERT-DAA, as we will discuss later ([Timewarp Attacks](#timewarp-attacks)).
 
 ##### Difficulty Adjustment Algorithm (DAA)
@@ -1067,8 +1067,8 @@ Likewise, a single block with an honest timestamp restores the difficulty to its
 Only the current block's timestamp affects the next block's difficulty, so manipulation is bounded by what MTP and FTL allow for that single block.
 
 BCH's ASERT &tau; parameter has been set to 172800 seconds (2 days), meaning that every 2-day deviation from ideal will adjust difficulty by a factor of 1/2 or 2.
-Starting from an honest baseline, mining a block at the lower bound (MTP, typically ~1 hour behind with 10-minute blocks) sets the next block's difficulty to +1.45% from baseline, mining at the upper bound (FTL, 2 hours ahead) sets it to -2.85%, and mining with an honest timestamp sets it back to baseline.
-With 1-minute blocks, MTP would only lag 6 minutes behind real time, so under normal conditions difficulty could only be set to +0.14% from baseline, while upper bound would remain unchanged.
+Starting from an honest baseline, mining a block at the lower bound (MTP, typically ~50 minutes behind with 10-minute blocks) sets the next block's difficulty to +1.21% from baseline, mining at the upper bound (FTL, 2 hours ahead) sets it to -2.85%, and mining with an honest timestamp sets it back to baseline.
+With 1-minute blocks, MTP would only lag 5 minutes behind real time, so under normal conditions difficulty could only be set to +0.12% from baseline, while upper bound would remain unchanged.
 However, if miners freeze MTP, the lower bound keeps exponentially increasing with each block (~0.24% per 10-minute block or ~0.024% per 1-minute block), reaching +100% from baseline after 2 days regardless of target block time.
 
 There is little to gain from these manipulations, which likely explains why we do not observe significant deviations.
@@ -1105,23 +1105,23 @@ Starting from a normal baseline, all miners could decide to mine close to FTL, r
 Why do they not take this apparent gain?
 Because the benefit is short-lived.
 They'd be producing blocks with timestamps at fixed 2 hours ahead of real time, but blocks would be arriving faster, thus influencing the `scheduledTimestamp` part of ASERT's calculation.
-Difficulty would start returning to baseline, and after 2 days it would return half way (to -1.45% from baseline), continuing the exponential decay until it returns to baseline.
+Difficulty would start returning to baseline, and after 2 days it would return half way (to -1.43% from baseline), continuing the exponential decay until it returns to baseline.
 The result would be normal difficulty with block timestamps close to FTL.
 Miners are then stuck: their timestamps cannot advance further (FTL is a ceiling), so they have no room for additional reductions.
 Note that mining at FTL is risky because acceptance depends on receiving node's local clocks, so this increases risk of block being rejected as invalid.
 Since all timestamps sit at FTL (2 hours ahead of real time), MTP also sits ahead of real time, so they cannot immediately return to normal.
-With 10-minute blocks, MTP spans ~110 minutes and would lag ~1h behind the 2h FTL ceiling, and ~1h ahead of real time.
-With 1-minute blocks, MTP spans ~11 minutes and would lag only ~6 minutes behind FTL, placing it ~1h54m ahead of real time.
+With 10-minute blocks, MTP spans ~100 minutes and would lag ~50 minutes behind the 2h FTL ceiling, and ~70 minutes ahead of real time.
+With 1-minute blocks, MTP spans ~10 minutes and would lag only ~5 minutes behind FTL, placing it ~1h55m ahead of real time.
 To set the clock right they'd have to mine at MTP until it goes back behind the real clock.
 
-With 10-minute blocks, timestamps could immediately jump from 2h ahead (FTL) to 1h ahead (MTP).
+With 10-minute blocks, timestamps could immediately jump from 2h ahead (FTL) to 70 minutes ahead (MTP).
 This would adjust difficulty back to baseline, but the clock would still be off.
 After 1h (6 blocks), MTP would be set to real time, and allow timestamps to return to real time.
 With the clock set straight, difficulty would jump to +2.93% from baseline, and slowly decay back to baseline.
 
-With 1-minute blocks, timestamps could only jump back 6 minutes towards real time: from 2h ahead (FTL) to 1h54m ahead (MTP).
-The 6-minute gap arises because MTP is the median of 11 timestamps, so it reflects the 6th-oldest block's timestamp.
-Then, after 6 blocks (~6 minutes), they could make the next jump from 1h54m to 1h48m, and so on.
+With 1-minute blocks, timestamps could only jump back 5 minutes towards real time: from 2h ahead (FTL) to 1h55m ahead (MTP).
+The 5-minute gap arises because MTP is the median of 11 timestamps, so it reflects the 6th-oldest block's timestamp.
+Then, after 5 blocks (~5 minutes), they could make the next jump from 1h55m to 1h50m, and so on.
 Result would be the same as with 10-minute blocks: difficulty back at baseline and the clock 1 hour ahead.
 Continuing the adjustment, after 1 more hour, difficulty would reach +2.93% from baseline, and the clock would be set straight.
 Same result, but faster blocks place MTP closer to FTL, forcing the return trip to take 1h longer and spread over a bigger number of smaller steps.
@@ -1137,8 +1137,8 @@ Faster blocks do not weaken ASERT's resistance to timewarp attacks.
 The fundamental protection comes from ASERT's absolute scheduling: each block's difficulty depends only on its timestamp relative to the anchor, not on window boundaries or relative intervals.
 This property is independent of target block time.
 
-With 1-minute blocks, MTP spans ~11 minutes instead of ~110 minutes, which slightly changes the boundary conditions.
-The lower bound (MTP) stays closer to real time under normal conditions (+0.14% versus +1.45%), reducing the potential for upward manipulation.
+With 1-minute blocks, MTP spans ~10 minutes instead of ~100 minutes (11 blocks, 10 intervals), which slightly changes the boundary conditions.
+The lower bound (MTP) stays closer to real time under normal conditions (+0.12% versus +1.21%), reducing the potential for upward manipulation.
 The upper bound (FTL) remains unchanged at 2 hours, so the potential for downward manipulation (-2.85%) is unaffected.
 The asymmetry shifts slightly in favor of stability: honest miners have less room to accidentally drift toward MTP, and attackers gain no new vectors.
 

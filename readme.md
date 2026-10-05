@@ -57,7 +57,7 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 3. Accidental escalation to parking becomes vanishingly unlikely (0.5⁹ ≈ 0.2% versus 0.5³ = 12.5% at equal hashpower).
 4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
 
-**The four questions people often ask**
+**The five questions people often ask**
 
 *Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.94%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
 The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
@@ -68,6 +68,8 @@ The full analysis is in [Mining Centralization Risk](#mining-centralization-risk
 *Will it still be Bitcoin?* The fixed 21M supply, the peer-to-peer cash mission, and the no-trusted-third-party promise are all untouched — halving timing is exact by construction. Block time was never one of those promises: it was a practical guess that appears once in the whitepaper as a memory estimate, and Satoshi's pre-release code used 15 minutes. BCH has already replaced its "heartbeat" (the DAA) three times; what hurt in the past was poor execution, not change itself. See [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks).
 
 *What about activation risk — the long tail of software that silently keeps running?* The risky failure is confirmation-based crediting (or any block-count timer) now weighting 1/10th the chainwork — a policy change, not a bug, which is why the change ships the `confirmations_ticks` field and a chipnet run ahead of mainnet. The rest of the long tail is cosmetic drift costing support tickets, not losses. Monero and Zcash both shipped block-time changes under a live third-party ecosystem without a confirmation-misread loss. See [Silent Assumptions](#silent-assumptions).
+
+*Do faster blocks make mining attacks easier?* No: the selfish-mining threshold is set by the attacker's connectivity (&gamma;), not by block time, so it is unchanged; reduced variance favors the favorite, and in sub-majority races the attacker is the underdog. Rent-a-hash temporary-majority cost is likewise unchanged. See [Security Analysis](./security.md).
 
 **Where the receipts are**
 
@@ -344,7 +346,7 @@ Changing the target block time to 1 minute touches several protocol mechanisms, 
     - [Coinbase maturity](#coinbase-maturity) is redefined to 60,000 ticks (1,000 one-minute blocks).
     - [Block parking](#block-parking) and [finalization](#block-finalization-rolling-checkpoints) are re-expressed in ticks.
 - **Timekeeping:**
-    - [Median-time-past (MTP)](#median-time-past-mtp) narrows from ~110 to ~11 minutes.
+    - [Median-time-past (MTP)](#median-time-past-mtp) narrows from ~100 to ~10 minutes (11 blocks, 10 intervals).
     - [Transaction locktime and sequence](#transaction-locktime-and-input-sequence) are normalized to preserve legacy semantics.
 - **Mining and validation mechanics:**
     - [Coinbase BIP-34 collision mitigation](#coinbase-transaction-block-height-commitment-bip-34) closes the earlier-arriving collision window.
@@ -1273,7 +1275,7 @@ The granularity of work changes: the network adds transactions and purchases cha
 - Block difficulty and reward reduce to 1/10th per block (same per hour).
 - Parking lock-in remains at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), preserving the ~40-minute wall-clock threshold.
 - Finalization scales from 10 blocks to 100 blocks; the 120-minute aging gate is unchanged and continues to bind, so finalization still fires at ~120 minutes.
-- MTP spans ~11 minutes instead of ~110 minutes.
+- MTP spans ~10 minutes instead of ~100 minutes (11 blocks, 10 intervals).
 - Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval.
 This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate, or ~51.5:48.5 at our 2% tolerable threshold).
 
@@ -1288,7 +1290,7 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 | Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Same probabilities per confirmation; against majority attackers, 10× more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time. At an equal wall-clock embargo the end-to-end success curve sits strictly below current BCH across the sub-majority range with intercept at ~52% hash-power. |
 | Selfish mining | Profitability threshold set by connectivity (&gamma;) and hashpower share, not block time, under uniform per-block reward | No change under the block-reward regime; the &gamma;-only result does not extend to the fee-dominant regime, where a value-based variant requires neither connectivity nor meaningful hashpower |
 | Fee-dominant regime (undercutting, petty-compliant tie-breaking, mining gaps) | Not applicable today; coinbase is ~100% of revenue | Undercutting and tie-breaking surfaces invariant under rescaling, and ABLA's 2.2–2.3× headroom already keeps us below the paper's unconstrained worst case; mining gap shrinks with the interval while fixed curtailment latency does not, making the attack harder at 1 minute |
-| Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.14% vs +1.45% lower bound); no new vectors |
+| Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.12% vs +1.21% lower bound); no new vectors |
 | Network Partitions | Auto-healing for splits under finalization; ~80 min response window | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 (at target cadence), and a 30-minute sample of 1-minute blocks yields 10× more hashrate observations per competing tip, giving a much tighter estimate of which side has majority support |
 
 **Key Findings**
