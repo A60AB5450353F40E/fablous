@@ -1479,6 +1479,34 @@ hand-derived golden vectors, are in:
 
 - [parking_finalization_test.cpp](implementation-cpp/src/parking_finalization_test.cpp).
 
+#### Block Subsidy Implementation
+
+Please see:
+
+- [subsidy_ticks.h](implementation-cpp/src/subsidy_ticks.h)
+
+for the reference implementation of the tick-scaled block subsidy. It mirrors
+`validation.cpp`'s `GetBlockSubsidy`, re-expressed in ticks per the
+[Block Subsidy](#block-subsidy) section:
+
+```cpp
+inline uint64_t GetBlockSubsidyTicks(uint64_t tick, uint64_t tau) {
+    const uint64_t halvings = HalvingsOfTick(tick);   // chunk(tick) / 210'000
+    if (halvings >= MAX_HALVINGS) return 0;
+    return ((BASE_SUBSIDY * COIN * tau) / 600) >> halvings;
+}
+```
+
+where `chunk(tick) = (tick + 599) / 600` is the 600-tick chunk containing the
+block's interval. On the uniform 600-tick schedule `chunk(h) == h`, so this is
+identical to the legacy `height / 210,000` form at every height. The chunk
+keying — rather than a raw `tick / 126,000,000` — is what keeps each era's
+total equal to the legacy ideal under shorter target times.
+
+The self-test and vector generator are in:
+
+- [subsidy_ticks_test.cpp](implementation-cpp/src/subsidy_ticks_test.cpp).
+
 ## Test Cases
 
 ### Blockchain Height Abstraction (Ticks Mapper) Tests
@@ -1716,6 +1744,60 @@ Running `./parking_finalization_test` verifies the reference implementation
 against all of the above; running `./parking_finalization_test --generate`
 emits `tests/parking_finalization/parking_finalization.json` and refuses to emit if any pin
 fails.
+
+### Block Subsidy Tests
+
+Please see:
+
+- [subsidy_ticks_test.cpp](implementation-cpp/src/subsidy_ticks_test.cpp)
+
+and the JSON test vectors it generates:
+
+- [tests/subsidy/subsidy.json](tests/subsidy/subsidy.json).
+
+`subsidy_ticks_test` verifies the tick-scaled subsidy against hand-derived
+golden pins and the proposal's own shortfall table, and emits them as JSON.
+Every `expected` value in `subsidy.json` is a hand-authored pin, mirrored by the
+self-test's assertions; the generator re-verifies the reference implementation
+before writing, and refuses to emit if any pin fails. Subsidy amounts are
+emitted as decimal satoshi strings.
+
+`subsidy.json` contains:
+
+- `constants`: the halving interval (126,000,000 ticks), the legacy height
+  interval (210,000 blocks), the base subsidy, and the last nonzero era for
+  each interval tested.
+- `schedules`: the default 600-tick schedule, the activation schedule
+  `{1,000,000, 60}`, a 3-second change at block 123,456, and a 1-second
+  schedule from block 1.
+- `halvingsLegacy` / `halvingsActivation`: for each halving 1–33, the boundary
+  chunk and tick, the boundary height, and the subsidy and halving count either
+  side of the transition. The halving *tick* is schedule-independent; the
+  halving *height* is not.
+- `erasLegacy` / `erasActivation`: per era, the first and last height, block
+  count, boundary subsidies, and era total. The activation era containing the
+  target-time change has a block count that differs from the legacy era while
+  its total is unchanged.
+- `halvingSpotChecks`: for the short-interval schedules, the first, last
+  nonzero, and first zero halving.
+- `cumulativeLegacy` / `cumulativeActivation`: the running total after each
+  era, so the minted supply curve is checkable era by era.
+- `totals`: the grand total for each schedule.
+
+The pins span four properties: tau-600 equivalence with the legacy height
+formula at every height up to four halvings; the truncated range-`/10`
+identity `GetBlockSubsidyTicks(tick, 60) == GetBlockSubsidyTicks(tick, 600) / 10`
+(exact for every halving, because
+`floor(floor(5e9/2^k)/10) == floor(5e8/2^k)`); the halving-boundary and era
+structure for every schedule, including that each era spans exactly
+126,000,000 end ticks; and the grand totals, three of which match the
+[Block Subsidy Shortfall](#block-subsidy-shortfall) table's rows directly
+(legacy, 60 s, and 3 s) and one of which matches its 1 s row plus a documented
+200-satoshi genesis term.
+
+Running `./subsidy_ticks_test` verifies the reference implementation against
+all of the above; running `./subsidy_ticks_test --generate` emits
+`tests/subsidy/subsidy.json` and refuses to emit if any pin fails.
 
 ## Activation Costs
 

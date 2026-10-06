@@ -5,10 +5,10 @@
 // Legacy (validation.cpp):
 //   halvings = nHeight / 210,000; subsidy = (50 * COIN) >> halvings
 // Ticks (CHIP Block Subsidy):
-//   halvings = chunk(tick) / 210,000; subsidy = ((50 * COIN * tau) / 600) >> halvings
+//   halvings = chunk(tick) / 210,000; subsidy = ((50e8 * tau / 600)) >> halvings
 //
 // where chunk(tick) = ceil(tick / 600) is the 600-tick chunk containing the
-// block's interval: the smallest c with tick <= 600*c.
+// block's interval: the smallest c with tick <= 600 * c.
 //
 // Keying on the chunk — not the raw end tick — is what makes the schedule
 // preserve the legacy era totals. Under a 60-tick cadence a chunk holds ten
@@ -35,7 +35,8 @@ inline constexpr uint64_t COIN = 100'000'000;
 inline constexpr uint64_t MAX_HALVINGS = 64;
 inline constexpr uint64_t BASE_SUBSIDY = 50;
 
-// Last era with a nonzero subsidy: 5e9>>32 = 1 (tau 600), 5e8>>28 = 1 (tau 60).
+// Largest era with a nonzero subsidy for the two named intervals:
+// 5e9>>32 = 1 (tau 600), 5e8>>28 = 1 (tau 60).
 inline constexpr uint64_t LAST_NONZERO_ERA_600 = 32;
 inline constexpr uint64_t LAST_NONZERO_ERA_60 = 28;
 
@@ -68,17 +69,34 @@ inline uint64_t GetBlockSubsidyLegacy(uint64_t height) {
     return (BASE_SUBSIDY * COIN) >> halvings;
 }
 
+// Largest era with a nonzero subsidy for uniform interval `tau`:
+// the largest k with ((50e8 * tau / 600) >> k) > 0.
+inline uint64_t LastNonzeroEra(uint64_t tau) {
+    const uint64_t base = (BASE_SUBSIDY * COIN * tau) / 600;
+    for (uint64_t k = MAX_HALVINGS; k-- > 1;) {
+        if ((base >> k) > 0) {
+            return k;
+        }
+    }
+    return 0;
+}
+
 // Inclusive block range [first, last] of era `era`, whose chunks are
 // [210,000*era, 210,000*(era+1) - 1], i.e. whose end ticks lie in
 // (126,000,000*era - 600, 126,000,000*(era+1) - 600].
+// Era 0 starts at genesis (height 0).
 inline void EraBlockRange(const BlockTicks &bt, uint64_t era, uint64_t &first,
                           uint64_t &last) {
     const uint64_t lo = era * SUBSIDY_HALVING_INTERVAL;
     const uint64_t hi = (era + 1) * SUBSIDY_HALVING_INTERVAL;
-    first = (era == 0) ? 0 : bt.TickToHeight(lo - BASE_BLOCK_INTERVAL_TIME) + 1;
+    first = (era == 0) ? 0
+                       : bt.TickToHeight(lo - BASE_BLOCK_INTERVAL_TIME) + 1;
     last = bt.TickToHeight(hi - BASE_BLOCK_INTERVAL_TIME);
 }
 
+// Total satoshis minted by era `era`, split across any interval change that
+// falls inside it (only the era containing the target-time change mixes
+// cadences). Every block in the era uses the era's fixed subsidy.
 inline uint64_t EraTotalSats(const BlockTicks &bt, uint64_t era) {
     if (era >= MAX_HALVINGS) {
         return 0;
@@ -105,6 +123,7 @@ inline uint64_t EraTotalSats(const BlockTicks &bt, uint64_t era) {
     return total;
 }
 
+// Total satoshis minted over the whole schedule.
 inline uint64_t TotalSubsidySats(const BlockTicks &bt) {
     uint64_t total = 0;
     for (uint64_t k = 0; k < MAX_HALVINGS; ++k) {
@@ -114,8 +133,7 @@ inline uint64_t TotalSubsidySats(const BlockTicks &bt) {
 }
 
 // Cumulative satoshis minted through the end of era `era` (eras 0..era
-// inclusive). This is the running total after the last block of the era —
-// the block whose chunk is 210,000*(era+1) - 1.
+// inclusive): the running total after the last block of that era.
 inline uint64_t CumulativeSatsThroughEra(const BlockTicks &bt, uint64_t era) {
     uint64_t total = 0;
     for (uint64_t k = 0; k <= era && k < MAX_HALVINGS; ++k) {
