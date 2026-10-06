@@ -510,33 +510,45 @@ This matters wherever the interval changes at the height in question, which is e
 ### Block Subsidy
 
 Using the tick-based system, we maintain the block subsidy schedule in alignment with Satoshi Nakamoto's original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
-The below example code shows how subsidy is calculated agnostic of block height.
+The below example code shows how subsidy is calculated agnostic of block height and target block time.
 
-    // Subsidy is cut in half every 126,000,000 ticks which will occur approximately every 4 years.
-    SUBSIDY_HALVING_INTERVAL = 126'000'000 // ticks equivalent to 210,000 10-minute target intervals
+    // The 600-tick chunk containing the block's interval: the smallest c with
+    // tick <= 600 * c. A block's interval always lies wholly inside one chunk.
+    // Subsidy is cut in half every 210,000 chunks = 126,000,000 ticks, which
+    // will occur approximately every 4 years.
     int GetBlockSubsidy(int tick, int targetBlockTime) {
-        int halvings = tick / SUBSIDY_HALVING_INTERVAL;
+        int chunk = (tick + 599) / 600;
+        int halvings = chunk / 210'000;
         // Base subsidy: 50 BCH = 5,000,000,000 satoshis
         Amount subsidy = 5'000'000'000 * targetBlockTime / 600; // Scale by target block time expressed in ticks
-        // Subsidy is cut in half every 126,000,000 ticks which will occur
-        // approximately every 4 years.
-        return (subsidy >> halvings);
+        return subsidy >> halvings;
     }
 
 Note: The pseudocode assumes a type wide enough for the full tick range, e.g. 64 bits; the normative specification is in tick arithmetic, not in this sketch.
 
-Since 1 minute divides 10 minutes, this aligns perfectly with the original height-based schedule (210,000 blocks = 126,000,000 ticks pre-activation).
-Exact alignment requires that every halving tick coincide with a block boundary, and that each halving period contain an integer number of blocks.
-Both conditions follow from the [schedule constraints](#schedule-constraints): every halving tick is a multiple of 126,000,000, hence of 600, hence of every conforming `tau`, and every entry height sits on the 600-tick grid.
+On the uniform 600-tick schedule every block ends exactly on a chunk boundary, so `chunk == height` and the halving count is `height / 210'000` — identical to the legacy height-based rule at every height, including across every halving boundary.
+This is what makes the change a pure re-expression on the pre-activation chain.
+
+Because 1 minute divides 10 minutes, and every later target time likewise divides 600, the alignment carries forward: the halving count is keyed to the 600-tick chunk, not to the raw end tick.
+The distinction only matters once a block interval shorter than 600 ticks is in force.
+A 600-tick chunk then holds several blocks — ten, at a 1-minute target — but only the last of them ends on the chunk boundary, so keying `halvings` to the raw end tick would assign the other nine blocks the previous era's (doubled) subsidy and mint more than the schedule allows.
+Keying on the chunk gives every block in a chunk the same era, and the era's block count is exactly the ideal 210,000.
+The [schedule constraints](#schedule-constraints) guarantee this is well defined: because `tau` divides 600 and every entry height sits on the 600-tick grid, each block's interval lies wholly within one chunk and every multiple of 600 is a block end tick.
 No separate alignment rule is therefore needed, and future target time changes satisfy the requirement automatically as long as they satisfy the schedule constraints.
-The original 21M supply and the halving cadence are preserved by construction rather than by convention.
+
+Together with the 600-tick chunk keying, the original halving cadence is preserved exactly: each era spans exactly 210,000 chunks, and the halving boundaries fall on the same ticks as the legacy schedule.
+The 21M supply is preserved up to the integer-division shortfall documented in [Block Subsidy Shortfall](#block-subsidy-shortfall) below, which arises from truncating the per-block subsidy at short target times.
 
 The values admitted by the `tau` divides 600 rule are the factors of the original 600-tick target time: 600, 300, 200, 150, 120, 100, 75, 60, 50, 40, 30, 25, 24, 20, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1.
-A future change from a 1-minute target to a 30-second target could for example happen at tick 855,564,000 and continue to match the original halving points exactly.
+A future change from a 1-minute target to a 30-second target could for example happen at tick 855,564,000 — a multiple of 600, so the chunk grid is unbroken — and continue to match the original halving points exactly.
 
 #### Block Subsidy Shortfall
 
 With 1-minute blocks (60 ticks per block), integer division reduces the subsidy by 1 to 9 satoshis per original 10-minute period after the 9th halving, depending on the era.
+
+These figures are pure per-block truncation, and they assume the chunk-keyed halving count specified in [Block Subsidy](#block-subsidy).
+Keying the halving count to the raw block end tick instead would add a one-time excess at whichever era contains a mid-era target-time change — `(1 - tau_new / 600)` times that era's 600-tick subsidy, or 2.8125 BCH for the 1-minute proposal — pushing the minted total above 21M rather than below it.
+
 Over all affected halvings — the 24 eras spanning 2044 to 2140, 96 years — this accumulates to a total shortfall of 0.2499 BCH (24,990,000 satoshis).
 Of that total, 0.0336 BCH (3,360,000 satoshis) is the tail-end portion: the reward for the four final eras that the 60-tick schedule stops short of paying, because it reaches zero after the 29th halving (year 2124) instead of the 33rd (year 2140).
 These differences are negligible relative to losses from miner burns ([unclaimed rewards](https://bitcoin.stackexchange.com/questions/38994/will-there-be-21-million-bitcoins-eventually/38998#38998)) and are documented for completeness.

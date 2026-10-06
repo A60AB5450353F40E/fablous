@@ -47,6 +47,9 @@ add_executable(timelock_cli
 add_executable(parking_finalization_ticks_test
     src/block_ticks.cpp
     src/parking_finalization_ticks_test.cpp)
+add_executable(subsidy_ticks_test
+    src/block_ticks.cpp
+    src/subsidy_ticks_test.cpp)
 
 # Compile options
 target_compile_options(ticks_test
@@ -63,6 +66,8 @@ target_compile_options(timelock_ticks_test
 target_compile_options(timelock_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(parking_finalization_ticks_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(subsidy_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 
 # Link libraries
@@ -86,5 +91,8 @@ target_link_libraries(timelock_cli
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(parking_finalization_ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+target_link_libraries(subsidy_ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
