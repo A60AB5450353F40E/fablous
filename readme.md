@@ -589,6 +589,10 @@ Era numbering is 1-based: era 1 is the genesis era (2009–2012).
 
 This can be mitigated by introducing fractional satoshis before the year 2044, a [feasible future upgrade](https://bitcoincashresearch.org/t/chip-2025-01-txv5-transaction-version-5/1490).
 
+A more precise alternative would distribute each period's fractional satoshis across its blocks — for example, paying 3, 4, 4, 3, 4, 4, 3, 4, 4, 4 satoshis across each ten blocks where the ten-minute schedule pays a flat 37.
+That is rejected: it makes the per-block subsidy vary within a halving era, giving ecosystem software no constant to program against, and the amounts at stake are tiny — the first down-rounding falls in era 10 (2044), and the entire
+shortfall is 0.2499 BCH.
+
 ### Difficulty Adjustment Algorithm (DAA)
 
 Bitcoin Cash's ASERT DAA targets the block interval using the following formula, re-expressed in ticks so the height term tracks the schedule rather than a fixed 600-second interval ([reference](https://documentation.cash/protocol/forks/2020-11-15-asert.html#target-computation)):
