@@ -398,9 +398,8 @@ In practice, the P2P network will not relay blocks invalidated by finalization, 
 It would take a malicious node feeding it blocks from a 10-deep fork to confuse it and get it stuck on that fork.
 
 The aging gate reinforces this online/offline distinction at the implementation level.
-Block-received times are tracked in memory and reset to "now" on restart, so a node that restarts re-ages every block from scratch.
-Because finalization requires both conditions at once, re-aging does not degrade finalization to the depth gate.
-Rather, it resets the age gate, which then binds: a freshly-started or freshly-synced node treats all blocks as young, so nothing new can finalize until the age clock has run for another 120 minutes.
+Block-received times are tracked in memory and are not persisted, so blocks loaded from disk after a restart carry a receive time of zero and are treated as already aged; the 120-minute delay is therefore a node startup grace period rather than per-block re-aging.
+Nothing finalizes during the first 120 minutes of uptime, after which a loaded block's zero receive time makes it eligible immediately, so finalization resumes on the next connected block.
 During that window the node must simply not be fed an invalidated fork in the first place, since there is no fresh aging signal to identify one.
 This is consistent with the weak-subjectivity model: an interrupted node must re-establish its view rather than trusting an aging timer it never actually observed.
 

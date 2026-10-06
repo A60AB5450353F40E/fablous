@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-05
+        Last Edit Date: 2026-10-06
 
 ## Contents
 
@@ -978,11 +978,14 @@ See also [Security Analysis: Block Parking](./security.md#block-parking).
 ### Block Finalization (Rolling Checkpoints)
 
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have 10 blocks mined on top of them AND the block to be finalized has locally aged for 2 hours.
-Note that restarting the node resets block age(s) to 0, so only nodes that have been online for at least 2 hours will automatically finalize blocks.
+Note that a freshly started or reindexed node does not finalize anything for the first 120 minutes of uptime (a startup grace period, not a per-block age reset); after that window, blocks loaded from disk have no recorded receive time and are treated as already aged, so finalization proceeds normally on the next connected block.
 For the depth portion of the rule, to maintain the same amount of chainwork, we redefine that to finalize blocks once they have received 6,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks) on top of them.
 Writing `T(x)` for the tick of block `x` inclusive of its own contribution, the depth gate is satisfied for a block `b` at tip `tip` if and only if `T(tip) - T(b) >= 6,000`.
 With every interval equal to 600 this reduces to `tip - b >= 10`, the current rule.
 The aging gate is evaluated in wall-clock seconds and is unchanged.
+
+The check itself runs only when a new block connects, never on a timer: a block whose aging gate has expired is not finalized until the next block arrives and triggers the walk, so under normal cadence the ~120-minute threshold is late by at most one block interval.
+Note that restarting the node enforces a 120-minute startup grace period during which nothing finalizes; after it expires, blocks loaded from disk carry no recorded receive time and are treated as already aged, so finalization resumes on the next connected block rather than re-aging every block from scratch.
 
 The depth gate excludes the finalized block's own interval, so a service gating on `confirmations_ticks` must use `6000 + GetBlockIntervalTime(b)` — 6,600 at the 600-tick schedule and 6,060 at 60 ticks — rather than 6,000.
 Counting the block itself, the gate corresponds to 11 confirmations at the 600-tick schedule and 101 at 60 ticks.
@@ -1406,15 +1409,18 @@ hand-derived golden vectors, are in:
 
 - [timelock_ticks_test.cpp](implementation-cpp/src/timelock_ticks_test.cpp).
 
-#### Block Parking Implementation
+#### Block Parking and Finalization Implementation
 
 Please see:
 
-- [parking_ticks.h](implementation-cpp/src/parking_ticks.h)
+- [parking_finalization.h](implementation-cpp/src/parking_finalization.h)
 
-for the reference implementation of the tick-scaled parking penalty. It
-mirrors the structure of `validation.cpp`'s `FindMostWorkChain` automatic
-unparking block so the tick-scaled logic slots in with minimal modification:
+for the reference implementation of the tick-scaled parking penalty and the
+tick-scaled finalization depth gate.
+
+The parking half mirrors the structure of `validation.cpp`'s
+`FindMostWorkChain` automatic unparking block so the tick-scaled logic slots in
+with minimal modification:
 
 ```cpp
 const arith_uint256 requiredWork = parking_ticks::RequiredWorkToUnpark(
@@ -1432,12 +1438,34 @@ if (pindexNew->nChainWork > requiredWork) {
 `GetBlockProof` is byte-for-byte equivalent to BCHN's `chain.cpp`
 implementation. The divergence depth is measured in ticks rather than blocks,
 and the switch keys on that tick depth; the strict `>` comparison is
-unchanged.
+unchanged. The deep-reorg parking trigger (`AcceptBlock`'s
+`pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based.
+
+The finalization half mirrors `validation.cpp`'s `FindBlockToFinalize`:
+
+```cpp
+uint64_t finalizedHeight = parking_ticks::NO_BLOCK;
+if (parking_ticks::FindBlockToFinalize(
+        blockTicks, pindexNew->nHeight, headerReceivedTimes,
+        GetTime(), finalizationDelay,
+        pindexFinalized ? pindexFinalized->nHeight : parking_ticks::NO_BLOCK,
+        finalizedHeight)) {
+    FinalizeBlockInternal(config, state, ::ChainActive()[finalizedHeight]);
+}
+```
+
+The candidate is the shallowest block at least 6,000 ticks below the newly
+connected tip; if it is not aged enough, the walk proceeds to older blocks one
+at a time, exactly as the legacy code. A block is aged iff
+`now >= headerReceivedTime + finalizationDelay`, with a receive time of zero
+(disk-loaded) meaning already aged. As in the legacy implementation, the check
+runs only when a new block connects, never on a timer, and the node startup
+grace period is a caller precondition rather than part of the evaluator.
 
 The self-test and vector generator, which pin the shared evaluators against
 hand-derived golden vectors, are in:
 
-- [parking_ticks_test.cpp](implementation-cpp/src/parking_ticks_test.cpp).
+- [parking_finalization_test.cpp](implementation-cpp/src/parking_finalization_test.cpp).
 
 ## Test Cases
 
@@ -1627,31 +1655,33 @@ the above; running `./timelock_ticks_test --generate` emits
 for a single transaction and schedule, and is intended for exploration rather
 than as a normative source.
 
-### Block Parking Tests
+### Block Parking and Finalization Tests
 
 Please see:
 
-- [parking_ticks_test.cpp](implementation-cpp/src/parking_ticks_test.cpp)
+- [parking_finalization_test.cpp](implementation-cpp/src/parking_finalization_test.cpp)
 
 and the JSON test vectors it generates:
 
-- [tests/parking/parking.json](tests/parking/parking.json).
+- [tests/parking_finalization/parking_finalization.json](tests/parking_finalization/parking_finalization.json).
 
-`parking_ticks_test` verifies the tick-scaled parking penalty against
-hand-derived golden pins and emits them as JSON. Every `expected` value in
-`parking.json` is a hand-authored pin, mirrored by the self-test's own
-assertions; the generator re-verifies the reference implementation against the
-pins before writing, and refuses to emit if any pin fails. All chainwork
-values are emitted as 64-character hex strings (`arith_uint256`), and heights
-and ticks as decimal strings.
+`parking_finalization_test` verifies the tick-scaled parking penalty and the
+tick-scaled finalization depth gate against hand-derived golden pins and emits
+them as JSON. Every `expected` value in `parking_finalization.json` is a
+hand-authored pin, mirrored by the self-test's own assertions; the generator
+re-verifies the reference implementation against the pins before writing, and
+refuses to emit if any pin fails. All chainwork values are emitted as
+64-character hex strings (`arith_uint256`), heights and ticks as decimal
+strings.
 
-`parking.json` contains:
+`parking_finalization.json` contains:
 
-- `constants`: the band edges (600, 1,800, 2,400 ticks) and the uniform
-  `nBits` used by every scenario.
+- `constants`: the parking band edges (600, 1,800, 2,400 ticks), the
+  finalization depth (6,000 ticks), the 120-minute finalization delay, and the
+  uniform `nBits` used by every scenario.
 - `schedules`: the default 600-tick schedule, the activation schedule
   `{1,000, 60}`, and a 300-tick segment for mixed-interval coverage.
-- `vectors`: one entry per scenario, keyed by `fork`, `defenderTip`, and
+- `parking`: one entry per scenario, keyed by `fork`, `defenderTip`, and
   `competitorTip`, with the defender's and competitor's `nBits`, the derived
   `tickDepth`, `tipIntervalTime`, `tipChainWork`, `forkChainWork`,
   `competingChainWork`, `penalty`, `requiredWork`, `band`, and the
@@ -1660,10 +1690,20 @@ and ticks as decimal strings.
   Coverage spans legacy 600-tick equivalence (depths 1–4), the 60-tick steady
   state (depths 9/10/30/40), divergence straddling the activation boundary,
   and the 300-tick mixed segment.
+- `finalization`: one entry per scenario, keyed by `tip` (the block whose
+  connection triggered the check), `alreadyFinalized`, `now`,
+  `finalizationDelay`, and a sparse `received` map of header receive times
+  (unlisted blocks are disk-loaded and treated as aged), with the derived
+  `candidate` and `finalizedBlock`. Coverage pins the legacy depth-10
+  equivalence, the walk-back-when-not-aged behavior, the inclusive age
+  boundary, the already-finalized skip, the none-aged walk to genesis, the
+  100-block 60-tick depth, and candidates landing across the activation
+  boundary and in the 300-tick segment.
 
-Running `./parking_ticks_test` verifies the reference implementation against
-all of the above; running `./parking_ticks_test --generate` emits
-`tests/parking/parking.json` and refuses to emit if any pin fails.
+Running `./parking_finalization_test` verifies the reference implementation
+against all of the above; running `./parking_finalization_test --generate`
+emits `tests/parking_finalization/parking_finalization.json` and refuses to emit if any pin
+fails.
 
 ## Activation Costs
 
