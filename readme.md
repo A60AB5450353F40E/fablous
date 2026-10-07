@@ -622,7 +622,7 @@ With `next_ideal_block_time = 600` the ratio is 1, so the algorithm is bit-for-b
 #### Testnet Minimum Difficulty
 
 The minimum-difficulty rule used by the test networks is re-expressed on the same scale as everything else.
-A block is eligible for the minimum difficulty when its timestamp exceeds its parent's by more than twice the interval in force for that block, and the existing restriction that a minimum-difficulty block may not itself be followed by one is unchanged.
+A block is eligible for the minimum difficulty when its timestamp exceeds its parent's by more than twice the interval in force for that block. Under the ASERT-era rule there is no additional restriction preventing a minimum-difficulty block from being followed by another; that walk-back existed only in the pre-DAA EDA path, which is unrelated to this timestamp-based rule.
 The threshold must be derived from the schedule rather than held as a constant.
 On a 600-tick schedule it is the current 1,200 seconds; at the 60-tick steady state it is 120 seconds.
 A constant threshold would either leave the test networks trivially mineable across the boundary or stall them, depending on which value was carried over, and the two failure modes differ by network.
@@ -1434,7 +1434,7 @@ hand-derived golden vectors, are in:
 
 Please see:
 
-- [parking_finalization.h](implementation-cpp/src/parking_finalization.h)
+- [parking_finalization_ticks.h](implementation-cpp/src/parking_finalization_ticks.h)
 
 for the reference implementation of the tick-scaled parking penalty and the
 tick-scaled finalization depth gate.
@@ -1486,7 +1486,7 @@ grace period is a caller precondition rather than part of the evaluator.
 The self-test and vector generator, which pin the shared evaluators against
 hand-derived golden vectors, are in:
 
-- [parking_finalization_test.cpp](implementation-cpp/src/parking_finalization_test.cpp).
+- [parking_finalization_ticks_test.cpp](implementation-cpp/src/parking_finalization_ticks_test.cpp).
 
 #### Block Subsidy Implementation
 
@@ -1601,53 +1601,40 @@ and the JSON test vectors it generates:
 
 - [tests/asert/asert.json](tests/asert/asert.json).
 
-`asert_ticks_test` reproduces the `CalculateASERT` golden vectors from BCHN's
-`pow_tests.cpp` (`calculate_asert_test::calculate_args`), re-expressed in tick
-form (`tickDelta = 600 * nHeightDiff`, `nTimeDiff = 600 + timeDiff`), and asserts
-them bit-for-bit. On top of those 600-tick golden vectors it derives a 60-tick
-sibling for each, by feeding the identical inputs with `nextIdealBlockTime = 60`
-and requiring the target to equal the 600-tick target scaled by exactly 10 and
-clamped to `powLimit`. Two golden vectors are exempt from this derivation:
-`calc_args[10]` and `calc_args[11]`, whose 600-tick pre-clamp target underflows
-to zero and is floored to 1, so the simple ×10 relationship does not apply (their
-60-tick result is also 1, not 10).
+`asert_ticks_test` reproduces the `CalculateASERT` golden vectors from BCHN's `pow_tests.cpp` (`calculate_asert_test::calculate_args`), re-expressed in tick form (`tickDelta = 600 * nHeightDiff`, `nTimeDiff = 600 + timeDiff`), and asserts them bit-for-bit.
+On top of those 600-tick golden vectors it derives a 60-tick sibling for each, by feeding the identical inputs with `nextIdealBlockTime = 60` and requiring the target to equal the 600-tick target scaled by exactly 10 and clamped to `powLimit`.
+Two golden vectors are exempt from this derivation: `calc_args[10]` and `calc_args[11]`, whose 600-tick pre-clamp target underflows to zero and is floored to 1, so the simple ×10 relationship does not apply (their 60-tick result is also 1, not 10).
 
 It then verifies the tick-specific identities:
 
-- Anchor steady state at the anchor's own interval (proves the `+1` term is the
-  anchor block's own interval, not the base 600).
-- The activation boundary: the first 60-tick block after a 600-tick anchor, on
-  schedule, produces a target exactly 10 times the 600-tick target.
+- Anchor steady state at the anchor's own interval (proves the `+1` term is the anchor block's own interval, not the base 600).
+- The activation boundary: the first 60-tick block after a 600-tick anchor, on schedule, produces a target exactly 10 times the 600-tick target.
 - Negative and positive solvetime produce exact halving and doubling.
 
-It also runs an equivalence check at a hypothetical activation height of
-1,000,000: two blocks arriving at the same timestamp and tick, one at 600-tick
-and one at 60-tick interval, must produce targets in an exact 10:1 ratio
-(difficulty 1/10th). Finally, it emits three reference vectors at the testnet
-half-life of 3600 seconds, which carry no independent golden values but pin the
-half-life-dependent path for the test networks.
+It also runs an equivalence check at a hypothetical activation height of 1,000,000: two blocks arriving at the same timestamp and tick, one at 600-tick and one at 60-tick interval, must produce targets in an exact 10:1 ratio (difficulty 1/10th).
+Finally, it emits three reference vectors at the testnet half-life of 3600 seconds, which carry no independent golden values but pin the half-life-dependent path for the test networks.
+
+The `wrapper` vectors exercise the full `GetNextASERTWorkRequired` entry point.
+The testnet minimum-difficulty branch is strict: a candidate timestamp exactly at `nPrevBlockTime + 2 * next_ideal_block_time` takes the ASERT path, while one second later returns `powLimit`.
+The threshold is derived from the schedule rather than held as a constant, and it is twice the interval of the block being computed.
+It is therefore 1,200 seconds for a 600-tick block and 120 seconds for a 60-tick block, including at the activation boundary where a 60-tick candidate follows a 600-tick tip and the threshold is still 120 seconds.
+The `_off` rows pin the `fPowAllowMinDifficultyBlocks` gate by giving the same over-threshold timestamp the ASERT path and the ordinary schedule-derived target instead of `powLimit`.
+The `wrapper_plumb_tickdelta60` and `wrapper_anchor_nonzero_tick` rows verify that `tickDelta` is derived from the caller-supplied prev tick minus the anchor's stored tick, including a non-zero anchor tick, and that the anchor-interval ratio applies through the full entry point.
+The `nPrevTick >= anchor.nTick` precondition is documented rather than vectorized because the reference asserts it (a caller MUST NOT pass a prev tick before the anchor tick).
 
 The generated `asert.json` contains:
 
-- `calc_args[00]` through `calc_args[17]`: the 18 BCHN golden vectors
-  (600-tick).
-- `calc_args[*]_60s`: 16 siblings at `nextIdealBlockTime = 60`, one per golden
-  vector except `calc_args[10]` and `calc_args[11]`. Each must equal
-  `clamp(target(calc_args[*]) * 10, powLimit)` exactly.
-- `anchor_steady_600`, `anchor_steady_60`, `activation_600_to_60`,
-  `negative_solvetime_halve`, `positive_solvetime_double`: analytic identities.
-- `equiv_1M_600s` / `equiv_1M_60s`: the activation-equivalence pair. They share
-  every input except `nextIdealBlockTime`, and a consumer MUST additionally
-  assert `target(equiv_1M_60s) == target(equiv_1M_600s) * 10` exactly, since
-  that relationship is the normative equivalence claim rather than a per-vector
-  field.
-- `testnet_halflife_steady`, `testnet_halflife_fast`,
-  `testnet_halflife_60tick`: reference output at the 3600-second half-life, with
-  no independent golden values.
+- `calc_args[00]` through `calc_args[17]`: the 18 BCHN golden vectors (600-tick).
+- `calc_args[*]_60s`: 16 siblings at `nextIdealBlockTime = 60`, one per golden vector except `calc_args[10]` and `calc_args[11]`.
+  Each must equal `clamp(target(calc_args[*]) * 10, powLimit)` exactly.
+- `anchor_steady_600`, `anchor_steady_60`, `activation_600_to_60`, `negative_solvetime_halve`, `positive_solvetime_double`: analytic identities.
+- `equiv_1M_600s` / `equiv_1M_60s`: the activation-equivalence pair.
+  They share every input except `nextIdealBlockTime`, and a consumer MUST additionally assert `target(equiv_1M_60s) == target(equiv_1M_600s) * 10` exactly, since that relationship is the normative equivalence claim rather than a per-vector field.
+- `testnet_halflife_steady`, `testnet_halflife_fast`, `testnet_halflife_60tick`: reference output at the 3600-second half-life, with no independent golden values.
+- A `wrapper` array pinning `GetNextASERTWorkRequired` end-to-end: the strict minimum-difficulty boundary at both the 600-tick (1,200 s) and 60-tick (120 s) threshold, the `fPowAllowMinDifficultyBlocks` gate via the `_off` rows, and `tickDelta` derivation from the prev tick via the `_plumb_` and `_anchor_` rows.
+  All wrapper rows except `wrapper_testnet_halflife_fast` (reference output) carry hand-derived golden nBits.
 
-Running `./asert_ticks_test` verifies the reference implementation against all of
-the above; running `./asert_ticks_test --generate` emits `tests/asert/asert.json`
-for BCHN to consume, and refuses to emit if any golden or identity vector fails.
+Running `./asert_ticks_test` verifies the reference implementation against all of the above; running `./asert_ticks_test --generate` emits `tests/asert/asert.json` for BCHN to consume, and refuses to emit if any golden, identity, or wrapper vector fails.
 
 ### Transaction Locktime, Sequence, and Coinbase Maturity Tests
 
@@ -1708,13 +1695,13 @@ than as a normative source.
 
 Please see:
 
-- [parking_finalization_test.cpp](implementation-cpp/src/parking_finalization_test.cpp)
+- [parking_finalization_ticks_test.cpp](implementation-cpp/src/parking_finalization_ticks_test.cpp)
 
 and the JSON test vectors it generates:
 
 - [tests/parking_finalization/parking_finalization.json](tests/parking_finalization/parking_finalization.json).
 
-`parking_finalization_test` verifies the tick-scaled parking penalty and the
+`parking_finalization_ticks_test` verifies the tick-scaled parking penalty and the
 tick-scaled finalization depth gate against hand-derived golden pins and emits
 them as JSON. Every `expected` value in `parking_finalization.json` is a
 hand-authored pin, mirrored by the self-test's own assertions; the generator
@@ -1749,8 +1736,8 @@ strings.
   100-block 60-tick depth, and candidates landing across the activation
   boundary and in the 300-tick segment.
 
-Running `./parking_finalization_test` verifies the reference implementation
-against all of the above; running `./parking_finalization_test --generate`
+Running `./parking_finalization_ticks_test` verifies the reference implementation
+against all of the above; running `./parking_finalization_ticks_test --generate`
 emits `tests/parking_finalization/parking_finalization.json` and refuses to emit if any pin
 fails.
 
@@ -1853,7 +1840,7 @@ Consensus redefines coinbase maturity as 60,000 ticks (equivalent to 1,000 block
 Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
 - **Coinbase construction.**
 Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
-In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 50 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 or locktime>0 to be sure they don't trigger the rule.
+In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 25 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 or locktime>0 to be sure they don't trigger the rule.
 - **Orphan handling.**
 Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
 Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.

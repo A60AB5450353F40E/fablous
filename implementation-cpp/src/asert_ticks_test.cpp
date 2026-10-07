@@ -28,10 +28,23 @@
 //
 // Generator mode (--generate) first runs the self-test, then emits the golden
 // vectors plus tick-specific vectors (anchor steady state, activation
-// boundary, negative/positive solvetime, testnet half-life) as JSON for BCHN
-// to consume. The golden vectors carry independent hardcoded expectations; the
-// tick-specific vectors carry analytic expectations; testnet half-life vectors
-// are reference output with no independent golden.
+// boundary, negative/positive solvetime, testnet half-life) and end-to-end
+// wrapper vectors for GetNextASERTWorkRequired (testnet min-difficulty
+// boundary, flag gating, tickDelta plumbing) as JSON for BCHN to consume. The
+// golden vectors carry independent hardcoded expectations; the tick-specific
+// vectors carry analytic expectations; the wrapper vectors carry hand-derived
+// nBits pins except one testnet-half-life reference row; testnet half-life
+// vectors are reference output with no independent golden.
+//
+// The wrapper vectors pin GetNextASERTWorkRequired as a whole entry point: the
+// testnet min-difficulty branch is strict (>) at
+// nNextBlockTime > nPrevBlockTime + 2 * nextIdealBlockTime, with the threshold
+// derived from the schedule (1200 s at 600-tick, 120 s at 60-tick) rather than
+// a constant; the fPowAllowMinDifficultyBlocks gate routes the same timestamp
+// to powLimit or to the ASERT path; and tickDelta is derived from nPrevTick
+// minus the anchor's stored tick (exercised with both a zero and a non-zero
+// anchor tick). The exit targets are exactly powLimit (0x1d00ffff), 2^200
+// (0x1a010000), or 10*2^200 (0x1a0a0000).
 
 #include "asert_ticks.h"
 
@@ -160,6 +173,13 @@ constexpr const char* REF_2_201_HEX =
     "00000000" "00000000" "00000000"
     "00";
 
+// Compact (nBits) forms of the three exit targets the wrapper vectors use.
+// Hand-derived: 2^200 -> 0x1a010000, 10*2^200 -> 0x1a0a0000, powLimit ->
+// 0x1d00ffff.
+constexpr uint32_t NBITS_2_200    = 0x1a010000u;
+constexpr uint32_t NBITS_10X2_200 = 0x1a0a0000u;
+constexpr uint32_t NBITS_POWLIMIT = 0x1d00ffffu;
+
 struct Vec {
     const char* name;
     const char* refTarget;
@@ -221,6 +241,46 @@ const std::vector<Vec> TICK_VECS = {
     // Positive solvetime: 2 days ahead of schedule -> target doubles.
     {"positive_solvetime_double", REF_2_200_HEX, 173400, 0, 600, 600, 172800,
      REF_2_201_HEX, 0x1a020000},
+};
+
+// End-to-end wrapper vectors for GetNextASERTWorkRequired. The anchor nBits is
+// always 2^200 (0x1a010000) and the anchor's parent timestamp is always 0, so
+// nTimeDiff == nPrevBlockTime. anchorTick is 0 except in the last vector,
+// which exercises tickDelta = nPrevTick - anchor.nTick with a non-zero anchor
+// tick.
+struct WrapperVec {
+    const char* name;
+    bool allowMin;
+    int64_t prevTime;
+    int64_t nextTime;
+    int64_t prevTick;
+    int64_t nextIdeal;
+    int64_t anchorTick;
+    uint32_t anchorNBits;
+    int64_t halfLife;
+    uint32_t expectedNBits;
+    const char* note;
+};
+
+const std::vector<WrapperVec> WRAPPER_VECS = {
+    {"wrapper_min_600_below", true, 600, 1799, 0, 600, 0, NBITS_2_200, 172800, NBITS_2_200,
+     "nextTime one second inside 2*600=1200: strict > routes to ASERT, on-schedule identity"},
+    {"wrapper_min_600_at", true, 600, 1800, 0, 600, 0, NBITS_2_200, 172800, NBITS_2_200,
+     "nextTime == prevTime + 2*600: not >, so ASERT path (reject side of the boundary)"},
+    {"wrapper_min_600_above", true, 600, 1801, 0, 600, 0, NBITS_2_200, 172800, NBITS_POWLIMIT,
+     "nextTime == prevTime + 2*600 + 1: min-difficulty, returns powLimit"},
+    {"wrapper_min_600_off", false, 600, 1801, 0, 600, 0, NBITS_2_200, 172800, NBITS_2_200,
+     "same over-threshold timestamp with the flag off: ASERT path, not powLimit"},
+    {"wrapper_min_60_at", true, 600, 720, 0, 60, 0, NBITS_2_200, 172800, NBITS_10X2_200,
+     "threshold is 2*60=120 from the schedule, not a constant 1200; on-boundary -> ASERT, ratio x10"},
+    {"wrapper_min_60_above", true, 600, 721, 0, 60, 0, NBITS_2_200, 172800, NBITS_POWLIMIT,
+     "60-tick block one second past 2*60=120: min-difficulty"},
+    {"wrapper_min_60_off", false, 600, 721, 0, 60, 0, NBITS_2_200, 172800, NBITS_10X2_200,
+     "over-threshold 60-tick timestamp with the flag off: ASERT path (ratio x10)"},
+    {"wrapper_plumb_tickdelta60", false, 660, 721, 60, 60, 0, NBITS_2_200, 172800, NBITS_10X2_200,
+     "tickDelta derived from nPrevTick (60), not from height; on-schedule -> ratio x10"},
+    {"wrapper_anchor_nonzero_tick", false, 1200, 1260, 600000600, 60, 600000000, NBITS_2_200, 172800, NBITS_10X2_200,
+     "anchor tick 600,000,000: tickDelta = 600; on-schedule -> ratio x10"},
 };
 
 std::string nbitsHex(uint32_t n) {
@@ -287,6 +347,42 @@ bool verify60(const Vec& v, const arith_uint256& powLimit, bool verbose) {
                       << " nBits=" << nbitsHex(actualNBits) << "\n";
             std::cout << "  expected target=" << expected.GetHex()
                       << " nBits=" << nbitsHex(expectedNBits) << "\n";
+        }
+    }
+    return ok;
+}
+
+// Build the ASERTParams a wrapper vector names. The anchor's parent timestamp
+// is always 0 (so nTimeDiff == nPrevBlockTime) and its interval is always 600;
+// only its tick varies between 0 and 600,000,000.
+ASERTParams makeWrapperParams(const WrapperVec& v,
+                              const arith_uint256& powLimit) {
+    ASERTParams p;
+    p.powLimit = powLimit;
+    p.fPowAllowMinDifficultyBlocks = v.allowMin;
+    p.nASERTHalfLife = v.halfLife;
+    p.asertAnchorParams = {
+        static_cast<int>(v.anchorTick / 600),   // nHeight (identity only)
+        v.anchorNBits,                          // nBits
+        /*nPrevBlockTime=*/int64_t{0},
+        v.anchorTick,                           // nTick
+        /*nBlockIntervalTime=*/int64_t{600},
+    };
+    return p;
+}
+
+bool verifyWrapper(const WrapperVec& v, const arith_uint256& powLimit,
+                   bool verbose) {
+    const ASERTParams params = makeWrapperParams(v, powLimit);
+    const uint32_t actual = GetNextASERTWorkRequired(
+        v.prevTime, v.nextTime, v.prevTick, v.nextIdeal, params);
+    const bool ok = (actual == v.expectedNBits);
+
+    if (verbose) {
+        std::cout << (ok ? "PASS " : "FAIL ") << v.name << "\n";
+        if (!ok) {
+            std::cout << "  actual nBits=" << nbitsHex(actual)
+                      << " expected=" << nbitsHex(v.expectedNBits) << "\n";
         }
     }
     return ok;
@@ -380,6 +476,12 @@ int runSelfTest() {
             ++failures;
         }
     }
+    std::cout << "wrapper (GetNextASERTWorkRequired) vectors:\n";
+    for (const WrapperVec& v : WRAPPER_VECS) {
+        if (!verifyWrapper(v, powLimit, /*verbose=*/true)) {
+            ++failures;
+        }
+    }
 
     std::cout << "equivalence (activation at height 1,000,000):\n";
     if (!runEquivalenceCheck(powLimit)) {
@@ -411,6 +513,25 @@ json makeVector(const char* name, const char* refHex, int64_t nTimeDiff,
     };
 }
 
+json makeWrapperObject(const WrapperVec& v, uint32_t expectedNBits) {
+    return json{
+        {"name", v.name},
+        {"fPowAllowMinDifficultyBlocks", v.allowMin},
+        {"nPrevBlockTime", v.prevTime},
+        {"nNextBlockTime", v.nextTime},
+        {"nPrevTick", v.prevTick},
+        {"nextIdealBlockTime", v.nextIdeal},
+        {"anchor", {{"nHeight", v.anchorTick / 600},
+                    {"nBits", nbitsHex(v.anchorNBits)},
+                    {"nPrevBlockTime", 0},
+                    {"nTick", v.anchorTick},
+                    {"nBlockIntervalTime", 600}}},
+        {"nASERTHalfLife", v.halfLife},
+        {"expectednBits", nbitsHex(expectedNBits)},
+        {"note", v.note},
+    };
+}
+
 int runGenerator(const std::string& outPath) {
     const arith_uint256 powLimit(POW_LIMIT_HEX);
 
@@ -434,6 +555,13 @@ int runGenerator(const std::string& outPath) {
             return 1;
         }
     }
+    for (const WrapperVec& v : WRAPPER_VECS) {
+        if (!verifyWrapper(v, powLimit, /*verbose=*/false)) {
+            std::cerr << "wrapper vector failed, refusing to emit: " << v.name
+                      << "\n";
+            return 1;
+        }
+    }
 
     json out;
     out["description"] =
@@ -449,6 +577,18 @@ int runGenerator(const std::string& outPath) {
         "equiv_1M_600s / equiv_1M_60s pair share every input except "
         "nextIdealBlockTime; a consumer MUST additionally assert "
         "target(equiv_1M_60s) == target(equiv_1M_600s) * 10 exactly.";
+    out["description"] = out["description"].get<std::string>() +
+        " The wrapper array exercises GetNextASERTWorkRequired end-to-end: "
+        "the testnet min-difficulty branch (strict > at nNextBlockTime > "
+        "nPrevBlockTime + 2*nextIdealBlockTime, with the threshold derived "
+        "from the schedule — 1200 s at 600-tick, 120 s at 60-tick), the "
+        "fPowAllowMinDifficultyBlocks gate, tickDelta derivation from "
+        "nPrevTick (including a non-zero anchor tick), and the anchor-interval "
+        "ratio through the full entry point. Wrapper expectednBits are "
+        "hand-derived golden pins; wrapper_testnet_halflife_fast is reference "
+        "output with no independent golden. A consumer MUST NOT pass a prev "
+        "tick before the anchor tick; the reference asserts "
+        "nPrevTick >= anchor.nTick.";
     out["powLimit"] = POW_LIMIT_HEX;
 
     json arr = json::array();
@@ -490,6 +630,23 @@ int runGenerator(const std::string& outPath) {
                              660, 60, 600, 60, 3600, powLimit));
 
     out["vectors"] = arr;
+
+    // Wrapper vectors (GetNextASERTWorkRequired end-to-end).
+    json wArr = json::array();
+    for (const WrapperVec& v : WRAPPER_VECS) {
+        wArr.push_back(makeWrapperObject(v, v.expectedNBits));
+    }
+    // Reference-only wrapper row at the testnet half-life (3600), off-schedule.
+    {
+        const WrapperVec ref{"wrapper_testnet_halflife_fast", false, 2400, 2460,
+                             600, 600, 0, NBITS_2_200, 3600, NBITS_2_200,
+                             "reference output; no independent golden"};
+        const ASERTParams params = makeWrapperParams(ref, powLimit);
+        const uint32_t actual = GetNextASERTWorkRequired(
+            ref.prevTime, ref.nextTime, ref.prevTick, ref.nextIdeal, params);
+        wArr.push_back(makeWrapperObject(ref, actual));
+    }
+    out["wrapper"] = wArr;
 
     const std::string text = out.dump(2) + "\n";
     if (outPath.empty()) {
