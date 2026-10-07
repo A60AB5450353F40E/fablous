@@ -1167,9 +1167,12 @@ See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-threshol
 
 Ticks and confirmations measure different things, and the distinction matters if the target block time is ever changed again.
 
-- **Ticks measure idealized time and, through difficulty, chainwork.** A fixed tick threshold (e.g. a `confirmations_ticks` of 7,200) preserves the amount of work buried above a transaction, and therefore the cost of a majority-hashpower rewrite, regardless of how many blocks that work is spread across.
-- **Confirmations measure block count.** A minority attacker's catch-up probability decays exponentially with each additional confirmation, independent of how long each block took.
-A fixed tick threshold does not preserve confirmation count when the target time changes, so it does not by itself preserve statistical finality against a minority attacker.
+- **Ticks measure idealized time and, through difficulty, chainwork.**
+A fixed tick threshold (e.g. a `confirmations_ticks` of 7,200) preserves the amount of work buried above a transaction, and therefore the cost of a majority-hashpower rewrite, regardless of how many blocks that work is spread across.
+- **Confirmations measure block count.**
+A minority attacker's catch-up probability decays exponentially with each additional confirmation, independent of how long each block took.
+A fixed tick threshold does not control confirmation count when the target time changes, so the minority-attacker margin it provides depends on the target time.
+Whether that margin matters depends on what the threshold was calibrated against — see below.
 
 The two dimensions are not interchangeable, and the current design leans on both in different places:
 
@@ -1178,15 +1181,17 @@ Concretely, a normalized `n`-unit lock is satisfied by at least `n` and at most 
 This holds as long as the target block time stays at or below 600 seconds, which the specification guarantees structurally through the schedule constraints: the 600-tick ceiling bounds every interval, the divisibility rule requires future target times to divide 600, and the grid rule keeps halvings on the original schedule (see [Blockchain Height Abstraction](#blockchain-height-abstraction), [Block Subsidy](#block-subsidy) and [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa)).
 - **Time-mode (MTP) locks** were already exposed to block-count variance — a +40-minute lock could be satisfied by 1, 4, or 8 ten-minute blocks depending on mining luck — and that exposure is unchanged.
 
-If the target block time is ever increased within the 0–10 minute ceiling (e.g. from 1 minute to 2 minutes):
+If the target block time is ever increased within the range below the 10-minute ceiling (e.g. from 1 minute to 2 minutes):
 
 - Height-mode contracts keep their wall-clock meaning but are satisfied by fewer underlying blocks, so a contract that assumed a minimum confirmation count from its height-mode lock would see that assumption weaken.
 Contract authors should not treat a height-mode lock as a confirmation-count guarantee.
-- Services that gate on `confirmations_ticks` keep their chainwork guarantee but see the same threshold met by fewer confirmations, weakening statistical finality against minority hashpower.
-A service that cares about both should require a minimum confirmation-count floor alongside any tick threshold, rather than relying on ticks alone.
+- Services that gate on `confirmations_ticks` keep their chainwork guarantee, but see the same threshold met by fewer confirmations.
+For a threshold calibrated against a majority attacker this costs nothing: the majority break-even is strictly below every minority break-even at any fixed confirmation count, so a threshold sufficient against a majority attacker is also sufficient against any minority attacker, at every target time.
+What changes with the target time is the number of confirmations the same tick budget spans: ten times as many at a 60-tick target as at the 600-tick ceiling, converging to parity as the target time returns toward that ceiling.
+A confirmation-count floor is therefore needed only by a service that calibrates against a minority attacker, where the count rather than the accumulated work is the binding constraint.
+A majority-calibrated threshold needs no separate floor.
 
-This CHIP does not promise that the target block time will only ever decrease; it fixes the ceiling at 10 minutes and leaves the range below it open to future manual adjustment.
-A dynamic, algorithmically adjusted target time is evaluated and rejected in [Algorithmic Target Time](#algorithmic-target-time), but if it were ever adopted the same two-dimension guidance would apply, since the tick schedule would express it as data rather than as a fixed parameter.
+This CHIP does not promise that the target block time will only ever decrease; it fixes the ceiling at 10 minutes and leaves the range below it open to future manual or algorithmic adjustment (see [Algorithmic Target Time](#algorithmic-target-time)).
 
 ## Specification
 
