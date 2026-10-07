@@ -2152,10 +2152,10 @@ The table below shows update times at 15 Mbit/s with 1-minute blocks:
 
 Usage Frequency | Download Duration per Startup (seconds)
 ----------------|----------------------------------------
-Once a year     | 2.81
-Once a month    | 0.23
-Once a week     | 0.05
-Once a day      | 0.01
+Once a year     | 22.40
+Once a month    |  1.87
+Once a week     |  0.43
+Once a day      |  0.06
 
 After initial sync, clients can easily maintain an up-to-date root on each startup.
 
