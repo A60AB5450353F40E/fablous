@@ -28,13 +28,14 @@
 //
 // Generator mode (--generate) first runs the self-test, then emits the golden
 // vectors plus tick-specific vectors (anchor steady state, activation
-// boundary, negative/positive solvetime, testnet half-life) and end-to-end
-// wrapper vectors for GetNextASERTWorkRequired (testnet min-difficulty
-// boundary, flag gating, tickDelta plumbing) as JSON for BCHN to consume. The
-// golden vectors carry independent hardcoded expectations; the tick-specific
-// vectors carry analytic expectations; the wrapper vectors carry hand-derived
-// nBits pins except one testnet-half-life reference row; testnet half-life
-// vectors are reference output with no independent golden.
+// boundary, negative/positive solvetime, testnet half-life, interval-ratio
+// overflow guard) and end-to-end wrapper vectors for
+// GetNextASERTWorkRequired (testnet min-difficulty boundary, flag gating,
+// tickDelta plumbing) as JSON for BCHN to consume. The golden vectors carry
+// independent hardcoded expectations; the tick-specific vectors carry
+// analytic expectations; the wrapper vectors carry hand-derived nBits pins
+// except one testnet-half-life reference row; testnet half-life vectors are
+// reference output with no independent golden.
 //
 // The wrapper vectors pin GetNextASERTWorkRequired as a whole entry point: the
 // testnet min-difficulty branch is strict (>) at
@@ -241,6 +242,11 @@ const std::vector<Vec> TICK_VECS = {
     // Positive solvetime: 2 days ahead of schedule -> target doubles.
     {"positive_solvetime_double", REF_2_200_HEX, 173400, 0, 600, 600, 172800,
      REF_2_201_HEX, 0x1a020000},
+    // Ratio guard, discriminating case. k = 600/75 = 8 is a power of two, so
+    // the unguarded product is exactly 2^256 and wraps to 0; the floor then
+    // yields target 1 (0x01010000). The guarded form clamps to powLimit.
+    {"ratio_guard_wrap_low", REF_2_200_HEX, 9'159'000, 0, 600, 75, 172800,
+     POW_LIMIT_HEX, 0x1d00ffff},
 };
 
 // End-to-end wrapper vectors for GetNextASERTWorkRequired. The anchor nBits is
@@ -589,6 +595,21 @@ int runGenerator(const std::string& outPath) {
         "output with no independent golden. A consumer MUST NOT pass a prev "
         "tick before the anchor tick; the reference asserts "
         "nPrevTick >= anchor.nTick.";
+    out["description"] = out["description"].get<std::string>() +
+        " The ratio_guard_wrap_low vector pins the interval-ratio overflow "
+        "guard with a case that neither the shift guard nor the final clamp "
+        "absorbs. Its shift step leaves nextTarget == 2^253, which passes the "
+        "shift guard, and k = 600/75 = 8 is a power of two, so the unguarded "
+        "product is exactly 2^256 and wraps to 0; the floor then yields target "
+        "1 (0x01010000), below powLimit, which the final clamp does not "
+        "correct. The guarded reference returns powLimit (0x1d00ffff) instead, "
+        "so a consumer MUST NOT accept 0x01010000 for this row. This is the "
+        "discriminating case: an implementation that drops the pre-ratio guard "
+        "fails this row, whereas a wrap landing above powLimit would be "
+        "silently repaired by the final clamp. The guard relies on the "
+        "schedule constraints (anchor interval 600, tau divides 600), which "
+        "keep k a whole number in [1, 600]; schedules that relax the divisor "
+        "rule are out of contract.";
     out["powLimit"] = POW_LIMIT_HEX;
 
     json arr = json::array();

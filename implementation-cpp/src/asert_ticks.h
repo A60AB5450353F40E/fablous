@@ -70,6 +70,17 @@ uint32_t GetNextASERTWorkRequired(int64_t nPrevBlockTime,
 
 // ASERT calculation function.
 // Clamps to powLimit.
+//
+// Preconditions (in addition to the asserts inside):
+//   - nHalfLife is non-zero;
+//   - anchorIdealBlockTime and nextIdealBlockTime are positive;
+//   - anchorIdealBlockTime is a whole multiple of nextIdealBlockTime, making
+//     the interval-ratio step an exact integer scale rather than a general
+//     rational rescale.
+// Every schedule conforming to the CHIP satisfies the last one: the anchor
+// sits at the 600-tick base interval and every tau divides 600, so the ratio
+// is a whole number k in [1, 600]. A schedule that relaxes the divisor rule
+// is out of contract for this function.
 arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
                              const int64_t nTimeDiff,
                              const int64_t tickDelta,

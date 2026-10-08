@@ -156,11 +156,49 @@ arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
     // anchor struct); nextIdealBlockTime is the interval of the block being
     // computed. When the two are equal (uniform schedule) this is a no-op and
     // the result is bit-for-bit identical to asert_legacy.
-    // Overflow-safe: nextTarget <= powLimit < 2^224 and anchorIdealBlockTime
-    // <= 600, so the product is < 2^234.
+    //
+    // On a conforming schedule the anchor sits at the 600-tick base interval
+    // and every tau divides 600, so the ratio is a whole number k in [1, 600]
+    // and anchorIdealBlockTime == k * nextIdealBlockTime. Multiplying by k is
+    // therefore exactly (nextTarget * anchorIdealBlockTime) /
+    // nextIdealBlockTime: an integer scale, not a general rational rescale.
     if (nextIdealBlockTime != anchorIdealBlockTime) {
-        nextTarget = nextTarget * uint32_t(anchorIdealBlockTime)
-                                / arith_uint256(uint64_t(nextIdealBlockTime));
+        // Contract (see header): both intervals positive, and the anchor
+        // interval a whole multiple of the candidate interval, so the ratio
+        // below is an exact integer upscale. Order matters: the modulo must
+        // not be evaluated with a zero divisor.
+        const bool conforming =
+            nextIdealBlockTime > 0 &&
+            anchorIdealBlockTime > 0 &&
+            anchorIdealBlockTime % nextIdealBlockTime == 0;
+        // Debug: readable message. Release: the abort below is the
+        // enforcement, since the assert compiles out.
+        assert(conforming && "CalculateASERT: non-conforming intervals");
+
+        // Fail-stop, not fail-open. A non-conforming pair is a schedule
+        // configuration bug, not attacker-controlled input: both intervals
+        // come from consensus params, and BlockTicks::validate() already
+        // rejects any tau that does not divide the base interval. Every
+        // conforming node halts at the same height, which is the safe
+        // failure: refusing to answer cannot fork, whereas a fallback
+        // answer could either diverge or hide the bug.
+        if (!conforming) {
+            fprintf(stderr, "CalculateASERT: non-conforming intervals.");
+            std::abort();
+        }
+
+        const uint64_t k = uint64_t(anchorIdealBlockTime) /
+                           uint64_t(nextIdealBlockTime);   // >= 1
+        // nextTarget * k is exact and cannot wrap: when
+        // nextTarget <= powLimit / k (integer division) the product is at
+        // most powLimit < 2^224, and when it exceeds that, the true product
+        // is strictly above powLimit, so clamping here is exactly what the
+        // final clamp would do.
+        if (nextTarget > powLimit / arith_uint256(k)) {
+            nextTarget = powLimit;
+        } else {
+            nextTarget = nextTarget * uint32_t(k);
+        }
     }
 
     if (nextTarget == 0) {
