@@ -221,16 +221,17 @@ inline bool FindBlockToFinalize(const BlockTicks &bt, uint64_t tip,
                                 const std::vector<int64_t> &headerReceivedTime,
                                 int64_t now, int64_t finalizationDelay,
                                 uint64_t alreadyFinalized, uint64_t &out) {
-    uint64_t pindex =
-        FinalizationCandidate(bt, tip, FINALIZATION_DEPTH_TICKS);
+    uint64_t pindex = FinalizationCandidate(bt, tip, FINALIZATION_DEPTH_TICKS);
     while (true) {
-        if (pindex != alreadyFinalized &&
-            now >= headerReceivedTime[pindex] + finalizationDelay) {
+        if (pindex == alreadyFinalized) {
+            return false;   // legacy: the walk stops at the finalized block
+        }
+        if (now >= headerReceivedTime[pindex] + finalizationDelay) {
             out = pindex;
             return true;
         }
         if (pindex == 0) {
-            break;
+            return false;
         }
         --pindex;
     }

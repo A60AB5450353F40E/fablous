@@ -179,10 +179,10 @@ std::vector<FinalizationVec> makeFinalizationVectors() {
          107199, parking_ticks::DEFAULT_FINALIZATION_DELAY, {{100, 100000}}, 100, true, 99,
          "one second short of the age gate walks back instead"},
 
-        // ---- already-finalized candidate is skipped ----
+        // ---- stop at the already-finalized block ----
         {"fin_legacy_already_finalized", "empty", 110, 100,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 100, true, 99,
-         "candidate 100 is already finalized; walk back one to 99"},
+         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 100, false, 99,
+         "candidate 100 is already finalized; stop"},
 
         // ---- nothing aged: no finalization ----
         {"fin_legacy_none_aged", "empty", 20, parking_ticks::NO_BLOCK,

@@ -654,8 +654,8 @@
       "finalizationDelay": 7200,
       "received": [],
       "candidate": "100",
-      "finalizedBlock": "99",
-      "note": "candidate 100 is already finalized; walk back one to 99"
+      "finalizedBlock": "none",
+      "note": "candidate 100 is already finalized; stop"
     },
     {
       "name": "fin_legacy_none_aged",
