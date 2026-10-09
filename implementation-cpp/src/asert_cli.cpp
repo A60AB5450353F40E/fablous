@@ -167,11 +167,6 @@ int main(int argc, char **argv) {
         std::cerr << "anchor-height * spacing overflows int64\n";
         return 1;
     }
-    if (anchorInterval % nextTau != 0) {
-        std::cerr << "Invalid (anchor-interval, tau) pair: " << anchorInterval
-                  << " is not a whole multiple of " << nextTau << "\n";
-        continue;
-    }
 
     arith_uint256 powLimit(powLimitStr);
     if (powLimit == 0) {
@@ -267,6 +262,11 @@ int main(int argc, char **argv) {
         if (nextTau < MIN_TAU || nextTau > MAX_TAU) {
             std::cerr << "Invalid tau: " << nextTau << " (must be in [" << MIN_TAU
                       << ", " << MAX_TAU << "])\n";
+            continue;
+        }
+        if (anchorInterval % nextTau != 0) {
+            std::cerr << "Invalid (anchor-interval, tau) pair: " << anchorInterval
+                      << " is not a whole multiple of " << nextTau << "\n";
             continue;
         }
 
