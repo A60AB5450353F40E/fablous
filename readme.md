@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-08
+        Last Edit Date: 2026-10-09
 
 ## Contents
 
@@ -1244,9 +1244,11 @@ The following rules are normative; each is specified in full in the named subsec
 - **Tick schedule.** For the schedules defined by this proposal, entries are strictly ascending in height and every entry satisfies `1 <= tau <= 600`, `tau` divides 600, and `tick(H) % 600 == 0`; implementations reject non-conforming schedules. This is a forward commitment for the BCH networks rather than a rule the CHIP imposes on later CHIPs; a schedule that relaxes the constraint list is out of scope. See [Blockchain Height Abstraction](#blockchain-height-abstraction).
 - **Block subsidy.** Halving interval 126,000,000 ticks (210,000 ten-minute block-equivalents); per-block subsidy scales with `target_time / 600`; halving alignment follows from the schedule constraints. See [Block Subsidy](#block-subsidy).
 - **Difficulty adjustment.** The target is computed as the exponential term, then the interval ratio, then a clamp to the proof-of-work limit together with a floor at 1; the halflife is unchanged.
-  The integer procedure applies an intermediate overflow guard during the shift step and another before the interval ratio, but both are unobservable: on a conforming schedule the ratio is a whole number.
+  The integer procedure guards the shift step and guards the interval-ratio multiply, and both reproduce what an exact-width computation of the same integer procedure would produce.
+  The ratio guard is load-bearing rather than defensive: on a conforming schedule the ratio is a whole number `k` in `[1, 600]`, but `nextTarget * k` can still wrap modulo `2^256`, and a wrap landing below the proof-of-work limit would not be repaired by the final clamp.
   See [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa).
-- **Adaptive blocksize limit.** The re-specified ABLA transitions and configuration constants apply with `INTERNAL_SCALING_FACTOR = 1`. Unlike the ASERT ratio step, no ABLA term requires an integer ratio, so the reference happens to be defined more broadly than the schedule scope. See [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla).
+- **Adaptive blocksize limit.** The re-specified ABLA transitions and configuration constants apply with `INTERNAL_SCALING_FACTOR = 1`.
+  See [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla).
 - **Locktime and sequence.** Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLocktime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`, a transaction is final in block `b` if and only if `T(b) > 600 * L`, and the input is mature in block `b` if and only if `T(b) - T(c) >= 600 * n`; the mempool applies each predicate to the upcoming block, namely at `T(tip + 1)`; MTP-mode semantics are unchanged. See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
 - **Coinbase maturity.** Coinbase outputs mature at 60,000 ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks). See [Coinbase Maturity](#coinbase-maturity).
 - **Block parking.** With `D` the defending tip's work since the fork point and `E` the competing chain's work over the same span, the competing chain is accepted only if `E > D + P`, where the required excess `P` is `GetBlockWork(tip) / 2` for a divergence depth below 600 ticks, `(GetBlockWork(tip) * 300) / GetBlockIntervalTime(tip)` from 600 to 1,799 ticks, `(GetBlockWork(tip) * 600) / GetBlockIntervalTime(tip)` from 1,800 to 2,399 ticks, and `D` at 2,400 ticks and above, with the divergence depth measured as the defending tip's tick minus the fork point's tick. See [Block Parking](#block-parking).

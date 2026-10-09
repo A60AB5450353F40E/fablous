@@ -8,6 +8,7 @@
 #include "asert_ticks.h"
 
 #include <cassert>
+#include <cstdio>
 #include <cstdlib>
 
 namespace asert_ticks {

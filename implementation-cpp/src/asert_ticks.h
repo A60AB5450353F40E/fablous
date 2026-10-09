@@ -18,7 +18,13 @@ namespace asert_ticks {
 /// Mirrors Consensus::Params::ASERTAnchor, extended with the anchor's
 /// cumulative tick and its own block interval. Carrying these explicitly (as
 /// abla_ticks extends Config/State) lets the wrapper derive tickDelta without
-/// assuming the anchor sits on a uniform 600-tick schedule.
+/// assuming the anchor sits on a uniform 600-tick schedule; the anchor's own
+/// interval supplies the legacy "+1" offset.
+///
+/// The anchor interval must still be a whole multiple of the candidate
+/// block's interval for CalculateASERT's ratio step. Every conforming schedule
+/// satisfies that, because the anchor sits at the 600-tick base interval and
+/// every tau divides 600.
 struct ASERTAnchor {
     int nHeight;              ///< anchor block height (identity/reference)
     uint32_t nBits;           ///< anchor block nBits
@@ -46,14 +52,16 @@ struct ASERTParams {
  * Compute the next required proof of work using an absolutely scheduled
  * exponentially weighted target (ASERT).
  *
- * With ASERT, we define an ideal schedule for block issuance (e.g. 1 block every 600 seconds), and we calculate the
- * difficulty based on how far the most recent block's timestamp is ahead of or behind that schedule.
- * We set our targets (difficulty) exponentially. For every [nHalfLife] seconds ahead of or behind schedule we get, we
- * double or halve the difficulty.
+ * With ASERT, we define an ideal schedule for block issuance (e.g. 1 block
+ * every 600 seconds), and we calculate the difficulty based on how far the
+ * most recent block's timestamp is ahead of or behind that schedule.
+ * We set our targets (difficulty) exponentially. For every [nHalfLife] seconds
+ * ahead of or behind schedule we get, we double or halve the difficulty.
  *
  * nPrevTick = T(prev), the tip block's cumulative tick, inclusive of its own
  * interval. The wrapper derives tickDelta = nPrevTick - T(anchor) internally,
  * mirroring how the legacy wrapper derives nHeightDiff from the tip height.
+ * Requires nPrevTick >= T(anchor); the reference asserts it.
  *
  * nextIdealBlockTime is the target interval (in ticks/seconds) of the block
  * being computed, obtained from the tick schedule.
@@ -61,6 +69,9 @@ struct ASERTParams {
  * nNextBlockTime is the *candidate* block's header timestamp (already known:
  * stamped before mining, or read from the received header). It feeds only the
  * testnet min-difficulty rule below; the ASERT exponent uses nPrevBlockTime.
+ *
+ * The anchor's interval and nextIdealBlockTime are subject to the same
+ * whole-multiple contract documented on CalculateASERT.
  */
 uint32_t GetNextASERTWorkRequired(int64_t nPrevBlockTime,
                                   int64_t nNextBlockTime,
@@ -69,18 +80,24 @@ uint32_t GetNextASERTWorkRequired(int64_t nPrevBlockTime,
                                   const ASERTParams &params) noexcept;
 
 // ASERT calculation function.
-// Clamps to powLimit.
+// Clamps to powLimit and floors at 1.
 //
-// Preconditions (in addition to the asserts inside):
+// Preconditions, all of which are the caller's obligation:
 //   - nHalfLife is non-zero;
 //   - anchorIdealBlockTime and nextIdealBlockTime are positive;
 //   - anchorIdealBlockTime is a whole multiple of nextIdealBlockTime, making
 //     the interval-ratio step an exact integer scale rather than a general
 //     rational rescale.
-// Every schedule conforming to the CHIP satisfies the last one: the anchor
-// sits at the 600-tick base interval and every tau divides 600, so the ratio
-// is a whole number k in [1, 600]. A schedule that relaxes the divisor rule
-// is out of contract for this function.
+// The reference asserts the positivity in debug builds and checks the
+// divisibility at run time, aborting on a violation; nHalfLife is left to the
+// caller.
+//
+// Every schedule conforming to the CHIP satisfies the divisibility
+// precondition: the anchor sits at the 600-tick base interval and every tau
+// divides 600, so the ratio is a whole number k in [1, 600], and at least 2
+// whenever the two intervals differ -- i.e. whenever the ratio step runs.
+// The divisor rule is what makes this an exact integer scale; the 600-tick
+// A schedule that relaxes the divisor rule is out of contract for this function.
 arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
                              const int64_t nTimeDiff,
                              const int64_t tickDelta,

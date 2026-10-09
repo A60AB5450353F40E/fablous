@@ -1,5 +1,5 @@
 {
-  "description": "Tick-scaled block-parking (automatic unparking) and finalization (rolling checkpoints) vectors, mirroring validation.cpp's FindMostWorkChain and FindBlockToFinalize structures. Parking: requiredWork = tipChainWork + penalty, accepted iff the competing tip's chainwork strictly exceeds requiredWork; penalty P = W/2 for tickDepth < 600, (W*300)/tau for 600 <= d < 1800, (W*600)/tau for 1800 <= d < 2400, and D (tipChainWork - forkChainWork) for d >= 2400, with W = GetBlockProof(tip) and tau = GetBlockIntervalTime(tip). Finalization: candidate is the shallowest block at >= 6,000 ticks burial; the walk finalizes the candidate if now >= receiveTime + delay (inclusive) else walks back one block at a time, skipping the already-finalized block; receiveTime 0 means disk-loaded = aged. The finalization check runs only when a new block connects (the `tip` field); the node startup grace period is a caller precondition, not a vector. Reject/accept pairs sit exactly on the strict boundary. penaltyNum/penaltyDen express P as W*num/den; 0/0 means P = D. Chainwork uses arith_uint256; hex fields are 64-char big-endian.",
+  "description": "Tick-scaled block-parking (automatic unparking) and finalization (rolling checkpoints) vectors, mirroring validation.cpp's FindMostWorkChain and FindBlockToFinalize structures. Parking: requiredWork = tipChainWork + penalty, accepted iff the competing tip's chainwork strictly exceeds requiredWork; penalty P = W/2 for tickDepth < 600, (W*300)/tau for 600 <= d < 1800, (W*600)/tau for 1800 <= d < 2400, and D (tipChainWork - forkChainWork) for d >= 2400, with W = GetBlockProof(tip) and tau = GetBlockIntervalTime(tip). Finalization: candidate is the shallowest block at >= 6,000 ticks burial; the walk finalizes the candidate if now >= receiveTime + delay (inclusive) else walks back one block at a time, stopping at the already-finalized block; receiveTime 0 means disk-loaded = aged. The finalization check runs only when a new block connects (the `tip` field); the node startup grace period is a caller precondition, not a vector. Reject/accept pairs sit exactly on the strict boundary. penaltyNum/penaltyDen express P as W*num/den; 0/0 means P = D. Chainwork uses arith_uint256; hex fields are 64-char big-endian.",
   "constants": {
     "BASE_BLOCK_INTERVAL_TIME": "600",
     "BAND2_EDGE": "600",
@@ -655,7 +655,7 @@
       "received": [],
       "candidate": "100",
       "finalizedBlock": "none",
-      "note": "candidate 100 is already finalized; stop"
+      "note": "candidate 100 is already finalized; the walk stops; blocks below are disk-loaded and aged, so walking past would have finalized 99"
     },
     {
       "name": "fin_legacy_none_aged",

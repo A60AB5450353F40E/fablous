@@ -3,13 +3,14 @@
 // Tick-scaled parking penalty and finalization self-test and JSON vector
 // generator.
 //
-// Verifies parking_ticks.h against hand-derived golden pins and emits JSON.
-// Scenarios use a single compact target for every block, so each block's work
-// W is constant and chainwork at height h is W * h; parking expectations are
-// expressed as rational multiples of W. The pins are: the band, the penalty
-// (W*num/den, or defenderWork for band 4), and the accept/reject boolean
-// derived from the strict > comparison against requiredWork. Concrete hex
-// values are emitted for cross-implementation comparison.
+// Verifies parking_finalization_ticks.h against hand-derived golden pins and
+// emits JSON. Scenarios use a single compact target for every block, so each
+// block's work W is constant and chainwork at height h is W * h; parking
+// expectations are expressed as rational multiples of W. The pins are: the
+// band, the penalty (W*num/den, or D = tipChainWork - forkChainWork for
+// band 4), and the accept/reject boolean derived from the strict > comparison
+// against requiredWork. Concrete hex values are emitted for
+// cross-implementation comparison.
 //
 // Strict inequality and band boundaries are pinned by reject/accept pairs
 // sitting exactly on competingChainWork == requiredWork. The "band 1
@@ -18,10 +19,10 @@
 //
 // Finalization vectors pin the candidate (shallowest block at >= 6,000 ticks
 // burial), the walk-back-when-not-aged behavior, the inclusive age test, the
-// already-finalized skip, the headerReceivedTime==0 (disk-loaded = aged)
-// convention, and the mixed-schedule depth gate. The `tip` field is the block
-// whose connection triggered the check, exactly as ConnectTip passes pindexNew
-// to FindBlockToFinalize.
+// stop at the already-finalized block, the headerReceivedTime==0 (disk-loaded
+// = aged) convention, and the mixed-schedule depth gate. The `tip` field is
+// the block whose connection triggered the check, exactly as ConnectTip passes
+// pindexNew to FindBlockToFinalize.
 
 #include "parking_finalization_ticks.h"
 
@@ -69,7 +70,7 @@ struct FinalizationVec {
     std::vector<std::pair<uint64_t, int64_t>> received;
     uint64_t expectedCandidate;
     bool expectFinalized;
-    uint64_t expectedBlock;    // valid iff expectFinalized
+    uint64_t expectedBlock;    // valid iff expectFinalized; NO_BLOCK otherwise
     const char *note;
 };
 
@@ -181,8 +182,9 @@ std::vector<FinalizationVec> makeFinalizationVectors() {
 
         // ---- stop at the already-finalized block ----
         {"fin_legacy_already_finalized", "empty", 110, 100,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 100, false, 99,
-         "candidate 100 is already finalized; stop"},
+         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 100, false,
+         parking_ticks::NO_BLOCK,
+         "candidate 100 is already finalized; the walk stops; blocks below are disk-loaded and aged, so walking past would have finalized 99"},
 
         // ---- nothing aged: no finalization ----
         {"fin_legacy_none_aged", "empty", 20, parking_ticks::NO_BLOCK,
@@ -232,7 +234,8 @@ void reportMismatch(VerifyResult &r, const char *name, const char *what,
     ++r.failures;
 }
 
-// Run one parking vector against the shared evaluator; fills derived values.
+// Run one parking vector against the reference evaluator; fills derived
+// values.
 struct ParkDerived {
     arith_uint256 Wdef, Wcomp;
     arith_uint256 forkChainWork, tipChainWork, competingChainWork;
@@ -410,9 +413,9 @@ int runGenerator(const std::string &outPath) {
         "with W = GetBlockProof(tip) and tau = GetBlockIntervalTime(tip). "
         "Finalization: candidate is the shallowest block at >= 6,000 ticks "
         "burial; the walk finalizes the candidate if now >= receiveTime + "
-        "delay (inclusive) else walks back one block at a time, skipping the "
-        "already-finalized block; receiveTime 0 means disk-loaded = aged. The "
-        "finalization check runs only when a new block connects (the `tip` "
+        "delay (inclusive) else walks back one block at a time, stopping at "
+        "the already-finalized block; receiveTime 0 means disk-loaded = aged. "
+        "The finalization check runs only when a new block connects (the `tip` "
         "field); the node startup grace period is a caller precondition, not "
         "a vector. Reject/accept pairs sit exactly on the strict boundary. "
         "penaltyNum/penaltyDen express P as W*num/den; 0/0 means P = D. "

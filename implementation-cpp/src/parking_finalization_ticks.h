@@ -1,4 +1,4 @@
-// implementation-cpp/src/parking_ticks.h
+// implementation-cpp/src/parking_finalization_ticks.h
 //
 // Tick-scaled block-parking penalty (automatic unparking threshold) and block
 // finalization (rolling checkpoints), reference implementation.
@@ -59,7 +59,8 @@
 // Mirrors validation.cpp's FindBlockToFinalize() (see the block in
 // ConnectTip). The legacy algorithm finalizes the block exactly maxreorgdepth
 // (default 10) below the newly connected tip if that block has aged; if not,
-// it walks back to older blocks until it finds one that has aged:
+// it walks back to older blocks until it finds one that has aged or it
+// reaches the already-finalized block, whichever comes first:
 //
 //   // legacy (validation.cpp):
 //   pindex = pindexNew->GetAncestor(pindexNew->nHeight - maxreorgdepth);
@@ -74,8 +75,8 @@
 // gate and keeps everything else: the candidate is the shallowest block b with
 // T(tip) - T(b) >= 6000, the walk back to older blocks when the candidate has
 // not aged enough, the strict `now >= headerReceivedTime + delay` age test, the
-// already-finalized skip, and the headerReceivedTime == 0 convention that a
-// block loaded from disk is considered already aged.
+// stop at the already-finalized block, and the headerReceivedTime == 0
+// convention that a block loaded from disk is considered already aged.
 //
 // Important: finalization is checked only when a new block connects
 // (ConnectTip), never on a timer. The age gate expiring on its own finalizes
@@ -83,7 +84,8 @@
 // delay is also enforced as a node startup grace period (the caller's uptime
 // precondition below), not as per-block re-aging.
 //
-// All arithmetic uses arith_uint256 from asert_common.h.
+// All chainwork arithmetic uses arith_uint256 from asert_common.h; all tick
+// arithmetic uses BlockTicks from block_ticks.h.
 
 #pragma once
 
@@ -117,6 +119,9 @@ inline arith_uint256 GetBlockProof(uint32_t nBits) {
 }
 
 // Which parking band a tick divergence depth falls into (1..4).
+// The band edges are absolute tick amounts sized to the 600-tick interval, and
+// because every schedule interval is at most 600 ticks, a divergence cannot
+// skip a band: each additional block advances the depth by at most 600.
 inline int ParkingBand(uint64_t tickDepth) {
     if (tickDepth < 600) {
         return 1;
@@ -132,6 +137,11 @@ inline int ParkingBand(uint64_t tickDepth) {
 
 // The automatic-unparking threshold, in the exact shape validation.cpp uses:
 // the defending tip's full chainwork plus a depth-dependent penalty.
+//
+// Preconditions: tipIntervalTime > 0 (every schedule interval is at least 1
+// tick, and bands 2 and 3 divide by it), and tipChainWork >= forkChainWork
+// (the fork point is an ancestor of the tip, so the default band's subtraction
+// cannot underflow).
 inline arith_uint256 RequiredWorkToUnpark(const arith_uint256 &tipChainWork,
                                           const arith_uint256 &forkChainWork,
                                           const arith_uint256 &tipBlockWork,
@@ -168,11 +178,12 @@ inline bool CanUnpark(const arith_uint256 &competingChainWork,
 // Finalization
 // ---------------------------------------------------------------------------
 
-// Nominal finalization depth in ticks: 100 ten-minute blocks, the tick
-// equivalent of the legacy maxreorgdepth of 10.
+// Nominal finalization depth in ticks: 6,000 ticks = 10 ten-minute blocks =
+// 100 one-minute blocks, the tick equivalent of the legacy maxreorgdepth of 10.
 inline constexpr uint64_t FINALIZATION_DEPTH_TICKS = 6000;
 
-// Nominal finalization delay in seconds: the legacy 120-minute aging gate.
+// Default finalization delay in seconds: the legacy 120-minute aging gate
+// (`-finalizationdelay`).
 inline constexpr int64_t DEFAULT_FINALIZATION_DELAY = 2 * 60 * 60;
 
 // Sentinel for "no block finalized yet" in FindBlockToFinalize.
@@ -181,11 +192,22 @@ inline constexpr uint64_t NO_BLOCK = UINT64_MAX;
 // Shallowest block whose tick-depth below `tip` is at least `depthTicks`:
 // the largest height b with T(tip) - T(b) >= depthTicks. Equivalent to the
 // legacy GetAncestor(tip - maxreorgdepth) at a uniform 600-tick schedule.
-// Because every schedule entry tau divides 600 and 600 divides depthTicks,
-// the difference is always a whole number of blocks' worth of ticks.
-// Precondition: tip's cumulative tick is representable; for tip < depthTicks
-// the whole chain is shallower than the threshold and 0 is returned (matching
-// the legacy GetAncestor clamping behavior).
+//
+// Why the subtraction lands exactly on a block boundary: T(tip) is a multiple
+// of 600 by the schedule's grid rule, and depthTicks is a multiple of 600, so
+// their difference is a multiple of 600 as well; and because every schedule
+// interval divides 600, every multiple of 600 is a block end tick. The result
+// is therefore always a whole number of blocks below the tip, and TickToHeight
+// returns that block's height without rounding.
+//
+// Preconditions: `tip` is at most the chain tip, its cumulative tick is
+// representable, and `depthTicks` is a multiple of 600 (the reference constant
+// FINALIZATION_DEPTH_TICKS is 6,000).
+//
+// When the whole chain is shallower than `depthTicks` (T(tip) < depthTicks)
+// this returns 0, i.e. genesis. The legacy GetAncestor returns nullptr in that
+// case, so the legacy loop finalizes nothing for a chain shorter than
+// maxreorgdepth; see FindBlockToFinalize for the behaviour of the caller here.
 inline uint64_t FinalizationCandidate(const BlockTicks &bt, uint64_t tip,
                                       uint64_t depthTicks) {
     const uint64_t tipTick = bt.HeightToTick(tip);
@@ -201,11 +223,15 @@ inline uint64_t FinalizationCandidate(const BlockTicks &bt, uint64_t tip,
 // re-expressed in ticks:
 //
 //   - start at the candidate (shallowest block at >= depthTicks burial);
-//   - if it is already finalized, or has not aged enough, walk back one block;
+//   - if the candidate is the already-finalized block, stop and finalize
+//     nothing;
+//   - otherwise, if it has not aged enough, walk back one block at a time;
 //   - a block is aged iff now >= headerReceivedTime[height] + finalizationDelay;
 //   - headerReceivedTime[height] == 0 means "loaded from disk", i.e. already
 //     aged once the caller's uptime precondition holds;
-//   - the genesis block is the end of the walk.
+//   - the walk ends at the already-finalized block or at genesis, whichever it
+//     reaches first, and if nothing along the way is aged, nothing is
+//     finalized.
 //
 // The caller MUST NOT call this with a `now` that fails the node's startup
 // grace period: validation.cpp checks `now < GetStartupTime() + delay` and
@@ -216,7 +242,8 @@ inline uint64_t FinalizationCandidate(const BlockTicks &bt, uint64_t tip,
 // entries default to 0 (disk-loaded) in the caller's container.
 // `alreadyFinalized` is the height of the currently finalized block, or
 // NO_BLOCK if nothing is finalized yet. On success the finalized height is
-// written to `out` and true is returned.
+// written to `out` and true is returned; on failure `out` is left untouched
+// and false is returned.
 inline bool FindBlockToFinalize(const BlockTicks &bt, uint64_t tip,
                                 const std::vector<int64_t> &headerReceivedTime,
                                 int64_t now, int64_t finalizationDelay,
