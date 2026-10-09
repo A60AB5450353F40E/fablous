@@ -805,10 +805,13 @@ The cap should be removed on or before May 2028, as previously specified.
 
 #### Chain-Level Floors
 
-Chain-level minimum block size and signature-check floors are not the ABLA limit and are not scaled by the ABLA formula.
-Where a network defines such a floor, that floor is at least `MAX_TX_SIZE` and at least the per-transaction signature-check cap, so that no transaction which is valid under the transaction-level rules is unminable.
-The requirement is stated absolutely rather than as a clamp on a scaled value, because a value scaled below the transaction-level limits is not meaningful.
-A floor scaled by the ABLA formula would fall below `MAX_TX_SIZE` on chipnet and testnet4 at the 60-tick target time, making consensus-valid large transactions permanently unminable on those networks.
+No additional floor is introduced: the chain-level minimum block size scales with the target time exactly as every other ABLA output quantity does.
+On networks whose base floor is 2 MB per 10-minute block (testnet3, testnet4, chipnet), the post-activation floor is 200 KB, preserving those networks' designed transaction throughput rather than increasing it.
+
+Consequences, accepted: post-activation usable non-coinbase space on those networks is roughly 199 KB, so at most one maximum-size standard (100 KB) transaction fits per block, and consensus-valid non-standard transactions larger than that — or, in principle, transactions at vm-limits' maximal structural sigcheck density — cannot be mined there.
+This mirrors the situation on Bitcoin prior to 2013, where a consensus-valid maximum-size transaction likewise could not fit a maximum-size block.
+The per-block signature-check budget (size/141) scales with block size, so CPU load per second is preserved on every network.
+Networks that need higher throughput for testing should adjust ABLA configuration rather than overriding the floor.
 
 #### Block Download
 
