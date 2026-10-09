@@ -220,6 +220,14 @@ std::vector<FinalizationVec> makeFinalizationVectors() {
         {"fin_mixed_300region", "mixed300", 140, parking_ticks::NO_BLOCK,
          NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 120, true, 120,
          "20 blocks of 300 ticks = 6,000 ticks: candidate = block 120"},
+
+        // ---- walkback to genesis ----
+        {"fin_legacy_short_chain", "empty", 5, parking_ticks::NO_BLOCK,
+         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {},
+         parking_ticks::NO_BLOCK, false, parking_ticks::NO_BLOCK,
+         "T(5) = 3,000 < 6,000: chain shallower than the depth gate has no candidate "
+         "(legacy GetAncestor returns nullptr); nothing finalizes even though every "
+         "block is disk-loaded and aged"},
     };
 }
 
@@ -490,7 +498,8 @@ int runGenerator(const std::string &outPath) {
             {"now", v.now},
             {"finalizationDelay", v.finalizationDelay},
             {"received", rec},
-            {"candidate", u64s(d.candidate)},
+            {"candidate", d.candidate == parking_ticks::NO_BLOCK
+                              ? json("none") : json(u64s(d.candidate))},
             {"finalizedBlock",
              d.finalized ? json(u64s(d.finalizedBlock)) : json("none")},
             {"note", v.note},

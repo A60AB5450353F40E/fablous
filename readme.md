@@ -3883,9 +3883,13 @@ Recent discussions, leading into and discussing this CHIP:
 
 ## Statements
 
+See [stakeholders.md](./stakeholders.md).
+
 ## Acknowledgements
 
 ## Changelog
+
+Changes are tracked using [git commits](https://gitlab.com/0353F40E/fablous/-/commits).
 
 ## Copyright
 

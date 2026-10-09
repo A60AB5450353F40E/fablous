@@ -790,6 +790,18 @@
       "candidate": "120",
       "finalizedBlock": "120",
       "note": "20 blocks of 300 ticks = 6,000 ticks: candidate = block 120"
+    },
+    {
+      "name": "fin_legacy_short_chain",
+      "schedule": "empty",
+      "tip": "5",
+      "alreadyFinalized": "none",
+      "now": 1000000,
+      "finalizationDelay": 7200,
+      "received": [],
+      "candidate": "none",
+      "finalizedBlock": "none",
+      "note": "T(5) = 3,000 < 6,000: chain shallower than the depth gate has no candidate (legacy GetAncestor returns nullptr); nothing finalizes even though every block is disk-loaded and aged"
     }
   ]
 }

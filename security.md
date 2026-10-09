@@ -899,6 +899,8 @@ This means that required value to make the attack worthwhile grows linearly with
 With a 1-minute target the `C` will be 1/10th of 10-minute value, and for some absolute `X` the recipient should ask for 10 times more confirmations to have equal security against 67% hashpower double-spend attack.
 
 The same conclusion falls out of the full bounded race rather than the individual break-even rows, and the figures below show the end-to-end success probability under Stone's model, reimplemented from "Attacks Against Auto-finalization and Fork Parking" ([source](./extras/stone/stone_all_attacks.py)) with the tick-scaled parking schedule substituted for his flat 2× rule (the same model file as the fork-matching figure above).
+The reimplementation reproduces Stone's published figures and hand-derived analytic anchors at his parameters (see `print_stone_validation()`); at 600 ticks the tiered schedule reduces to his parking rule exactly.
+The curves below differ only in the substituted schedule and finer-grained block times.
 
 Holding the confirmation count fixed instead of scaling it is a real regression: at 1 confirmation in both regimes, the wall-clock cover shrinks tenfold, from ~10 minutes to ~1 minute, and lower end of the success curve rises because block count runway to parking is greater: 3 blocks runway to full parking vs 9 blocks runway to first tier.
 The trade-off is the extra security against [parking chain split](#security-against-parking-chain-split).

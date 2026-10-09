@@ -96,8 +96,9 @@ uint32_t GetNextASERTWorkRequired(int64_t nPrevBlockTime,
 // precondition: the anchor sits at the 600-tick base interval and every tau
 // divides 600, so the ratio is a whole number k in [1, 600], and at least 2
 // whenever the two intervals differ -- i.e. whenever the ratio step runs.
-// The divisor rule is what makes this an exact integer scale; the 600-tick
-// A schedule that relaxes the divisor rule is out of contract for this function.
+// The divisor rule is what makes this an exact integer scale. A schedule
+// that relaxes the divisor rule -- or moves the anchor off the 600-tick
+// base interval -- is out of contract for this function.
 arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
                              const int64_t nTimeDiff,
                              const int64_t tickDelta,

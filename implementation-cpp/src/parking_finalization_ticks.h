@@ -186,33 +186,20 @@ inline constexpr uint64_t FINALIZATION_DEPTH_TICKS = 6000;
 // (`-finalizationdelay`).
 inline constexpr int64_t DEFAULT_FINALIZATION_DELAY = 2 * 60 * 60;
 
-// Sentinel for "no block finalized yet" in FindBlockToFinalize.
+// Sentinel for "no block": nothing finalized yet, or no candidate exists.
+// Unambiguous as a height because every real height is <= MAX_TICK_HEIGHT,
+// far below UINT64_MAX.
 inline constexpr uint64_t NO_BLOCK = UINT64_MAX;
 
-// Shallowest block whose tick-depth below `tip` is at least `depthTicks`:
-// the largest height b with T(tip) - T(b) >= depthTicks. Equivalent to the
-// legacy GetAncestor(tip - maxreorgdepth) at a uniform 600-tick schedule.
-//
-// Why the subtraction lands exactly on a block boundary: T(tip) is a multiple
-// of 600 by the schedule's grid rule, and depthTicks is a multiple of 600, so
-// their difference is a multiple of 600 as well; and because every schedule
-// interval divides 600, every multiple of 600 is a block end tick. The result
-// is therefore always a whole number of blocks below the tip, and TickToHeight
-// returns that block's height without rounding.
-//
-// Preconditions: `tip` is at most the chain tip, its cumulative tick is
-// representable, and `depthTicks` is a multiple of 600 (the reference constant
-// FINALIZATION_DEPTH_TICKS is 6,000).
-//
-// When the whole chain is shallower than `depthTicks` (T(tip) < depthTicks)
-// this returns 0, i.e. genesis. The legacy GetAncestor returns nullptr in that
-// case, so the legacy loop finalizes nothing for a chain shorter than
-// maxreorgdepth; see FindBlockToFinalize for the behaviour of the caller here.
+// Shallowest block whose tick-depth below `tip` is at least `depthTicks`.
+// Returns NO_BLOCK when the whole chain is shallower than `depthTicks`
+// (T(tip) < depthTicks), mirroring legacy GetAncestor's nullptr for a chain
+// shorter than maxreorgdepth: no finalization candidate exists.
 inline uint64_t FinalizationCandidate(const BlockTicks &bt, uint64_t tip,
                                       uint64_t depthTicks) {
     const uint64_t tipTick = bt.HeightToTick(tip);
     if (tipTick < depthTicks) {
-        return 0;
+        return NO_BLOCK;
     }
     return bt.TickToHeight(tipTick - depthTicks);
 }
@@ -249,6 +236,9 @@ inline bool FindBlockToFinalize(const BlockTicks &bt, uint64_t tip,
                                 int64_t now, int64_t finalizationDelay,
                                 uint64_t alreadyFinalized, uint64_t &out) {
     uint64_t pindex = FinalizationCandidate(bt, tip, FINALIZATION_DEPTH_TICKS);
+    if (pindex == NO_BLOCK) {
+        return false;   // legacy: GetAncestor returned nullptr, walk never ran
+    }
     while (true) {
         if (pindex == alreadyFinalized) {
             return false;   // legacy: the walk stops at the finalized block
