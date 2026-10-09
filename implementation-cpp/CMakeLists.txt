@@ -32,6 +32,10 @@ add_executable(abla_equiv
     src/block_ticks.cpp
     src/abla_ticks.cpp
     src/abla_equiv.cpp)
+add_executable(abla_ticks_test
+    src/abla_ticks.cpp
+    src/abla_legacy.cpp
+    src/abla_ticks_test.cpp)
 add_executable(asert_cli
     src/asert_cli.cpp
     src/asert_ticks.cpp)
@@ -57,6 +61,8 @@ target_compile_options(ticks_test
 target_compile_options(abla_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow -Wconversion)
 target_compile_options(abla_equiv PRIVATE -Wall -Wextra -pedantic)
+target_compile_options(abla_ticks_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow -Wconversion)
 target_compile_options(asert_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(asert_ticks_test
@@ -78,6 +84,9 @@ target_link_libraries(asert_cli
 target_link_libraries(abla_equiv
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
+target_link_libraries(abla_ticks_test
+    CLI11::CLI11
+    nlohmann_json::nlohmann_json)
 target_link_libraries(asert_ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
