@@ -3489,7 +3489,7 @@ To restore full security, SPV clients must upgrade to recognize aux PoW headers,
 The backward compatibility benefit is therefore limited to a transitional grace period with degraded security, but complexity cost would remain forever.
 
 Bitcoin Cash has an established culture of coordinated hard-fork upgrades, with a regular upgrade schedule and ecosystem-wide participation.
-The SPV header overhead is modest: 80 bytes per block, or ~4.2 MB per year at 1-minute blocks versus ~420 KB per year at 10-minute blocks.
+The SPV header overhead is modest: 80 bytes per block, or ~42 MB per year at 1-minute blocks versus ~4.2 MB per year at 10-minute blocks.
 Services already sometimes adjust confirmation requirements based on risk assessment, so adapting to the new block time is straightforward.
 
 Given this context, the added complexity of the soft-fork subchain approach is not justified.
