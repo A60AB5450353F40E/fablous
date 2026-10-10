@@ -1013,6 +1013,7 @@ See also [Security Analysis: Block Finalization](./security.md#block-finalizatio
 
 [BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) added a mandatory height commitment to coinbase transactions, starting at block #227,836, to prevent miners from recreating a historical coinbase transaction ID.
 It fails to close the gap completely, because many pre-BIP-34 coinbases already encode a future height as their first push, and BIP-30's no-duplicate rule does not apply: those outputs are long spent.
+That commitment is unchanged by this proposal: a coinbase continues to commit the block's raw index (its height), not its tick or its normalized height, so the BIP-34 rule and the collision census below remain keyed to the same quantity as before.
 
 height | coinbase_script | height_push | total_sats_out | version | locktime
 -- | -- | -- | -- | -- | --
