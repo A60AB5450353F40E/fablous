@@ -783,6 +783,9 @@ For convenience, restated for the base target block time t<sub>0</sub>:
 
 At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are near-identical, with some minor differences due to integer arithmetics.
 
+One such difference is visible on chipnet (the 2 MB-floor network with a dynamic configuration): at its scale ten full 60-tick blocks grow the internal state about 25% slower than one full 600-tick block, because each per-block step truncates the ~1.3-internal-unit quotient to 1.
+It is accepted as a low-throughput artifact — chipnet is a test surface, not a high-TPS chain — and `INTERNAL_SCALING_FACTOR` is the documented remedy should a future network need finer response.
+
 #### Implementation Notes
 
 The [reference implementation](./implementation-cpp/src/abla_ticks.h) specifies the exact method of calculating the above using integer arithmetic, and executes additional steps before and after the calculation:
@@ -988,6 +991,7 @@ This makes `tau <= 600` load-bearing for parking as well as for the locktime bou
 If the ceiling were ever relaxed, a single block could cross a band edge outright — a 1,800-tick block would reach the one-block band and a 2,400-tick block the ratio band on its own — so the bands would have to be re-examined and re-specified, most naturally by re-deriving the edges from whole intervals, before such a schedule could be adopted.
 
 The parking trigger itself is unchanged: a newly received block is marked parked when it would cause a reorg deeper than one block, measured in block count, not ticks.
+With the trigger still block-count based and the penalty tick-banded, the shallow band becomes first-seen stickiness expressed in ticks: the half-block cushion absorbs ASERT's small difficulty drift, so an equal-depth tip cannot displace a first-seen one, and parking decisions simply occur at 1-minute instead of 10-minute granularity, while the 2,400-tick lock-in is unchanged.
 
 See also [Security Analysis: Block Parking](./security.md#block-parking).
 
