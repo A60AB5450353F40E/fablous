@@ -3427,6 +3427,27 @@ Sitting near the floor is what we want in normal times, and the mechanism's real
 A future CHIP could reintroduce this idea on top of the tick abstraction, so that the interval becomes a parameter the network can adjust within bounded limits.
 It is not needed now: 1 minute is a conservative choice, sitting five times inside the ~10% orphan rate Satoshi reasoned with, and this CHIP does not foreclose the option.
 
+### Block-Time Change Without the Tick Abstraction
+
+The minimal-looking alternative is to leave every consensus rule keyed to height and carry a one-off branch — "if `height > H_a`, use 60 seconds and divide sizes and rewards by 10" — wherever a 10-minute assumption appears, with no new tick concept or API.
+The abstraction was questioned during review on exactly these grounds: it adds a concept, and its payoff was argued to depend on future target-time changes that may never happen.
+
+Two things from the implementation work bear on this.
+First, the abstraction itself is small: the `BlockTicks` value type and the height→tick schedule are a few hundred lines; the bulk of the change is threading the current interval into call sites that previously read the target spacing or the consensus block size as constants.
+Second, that threading is not optional.
+ASERT's ideal elapsed time, the subsidy's halving count, coinbase maturity, parking and finalization depths, stale-tip detection, and mining-template sizing all must know whether the next block is 600 ticks or 60, and the no-ticks variant computes the same `600 * H_a + 60 * (h - H_a)` quantity at each site, inline, with the rounding direction re-derived each time.
+
+The boundary makes this concrete rather than hypothetical.
+A height-only "maturity is 1,000 blocks after activation" rule is correct in the post-activation steady state but wrong for a coin minted before activation: a coin minted at `H_a - 50` needs the remaining 50 ten-minute blocks plus 900 one-minute blocks, not 1,000 post-activation blocks, and the height shortcut silently releases it early.
+Every time-sensitive rule has the same straddle case — locktime, sequence, the halving chunk, parking depth — and each needs the correct rounding direction (strict for locktime, weak for maturity, aligned for the subsidy chunk).
+The no-ticks alternative is therefore not "the same change minus the abstraction"; it is the same change with the abstraction replaced by N ad-hoc re-derivations of it, each a place to get the rounding wrong and fork.
+
+The honest cost of the abstraction is one new invariant: block-index tick values must stay consistent with each block's ancestry and survive reorgs and restarts.
+The reference keeps this cheap by deriving ticks from `pprev` at insert, re-deriving on load, and asserting consistency in `CheckBlockIndex` — possible because a block's tick is a pure function of its schedule and height, so it can always be recomputed rather than trusted.
+
+The counterargument stands where it stands: the machinery pays off fully only on a second target-time change, and while the implementation demonstrates it is bounded, there is no no-ticks branch to measure against.
+The abstraction is kept because its differential cost today is a small, localized, type-safe layer, while the alternative trades that for a set of scattered one-off conversions that would each need to be revisited on the next change — which is precisely the code pass ticks eliminate.
+
 ### Hard-fork vs Soft-fork
 
 There are two primary approaches to implementing faster block times: a soft-fork subchain method and a hard-fork direct method.
