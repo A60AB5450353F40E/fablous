@@ -1207,7 +1207,8 @@ For each network, activation occurs at the first block satisfying both condition
 
     MTP >= activation_time  AND  tick(block) % 600 == 0
 
-where `tick(block)` is the block's tick height, inclusive of its own contribution.
+where `tick(block)` is the block's tick height, inclusive of its own contribution, and MTP is the median of the 11-block span including the block's own timestamp.
+That block, `H_a`, is still mined at the 600-tick interval; the tick schedule becomes `{ H_a, 60 }`, so the next block to be mined is the first at the new 60-tick target interval.
 
 The second condition is a grid-alignment guard.
 The 600-tick interval divides the tick timeline into a fixed grid, and the halving schedule — 126,000,000 ticks per halving, i.e. 210,000 ten-minute block-equivalents — is pinned to that grid.
@@ -1234,7 +1235,7 @@ The MTP predicate governs only the window between activation and solidification:
 Once `H_a` is finalized, a later release may replace the predicate with the fixed height, because every block at height `<= H_a` contributes 600 ticks and the two rules are therefore observationally identical.
 Until solidification, `H_a` is a property of a chain branch, not a network-wide constant (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 
-No special mempool handling is introduced at activation, but the ordinary mempool re-evaluation that nodes already perform on upgrades (as with script-flag changes) and reorgs applies here as well: it must run with the tick-normalized predicates and the branch's own tick schedule, and reorgs across the activation boundary fall under it like any other reorg.
+No special mempool handling is introduced at activation, but the ordinary mempool re-evaluation that nodes already perform on upgrades (as with script-flag changes) and reorgs applies here as well: it must run with the tick-normalized predicates and the branch's own tick schedule, and activations and/or reorgs across the activation boundary fall under it like any other TX-evaluation-changing upgrade would.
 
 The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); `GetBlockIntervalTime(0)` returns 600, the default interval, because no schedule entry precedes it. This is an accessor convention, not a schedule entry, and schedule entries remain subject to `1 <= tau <= 600`.
 
