@@ -3439,8 +3439,9 @@ Second, that threading is not optional.
 ASERT's ideal elapsed time, the subsidy's halving count, coinbase maturity, parking and finalization depths, stale-tip detection, and mining-template sizing all must know whether the next block is 600 ticks or 60, and the no-ticks variant computes the same `600 * H_a + 60 * (h - H_a)` quantity at each site, inline, with the rounding direction re-derived each time.
 
 The boundary makes this concrete rather than hypothetical.
-A height-only "maturity is 1,000 blocks after activation" rule is correct in the post-activation steady state but wrong for a coin minted before activation: a coin minted at `H_a - 50` needs the remaining 50 ten-minute blocks plus 900 one-minute blocks, not 1,000 post-activation blocks, and the height shortcut silently releases it early.
-Every time-sensitive rule has the same straddle case — locktime, sequence, the halving chunk, parking depth — and each needs the correct rounding direction (strict for locktime, weak for maturity, aligned for the subsidy chunk).
+A height-only "maturity is 1,000 blocks after activation" rule is correct in the post-activation steady state but wrong for a coin minted before activation: a coin minted at `H_a - 50` already carries 30,000 of its 60,000 required ticks at activation, so it needs 500 one-minute blocks, not 1,000.
+Naive height shortcuts err in both directions here — keeping the legacy "matures after 100 blocks" releases such a coin ~450 blocks (~7.5 hours) early, while "1,000 blocks counted from mining" releases it ~450 blocks late.
+Every time-sensitive rule has the same straddle case — locktime, sequence, the halving chunk, parking depth — and each needs the correct accounting for it, whether that accounting is done in ticks or re-derived block-by-block at each site.
 The no-ticks alternative is therefore not "the same change minus the abstraction"; it is the same change with the abstraction replaced by N ad-hoc re-derivations of it, each a place to get the rounding wrong and fork.
 
 The honest cost of the abstraction is one new invariant: block-index tick values must stay consistent with each block's ancestry and survive reorgs and restarts.
