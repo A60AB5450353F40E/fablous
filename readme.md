@@ -1234,7 +1234,7 @@ The MTP predicate governs only the window between activation and solidification:
 Once `H_a` is finalized, a later release may replace the predicate with the fixed height, because every block at height `<= H_a` contributes 600 ticks and the two rules are therefore observationally identical.
 Until solidification, `H_a` is a property of a chain branch, not a network-wide constant (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 
-No special mempool handling is introduced at activation, but the ordinary mempool re-evaluation that nodes already perform on reorgs and on upgrades that change transaction validity (as with script-flag changes) applies here as well: it must run with the tick-normalized predicates and the branch's own tick schedule, and reorgs across the activation boundary fall under it like any other reorg.
+No special mempool handling is introduced at activation, but the ordinary mempool re-evaluation that nodes already perform on upgrades (as with script-flag changes) and reorgs applies here as well: it must run with the tick-normalized predicates and the branch's own tick schedule, and reorgs across the activation boundary fall under it like any other reorg.
 
 The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); `GetBlockIntervalTime(0)` returns 600, the default interval, because no schedule entry precedes it. This is an accessor convention, not a schedule entry, and schedule entries remain subject to `1 <= tau <= 600`.
 
