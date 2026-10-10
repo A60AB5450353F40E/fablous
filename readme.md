@@ -821,9 +821,9 @@ Networks that need higher throughput for testing should adjust ABLA configuratio
 
 #### Block Download
 
-The lookahead window is defined in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours).
-The implementation counts how many blocks the schedule places in the next `BLOCK_DOWNLOAD_TICK_WINDOW` ticks, applies `NextBlockState` that many times, with each future block's mined size pinned to the current limit (full blocks) so the guess is a conservative upper bound, and uses the largest block-size limit encountered — the one at the end of the window — as the download guess.
-This keeps the window at a fixed wall‑clock depth regardless of target time and handles mixed‑interval spans correctly.
+The block-download lookahead is unchanged: it drives a fixed number of full blocks at the 600-tick base interval and reads the limit back in 600-tick units.
+Against a 600-tick chain this is exactly the worst case; against a 60-tick chain it over-estimates the in-force per-block limit by roughly 10x, because the 60-tick limit is the internal sum divided by 10 while the lookahead returns the undivided sum.
+The over-estimate is deliberate and safe: an over-estimate in the download pre-check can only fail open, never falsely reject a valid block.
 
 ### Median Time Past (MTP)
 
