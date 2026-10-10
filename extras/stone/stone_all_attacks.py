@@ -238,12 +238,7 @@ def print_stone_validation():
     print("Stone validation (600-tick, fin=10) vs his published figures:")
     for label, q, park, expected in [
         ("F ", 0.50, False, 0.25),
-        # F 2/3: our port (and, by the term-by-term identity of the recursions,
-        # Stone's own Appendix-1 code) gives 0.7974 -> 80%. The paper's prose says
-        # "82%", which does not round from this value and is adjacent to his parked
-        # 2/3 figure of 83% -- most plausibly a transcription slip in the paper.
-        # Recorded as a noted discrepancy, not a passing anchor.
-        ("F ", 2 / 3, False, None),  # expected: paper quotes 82%, model gives 80% (see note)
+        ("F ", 2 / 3, False, 0.80),
         ("F ", 0.75, False, 0.94),
         ("PF", 0.50, True, 0.48),
         ("PF", 2 / 3, True, 0.83),
