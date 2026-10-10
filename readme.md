@@ -3430,6 +3430,7 @@ It is not needed now: 1 minute is a conservative choice, sitting five times insi
 ### Block-Time Change Without the Tick Abstraction
 
 The minimal-looking alternative is to leave every consensus rule keyed to height and carry a one-off branch — "if `height > H_a`, use 60 seconds and divide sizes and rewards by 10" — wherever a 10-minute assumption appears, with no new tick concept or API.
+The tick abstraction is an internal engineering choice, not a consensus requirement: a node that computes the same quantities inline and keeps its height-based interfaces untouched is equally consensus-compliant, which is why the comparison below is about implementation cost rather than validity.
 The abstraction was questioned during review on exactly these grounds: it adds a concept, and its payoff was argued to depend on future target-time changes that may never happen.
 
 Two things from the implementation work bear on this.
@@ -3443,7 +3444,7 @@ Every time-sensitive rule has the same straddle case — locktime, sequence, the
 The no-ticks alternative is therefore not "the same change minus the abstraction"; it is the same change with the abstraction replaced by N ad-hoc re-derivations of it, each a place to get the rounding wrong and fork.
 
 The honest cost of the abstraction is one new invariant: block-index tick values must stay consistent with each block's ancestry and survive reorgs and restarts.
-The reference keeps this cheap by deriving ticks from `pprev` at insert, re-deriving on load, and asserting consistency in `CheckBlockIndex` — possible because a block's tick is a pure function of its schedule and height, so it can always be recomputed rather than trusted.
+The first node implementation (Calin Culianu's work on BCHN) keeps this cheap by deriving ticks from `pprev` at insert, re-deriving on load, and asserting consistency in `CheckBlockIndex` — possible because a block's tick is a pure function of its schedule and height, so it can always be recomputed rather than trusted.
 
 The counterargument stands where it stands: the machinery pays off fully only on a second target-time change, and while the implementation demonstrates it is bounded, there is no no-ticks branch to measure against.
 The abstraction is kept because its differential cost today is a small, localized, type-safe layer, while the alternative trades that for a set of scattered one-off conversions that would each need to be revisited on the next change — which is precisely the code pass ticks eliminate.
