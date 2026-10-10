@@ -489,6 +489,12 @@ Once `H_a` is finalized and cannot be reorged, a later release solidifies it: th
 This is sound because every block at height `<= H_a` contributes 600 ticks regardless of how `H_a` was found, so the solidified schedule is observationally identical to the discovery rule on any chain that contains the activation.
 Until solidification, the discovery rule is the only way a node syncing from genesis can place `H_a`; afterwards, a block's tick is a pure function of its height.
 
+The discovery rule makes `H_a` branch-local until solidification: a reorg across the activation boundary can produce two branches with different activation heights and different interval patterns after their common ancestor.
+This is sound because no consensus rule compares tick values across branches.
+Every tick-dependent rule is evaluated within a single branch — as a distance between two blocks of that branch (parking's divergence depth, finalization's depth gate, the `nSequence` funding-to-spend span), as a block's own tick against a fixed threshold (`nLocktime`, the subsidy chunk grid), as a branch-internal schedule lookup (ABLA's and ASERT's per-block intervals), or as a block's own height against the branch's activation height (the BIP-34 shape rule).
+
+Chain selection itself never inspects absolute ticks: competing branches are compared on chainwork exactly as before, so a boundary reorg resolves through the same first-seen and parking mechanics as any other reorg, with each branch's tick-delta quantities computed under its own schedule.
+
 Regtest sets its schedule directly for local testing.
 
 The normative conditions and constraints are in [Activation and tick schedule](#activation-and-tick-schedule).
@@ -902,10 +908,10 @@ In practice this mistake fails loudly rather than silently: the transaction is n
 
 This fix is not hypothetical: some wallets and node defaults currently set `nLocktime` to the live chain tip height, a pattern inherited from Peter Todd's [anti-fee-sniping patch](https://github.com/bitcoin/bitcoin/pull/2340).
 A [community survey](https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878) run for this CHIP found that most wallets set `nLocktime = 0` and are unaffected (Cashonize, Selene, mainnet.cash, Paytaca, Trezor Suite, Ledger Live, Trust Wallet, Thorwallet, Gem Wallet), while Electron Cash and BCHN currently default to tip height and must change before activation.
-Setting the field to 0 is the simplest fix and is what most wallets already do; an implementation that wants to peg to the current tip can instead set `nLocktime = ticks / 600`.
-That peg remains sufficient for next-block finality, because `600 * (T(tip) / 600)` is at most `T(tip)`, and the next block's tick is strictly greater than `T(tip)`.
+Setting the field to 0 is the simplest fix and is what most wallets already do.
 The anti-fee-sniping rationale for the tip-height default was never analyzed against BCH's actual conditions, and it is anti-user either way: a sender gains nothing from ensuring their payment cannot land in an earlier block than expected.
 The concern it guards is also small on BCH: as [Security Against Targeted Tip Rewrite (Sniping)](./security.md#security-against-targeted-tip-rewrite-sniping) shows, the contested fee must reach roughly 11× the block reward before even a 40% attacker breaks even, far beyond what typical fee-paying transactions carry.
+This may change in the fee-dominant future (see [The Fee-Dominant Regime: Undercutting and Tie-Breaking](./security.md#the-fee-dominant-regime-undercutting-and-tie-breaking)), where it is unclear how much a tip-pegged construction would have helped even under today's 10-minute blocks: the predicted attack is same-height undercutting with petty-compliant tie-breaking, and a transaction pegged to the creation-time tip is already final at the re-mined height (its peg names the block below), so the locktime would bind only against deeper rewinds — a 2-competing-blocks-to-reorg-1 game of ordinary first-seen Nakamoto consensus, not something the peg changes.
 
 A contract that works purely in field units keeps its meaning unchanged in normalized terms, with one caveat about the granularity of the recorded value.
 The field is written, read back via `OP_TXLOCKTIME` or `OP_INPUTSEQUENCENUMBER`, and enforced against the same normalized 10-minute height, so a +1 offset still means one normalized 10-minute interval, just as under 10-minute blocks.
@@ -959,6 +965,7 @@ Today, the penalty function can be expressed in whole blocks: a competing chain 
 The fork point is the most recent block common to both chains, and the comparison is over the work of blocks coming after it.
 
 Write `d` for the divergence depth in ticks, measured as the defending tip's tick minus the fork point's tick, `GetBlockWork(tip)` for the chainwork of the defending tip's newest block, `GetBlockIntervalTime(tip)` for that block's own interval in ticks, `D` for the defending tip's work since the fork point, and `E` for the competing chain's work over that same span.
+Since tick values are never compared across competing branches, the divergence depth is well-defined even when the two branches carry different interval schedules after the fork point (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 The competing chain is accepted only if `E > D + P`, where the required excess `P` is:
 
         P = GetBlockWork(tip) / 2                                    for d < 600
@@ -1225,6 +1232,7 @@ The activation is the single tick-schedule override `{ H_a, 60 }`, so every bloc
 
 The MTP predicate governs only the window between activation and solidification: it determines `H_a` for the release that introduces the tick schedule, and for any node syncing from genesis during that window.
 Once `H_a` is finalized, a later release may replace the predicate with the fixed height, because every block at height `<= H_a` contributes 600 ticks and the two rules are therefore observationally identical.
+Until solidification, `H_a` is a property of a chain branch, not a network-wide constant (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 
 The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); `GetBlockIntervalTime(0)` returns 600, the default interval, because no schedule entry precedes it. This is an accessor convention, not a schedule entry, and schedule entries remain subject to `1 <= tau <= 600`.
 
