@@ -793,12 +793,9 @@ The [reference implementation](./implementation-cpp/src/abla_ticks.h) specifies 
 - **Input clamping.** The mined block size input is first clamped to the current block size limit, so that out-of-bounds input cannot trigger out-of-bounds state transitions.
 - **State clipping.** After each transition, &epsilon;<sub>n</sub> and &beta;<sub>n</sub> are clipped to configuration-specific maxima (&epsilon;<sub>max</sub>, &beta;<sub>max</sub>) chosen to guarantee that internal calculations cannot overflow uint64.
 - **Auto-configuration of maxima.** Maxima are derived from the configuration constants (&zeta;, &gamma;, &theta;, &delta;) and the uint64 range, ensuring correctness across the full uint64 range.
-- **Fixed-point arithmetic.** All multiplication-then-division operations use 128-bit intermediate values to avoid overflow.
-The reference implementation provides a `muldiv` helper that computes `x * y / z` via uint128 internally.
-- **Scaling factor floor.** Implementations MUST reject a configuration with `INTERNAL_SCALING_FACTOR == 0`, because the block size limit computation divides by `600 * s`.
-- **Interval floor.** Implementations MUST reject a block interval below 1 tick at the ABLA entry points, because the input normalization divides by the block's own interval.
-  No conforming schedule produces a zero interval: the genesis block's interval is the default 600, and every schedule entry satisfies `1 <= tau <= 600`.
-  The floor therefore never fires on a schedule-derived interval; it is defensive against a caller that constructs a state with a zero or out-of-range interval, and `muldiv`'s zero-divisor check backs it up.
+- **Fixed-point arithmetic.** All multiplication-then-division operations use 128-bit intermediate values to avoid overflow, via the reference's `muldiv` helper, which computes `x * y / z` with a uint128 intermediate.
+- **Scaling factor floor.** A configuration with `INTERNAL_SCALING_FACTOR == 0` MUST be rejected at configuration time, since the block size limit computation divides by `600 * s`; the reference does this in `Config::IsValid()`.
+- **Interval floor.** The block interval at the ABLA entry points is a precondition (`blockInterval > 0`), asserted in debug builds rather than checked at runtime, and unreachable from block data since a validated schedule only produces intervals in `[1, 600]`.
 - **Intermediate range.** Implementations MUST ensure that the product of the base target block time and the scaling factor cannot overflow the intermediate width.
 - **State representability.** Implementations MUST ensure that &epsilon;<sub>max</sub> and &beta;<sub>max</sub> are representable in the width used to store the internal state, because a wrapped state value would trip every node's validity assertion simultaneously.
 
