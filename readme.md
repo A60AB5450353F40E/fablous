@@ -3426,26 +3426,26 @@ It is not needed now: 1 minute is a conservative choice, sitting five times insi
 
 ### Block-Time Change Without the Tick Abstraction
 
-The minimal-looking alternative is to leave every consensus rule keyed to height and carry a one-off branch — "if `height > H_a`, use 60 seconds and divide sizes and rewards by 10" — wherever a 10-minute assumption appears, with no new tick concept or API.
-The tick abstraction is an internal engineering choice, not a consensus requirement: a node that computes the same quantities inline and keeps its height-based interfaces untouched is equally consensus-compliant, which is why the comparison below is about implementation cost rather than validity.
-The abstraction was questioned during review on exactly these grounds: it adds a concept, and its payoff was argued to depend on future target-time changes that may never happen.
+The minimal-looking alternative is to leave every consensus rule keyed to height and carry a conditional — "if `height > H_a`, use 60 seconds and divide sizes and rewards by 10" — wherever a 10-minute assumption appears, with no new tick concept or API.
+Ticks are an internal engineering choice, not a consensus requirement: a node that computes the same quantities inline is equally consensus-compliant, so the comparison is about implementation cost, not validity.
 
-Two things from the implementation work bear on this.
-First, the abstraction itself is small: the `BlockTicks` value type and the height→tick schedule are a few hundred lines; the bulk of the change is threading the current interval into call sites that previously read the target spacing or the consensus block size as constants.
-Second, that threading is not optional.
-ASERT's ideal elapsed time, the subsidy's halving count, coinbase maturity, parking and finalization depths, stale-tip detection, and mining-template sizing all must know whether the next block is 600 ticks or 60, and the no-ticks variant computes the same `600 * H_a + 60 * (h - H_a)` quantity at each site, inline, with the rounding direction re-derived each time.
+The difference is concentrated in every rule evaluated against a block span:
 
-The boundary makes this concrete rather than hypothetical.
-A height-only "maturity is 1,000 blocks after activation" rule is correct in the post-activation steady state but wrong for a coin minted before activation: a coin minted at `H_a - 50` already carries 30,000 of its 60,000 required ticks at activation, so it needs 500 one-minute blocks, not 1,000.
-Naive height shortcuts err in both directions here — keeping the legacy "matures after 100 blocks" releases such a coin ~450 blocks (~7.5 hours) early, while "1,000 blocks counted from mining" releases it ~450 blocks late.
-Every time-sensitive rule has the same straddle case — locktime, sequence, the halving chunk, parking depth — and each needs the correct accounting for it, whether that accounting is done in ticks or re-derived block-by-block at each site.
-The no-ticks alternative is therefore not "the same change minus the abstraction"; it is the same change with the abstraction replaced by N ad-hoc re-derivations of it, each a place to get the rounding wrong and fork.
+- `nLocktime` — a user-set span from genesis;
+- `nSequence` — a user-set span from coin creation;
+- coinbase maturity — span of 100 from coin creation;
+- halving interval — spans of 210,000;
+- parking depth — span of 4 from common block;
+- finalization depth — span of 10 from the block being finalized;
+- ASERT — the span between anchor and tip.
 
-The honest cost of the abstraction is one new invariant: block-index tick values must stay consistent with each block's ancestry and survive reorgs and restarts.
-The first node implementation (Calin Culianu's work on BCHN) keeps this cheap by deriving ticks from `pprev` at insert, re-deriving on load, and asserting consistency in `CheckBlockIndex` — possible because a block's tick is a pure function of its schedule and height, so it can always be recomputed rather than trusted.
+With ticks, each span rule stays one expression that is already correct across the boundary — an input is mature in block `b` iff `T(b) - T(c) >= 600 * n`, where `T(x)` is a pure function of `x`'s height.
+Without ticks, each span site re-derives the straddle arithmetic inline (a coin minted at `H_a - 50` needs 500 one-minute blocks, not 1,000), and each is a place to get the rounding direction wrong and fork.
 
-The counterargument stands where it stands: the machinery pays off fully only on a second target-time change, and while the implementation demonstrates it is bounded, there is no no-ticks branch to measure against.
-The abstraction is kept because its differential cost today is a small, localized, type-safe layer, while the alternative trades that for a set of scattered one-off conversions that would each need to be revisited on the next change — which is precisely the code pass ticks eliminate.
+Rules that scale a per-block quantity instead of a span — ABLA's limit and its rate parameters, and the per-block subsidy amount — handle the boundary by simple division; they still need to know the interval, but not the span arithmetic, so ticks help them less: the `height > H_a` conditional is replaced by simpler inlining of `* blockInterval(h) / 600`.
+
+The tick mapper itself is small: `T(x)` or `blockInterval(h)` is evaluated against the tick schedule, which for this activation is a single row `{ H_a, 60 }`, so the boundary is data rather than code, and a future change appends a row instead of another code pass.
+The counterargument stands — the machinery pays off fully only on a second target-time change — but its cost today is that small localized layer, while the alternative replaces it with scattered one-off conversions to revisit on every change: the same change with the abstraction re-derived N times, not the same change minus the abstraction.
 
 ### Hard-fork vs Soft-fork
 
