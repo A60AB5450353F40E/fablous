@@ -238,7 +238,7 @@ def print_stone_validation():
     print("Stone validation (600-tick, fin=10) vs his published figures:")
     for label, q, park, expected in [
         ("F ", 0.50, False, 0.25),
-        ("F ", 2 / 3, False, 0.80),
+        ("F ", 2 / 3, False, 0.80), # Stone's original script matches, 0.82 in his prose is likely transcription error
         ("F ", 0.75, False, 0.94),
         ("PF", 0.50, True, 0.48),
         ("PF", 2 / 3, True, 0.83),
