@@ -1169,33 +1169,31 @@ See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-threshol
 
 ### Confirmation Count vs Tick Thresholds
 
-Ticks and confirmations measure different things, and the distinction matters if the target block time is ever changed again.
+Ticks and confirmations measure different things:
 
-- **Ticks measure idealized time and, through difficulty, chainwork.**
-A fixed tick threshold (e.g. a `confirmations_ticks` of 7,200) preserves the amount of work buried above a transaction, and therefore the cost of a majority-hashpower rewrite, regardless of how many blocks that work is spread across.
+- **Ticks measure idealized time and a reward-denominated security budget.**
+  Because the block reward is keyed to 600-tick chunks, 600 ticks always equals one legacy block reward, at any conforming target time and independent of difficulty.
+  A majority attacker's success probability does not decay with confirmations; what deters them is the reward they forgo while racing, which grows linearly with the tick budget.
+  Calibrating a tick threshold linearly on deposit value therefore keeps the economic break-even (`X/C`, protected value over block reward) constant.
+  This is deliberately not a chainwork claim: a hashrate crash means the same tick span buries less work, but it still denominates the same number of block rewards.
 - **Confirmations measure block count.**
-A minority attacker's catch-up probability decays exponentially with each additional confirmation, independent of how long each block took.
-A fixed tick threshold does not control confirmation count when the target time changes, so the minority-attacker margin it provides depends on the target time.
-Whether that margin matters depends on what the threshold was calibrated against — see below.
+  A minority attacker's probability decays exponentially with each confirmation, independent of block time.
+  A fixed tick threshold does not fix confirmation count, so the minority margin it provides depends on the target time.
 
-The two dimensions are not interchangeable, and the current design leans on both in different places:
+Where the design leans on each:
 
-- **Height-mode locktime and sequence** are normalized to 10-minute units (600 ticks), so a contract asking for +1 gets one 10-minute block today and ten 1-minute blocks after activation: the same target wall-clock delay, but more underlying confirmations and therefore more statistical finality against minority hashpower.
-Concretely, a normalized `n`-unit lock is satisfied by at least `n` and at most `600 * n` real blocks, so it never collects fewer confirmations than a uniform 600-tick schedule would have given it.
-This holds as long as the target block time stays at or below 600 seconds, which the specification guarantees structurally through the schedule constraints: the 600-tick ceiling bounds every interval, the divisibility rule requires future target times to divide 600, and the grid rule keeps halvings on the original schedule (see [Blockchain Height Abstraction](#blockchain-height-abstraction), [Block Subsidy](#block-subsidy) and [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa)).
-- **Time-mode (MTP) locks** were already exposed to block-count variance — a +40-minute lock could be satisfied by 1, 4, or 8 ten-minute blocks depending on mining luck — and that exposure is unchanged.
+- **Height-mode locktime and sequence** are normalized to 10-minute units, so an `n`-unit lock is satisfied by at least `n` and at most `600 * n` real blocks — never fewer confirmations than a uniform 600-tick schedule would give.
+  This holds while the target time stays at or below 600 seconds, which the [schedule constraints](#schedule-constraints) guarantee structurally.
+- **Time-mode (MTP) locks** were already exposed to block-count variance, and that exposure is unchanged.
 
-If the target block time is ever increased within the range below the 10-minute ceiling (e.g. from 1 minute to 2 minutes):
+If the target time ever rises within the range below the 10-minute ceiling:
 
-- Height-mode contracts keep their wall-clock meaning but are satisfied by fewer underlying blocks, so a contract that assumed a minimum confirmation count from its height-mode lock would see that assumption weaken.
-Contract authors should not treat a height-mode lock as a confirmation-count guarantee.
-- Services that gate on `confirmations_ticks` keep their chainwork guarantee, but see the same threshold met by fewer confirmations.
-For a threshold calibrated against a majority attacker this costs nothing: the majority break-even is strictly below every minority break-even at any fixed confirmation count, so a threshold sufficient against a majority attacker is also sufficient against any minority attacker, at every target time.
-What changes with the target time is the number of confirmations the same tick budget spans: ten times as many at a 60-tick target as at the 600-tick ceiling, converging to parity as the target time returns toward that ceiling.
-A confirmation-count floor is therefore needed only by a service that calibrates against a minority attacker, where the count rather than the accumulated work is the binding constraint.
-A majority-calibrated threshold needs no separate floor.
+- Height-mode contracts keep their wall-clock meaning but are met by fewer blocks — a height lock is not a confirmation-count guarantee.
+- Tick-gated services keep their security budget but see it met by fewer confirmations.
+  A majority-calibrated threshold costs nothing here: at any fixed count the majority break-even is strictly below every minority break-even.
+  Only a minority-calibrated threshold needs a confirmation-count floor alongside it.
 
-This CHIP does not promise that the target block time will only ever decrease; it fixes the ceiling at 10 minutes and leaves the range below it open to future manual or algorithmic adjustment (see [Algorithmic Target Time](#algorithmic-target-time)).
+This CHIP fixes the ceiling at 10 minutes and leaves the range below it open; it does not promise the target time will only ever decrease (see [Algorithmic Target Time](#algorithmic-target-time)).
 
 ## Specification
 
