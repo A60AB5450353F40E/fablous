@@ -965,7 +965,6 @@ Today, the penalty function can be expressed in whole blocks: a competing chain 
 The fork point is the most recent block common to both chains, and the comparison is over the work of blocks coming after it.
 
 Write `d` for the divergence depth in ticks, measured as the defending tip's tick minus the fork point's tick, `GetBlockWork(tip)` for the chainwork of the defending tip's newest block, `GetBlockIntervalTime(tip)` for that block's own interval in ticks, `D` for the defending tip's work since the fork point, and `E` for the competing chain's work over that same span.
-Since tick values are never compared across competing branches, the divergence depth is well-defined even when the two branches carry different interval schedules after the fork point (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 The competing chain is accepted only if `E > D + P`, where the required excess `P` is:
 
         P = GetBlockWork(tip) / 2                                    for d < 600
@@ -986,6 +985,9 @@ At the 1-minute steady state, `d < 600` corresponds to the first 9 blocks of a s
 The band edges are absolute tick amounts, and the widths 600, 1,200, and 600 are sized to the 600-tick interval: because every interval is at most 600 ticks, each additional block advances the divergence depth by at most the narrowest band, so a reorg cannot skip a band and a single block can never reach the one-block or ratio tiers.
 This makes `tau <= 600` load-bearing for parking as well as for the locktime bound, and is a second independent reason the ceiling is normative.
 If the ceiling were ever relaxed, a single block could cross a band edge outright — a 1,800-tick block would reach the one-block band and a 2,400-tick block the ratio band on its own — so the bands would have to be re-examined and re-specified, most naturally by re-deriving the edges from whole intervals, before such a schedule could be adopted.
+
+Parking bands are keyed to the defending branch, so they are chain-local: during a boundary straddle, nodes defending the 60-tick branch and nodes defending the 600-tick branch may compute different bands for the same divergence (3 blocks = band 1 vs band 3), inheriting the same first-seen subjectivity parking already has.
+Therefore, parking resolution is well-defined even when the two branches carry different interval schedules after the fork point (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 
 The parking trigger itself is unchanged: a newly received block is marked parked when it would cause a reorg deeper than one block, measured in block count, not ticks.
 With the trigger still block-count based and the penalty tick-banded, the shallow band becomes first-seen stickiness expressed in ticks: the half-block cushion absorbs ASERT's small difficulty drift, so an equal-depth tip cannot displace a first-seen one, and parking decisions simply occur at 1-minute instead of 10-minute granularity, while the 2,400-tick lock-in is unchanged.
