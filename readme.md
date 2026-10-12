@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-09
+        Last Edit Date: 2026-10-12
 
 ## Contents
 
@@ -25,7 +25,8 @@ This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain f
 This CHIP is long because it grew by answering every question and concern raised along the way.
 This guide compresses it into the few claims that matter, and points to where each is supported.
 
-**In one sentence.** Blocks arrive 10× more often; per-block reward, difficulty, and block-size limit each scale down to 1/10th, so coin issuance, throughput, ABLA, timelocks, and the DAA all keep their meaning. It is fundamentally a change to block frequency, and nothing else.
+**In one sentence.** Blocks arrive 10× more often; per-block reward, difficulty, and block-size limit each scale down to 1/10th, so coin issuance, throughput, ABLA, timelocks, and the DAA all keep their meaning.
+It is fundamentally a change to block frequency, and not much else.
 
 A 1-second "tick" unit re-expresses everything that is height-sensitive, so this cadence change — and any future one — is a schedule entry rather than a protocol rewrite.
 
@@ -36,7 +37,7 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 - Block frequency rises 10×: a block about every minute instead of every 10.
 - Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
 - The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
-- Coinbase maturity, parking, and finalization are redefined in ticks so their chainwork and wall-clock meaning is preserved exactly.
+- Coinbase maturity, parking, and finalization are redefined in ticks so their security-budget (maturity), depth (finalization), and chainwork (parking) meaning and wall-clock thresholds are preserved exactly.
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
 - Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
@@ -44,7 +45,7 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 **What does not change**
 
 - The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard; the only deviation is the integer-division shortfall (1–9 sats less per 10-minute block) documented in [Block Subsidy](#block-subsidy).
-- `nLocktime` / `nSequence` timelock semantics for existing contracts, which normalize to the old 10-minute scale.
+- No already-set `nLocktime` / `nSequence` lock releases early; height-mode values keep the old 10-minute scale (the field is redefined for future values — see [Why Normalize...](#why-normalize-height-mode-locktime-and-sequence-rather-than-preserve-raw-height)).
 - ASERT's timewarp-resistance properties, which depend only on timestamps.
 - Finalization still fires at ~120 minutes and parking at ~40 minutes.
 - Attack threshold floors: ~33% to maintain a parked split, ~67% to execute a finalization split, both chainwork-scaled.
@@ -848,46 +849,37 @@ It also supplies the funding coin's tick, which the height-mode `nSequence` pred
 
 ### Transaction Locktime and Input Sequence
 
-To ensure userspace backwards compatibility, transaction height-mode `nLocktime` values are evaluated against the block's tick and compared against `600 * nLocktime`, which normalizes them to the original 10-minute block scale.
-Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a transaction is final in block `b` if and only if `T(b) > 600 * L`.
-As with the current rule, the predicate above is the active-locktime branch: a transaction with `nLocktime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLocktime`; the absolute locktime is only enforced when at least one input has a non-final `nSequence`.
+Height-mode `nLocktime` and `nSequence` are normalized to the 10-minute scale: values are compared against ticks, not raw height.
+
+Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a transaction is final in block `b` if `T(b) > 600 * L`.
 The comparison is exact and MUST NOT be floored or otherwise rounded, because the predicate is on the tick itself rather than on the tick's normalized quotient.
-The mempool applies the same predicate to the block that would be mined next, so a transaction is accepted to the mempool if and only if `T(tip + 1) > 600 * L`, where the tick of block `tip + 1` is obtained from the schedule rather than by adding the tip's own interval.
-Using one predicate for both the block being validated and the upcoming block gives exact parity with legacy behaviour, which evaluates finality at `tip + 1`.
-With every interval equal to 600 the predicate reduces to `b > L`, which is the current height-mode rule, so no already-deployed lock changes its release block.
-For a lock value at or below `H_a` this is also the exact legacy predicate on the actual chain, because every block up to `H_a` contributes 600 ticks, so `T(b) > 600 * L` is `b > L` for every relevant `b`; the quantization described below applies only to locks naming a height above `H_a`.
+As today, `nLocktime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLocktime`; the absolute locktime binds only when at least one input opts in with a non-final sequence.
+The mempool applies the same predicate to the upcoming block, using `T(tip + 1)` from the schedule rather than `T(tip) + tau(tip)`.
 
-Similarly, the height-mode `nSequence` field for transaction inputs is evaluated against the same normalized scale.
-Writing `n` for a relative lock value, `T(c)` for the tick of the block containing the coin being spent, and `T(b)` for the tick of the block being validated, an input is mature in block `b` if and only if `T(b) - T(c) >= 600 * n`.
+Writing `n` for a height-mode `nSequence` value, `T(c)` for the tick of the block creating the spent coin, and `T(b)` for the validating block's tick, an input is mature in block `b` if `T(b) - T(c) >= 600 * n`.
 The comparison is exact and MUST NOT be floored or otherwise rounded.
-The mempool applies the same predicate to the upcoming block, so an input is mature for mempool purposes if and only if `T(tip + 1) - T(c) >= 600 * n`.
-An input spending an unconfirmed parent is treated as if the parent were mined in the upcoming block, so its `T(c)` is `T(tip + 1)`.
-With every interval equal to 600 the predicate reduces to `b - c >= n`, which is the current height-mode rule.
+The mempool applies the same predicate to the upcoming block; an input spending an unconfirmed parent is treated as if the parent were mined in the upcoming block, so its `T(c)` is `T(tip + 1)`.
 
-The two predicates are deliberately not the same shape, and the difference is not an inconsistency.
-The difference in shape follows from what each field names: `nLocktime` is absolute and names a position on the chain, while `nSequence` is relative and names a delay from the funding block.
-`nLocktime` names the last block in which the transaction is non-final, so release is the block after it, which gives a strict comparison.
-`nSequence` names a wait counted from the funding block, so release is the funding block plus the wait, which gives a weak comparison.
-Both are ported verbatim from the height-based rules, and using a strict comparison for `nSequence` would add one interval of delay to every deployed relative lock and would break the requirement that a 600-tick schedule with scaling factor 1 reproduces existing vectors unmodified.
+The two predicates are deliberately asymmetric, and the difference is not an inconsistency.
+`nLocktime` is absolute and names the last block in which the transaction is non-final, so release is the block after it: a strict comparison.
+`nSequence` is relative and names a wait counted from the funding block, so release is the funding block plus the wait: a weak comparison.
+Both are ported verbatim from the height-based rules; using a strict comparison for `nSequence` would add one interval of delay to every deployed relative lock and would break the requirement that a 600-tick schedule reproduces existing vectors unmodified.
 
 Affected script opcodes:
 
-- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY compare their stack argument against the transaction's own `nLocktime` and `nSequence` fields, and the block reference enters only through the finality and maturity predicates above, so legacy contracts function as intended.
-The effective cutoffs are `T(b) > 600 * S` for OP_CHECKLOCKTIMEVERIFY with stack value `S`, and `T(b) - T(c) >= 600 * n` for OP_CHECKSEQUENCEVERIFY with stack value `n`.
-- OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw `nLocktime` and `nSequence` values from the transaction, unaltered by the block time change.
-Contracts relying on these raw values (e.g., height-based logic assuming 10-minute intervals) remain unaffected because consensus rules still evaluate the fields against the normalized height scale.
-Likewise, contracts using the `nLocktime` or `nSequence` fields for state storage and reading them back with introspection opcodes are unaffected, since the raw values are still returned.
-A contract that writes a field, reads it back, and compares it against another field value is unaffected, because both sides of that comparison remain in the same units.
+- OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY compare their stack argument against the transaction's own fields, and the block reference enters only through the predicates above, so legacy contracts function as intended, with cutoffs `T(b) > 600 * S` and `T(b) - T(c) >= 600 * n`.
+- OP_TXLOCKTIME and OP_INPUTSEQUENCENUMBER return the raw fields unaltered, and Script has no opcode returning a block index or normalized height, so a contract that writes a field, reads it back, and compares it against another field value is unaffected: both sides remain in the same units.
 
-Because every interval is at least 1 tick and at most 600 ticks, a normalized `n`-unit height-mode lock is satisfied by at least `n` and at most `600 * n` real blocks.
-A lock that is at least `n` normalized units deep therefore never collects fewer confirmations than it would have under a uniform 600-tick schedule, so normalization cannot reduce statistical finality against minority hashpower.
+Because every interval is at least 1 tick and at most 600 ticks, a normalized `n`-unit relative lock (or maturity) is satisfied by at least `n` and at most `600n` real blocks, so it never collects fewer confirmations than a uniform 600-tick schedule would have given it.
 This is the reason the 600-tick ceiling is normative rather than merely a safety margin on the tick machinery.
 
-Time-mode locks are unchanged, because median-time-past is already expressed in seconds and is compared directly against the field value.
-Locktime benefits from MTP mode because MTP will be updated more often and with higher fidelity.
-Sequence in MTP mode will only slightly benefit because it can only be set to multiples of 512 seconds (8 minutes 32 seconds).
+Time-mode locks are unchanged: median-time-past is already in seconds and is compared directly against the field value.
+Height mode is the only encoding of a relative quantity of blockchain progression — time-mode `nSequence` meters in 512-second MTP steps, so a ~26-minute (three-step) window only imposes a one block floor: it can take a single block — if MTP jumps when the median flips past a timestamp cliff — or many blocks — if MTP is slowed with low mined timestamps.
+An absolute height-mode lock names a position, not a delay, so the number of blocks between funding and release depends on when the funding transaction is mined — exactly as today; a coin funded at or after the named boundary is already released: the mempool accepts the spend at that tip and it is valid in the next block, because every block adds at least one tick, so `T(tip+1) > 600·L`.
 
-Note that the mechanics of already-set locks continue to function unbroken, but app-layer software that sets new locks from the live chain tip height must account for the block time change and tick normalization; otherwise it may set locks far further into the future than intended, since raw-height and `nLocktime` are now in different units, as illustrated in the table below.
+With every interval equal to 600 both predicates reduce to the current height-mode rules (`b > L`, `b - c >= n`), so no already-deployed lock releases early: each still denominates 600 ticks per unit — a `600·L`-tick boundary for an absolute lock, a `600·n`-tick span for a relative one.
+What moves is only the block count of the wait — an absolute lock naming a post-activation height releases at a higher block index, the first block whose tick exceeds the named `600·L` boundary (which a 60-tick chain reaches one 60-tick interval past it, versus one 600-tick interval on the old cadence) — and a relative lock's span becomes `n` to `600n` blocks, never fewer — the confirmation floor above.
+The boundary semantics and the failure modes are argued in [Why Normalize](#why-normalize-height-mode-locktime-and-sequence-rather-than-preserve-raw-height).
 
 **Table:** Blockchain Progression Unit Conventions (example with faster blocks activation at height 1,000,000)
 
@@ -902,60 +894,42 @@ Note that the mechanics of already-set locks continue to function unbroken, but 
 |1,000,010|1,000,001.0|600,000,600|
 |1,000,011|1,000,001.1|600,000,660|
 
-Someone reading height 1,000,010 off a block explorer and setting a transaction's `nLocktime` to 1,000,011 would not have that transaction unlock after a single 1-minute block, but would have it unlock at the first block whose tick exceeds `600 * 1,000,011 = 600,006,600`.
-That is block index 1,000,111, whose tick is 600,006,660, so the lock releases about 101 minutes after the tip and 111 minutes after activation.
-In practice this mistake fails loudly rather than silently: the transaction is non-final until that far-future locktime, so it is rejected at broadcast and never mines, and the wallet or dapp must be fixed to set the lock in normalized units before anything can proceed.
+Someone reading height 1,000,010 and setting `nLocktime = 1,000,011` does not unlock after one block: the value names the 600,006,600-tick boundary, first crossed by block 1,000,111 — about 101 minutes after the tip.
+The mistake fails loudly at broadcast, so the wallet must be fixed before the transaction mines.
 
-This fix is not hypothetical: some wallets and node defaults currently set `nLocktime` to the live chain tip height, a pattern inherited from Peter Todd's [anti-fee-sniping patch](https://github.com/bitcoin/bitcoin/pull/2340).
-A [community survey](https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878) run for this CHIP found that most wallets set `nLocktime = 0` and are unaffected (Cashonize, Selene, mainnet.cash, Paytaca, Trezor Suite, Ledger Live, Trust Wallet, Thorwallet, Gem Wallet), while Electron Cash and BCHN currently default to tip height and must change before activation.
-Setting the field to 0 is the simplest fix and is what most wallets already do.
-The anti-fee-sniping rationale for the tip-height default was never analyzed against BCH's actual conditions, and it is anti-user either way: a sender gains nothing from ensuring their payment cannot land in an earlier block than expected.
-The concern it guards is also small on BCH: as [Security Against Targeted Tip Rewrite (Sniping)](./security.md#security-against-targeted-tip-rewrite-sniping) shows, the contested fee must reach roughly 11× the block reward before even a 40% attacker breaks even, far beyond what typical fee-paying transactions carry.
-This may change in the fee-dominant future (see [The Fee-Dominant Regime: Undercutting and Tie-Breaking](./security.md#the-fee-dominant-regime-undercutting-and-tie-breaking)), where it is unclear how much a tip-pegged construction would have helped even under today's 10-minute blocks: the predicted attack is same-height undercutting with petty-compliant tie-breaking, and a transaction pegged to the creation-time tip is already final at the re-mined height (its peg names the block below), so the locktime would bind only against deeper rewinds — a 2-competing-blocks-to-reorg-1 game of ordinary first-seen Nakamoto consensus, not something the peg changes.
+App-layer software that sets new locks from the live tip height must convert to normalized units.
+A [community survey](https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878) run for this CHIP found that most wallets already set `nLocktime = 0` and are unaffected, while Electron Cash and BCHN currently default to tip height and must change before activation.
+The anti-fee-sniping rationale for that default was never analyzed against BCH's conditions, and setting the field to 0 is the simplest fix (see [Security Against Targeted Tip Rewrite](./security.md#security-against-targeted-tip-rewrite-sniping)).
 
-A contract that works purely in field units keeps its meaning unchanged in normalized terms, with one caveat about the granularity of the recorded value.
-The field is written, read back via `OP_TXLOCKTIME` or `OP_INPUTSEQUENCENUMBER`, and enforced against the same normalized 10-minute height, so a +1 offset still means one normalized 10-minute interval, just as under 10-minute blocks.
-For example, a wallet funding a contract at block index 1,000,010 derives the normalized height 1,000,001.0 (e.g. from the block's `ticks` field, 600,000,600 ÷ 600), the contract records it, and a later spend due one interval later is checked against 1,000,002.0, which requires a block whose tick exceeds 600,001,200.
-That is block index 1,000,021, whose tick is 600,001,260.
-The release point is fixed by the lock value alone: the first block whose tick strictly exceeds `600 * L`, which on a 60-tick chain is always the block immediately following the block whose tick equals `600 * L`.
-The number of blocks between funding and release is not fixed by `L`, because an absolute lock names a position rather than a delay from funding, so the gap depends on when the funding transaction is mined, exactly as it does today.
-`nSequence` is unaffected by this property because it counts from the funding block.
-A contract that needs resolution finer than a whole normalized unit should lock in MTP mode or use the new lock fields that this proposal leaves out of scope.
+A contract that works purely in field units keeps its meaning: a +1 offset is still one normalized 10-minute interval, enforced against the same scale, though the field gains no finer granularity.
+Tick-based locks in new transaction or input fields are out of scope and would reopen fine-grained height-mode later.
 
-Introspection opcodes expose only the spending transaction's own raw field values; Script has no opcode that returns the block index or normalized height, so this pattern is agnostic to raw block count precisely because it never observes it.
+#### Why Normalize Height-Mode Locktime and Sequence Rather Than Preserve Raw Height?
 
-The one case where the mistake is not caught at broadcast is a contract that pre-commits the field value the next transaction must carry.
-There the covenant check compares two field values against each other, so a wallet that feeds a raw-height value into the next transaction can still satisfy the covenant — both sides agree, just in the wrong units — and the next spend can still mine.
-But it has baked a lock 10× too far into the chain, and the spend after it will not unlock until far in the future, silently postponing the contract by the same factor.
+Height-mode locktime and sequence are where this CHIP changes semantics rather than merely re-expresses them: a deliberate redefinition.
+No already-set lock releases early: value `L` names the 600·L-tick boundary, and the transaction becomes valid — and mempool-eligible — when the chain's cumulative tick first crosses it, the same idealized ten-minute instant on any schedule.
+What is dropped is the literal block-count reading of post-activation values, replaced by ten-minute (600-tick) units; every other meaning survives.
+A post-activation value releases at the boundary it names — exactly where a 600-tick continuation would place it.
+The trade is broken software, intact money, stated here deliberately.
 
-This approach maintains compatibility with existing smart contracts and time-sensitive transactions, leveraging the blockchain height abstraction for consistency.
-It also means that legacy locktime, sequence, and related opcodes won't benefit from increased granularity when in height mode.
+The alternative was to preserve raw height, whose failure mode is strictly worse:
 
-To reap additional benefits (tick-based locktime, increased granularity with nSequence) without breaking legacy contracts, we will need new TX and input fields, which are outside the scope of this proposal.
+- Raw height lets live locks release up to ten times early — ParyonUSD's twelve-block redemption delay becomes twelve minutes, FutureBCH's futures mature tenfold earlier and its rollout grid compresses tenfold, and cadence-keyed minters like the Popcorn! contract mint at a tenfold rate — silent and harmful to counterparties, and unrecoverable for immutable contracts.
+- Normalization keeps every already-set lock's release — the unlock transaction becomes valid, and mempool-eligible, at the same idealized ten-minute instant as before — and moves the cost to software that builds new locks.
 
-#### Why Normalize Locktime Rather Than Preserve Raw Height?
+That software is fixable, and its mistakes usually fail loudly at broadcast: a far-future lock is simply rejected and never mines.
+Only a contract that pre-commits a future absolute lock value derived from the live tip can fail silently, stretching the post-activation segment tenfold.
+FutureBCH avoids it: each lock derives from the previous one (`prev_lock + offset`), so its semantics are unaffected — field units keep meaning as the contract evolves.
+The silent failure is also catchable: it would surface in chipnet testing before mainnet — unless a contract is deployed directly to mainnet without that pass.
 
-Height-mode locktime is the one place this upgrade cannot be purely additive: there are two defensible semantics, and both have a failure mode.
-
-- **Evaluate against raw height.** Live height-mode locks at the moment of activation release their funds ten times earlier than intended.
-The number of such locks at the activation instant is small, but the principle extends to every contract that self-renews using height-mode fields, and the failure is the worst kind: silent, harmful to the counterparties, and unrecoverable, because the deployed contracts are immutable and cannot be upgraded to match the new chain pace.
-- **Evaluate against the normalized scale.** An already-deployed height-mode lock whose value is at or below `H_a` keeps its exact release block.
-A lock naming a post-activation height releases at the boundary it names, which places it where a 600-tick continuation would have placed the same boundary.
-The cost moves entirely to software that builds transactions with new locks.
-That software is fixable.
-Its mistakes are usually caught at broadcast — a non-final far-future lock is simply rejected and never mines — and only the pre-commit covenant pattern can fail silently, by postponing a lock by exactly 10×, which is still repairable by fixing the wallet.
-
-This CHIP chooses normalization because it is the only option whose failure mode can be remedied after activation: tooling can be fixed, while an immutable contract that releases early cannot be recalled.
-The residual cost — raw-height inputs fed into normalized fields stalling pre-committed covenant chains — is accepted and is the reason the table and examples above do the double duty of documenting the conversion and warning against the raw-height mistake.
-A second residual cost is that a contract which re-derives a lock value from the live tip rounds that value down to a whole normalized unit, so the release lands on the named grid boundary rather than on an arbitrary tick.
-This is accepted because the release never precedes the point the lock names, while the raw-height reading releases up to ten times earlier, and that is the failure that cannot be repaired.
-A clean solution, native tick-based locks in new transaction or input fields, is out of scope here but reopens the door to fine-grained height-mode time later, as noted above.
+Normalization is the only option whose failure mode can be remedied after activation: software can be fixed; an immutable contract that released early could not.
+Native tick-based locks in new fields remain out of scope; they would reopen fine-grained height-mode later.
 
 ### Coinbase Maturity
 
 Currently, coinbase matures after 100 block confirmations.
-To maintain the same amount of chainwork, we redefine this to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
-Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000`.
+To maintain the same nominal depth, we redefine this to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
+Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if `T(b) - T(c) >= 60,000`.
 With every interval equal to 600 this reduces to `b - c >= 100`, the current rule.
 
 ### Block Parking
@@ -1172,17 +1146,17 @@ See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-threshol
 Ticks and confirmations measure different things:
 
 - **Ticks measure idealized time and a reward-denominated security budget.**
-  Because the block reward is keyed to 600-tick chunks, 600 ticks always equals one legacy block reward, at any conforming target time and independent of difficulty.
-  A majority attacker's success probability does not decay with confirmations; what deters them is the reward they forgo while racing, which grows linearly with the tick budget.
-  Calibrating a tick threshold linearly on deposit value therefore keeps the economic break-even (`X/C`, protected value over block reward) constant.
-  This is deliberately not a chainwork claim: a hashrate crash means the same tick span buries less work, but it still denominates the same number of block rewards.
+  Because the block subsidy is keyed to 600-tick chunks, 600 ticks equals one legacy block reward, and with ABLA holding throughput constant this equalizes the coinbase per 600 ticks in steady state — difficulty-independent, at any conforming target time.
+  A majority attacker's success probability does not decay with confirmations; what deters them is the coinbase value they forgo while racing, which grows linearly with the tick budget.
+  Calibrating a tick threshold linearly on deposit value therefore keeps the economic break-even (`X/C`, protected value over block coinbase) constant.
+  This is deliberately not a chainwork claim: a hashrate crash means the same tick span buries less work, but it still denominates the same number of block subsidies — and, in steady state, the same coinbases.
 - **Confirmations measure block count.**
   A minority attacker's probability decays exponentially with each confirmation, independent of block time.
   A fixed tick threshold does not fix confirmation count, so the minority margin it provides depends on the target time.
 
 Where the design leans on each:
 
-- **Height-mode locktime and sequence** are normalized to 10-minute units, so an `n`-unit lock is satisfied by at least `n` and at most `600 * n` real blocks — never fewer confirmations than a uniform 600-tick schedule would give.
+- **Height-mode locktime and sequence** are normalized to 10-minute units, so a normalized `n`-unit relative lock is satisfied by at least `n` and at most `600n` real blocks — never fewer confirmations than a uniform 600-tick schedule would give.
   This holds while the target time stays at or below 600 seconds, which the [schedule constraints](#schedule-constraints) guarantee structurally.
 - **Time-mode (MTP) locks** were already exposed to block-count variance, and that exposure is unchanged.
 
