@@ -929,7 +929,7 @@ Native tick-based locks in new fields remain out of scope; they would reopen fin
 
 Currently, coinbase matures after 100 block confirmations.
 To maintain the same nominal depth, we redefine this to 60,000 ticks (equivalent to 100 10-minute blocks or 1,000 1-minute blocks).
-Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if `T(b) - T(c) >= 60,000`.
+Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000`.
 With every interval equal to 600 this reduces to `b - c >= 100`, the current rule.
 
 ### Block Parking
@@ -973,7 +973,7 @@ See also [Security Analysis: Block Parking](./security.md#block-parking).
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have 10 blocks mined on top of them AND the block to be finalized has locally aged for 2 hours.
 Note that a freshly started or reindexed node does not finalize anything for the first 120 minutes of uptime (a startup grace period, not a per-block age reset); after that window, blocks loaded from disk have no recorded receive time and are treated as already aged, so finalization proceeds normally on the next connected block.
 For the depth portion of the rule, to maintain the same amount of chainwork, we redefine that to finalize blocks once they have received 6,000 ticks (equivalent to 10 10-minute blocks or 100 1-minute blocks) on top of them.
-Writing `T(x)` for the tick of block `x` inclusive of its own contribution, the depth gate is satisfied for a block `b` at tip `tip` if `T(tip) - T(b) >= 6,000`.
+Writing `T(x)` for the tick of block `x` inclusive of its own contribution, the depth gate is satisfied for a block `b` at tip `tip` if and only if `T(tip) - T(b) >= 6,000`.
 With every interval equal to 600 this reduces to `tip - b >= 10`, the current rule.
 The aging gate is evaluated in wall-clock seconds and is unchanged.
 
@@ -1245,14 +1245,14 @@ Each rule either states the complete rule or explicitly designates its linked su
   This is a forward commitment for the BCH networks rather than a rule the CHIP imposes on later CHIPs; a schedule that relaxes the constraint list is out of scope.
   See [Blockchain Height Abstraction](#blockchain-height-abstraction).
 - **Block subsidy.**
-  Writing `chunk(tick) = (tick + 599) / 600` for the 600-tick chunk containing the block's interval, the halving count is `chunk(tick) / 210,000` (halving interval 126,000,000 ticks; 210,000 ten-minute interval-equivalents) and the per-block subsidy is `((50 * COIN * tau) / 600) >> halvings`, explicitly zero once `halvings >= 64` (the shift itself zeroes it earlier for every conforming tau).
+  Writing `chunk(tick) = (tick + 599) / 600` for the 600-tick chunk containing the block's interval, the halving count is `chunk(tick) / 210,000` (halving interval 126,000,000 ticks; 210,000 ten-minute block-equivalents) and the per-block subsidy is `((50 * COIN * tau) / 600) >> halvings`, explicitly zero once `halvings >= 64` (the shift itself zeroes it earlier for every conforming tau).
   The halving count is keyed to the chunk, never to the raw end tick; halving alignment follows from the schedule constraints.
   See [Block Subsidy](#block-subsidy).
 - **Difficulty adjustment.**
   `next_target = max(1, min(powLimit, anchor_target * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife) * anchor_ideal_block_time / next_ideal_block_time))`, with the halflife unchanged.
   The integer procedure guards the shift step and the interval-ratio multiply, and both reproduce what an exact-width computation of the same integer procedure would produce.
   The ratio guard is load-bearing rather than defensive: on a conforming schedule the ratio is a whole number `k` in `[1, 600]`, but `nextTarget * k` can still wrap modulo `2^256`, and a wrap landing below the proof-of-work limit would not be repaired by the final clamp.
-  On networks with the minimum-difficulty rule, a block is eligible for minimum difficulty when its timestamp exceeds its parent's by more than `2 * next_ideal_block_time` — 1,200s at the 600-tick schedule, 120s at the 60-tick schedule — with the threshold derived from the schedule rather than held constant.
+  On networks with the minimum-difficulty rule, a block is eligible for minimum difficulty when its timestamp exceeds its parent's by more than `2 * next_ideal_block_time` — 1,200 s at the 600-tick schedule, 120 s at the 60-tick schedule — with the threshold derived from the schedule rather than held constant.
   See [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa).
 - **Adaptive blocksize limit.**
   The normative rule is the algorithm specified in [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla) — the state-transition equations, input/output/rate scaling, configuration constants, and Implementation Notes — applied with `INTERNAL_SCALING_FACTOR = 1`; integer arithmetic per [Arithmetic](#arithmetic).
@@ -1262,13 +1262,13 @@ Each rule either states the complete rule or explicitly designates its linked su
   The mempool applies each predicate to the upcoming block, at `T(tip + 1)` obtained from the schedule. MTP-mode semantics and the `LOCKTIME_THRESHOLD` split are unchanged.
   See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
 - **Coinbase maturity.**
-  A coinbase output created in block `c` is spendable in block `b` if `T(b) - T(c) >= 60,000` ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks).
+  A coinbase output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000` ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks).
   See [Coinbase Maturity](#coinbase-maturity).
 - **Block parking.**
-  With `D` the defending tip's work since the fork point and `E` the competing chain's work over that same span, the competing chain is accepted only if `E > D + P`, where the required excess `P` is `GetBlockWork(tip) / 2` for a divergence depth below 600 ticks, `(GetBlockWork(tip) * 300) / GetBlockIntervalTime(tip)` from 600 to 1,799 ticks, `(GetBlockWork(tip) * 600) / GetBlockIntervalTime(tip)` from 1,800 to 2,399 ticks, and `D` at 2,400 ticks and above, with the divergence depth measured as the defending tip's tick minus the fork point's tick.
+  With `tip` the defending tip, `fork` their most recent common ancestor, `D` the defending branch's work since `fork`, and `E` the competing chain's work over that same span, the competing chain is accepted only if `E > D + P`, where the required excess `P` is `GetBlockWork(tip) / 2` for a divergence depth below 600 ticks, `(GetBlockWork(tip) * 300) / GetBlockIntervalTime(tip)` from 600 to 1,799 ticks, `(GetBlockWork(tip) * 600) / GetBlockIntervalTime(tip)` from 1,800 to 2,399 ticks, and `D` at 2,400 ticks and above, with the divergence depth measured as the tick distance from `fork` to `tip`.
   See [Block Parking](#block-parking).
 - **Block finalization.**
-  The depth gate is satisfied for block `b` at tip if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
+  The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
   See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 - **Coinbase duplicate prevention (BIP-34).**
   From the block built on the activation block `H_a` onward, a coinbase transaction is invalid if its version is 1 and its locktime is 0 and the sum of its outputs is greater than or equal to 25 BCH.
