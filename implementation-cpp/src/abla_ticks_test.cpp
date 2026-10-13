@@ -30,7 +30,11 @@
 //     full uncapped block;
 //   - INTERNAL_SCALING_FACTOR=1000 arithmetic, documenting the deliberate
 //     cross-factor non-agreement (out-of-contract per the CHIP);
-//   - both lookahead entry points, including the mixed-interval window form.
+//   - both lookahead entry points: the constant-count form (drives `count`
+//     full blocks at the state's own interval) and the tick-window download
+//     form (the first block driven out of the tip at its own size and
+//     interval, the rest full at the 600-tick base interval and read back in
+//     base units).
 //
 // Differential: for every vector flagged `differential` (all steps at
 // tau=600, scaling factor 1), the reference runs abla_legacy -- the verbatim
@@ -603,27 +607,34 @@ std::vector<StateVec> makeStateVectors() {
 // Lookahead vectors (both entry points)
 // ============================================================
 
-enum class LookKind { Constant, Window };
+// Constant: drives `count` full blocks at the state's own interval.
+// Download: counts ceil(tickWindow / 600) whole base-interval blocks; the
+// first is driven out of the tip at its own size and interval (the exact
+// state of the upcoming block), the rest full at the 600-tick base interval,
+// and the limit is read back in base units (over-estimating on a
+// shorter-interval chain by the base/next ratio; see the download_full60
+// vectors).
+enum class LookKind { Constant, Download };
 
 struct LookVec {
     const char *name;
     const char *configName;
     LookKind kind;
     uint64_t initBlockSize, initEps, initBeta, initTau;
-    uint64_t count;          // Constant: number of full blocks
-    uint64_t tickWindow;     // Window: tick span
-    uint64_t tauMin, tauMax; // Window: interval bounds
+    uint64_t count;      // Constant: number of full blocks
+    uint64_t tickWindow; // Download: tick span
     bool disableCap;
     uint64_t expected;
-    bool differential; // Constant form only: lockstep vs abla_legacy
+    bool differential; // lockstep vs abla_legacy (tau=600, factor 1 only)
     const char *note;
 };
 
 std::vector<LookVec> makeLookaheadVectors() {
     return {
+        // ---- constant-count form ----
         {"lookahead_const_1", "mainnet", LookKind::Constant,
          32'000'000, 16'000'000, 16'000'000, 600,
-         1, 0, 0, 0, true, 32'001'889, true,
+         1, 0, true, 32'001'889, true,
          "One block of lookahead from a full 600-tick tip: the transition "
          "responds to the tip's stored full block -- one_full_600's "
          "arithmetic -- so the answer is 32,001,889. The returned state's "
@@ -632,7 +643,7 @@ std::vector<LookVec> makeLookaheadVectors() {
 
         {"lookahead_const_2", "mainnet", LookKind::Constant,
          32'000'000, 16'000'000, 16'000'000, 600,
-         2, 0, 0, 0, true, 32'003'778, true,
+         2, 0, true, 32'003'778, true,
          "The second transition responds to the 32,001,889 full block: "
          "amplified floor(192*32,001,889/128) = 48,002,833, num 8,000,105 "
          "-> step 210, decay 421, beta add 2,100 -> (16,000,420, "
@@ -640,26 +651,68 @@ std::vector<LookVec> makeLookaheadVectors() {
 
         {"lookahead_const_10_60", "mainnet", LookKind::Constant,
          3'200'000, 16'000'000, 16'000'000, 60,
-         10, 0, 0, 0, true, 3'200'189, false,
+         10, 0, true, 3'200'189, false,
          "Drives ten full 60-tick blocks at the state's own interval: "
          "trajectory is ten_full_60's, landing (16,000,210, 16,001,680), "
          "and the returned limit is evaluated at the stored tau=60. No "
          "legacy differential by design: the legacy lookahead drives at "
          "an implicit 600-tick interval."},
 
-        {"lookahead_window_floor", "mainnet", LookKind::Window,
+        // ---- tick-window download form ----
+        {"lookahead_download_600_full600", "mainnet", LookKind::Download,
+         32'000'000, 16'000'000, 16'000'000, 600,
+         0, 600, true, 32'001'889, true,
+         "ceil(600/600) = 1 base-interval step. At tau=600 the interval "
+         "override is a no-op, so this equals lookahead_const_1 exactly: "
+         "the first step responds to the tip's stored full block and the "
+         "return is in base units."},
+
+        {"lookahead_download_1200_full600", "mainnet", LookKind::Download,
+         32'000'000, 16'000'000, 16'000'000, 600,
+         0, 1200, true, 32'003'778, true,
+         "ceil(1200/600) = 2 base-interval steps; equals lookahead_const_2. "
+         "The count is in 600-tick units regardless of the chain's own "
+         "cadence."},
+
+        {"lookahead_download_7200_full600", "mainnet", LookKind::Download,
+         32'000'000, 16'000'000, 16'000'000, 600,
+         0, 7200, true, 32'022'662, true,
+         "ceil(7200/600) = 12 base-interval steps (a nominal 2-hour "
+         "window). The 12-step drive from a full 600-tick tip lands "
+         "(16,002,520, 16,020,142); each step past the 6th adds exactly "
+         "+210 epsilon and +1,678 beta (gear 2,100 minus decay 422), and "
+         "the return is the internal sum 32,022,662."},
+
+        {"lookahead_download_600_floor600", "mainnet", LookKind::Download,
          0, 16'000'000, 16'000'000, 600,
-         0, 600, 60, 600, false, 32'001'701, false,
-         "A 600-tick window spanning the activation boundary, from a "
-         "floor-state tip whose stored block is empty: ceil(600/60) = 10 "
-         "steps at tauMin=60. The first transition responds to the tip's "
-         "stored empty block (no growth -- the tip's own size governs the "
-         "first transition, exactly as in the constant form); transitions "
-         "2-10 are ten_full_60-style growths (+21/+168 each), compounding "
-         "to (16,000,189, 16,001,512); evaluated at tauMax=600 the bound "
-         "is 16,000,189 + 16,001,512 = 32,001,701, exact because the "
-         "limit is linear in tau. The window form has no legacy "
-         "counterpart."},
+         0, 600, true, 32'000'000, true,
+         "One base-interval step from an empty 600-tick floor tip: the tip "
+         "contributes no growth (amplified 0), so ctrl and beta stay at "
+         "epsilon0/beta0 = 16M each and the base-unit limit is 32,000,000."},
+
+        {"lookahead_download_600_full60", "mainnet", LookKind::Download,
+         3'200'000, 16'000'000, 16'000'000, 60,
+         0, 600, true, 32'000'189, false,
+         "One base block of window from a full 60-tick tip: the window holds "
+         "ceil(600/600) = 1 base block, so only the exact first transition "
+         "runs. It uses the tip's real size (3.2 MB) and real interval (60), "
+         "where the tip is a full 60-tick block, so the state grows (step "
+         "21, decay 42, gear 210) to (16,000,021, 16,000,168) -- "
+         "testnet3_full_noop's pre-clip state. Read back at the 600-tick base "
+         "interval that is 32,000,189, about 10x the in-force 60-tick limit "
+         "(3,200,018): the bound fails open. No legacy differential: "
+         "abla_legacy has no interval concept."},
+
+        {"lookahead_download_1200_full60", "mainnet", LookKind::Download,
+         3'200'000, 16'000'000, 16'000'000, 60,
+         0, 1200, true, 32'002'078, false,
+         "Two base blocks of window from the same full 60-tick tip: the exact "
+         "first transition lands (16,000,021, 16,000,168) at the base "
+         "interval, then one full base-interval block drives it to "
+         "(16,000,231, 16,001,847) -- activation_boundary's post-boundary "
+         "state, whose base-unit limit the earlier vector also reports as "
+         "32,002,078 -- so the answer is 32,002,078. Pins that the exact "
+         "first step is followed by the base drive, not the reverse."},
     };
 }
 
@@ -906,6 +959,12 @@ void verifyStates(const std::vector<ConfigSpec> &specs, VerifyResult &r,
     }
 }
 
+// The base-interval step count for a tick window: ceil(tickWindow / 600).
+uint64_t downloadSteps(uint64_t tickWindow) {
+    return (tickWindow + BASE_BLOCK_INTERVAL_TIME - 1) /
+           BASE_BLOCK_INTERVAL_TIME;
+}
+
 void verifyLookaheads(const std::vector<ConfigSpec> &specs,
                       VerifyResult &r, bool verbose) {
     if (verbose) std::cout << "lookahead vectors:\n";
@@ -919,19 +978,23 @@ void verifyLookaheads(const std::vector<ConfigSpec> &specs,
                                                  static_cast<size_t>(v.count),
                                                  v.disableCap);
         } else {
-            got = st.CalcLookaheadOverWindow(b.ticks, v.tickWindow, v.tauMin,
-                                             v.tauMax, v.disableCap);
+            got = st.CalcDownloadLookahead(b.ticks, v.tickWindow, v.disableCap);
         }
         bool ok = got == v.expected;
         if (!ok) {
             reportMismatch(r, v.name, "lookahead", u64s(v.expected),
                            u64s(got));
         }
-        if (ok && v.differential && v.kind == LookKind::Constant) {
+        if (ok && v.differential) {
+            // Legacy lockstep (tau=600, scaling factor 1 only). The download
+            // form is compared at its equivalent base-interval step count.
+            const size_t legacyCount = (v.kind == LookKind::Constant)
+                ? static_cast<size_t>(v.count)
+                : static_cast<size_t>(downloadSteps(v.tickWindow));
             const abla_legacy::State ls = abla_legacy::State::FromTuple(
                 {v.initBlockSize, v.initEps, v.initBeta});
             const uint64_t lgot = ls.CalcLookaheadBlockSizeLimit(
-                b.legacy, static_cast<size_t>(v.count), v.disableCap);
+                b.legacy, legacyCount, v.disableCap);
             if (lgot != got) {
                 reportMismatch(r, v.name, "differential", u64s(got),
                                u64s(lgot));
@@ -1064,14 +1127,12 @@ json lookJson(const LookVec &v) {
     if (v.kind == LookKind::Constant) {
         args = json{{"count", u64s(v.count)}};
     } else {
-        args = json{{"tickWindow", u64s(v.tickWindow)},
-                    {"tauMin", u64s(v.tauMin)},
-                    {"tauMax", u64s(v.tauMax)}};
+        args = json{{"tickWindow", u64s(v.tickWindow)}};
     }
     return json{
         {"name", v.name},
         {"config", v.configName},
-        {"kind", v.kind == LookKind::Constant ? "constant" : "window"},
+        {"kind", v.kind == LookKind::Constant ? "constant" : "download"},
         {"initial", {{"blockSize", u64s(v.initBlockSize)},
                      {"epsilon", u64s(v.initEps)},
                      {"beta", u64s(v.initBeta)},
@@ -1139,7 +1200,20 @@ int runGenerator(const std::string &outPath) {
         "tau-invariant in internal units. The chipnet vectors document "
         "that the post-activation 200 KB floor is effectively frozen under "
         "sustained full blocks (~1 byte per full block of growth), which "
-        "is intended behavior per the CHIP's Chain-Level Floors. "
+        "is intended behavior per the CHIP's Chain-Level Floors. The "
+        "lookaheads cover both entry points: `constant` drives a given "
+        "number of full blocks at the state's own interval; `download` "
+        "counts ceil(tickWindow / 600) whole base-interval blocks, drives "
+        "the first out of the tip at its own size and interval (the exact "
+        "state of the upcoming block) and the rest full at the 600-tick "
+        "base interval, and returns the limit in base units. On a "
+        "shorter-interval chain the returned bound over-estimates the "
+        "in-force per-block limit by at least the base/next ratio (about "
+        "10x at a 60-tick target), so it fails open -- it can only size a "
+        "download buffer too large. The 7200 download vector pins the "
+        "12-step base-interval drive; the download_full60 vectors pin the "
+        "exact first transition at a 60-tick tip and the base drive that "
+        "follows it. "
         "epsilonMax/betaMax per config and per-step after-states are "
         "reference-computed conveniences, not pins. All integer values are "
         "decimal strings.";

@@ -715,7 +715,7 @@ If each of the 10 small blocks has the same throughput as one large block (i.e. 
 - each small-block adjustment is 1/10th the magnitude of one large-block adjustment (since the effective &gamma; and &theta; are scaled by t<sub>n-1</sub> / t<sub>0</sub> = 0.1);
 - after 10 small blocks, the cumulative adjustment closely matches one large-block adjustment, with second-order differences from the multiplicative nature of EWMA.
 
-In practice, these second-order differences are well below the algorithm's natural per-block noise floor, so the per-unit-time response is preserved.
+In practice, at the proposal's mainnet scale these second-order differences are well below the algorithm's natural per-block noise floor, so the per-unit-time response is preserved; at much smaller block limits per-step integer truncation can dominate the transient instead (see [Mathematical Characteristics](#mathematical-characteristics)).
 
 #### Output Scaling
 
@@ -822,9 +822,11 @@ Networks that need higher throughput for testing should adjust ABLA configuratio
 
 #### Block Download
 
-The block-download lookahead is unchanged: it drives a fixed number of full blocks at the 600-tick base interval and reads the limit back in 600-tick units.
-Against a 600-tick chain this is exactly the worst case; against a 60-tick chain it over-estimates the in-force per-block limit by roughly 10x, because the 60-tick limit is the internal sum divided by 10 while the lookahead returns the undivided sum.
-The over-estimate is deliberate and safe: an over-estimate in the download pre-check can only fail open, never falsely reject a valid block.
+The download window is defined in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours) and counted in whole 600-tick base blocks: `(BLOCK_DOWNLOAD_TICK_WINDOW + 599) / 600` of them.
+The first is driven out of the tip at the tip's own mined size and own interval, giving the exact internal state of the upcoming block; the remainder are assumed full at the 600-tick base interval, and the resulting limit is read back in 600-tick units.
+On a 600-tick chain this is the worst case exactly.
+On a shorter-interval chain the same tick window holds more, smaller blocks, and the limit is read back in the larger base unit; the returned value therefore over-estimates the in-force per-block limit by at least the base/next ratio (about 10x at a 60-tick target), and by more once the driven state has grown.
+The over-estimate is deliberate and safe: in the download pre-check it can only size the buffer too large, never falsely reject a valid block.
 
 ### Median Time Past (MTP)
 
@@ -1619,7 +1621,7 @@ The vectors pin:
 - the activation boundary, where internal state is continuous and only the output limit rescales;
 - input clamping, where a 2x-limit block is identical to an at-limit block;
 - `INTERNAL_SCALING_FACTOR = 1000` arithmetic, documenting the deliberate cross-factor non-agreement;
-- both lookahead entry points, including the mixed-interval window form.
+- the lookahead forms: a constant-count form that drives `count` full blocks at the state's own interval, and the tick-window download form — the first block driven out of the tip at its own size and interval, the rest full at the 600-tick base interval and read back in base units, ~10x conservative at a 60-tick target.
 
 The 600-tick, scaling-factor-1 rows additionally cross-check the verbatim BCHN algorithm ([abla_legacy.cpp](implementation-cpp/src/abla_legacy.cpp)) in lockstep, requiring bit-for-bit equal `epsilon`, `beta`, and limit at every step.
 

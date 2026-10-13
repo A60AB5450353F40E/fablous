@@ -1,5 +1,5 @@
 {
-  "description": "ABLA (ticks variant) identity and edge-case vectors. These complement the abla_equiv-derived vectors in tests/abla/ (which pin statistical equivalence against 600s bases over long random sequences): every expected value here is a hand-derived golden pin, and the generator refuses to emit unless the reference reproduces every pin. Semantics: a state's (epsilon, beta) respond to the state's STORED blockSize and blockIntervalTime -- the block being responded to; NextBlockState(cfg, x, tau) stores (x, tau) in the returned state and drives the following transition, matching consensus where the limit for block N+1 reflects block N. The block size limit is (epsilon+beta) * tau / (600 * scalingFactor), a single muldiv truncation. Configs mirror BCHN chainparams.cpp: mainnet/regtest 32 MB dynamic, testnet3 32 MB fixed, testnet4 2 MB fixed, chipnet 2 MB dynamic, scalenet 256 MB dynamic, plus mainnet rates at INTERNAL_SCALING_FACTOR = 1000 (normative for the scaling behaviour only; results are NOT expected to agree across factors -- the s1000 vector documents a +1 byte output difference vs factor 1). Vectors flagged differential run the verbatim BCHN algorithm (abla_legacy) in lockstep at tau=600, factor 1, requiring bit-for-bit equal (epsilon, beta) and limit at every step -- the in-repo enforcement of the CHIP's requirement that the 600-tick, factor-1 case match the existing BCHN implementation; consumers MAY additionally cross-check those vectors against BCHN's published abla_test_vectors. The one_full_600/ten_full_60 pair pins the per-unit-time invariance claim as exact integers: identical epsilon, beta differing by exactly +1 internal unit (per-block decay truncation 10x42 vs one 421). The r_min / r_max / r_max_invariance / defense_50pct vectors pin the control function's rate identities (r_min = -gamma, r_max = gamma*(zeta-1) independent of the buffer state, and the 50% defense level where the downward rate equals r_max). The mainnet_cap_* and mainnet_maxima_* vectors pin the 2 GB cap boundary and the maxima / overflow edge (epsilonMax, betaMax, sum == maxSafe), where both std::min clips fire; the saturation vectors pin the tau-invariance of that fixed point and contrast the grow regime of a full uncapped block with the shrink regime of a real 2 GB block at the maxima. The min_step vectors pin the minimum detectable deviations (~101166 B grow, ~25292 B shrink), tau-invariant in internal units. The chipnet vectors document that the post-activation 200 KB floor is effectively frozen under sustained full blocks (~1 byte per full block of growth), which is intended behavior per the CHIP's Chain-Level Floors. epsilonMax/betaMax per config and per-step after-states are reference-computed conveniences, not pins. All integer values are decimal strings.",
+  "description": "ABLA (ticks variant) identity and edge-case vectors. These complement the abla_equiv-derived vectors in tests/abla/ (which pin statistical equivalence against 600s bases over long random sequences): every expected value here is a hand-derived golden pin, and the generator refuses to emit unless the reference reproduces every pin. Semantics: a state's (epsilon, beta) respond to the state's STORED blockSize and blockIntervalTime -- the block being responded to; NextBlockState(cfg, x, tau) stores (x, tau) in the returned state and drives the following transition, matching consensus where the limit for block N+1 reflects block N. The block size limit is (epsilon+beta) * tau / (600 * scalingFactor), a single muldiv truncation. Configs mirror BCHN chainparams.cpp: mainnet/regtest 32 MB dynamic, testnet3 32 MB fixed, testnet4 2 MB fixed, chipnet 2 MB dynamic, scalenet 256 MB dynamic, plus mainnet rates at INTERNAL_SCALING_FACTOR = 1000 (normative for the scaling behaviour only; results are NOT expected to agree across factors -- the s1000 vector documents a +1 byte output difference vs factor 1). Vectors flagged differential run the verbatim BCHN algorithm (abla_legacy) in lockstep at tau=600, factor 1, requiring bit-for-bit equal (epsilon, beta) and limit at every step -- the in-repo enforcement of the CHIP's requirement that the 600-tick, factor-1 case match the existing BCHN implementation; consumers MAY additionally cross-check those vectors against BCHN's published abla_test_vectors. The one_full_600/ten_full_60 pair pins the per-unit-time invariance claim as exact integers: identical epsilon, beta differing by exactly +1 internal unit (per-block decay truncation 10x42 vs one 421). The r_min / r_max / r_max_invariance / defense_50pct vectors pin the control function's rate identities (r_min = -gamma, r_max = gamma*(zeta-1) independent of the buffer state, and the 50% defense level where the downward rate equals r_max). The mainnet_cap_* and mainnet_maxima_* vectors pin the 2 GB cap boundary and the maxima / overflow edge (epsilonMax, betaMax, sum == maxSafe), where both std::min clips fire; the saturation vectors pin the tau-invariance of that fixed point and contrast the grow regime of a full uncapped block with the shrink regime of a real 2 GB block at the maxima. The min_step vectors pin the minimum detectable deviations (~101166 B grow, ~25292 B shrink), tau-invariant in internal units. The chipnet vectors document that the post-activation 200 KB floor is effectively frozen under sustained full blocks (~1 byte per full block of growth), which is intended behavior per the CHIP's Chain-Level Floors. The lookaheads cover both entry points: `constant` drives a given number of full blocks at the state's own interval; `download` counts ceil(tickWindow / 600) whole base-interval blocks, drives the first out of the tip at its own size and interval (the exact state of the upcoming block) and the rest full at the 600-tick base interval, and returns the limit in base units. On a shorter-interval chain the returned bound over-estimates the in-force per-block limit by at least the base/next ratio (about 10x at a 60-tick target), so it fails open -- it can only size a download buffer too large. The 7200 download vector pins the 12-step base-interval drive; the download_full60 vectors pin the exact first transition at a 60-tick tip and the base drive that follows it. epsilonMax/betaMax per config and per-step after-states are reference-computed conveniences, not pins. All integer values are decimal strings.",
   "constants": {
     "BASE_BLOCK_INTERVAL_TIME": "600",
     "MIN_BLOCK_INTERVAL_TIME": "1",
@@ -1311,9 +1311,63 @@
       "note": "Drives ten full 60-tick blocks at the state's own interval: trajectory is ten_full_60's, landing (16,000,210, 16,001,680), and the returned limit is evaluated at the stored tau=60. No legacy differential by design: the legacy lookahead drives at an implicit 600-tick interval."
     },
     {
-      "name": "lookahead_window_floor",
+      "name": "lookahead_download_600_full600",
       "config": "mainnet",
-      "kind": "window",
+      "kind": "download",
+      "initial": {
+        "blockSize": "32000000",
+        "epsilon": "16000000",
+        "beta": "16000000",
+        "tau": "600"
+      },
+      "args": {
+        "tickWindow": "600"
+      },
+      "disableCap": true,
+      "expected": "32001889",
+      "differential": true,
+      "note": "ceil(600/600) = 1 base-interval step. At tau=600 the interval override is a no-op, so this equals lookahead_const_1 exactly: the first step responds to the tip's stored full block and the return is in base units."
+    },
+    {
+      "name": "lookahead_download_1200_full600",
+      "config": "mainnet",
+      "kind": "download",
+      "initial": {
+        "blockSize": "32000000",
+        "epsilon": "16000000",
+        "beta": "16000000",
+        "tau": "600"
+      },
+      "args": {
+        "tickWindow": "1200"
+      },
+      "disableCap": true,
+      "expected": "32003778",
+      "differential": true,
+      "note": "ceil(1200/600) = 2 base-interval steps; equals lookahead_const_2. The count is in 600-tick units regardless of the chain's own cadence."
+    },
+    {
+      "name": "lookahead_download_7200_full600",
+      "config": "mainnet",
+      "kind": "download",
+      "initial": {
+        "blockSize": "32000000",
+        "epsilon": "16000000",
+        "beta": "16000000",
+        "tau": "600"
+      },
+      "args": {
+        "tickWindow": "7200"
+      },
+      "disableCap": true,
+      "expected": "32022662",
+      "differential": true,
+      "note": "ceil(7200/600) = 12 base-interval steps (a nominal 2-hour window). The 12-step drive from a full 600-tick tip lands (16,002,520, 16,020,142); each step past the 6th adds exactly +210 epsilon and +1,678 beta (gear 2,100 minus decay 422), and the return is the internal sum 32,022,662."
+    },
+    {
+      "name": "lookahead_download_600_floor600",
+      "config": "mainnet",
+      "kind": "download",
       "initial": {
         "blockSize": "0",
         "epsilon": "16000000",
@@ -1321,14 +1375,48 @@
         "tau": "600"
       },
       "args": {
-        "tickWindow": "600",
-        "tauMin": "60",
-        "tauMax": "600"
+        "tickWindow": "600"
       },
-      "disableCap": false,
-      "expected": "32001701",
+      "disableCap": true,
+      "expected": "32000000",
+      "differential": true,
+      "note": "One base-interval step from an empty 600-tick floor tip: the tip contributes no growth (amplified 0), so ctrl and beta stay at epsilon0/beta0 = 16M each and the base-unit limit is 32,000,000."
+    },
+    {
+      "name": "lookahead_download_600_full60",
+      "config": "mainnet",
+      "kind": "download",
+      "initial": {
+        "blockSize": "3200000",
+        "epsilon": "16000000",
+        "beta": "16000000",
+        "tau": "60"
+      },
+      "args": {
+        "tickWindow": "600"
+      },
+      "disableCap": true,
+      "expected": "32000189",
       "differential": false,
-      "note": "A 600-tick window spanning the activation boundary, from a floor-state tip whose stored block is empty: ceil(600/60) = 10 steps at tauMin=60. The first transition responds to the tip's stored empty block (no growth -- the tip's own size governs the first transition, exactly as in the constant form); transitions 2-10 are ten_full_60-style growths (+21/+168 each), compounding to (16,000,189, 16,001,512); evaluated at tauMax=600 the bound is 16,000,189 + 16,001,512 = 32,001,701, exact because the limit is linear in tau. The window form has no legacy counterpart."
+      "note": "One base block of window from a full 60-tick tip: the window holds ceil(600/600) = 1 base block, so only the exact first transition runs. It uses the tip's real size (3.2 MB) and real interval (60), where the tip is a full 60-tick block, so the state grows (step 21, decay 42, gear 210) to (16,000,021, 16,000,168) -- testnet3_full_noop's pre-clip state. Read back at the 600-tick base interval that is 32,000,189, about 10x the in-force 60-tick limit (3,200,018): the bound fails open. No legacy differential: abla_legacy has no interval concept."
+    },
+    {
+      "name": "lookahead_download_1200_full60",
+      "config": "mainnet",
+      "kind": "download",
+      "initial": {
+        "blockSize": "3200000",
+        "epsilon": "16000000",
+        "beta": "16000000",
+        "tau": "60"
+      },
+      "args": {
+        "tickWindow": "1200"
+      },
+      "disableCap": true,
+      "expected": "32002078",
+      "differential": false,
+      "note": "Two base blocks of window from the same full 60-tick tip: the exact first transition lands (16,000,021, 16,000,168) at the base interval, then one full base-interval block drives it to (16,000,231, 16,001,847) -- activation_boundary's post-boundary state, whose base-unit limit the earlier vector also reports as 32,002,078 -- so the answer is 32,002,078. Pins that the exact first step is followed by the base drive, not the reverse."
     }
   ],
   "validation": {

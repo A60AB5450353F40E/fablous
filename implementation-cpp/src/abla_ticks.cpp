@@ -231,43 +231,27 @@ uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count, 
     return lookaheadState.GetBlockSizeLimit(config, disable2GBCap);
 }
 
-uint64_t State::CalcLookaheadOverWindow(const Config& config, uint64_t tickWindow, uint64_t tauMin, uint64_t tauMax,
-                                        bool disable2GBCap) const {
-    assert(tauMin >= MIN_BLOCK_INTERVAL_TIME && tauMin <= MAX_BLOCK_INTERVAL_TIME);
-    assert(tauMax >= MIN_BLOCK_INTERVAL_TIME && tauMax <= MAX_BLOCK_INTERVAL_TIME);
-    assert(tauMin <= tauMax);
+uint64_t State::CalcDownloadLookahead(const Config &config, uint64_t tickWindow,
+                                      bool disable2GBCap) const {
+    // Window counted in whole base-interval blocks: ceil(tickWindow / 600).
+    const uint64_t count =
+        (tickWindow + BASE_BLOCK_INTERVAL_TIME - 1) / BASE_BLOCK_INTERVAL_TIME;
 
-    State lookaheadState{*this};
+    // The first transition is exact: NextBlockState reads THIS state's stored
+    // block size and interval (this->blockSize, this->blockIntervalTime) for
+    // the internal computation, so driving one step here -- regardless of the
+    // interval stored in the result -- yields the true internal state of the
+    // upcoming block. We store the base interval so the rest of the drive and
+    // the readback are in base units, and store the full base-interval limit as
+    // the assumed size of that upcoming block.
+    const uint64_t firstFull =
+        GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
+    State s = NextBlockState(config, firstFull, BASE_BLOCK_INTERVAL_TIME);
 
-    // ceil(tickWindow / tauMin), overflow-safe.
-    const uint64_t steps = tickWindow / tauMin + (tickWindow % tauMin != 0);
-
-    // The key point here is: the tip's own size and interval govern the first
-    // transition (exactly as in CalcLookaheadBlockSizeLimit), because those
-    // are already fixed by the chain. From the next block onward, every block
-    // is assumed full at tauMin to maximize internal-state growth
-    // (Euler: more-frequent compounding grows faster). Do NOT clobber the
-    // tip's interval with tauMin -- it was mined at its real tau, and the
-    // transition out of it must use that tau. Full blocks grow the internal
-    // state until the control function saturates at epsilonMax; beyond that
-    // point a full block only drains the elastic buffer, so the peak of
-    // epsilon+beta is the moment saturation is reached (or the starting state,
-    // if it is already saturated). For fixed-size configs
-    // epsilon0 == epsilonMax, so the loop body never runs.
-    for (uint64_t i = 0; i < steps && lookaheadState.GetControlBlockSize() < config.epsilonMax; ++i) {
-        const uint64_t full = lookaheadState.GetNextBlockSizeLimit(config, tauMin, disable2GBCap);
-        lookaheadState = lookaheadState.NextBlockState(config, full, tauMin);
-    }
-
-    // Evaluate the compounded internal state at tauMax. Exact (single
-    // muldiv, same rounding as GetBlockSizeLimit) because the limit is
-    // linear in tau.
-    uint64_t limit = muldiv(lookaheadState.GetControlBlockSize() + lookaheadState.GetElasticBufferSize(),
-                            tauMax, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
-    if (!disable2GBCap) {
-        limit = std::min(limit, MAX_BLOCK_SIZE);
-    }
-    return limit;
+    // Remaining window blocks: full, at the 600-tick ceiling.
+    const uint64_t remaining = count > 0 ? count - 1 : 0;
+    return s.CalcLookaheadBlockSizeLimit(config, static_cast<size_t>(remaining),
+                                         disable2GBCap);
 }
 
 bool State::IsValid(const Config &config, const char **err) const {

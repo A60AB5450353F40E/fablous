@@ -103,29 +103,32 @@ public:
     /// nextBlockIntervalTime must be > 0.
     State NextBlockState(const Config &config, uint64_t nextBlockSize, uint64_t nextBlockIntervalTime) const;
 
-    /// Worst-case look-ahead for download-window sizing.
+    /// Drives `count` full blocks at THIS state's own interval and returns the resulting block size limit,
+    /// expressed in that interval's units.
     ///
-    /// Drives `count` full blocks at THIS state's own interval.
-    /// For a window that spans mixed intervals, use CalcLookaheadOverWindow,
-    /// which drives ceil(T / tauMin) steps at tauMin and evaluates at tauMax.
+    /// The first transition responds to this state's stored block size; every later block is assumed full.
+    /// Note that "full" is the limit in the driven interval's units, so the count must be chosen to match
+    /// whatever space the caller wants to cover -- see CalcDownloadLookahead for the download-window sizing.
     uint64_t CalcLookaheadBlockSizeLimit(const Config &config, size_t count, bool disable2GBCap = false) const;
 
-    /// Worst-case look-ahead block size limit over a tick window that may span multiple target intervals,
-    /// starting from this state.
+    /// Upper bound on the per-block block size limit anywhere within the next `tickWindow` ticks, for
+    /// download-buffer sizing.
     ///
-    /// ABLA is schedule-agnostic (it is fed each block's interval), so callers whose lookahead window spans mixed
-    /// intervals should use this instead of CalcLookaheadBlockSizeLimit, which assumes a constant interval.
+    /// Schedule-agnostic: the bound is derived from the base interval alone, so no tick schedule is needed and
+    /// the caller does not have to reason about the min/max interval in the window.
     ///
-    /// The bound drives ceil(T / tauMin) full blocks at tauMin to maximize internal-state
-    /// growth (Euler: more-frequent compounding grows faster), then evaluates the compounded state
-    /// at tauMax -- exact, because the block size limit is linear in tau.
-    /// This over-approximates the true maximum and is the safe bound for "never reject a valid block".
+    /// The window holds `(tickWindow + BASE_BLOCK_INTERVAL_TIME - 1) / BASE_BLOCK_INTERVAL_TIME`, i.e.
+    /// `(tickWindow + 599) / 600`, whole base-interval blocks. The first is driven out of this state at its own
+    /// real mined size and own real interval, so the internal state it yields is the exact state of the upcoming
+    /// block; the remainder are assumed full at the 600-tick base interval, and the resulting limit is read back
+    /// in base units.
     ///
-    /// Preconditions:
-    ///   - tauMin, tauMax in [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME];
-    ///   - tauMin <= tauMax.
-    uint64_t CalcLookaheadOverWindow(const Config& config, uint64_t tickWindow, uint64_t tauMin, uint64_t tauMax,
-                                     bool disable2GBCap = false) const;
+    /// Exact on a 600-tick chain. On a shorter-interval chain the same tick window holds more, smaller blocks,
+    /// and the limit is read back in the larger base unit, so the returned value over-estimates the in-force
+    /// per-block limit by at least the base/next ratio (about 10x at a 60-tick target), and by more once the
+    /// driven state has grown. The bound therefore fails open: it can only make the download buffer larger
+    /// than necessary, never smaller, so it cannot reject a valid block.
+    uint64_t CalcDownloadLookahead(const Config &config, uint64_t tickWindow, bool disable2GBCap = false) const;
 
     /// Query this block's size
     uint64_t GetBlockSize() const { return blockSize; }

@@ -32,6 +32,14 @@ pre-epsilonMax gear term, and the two final clamps. LegacyState mirrors
 abla_legacy.cpp (the verbatim BCHN algorithm): same recurrence with no interval
 normalization and plain integer division, so it is the tau=600 reference the
 tick variant must equal at scaling factor 1.
+
+lookahead() drives `count` full blocks at the state's own interval; the
+download form (lookahead_download) is the tick-window entry point: it drives
+ceil(tick_window / 600) whole base-interval blocks, driving the first out of
+the tip at its own size and interval and the rest full at the 600-tick base
+interval, and returns the limit in those base units, over-estimating the
+in-force per-block limit on a shorter-interval chain.
+
 """
 
 import argparse
@@ -63,6 +71,12 @@ def muldiv(x, y, z):
     if z == 0:
         raise ZeroDivisionError("muldiv zero divisor")
     return (x * y) // z
+
+
+def download_steps(tick_window):
+    """ceil(tick_window / BASE), the base-interval step count. Integer math;
+    equivalent to (tick_window + 599) // 600."""
+    return (tick_window + BASE - 1) // BASE
 
 
 class Config:
@@ -191,19 +205,19 @@ class TicksState:
             s = s.next(mx, tau)
         return s.limit(disable_cap)
 
-    def lookahead_window(self, tick_window, tau_min, tau_max,
-                         disable_cap=False):
-        s = TicksState(self.cfg, self.blockSize, self.control, self.beta,
-                       self.tau)
-        steps = tick_window // tau_min + (1 if tick_window % tau_min else 0)
-        i = 0
-        while i < steps and s.control < s.cfg.epsilonMax:
-            full = s.next(0, tau_min).limit(disable_cap)
-            s = s.next(full, tau_min)
-            i += 1
-        v = muldiv(s.control + s.beta, tau_max,
-                   BASE * s.cfg.scalingFactor)
-        return v if disable_cap else min(v, MAX_BLOCK_SIZE)
+    def lookahead_download(self, tick_window, disable_cap=False):
+        """Tick-window download lookahead: counts ceil(tick_window / 600)
+        whole base-interval blocks. The first transition is exact -- next()
+        reads this state's real mined size and real interval (self.tau,
+        independent of the interval stored in the result), giving the true
+        internal state of the upcoming block -- and the result's interval is
+        set to BASE so the rest of the drive and the readback are in base
+        units. The remaining blocks are driven full at the 600-tick base
+        interval."""
+        count = download_steps(tick_window)
+        first_full = self.next(0, BASE).limit(disable_cap)
+        s = self.next(first_full, BASE)
+        return s.lookahead(max(count - 1, 0), disable_cap)
 
 
 class LegacyState:
@@ -402,7 +416,8 @@ STATE_PINS = [
      EPSMAX, BETAMAX, 1_229_782_938_247_303_436, False),
 ]
 
-# name, config, init, kind, args, disable_cap, expected, differential
+# name, config, init, kind, args, disable_cap, expected, differential.
+# Constant: args = (count,). Download: args = (tickWindow,).
 LOOK_PINS = [
     ("lookahead_const_1", "mainnet", (32_000_000, 16_000_000, 16_000_000, 600),
      "constant", (1,), True, 32_001_889, True),
@@ -410,8 +425,24 @@ LOOK_PINS = [
      "constant", (2,), True, 32_003_778, True),
     ("lookahead_const_10_60", "mainnet", (3_200_000, 16_000_000, 16_000_000, 60),
      "constant", (10,), True, 3_200_189, False),
-    ("lookahead_window_floor", "mainnet", (0, 16_000_000, 16_000_000, 600),
-     "window", (600, 60, 600), False, 32_001_701, False),
+    ("lookahead_download_600_full600", "mainnet",
+     (32_000_000, 16_000_000, 16_000_000, 600),
+     "download", (600,), True, 32_001_889, True),
+    ("lookahead_download_1200_full600", "mainnet",
+     (32_000_000, 16_000_000, 16_000_000, 600),
+     "download", (1200,), True, 32_003_778, True),
+    ("lookahead_download_7200_full600", "mainnet",
+     (32_000_000, 16_000_000, 16_000_000, 600),
+     "download", (7200,), True, 32_022_662, True),
+    ("lookahead_download_600_floor600", "mainnet",
+     (0, 16_000_000, 16_000_000, 600),
+     "download", (600,), True, 32_000_000, True),
+    ("lookahead_download_600_full60", "mainnet",
+     (3_200_000, 16_000_000, 16_000_000, 60),
+     "download", (600,), True, 32_000_189, False),
+    ("lookahead_download_1200_full60", "mainnet",
+     (3_200_000, 16_000_000, 16_000_000, 60),
+     "download", (1200,), True, 32_002_078, False),
 ]
 
 
@@ -444,12 +475,17 @@ def verify_embedded(ck):
         st = TicksState(cfg, *init)
         if kind == "constant":
             got = st.lookahead(args[0], cap_off)
+            legacy_count = args[0]
         else:
-            got = st.lookahead_window(args[0], args[1], args[2], cap_off)
+            got = st.lookahead_download(args[0], cap_off)
+            legacy_count = download_steps(args[0])
         ck.eq(name, got, exp)
-        if diff and kind == "constant":
+        if diff:
+            # Lockstep vs the verbatim algorithm (tau=600, factor 1 only).
+            # The download form is compared at its equivalent base-interval
+            # step count.
             ls = LegacyState(cfg, init[0], init[1], init[2])
-            ck.eq(name + ".legacy", ls.lookahead(args[0], cap_off), exp)
+            ck.eq(name + ".legacy", ls.lookahead(legacy_count, cap_off), exp)
 
     # Config identity checks (mirror the chainparams.cpp asserts).
     for name, kw in CONFIGS.items():
@@ -541,15 +577,22 @@ def verify_json(path, ck):
                                    int(init["epsilon"]),
                                    int(init["beta"]), int(init["tau"]))
         st = TicksState(cfg, iblk, ieps, ibeta, itau)
+        cap_off = bool(rec["disableCap"])
         if rec["kind"] == "constant":
-            got = st.lookahead(int(rec["args"]["count"]),
-                               bool(rec["disableCap"]))
+            count = int(rec["args"]["count"])
+            got = st.lookahead(count, cap_off)
+            legacy_count = count
         else:
-            got = st.lookahead_window(int(rec["args"]["tickWindow"]),
-                                      int(rec["args"]["tauMin"]),
-                                      int(rec["args"]["tauMax"]),
-                                      bool(rec["disableCap"]))
+            window = int(rec["args"]["tickWindow"])
+            got = st.lookahead_download(window, cap_off)
+            legacy_count = download_steps(window)
         ck.eq("json.lookahead.%s" % rec["name"], got, int(rec["expected"]))
+        if rec.get("differential"):
+            # Lockstep at the equivalent base-interval count (tau=600,
+            # factor 1 only).
+            ls = LegacyState(cfg, iblk, ieps, ibeta)
+            ck.eq("json.lookahead.%s.differential" % rec["name"],
+                  ls.lookahead(legacy_count, cap_off), int(rec["expected"]))
 
     for rec in data["validation"]["config"]:
         cfg = Config(default_block_size=32_000_000,
