@@ -10,6 +10,11 @@ Generates:
   1. fork_attack_plot.png              — fork-matching (two-sided parking)
   2. double_spend_plot_<old>_<new>.png — limited double spend,
      one chart per (BCH_EMBARGO, NEW_EMBARGO) config
+
+Also prints, to the console:
+  - the sampled fork-matching curves (CSV), and
+  - the attacker hash share required for a given success probability
+    (default 10% and 50%), via monotone bisection on the curve.
 """
 
 import math
@@ -79,9 +84,8 @@ def FinParkFork_TwoSided(attackerHash, finalizationDepth,
     """
     Success probability for the fork-matching attack.
 
-    The fork survives as long as the main chain does not exceed it
-    by more than the parking tolerance (keyed on main-chain depth).
-    The attacker wins when the fork reaches finalizationDepth.
+    Monotone increasing in attackerHash, so the threshold search below
+    can bisect.
     """
     p = 1.0 - attackerHash
     interval = attackerHash / p
@@ -127,6 +131,83 @@ def FinParkFork_TwoSided(attackerHash, finalizationDepth,
             W[m][f] = acc
 
     return W[0][0]
+
+
+def fork_matching_curves(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB):
+    """Evaluate the four fork-matching curves on the grid x."""
+    return {
+        "bch_park":   [FinParkFork_TwoSided(i, BCH_FIN, True,  BCH_TPB) for i in x],
+        "bch_nopark": [FinParkFork_TwoSided(i, BCH_FIN, False, BCH_TPB) for i in x],
+        "new_park":   [FinParkFork_TwoSided(i, NEW_FIN, True,  NEW_TPB) for i in x],
+        "new_nopark": [FinParkFork_TwoSided(i, NEW_FIN, False, NEW_TPB) for i in x],
+    }
+
+
+# ============================================================
+# Threshold search: attacker hash share for a target success prob
+# ============================================================
+def bracket_from_curve(xs, ys, target):
+    """
+    First grid interval [xs[i-1], xs[i]] with ys[i-1] < target <= ys[i].
+    Returns None if the target is never reached on the sampled range.
+    """
+    for i in range(1, len(ys)):
+        if ys[i - 1] < target <= ys[i]:
+            return xs[i - 1], xs[i]
+    if len(ys) and ys[0] >= target:
+        return xs[0], xs[0]
+    return None
+
+
+def bisect_for_target(fn, lo, hi, target, tol=1e-7, max_iter=100):
+    """Bisect for fn(q) == target, assuming fn is monotone increasing."""
+    for _ in range(max_iter):
+        if hi - lo <= tol:
+            break
+        mid = 0.5 * (lo + hi)
+        if fn(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def report_fork_matching(x, curves, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
+                         targets=(0.10, 0.50), print_points=True):
+    """Print the sampled curves and the hash thresholds for each target."""
+    if print_points:
+        print("\n" + "=" * 64)
+        print("Chart 1: Fork-matching attack — sampled points")
+        print("=" * 64)
+        print("hash,bch_park,bch_nopark,new_park,new_nopark")
+        for i in range(len(x)):
+            print(f"{x[i]:.6f},{curves['bch_park'][i]:.6f},"
+                  f"{curves['bch_nopark'][i]:.6f},{curves['new_park'][i]:.6f},"
+                  f"{curves['new_nopark'][i]:.6f}")
+
+    specs = [
+        ("BCH 10-min parking   (fin=10)",  "bch_park",   BCH_FIN, True,  BCH_TPB),
+        ("BCH 10-min no-parking",          "bch_nopark", BCH_FIN, False, BCH_TPB),
+        ("1-min     parking   (fin=100)",  "new_park",   NEW_FIN, True,  NEW_TPB),
+        ("1-min     no-parking",           "new_nopark", NEW_FIN, False, NEW_TPB),
+    ]
+
+    print("\n" + "=" * 64)
+    print("Attacker hash share needed for a given success probability")
+    print("=" * 64)
+    for t in targets:
+        print(f"\n  success = {t:.0%}")
+        for label, key, fin, park, tpb in specs:
+            def fn(q, fin=fin, park=park, tpb=tpb):
+                return FinParkFork_TwoSided(q, fin, park, tpb)
+
+            br = bracket_from_curve(x, curves[key], t)
+            if br is None:
+                print(f"    {label:34s}: not reached on [0, 1)")
+                continue
+            lo, hi = br
+            q = lo if lo == hi else bisect_for_target(fn, lo, hi, t)
+            print(f"    {label:34s}: {q:.4f}  ({q:.2%})")
 
 
 # ============================================================
@@ -195,6 +276,7 @@ def limitedDoubleSpendAttack_iter(q, embargo, maxDepth,
 
     return W[0][0]
 
+
 def print_stone_validation():
     """Model validation: analytic anchors, then port-check against Stone.
 
@@ -208,11 +290,9 @@ def print_stone_validation():
     These pin the recursion itself, closing the loop that both our port and
     Stone's Appendix-1 code are one and the same computation.
 
-    Stone port-check: at 600 ticks per block the tiered tick schedule
-    reduces exactly to Stone's parking rules (his Eq. 4: no falling behind
-    at divergence 1-2, one block at 3, 2x beyond -- enforced directly as
-    state-death conditions in his Appendix 1 code). Our model must
-    therefore reproduce his Test() figures at his parameters.
+    Stone port-check: at 600 ticks per block the tick schedule reduces
+    exactly to Stone's parking rules at his parameters, so the model must
+    reproduce his Test() figures there.
     """
     # Analytic anchors (hand-derived, independent of Stone):
     assert abs(FinParkFork_TwoSided(2 / 3, 1, False, 600)
@@ -225,7 +305,7 @@ def print_stone_validation():
     print("Stone validation (600-tick, fin=10) vs his published figures:")
     for label, q, park, expected in [
         ("F ", 0.50, False, 0.25),
-        ("F ", 2 / 3, False, 0.80), # Stone's original script matches, 0.82 in his prose is likely transcription error
+        ("F ", 2 / 3, False, 0.80),  # Stone's script matches; 0.82 prose is likely a transcription error
         ("F ", 0.75, False, 0.94),
         ("PF", 0.50, True, 0.48),
         ("PF", 2 / 3, True, 0.83),
@@ -233,6 +313,7 @@ def print_stone_validation():
     ]:
         p = FinParkFork_TwoSided(q, 10, park, 600)
         print(f"  {label} {q:.2f} at 10: {p:.4f}  (Stone: ~{expected})")
+
 
 def force_grid_010(ax):
     """Force gridlines every 0.1 on both axes."""
@@ -252,15 +333,12 @@ def chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, n_points):
     print("=" * 64)
 
     x = np.linspace(0.01, 0.99, n_points)
+    curves = fork_matching_curves(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB)
 
-    y_bch_park = [FinParkFork_TwoSided(i, BCH_FIN, True, BCH_TPB)
-                  for i in x]
-    y_bch_nopark = [FinParkFork_TwoSided(i, BCH_FIN, False, BCH_TPB)
-                    for i in x]
-    y_new_park = [FinParkFork_TwoSided(i, NEW_FIN, True, NEW_TPB)
-                  for i in x]
-    y_new_nopark = [FinParkFork_TwoSided(i, NEW_FIN, False, NEW_TPB)
-                    for i in x]
+    y_bch_park = curves["bch_park"]
+    y_bch_nopark = curves["bch_nopark"]
+    y_new_park = curves["new_park"]
+    y_new_nopark = curves["new_nopark"]
 
     fig = pyplot.figure(figsize=(10, 7))
     ax = fig.add_subplot()
@@ -287,6 +365,7 @@ def chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, n_points):
     pyplot.tight_layout()
     pyplot.savefig('fork_attack_plot.png', dpi=150)
     print(f"Plot saved to fork_attack_plot.png ({n_points} points)")
+    return x, curves
 
 
 # ============================================================
@@ -394,9 +473,17 @@ if __name__ == "__main__":
 
     N_POINTS = 160
 
+    # Success probabilities at which to report the required attacker hash.
+    THRESHOLD_TARGETS = (0.10, 0.50)
+    PRINT_FORK_POINTS = True
+
     print_stone_validation()
 
-    chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, N_POINTS)
+    x, curves = chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
+                                    N_POINTS)
+    report_fork_matching(x, curves, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
+                         targets=THRESHOLD_TARGETS,
+                         print_points=PRINT_FORK_POINTS)
 
     for bch_embargo, new_embargo in EMBARGO_CONFIGS:
         chart_double_spend(BCH_FIN, BCH_TPB, bch_embargo,
