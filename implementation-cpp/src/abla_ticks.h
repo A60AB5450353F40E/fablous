@@ -111,23 +111,23 @@ public:
     /// whatever space the caller wants to cover -- see CalcDownloadLookahead for the download-window sizing.
     uint64_t CalcLookaheadBlockSizeLimit(const Config &config, size_t count, bool disable2GBCap = false) const;
 
-    /// Upper bound on the per-block block size limit anywhere within the next `tickWindow` ticks, for
-    /// download-buffer sizing.
+    /// Upper bound on the per-block block size limit anywhere within the next
+    /// `tickWindow` ticks, for download-buffer sizing. Schedule-agnostic: derived
+    /// from the base interval alone.
     ///
-    /// Schedule-agnostic: the bound is derived from the base interval alone, so no tick schedule is needed and
-    /// the caller does not have to reason about the min/max interval in the window.
+    /// Counts ceil(tickWindow / 600) whole base-interval blocks. The first is driven
+    /// out of this state at its own mined size and interval (the exact state of the
+    /// upcoming block); the rest are assumed full at the base interval. The drive
+    /// stops at saturation, so the return is the in-window peak. Exact on a 600-tick
+    /// chain; on a shorter-interval chain the limit is read back in the larger base
+    /// unit, so the bound over-estimates the in-force limit by at least the
+    /// base/next ratio (~10x at a 60-tick target). It fails open: it can only
+    /// over-size the download buffer, never reject a valid block.
     ///
-    /// The window holds `(tickWindow + BASE_BLOCK_INTERVAL_TIME - 1) / BASE_BLOCK_INTERVAL_TIME`, i.e.
-    /// `(tickWindow + 599) / 600`, whole base-interval blocks. The first is driven out of this state at its own
-    /// real mined size and own real interval, so the internal state it yields is the exact state of the upcoming
-    /// block; the remainder are assumed full at the 600-tick base interval, and the resulting limit is read back
-    /// in base units.
-    ///
-    /// Exact on a 600-tick chain. On a shorter-interval chain the same tick window holds more, smaller blocks,
-    /// and the limit is read back in the larger base unit, so the returned value over-estimates the in-force
-    /// per-block limit by at least the base/next ratio (about 10x at a 60-tick target), and by more once the
-    /// driven state has grown. The bound therefore fails open: it can only make the download buffer larger
-    /// than necessary, never smaller, so it cannot reject a valid block.
+    /// Preconditions:
+    ///   - tickWindow <= MAX_DOWNLOAD_TICK_WINDOW (asserted);
+    ///   - tickWindow == 0 returns this state's own limit (the window holds no
+    ///     block); every tickWindow >= 1 drives at least one block.
     uint64_t CalcDownloadLookahead(const Config &config, uint64_t tickWindow, bool disable2GBCap = false) const;
 
     /// Query this block's size

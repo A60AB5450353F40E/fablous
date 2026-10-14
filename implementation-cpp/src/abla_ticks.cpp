@@ -231,11 +231,21 @@ uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count, 
     return lookaheadState.GetBlockSizeLimit(config, disable2GBCap);
 }
 
+// Node-local download-buffer sizing bound; not consensus.
+inline constexpr uint64_t MAX_DOWNLOAD_TICK_WINDOW = 86'400; // one day of ticks
+
 uint64_t State::CalcDownloadLookahead(const Config &config, uint64_t tickWindow,
                                       bool disable2GBCap) const {
+    if (tickWindow == 0) {
+        return GetBlockSizeLimit(config, disable2GBCap);
+    }
+
+    assert(tickWindow <= MAX_DOWNLOAD_TICK_WINDOW);
+
     // Window counted in whole base-interval blocks: ceil(tickWindow / 600).
     const uint64_t count =
-        (tickWindow + BASE_BLOCK_INTERVAL_TIME - 1) / BASE_BLOCK_INTERVAL_TIME;
+        tickWindow / BASE_BLOCK_INTERVAL_TIME +
+        (tickWindow % BASE_BLOCK_INTERVAL_TIME != 0);
 
     // The first transition is exact: NextBlockState reads THIS state's stored
     // block size and interval (this->blockSize, this->blockIntervalTime) for
@@ -249,9 +259,16 @@ uint64_t State::CalcDownloadLookahead(const Config &config, uint64_t tickWindow,
     State s = NextBlockState(config, firstFull, BASE_BLOCK_INTERVAL_TIME);
 
     // Remaining window blocks: full, at the 600-tick ceiling.
-    const uint64_t remaining = count > 0 ? count - 1 : 0;
-    return s.CalcLookaheadBlockSizeLimit(config, static_cast<size_t>(remaining),
-                                         disable2GBCap);
+    const uint64_t remaining = count - 1;
+    uint64_t result = s.GetBlockSizeLimit(config, disable2GBCap);
+    for (uint64_t i = 0; i < remaining &&
+         s.GetControlBlockSize() < config.epsilonMax; ++i) {
+        const uint64_t full =
+            s.GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
+        s = s.NextBlockState(config, full, BASE_BLOCK_INTERVAL_TIME);
+        result = s.GetBlockSizeLimit(config, disable2GBCap);
+    }
+    return result;
 }
 
 bool State::IsValid(const Config &config, const char **err) const {

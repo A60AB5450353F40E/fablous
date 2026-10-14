@@ -823,7 +823,7 @@ Networks that need higher throughput for testing should adjust ABLA configuratio
 #### Block Download
 
 The download window is defined in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours) and counted in whole 600-tick base blocks: `(BLOCK_DOWNLOAD_TICK_WINDOW + 599) / 600` of them.
-The first is driven out of the tip at the tip's own mined size and own interval, giving the exact internal state of the upcoming block; the remainder are assumed full at the 600-tick base interval, and the resulting limit is read back in 600-tick units.
+The first is driven out of the tip at the tip's own mined size and own interval, giving the exact internal state of the upcoming block; the remainder are assumed full at the 600-tick base interval, and the drive stops once the control function saturates, so the value returned is the in-window peak rather than the end-of-window value.
 On a 600-tick chain this is the worst case exactly.
 On a shorter-interval chain the same tick window holds more, smaller blocks, and the limit is read back in the larger base unit; the returned value therefore over-estimates the in-force per-block limit by at least the base/next ratio (about 10x at a 60-tick target), and by more once the driven state has grown.
 The over-estimate is deliberate and safe: in the download pre-check it can only size the buffer too large, never falsely reject a valid block.
