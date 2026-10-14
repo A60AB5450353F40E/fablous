@@ -252,6 +252,19 @@ The two options are identical except in the rare 2&ndash;9-deep race
 no per-block cost, while no-hysteresis carries a continuous MTP-shading
 equilibrium that no single event makes visible. We land on the left column.
 
+The third reason the tie must not be settled by drift is that drift is
+deterministic: the two same-height tips' timestamps are already in their
+headers, so which tip's child will be heavier is computable before any
+second block is mined. A miner can therefore determine in advance which
+tied tip the network will prefer, and build on it in secret — buying, at
+~0.01% difficulty cost, an option to win the tie with certainty. This is
+the failure mode identified in [a 2013 bitcointalk discussion of tiebreaking
+rules](https://bitcointalk.org/index.php?topic=355644.msg3814317): a deterministic tiebreak removes the
+"broadcast as fast as possible" incentive, because it no longer matters who
+propagates first. First-seen (and, under this CHIP, the tick-tallness
+condition) keeps the winner unpredictable until the second block, which is
+exactly the property that preserves the broadcast incentive.
+
 ## Branch-locality
 
 The penalty keys on the *defending tip's schedule*, which is correct.
