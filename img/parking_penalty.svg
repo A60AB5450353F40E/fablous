@@ -30,7 +30,7 @@
             fill="none" stroke="#9467bd" stroke-width="2" stroke-dasharray="6,4"/>
   <polyline points="60,560 73,555 125,535 190,510 320,510 450,460 580,160 710,60"
             fill="none" stroke="#2ca02c" stroke-width="2"/>
-  <polyline points="60,560 86,560 112,559.6 190,553.8 255,538.9 320,510 385,462.3 450,391.3 515,292 580,160 710,60"
+  <polyline points="60,552.9 190,553.8 255,538.9 320,510 385,462.3 450,391.3 515,292 580,160 710,60"
             fill="none" stroke="#e377c2" stroke-width="3"/>
 
   <circle cx="320" cy="460" r="4" fill="#ffffff" stroke="#9467bd" stroke-width="2"/>
@@ -41,13 +41,13 @@
   <text x="150" y="452" font-size="11" fill="#9467bd">penalty halves at 1200</text>
   <line x1="240" y1="456" x2="304" y2="492" stroke="#9467bd" stroke-width="1"/>
   <text x="588" y="150" font-size="11" fill="#333333" font-weight="bold">2× (P=D)</text>
+  <text x="150" y="546" font-size="11" fill="#e377c2">D/16 flat</text>
 
   <g font-size="12">
     <line x1="70" y1="612" x2="102" y2="612" stroke="#1f77b4" stroke-width="2"/><text x="108" y="616">CHIP original (Amaury 1-2-3-4 shape, ×600)</text>
     <line x1="70" y1="636" x2="102" y2="636" stroke="#d62728" stroke-width="2" stroke-dasharray="6,4"/><text x="108" y="640">Amaury height-keyed @τ=60</text>
     <line x1="70" y1="660" x2="102" y2="660" stroke="#9467bd" stroke-width="2" stroke-dasharray="6,4"/><text x="108" y="664">Calin's wip1 / literal tick-rescale</text>
     <line x1="360" y1="612" x2="392" y2="612" stroke="#2ca02c" stroke-width="2"/><text x="398" y="616">Linear through Amaury's points</text>
-    <line x1="360" y1="636" x2="392" y2="636" stroke="#e377c2" stroke-width="3"/><text x="398" y="640">Square m=(d/2400)² (unclipped)</text>
-    <text x="360" y="662" font-size="10" fill="#666666">Tick-tallness T(comp)&gt;T(def) not shown (boolean AND, orthogonal)</text>
+    <line x1="360" y1="636" x2="392" y2="636" stroke="#e377c2" stroke-width="3"/><text x="398" y="640">Saturated square (D/16 + m=(d/2400)²)</text>
   </g>
 </svg>
