@@ -1266,23 +1266,12 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Coinbase maturity.**
   A coinbase output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000` ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks).
   See [Coinbase Maturity](#coinbase-maturity).
-- **Block parking.**
-  A newly received block that would reorganize more than one block of the active tip is parked.
-  The trigger is unchanged by this proposal and remains measured in block count, not ticks.
-  See [Block Parking](#block-parking).
-- **Block unparking.**
-  The new unpark rule activates with the same MTP gate as the rest of this upgrade, evaluated against the defending branch's own activation state: while the defending branch is pre-activation, the legacy count-keyed parking penalty applies unchanged, and the conditions below apply only once the defending branch has the upgrade active.
-  With `def` the defending (active) tip, `comp` the competing tip, `fork` their most recent common ancestor, `D` the defending branch's work since `fork`, `E` the competing branch's work since `fork`, and `d = T(def) - T(fork)` the divergence depth in ticks, the parked chain is accepted only if BOTH conditions hold:
-    - `E > D + P`, where `P` is `D * d^2 / 5,760,000` when `d < 2400`, and `D` when `d >= 2400`;
-    - `T(comp) > T(def)`.
-  `T` is branch-local: `T(def)` and `T(fork)` are computed on the defending chain's schedule, `T(comp)` on the competing chain's schedule (which is `height(comp) * 600` when the competing branch is pre-activation).
-  Note:
-  - The `P`'s quotient is floored: `d^2 < 5,760,000`, so it fits in 32 bits; `D` is 256-bit chainwork, and the product `D * d^2` needs up to 279 bits, so a 256-bit multiply-by-32-bit must not be used with wrapping.
-    Let `H = 2^256 - 1`.
-    If `D <= H / 5,760,000` (integer division), then `P = (D * d^2) / 5,760,000` (multiply first, then divide); otherwise `P = (D / 5,760,000) * d^2` (divide first, then multiply).
-    The threshold `H / 5,760,000` on `D` is normative: every implementation MUST select the branch with this exact predicate.
-    In practice the overflow branch is unreachable, so it is specified only for completeness.
-  See [Block Parking](#block-parking).
+- **Block parking and unparking.**
+  A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks.
+  With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both on the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where `P = D / 16` for `d < 600`, `P = D * d^2 / 5,760,000` for `600 <= d < 2,400`, and `P = D` for `d >= 2,400`.
+  While the defending branch is pre-activation, the legacy count-keyed penalty applies unchanged.
+  Once active, `D * d^2` overflow is unreachable — it would require work over the span of ~2^233 — so implementations may handle that edge case however they want without risk of consensus divergence.
+  See [Block Parking and Unparking](#block-parking-and-unparking).
 - **Block finalization.**
   The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
   See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).

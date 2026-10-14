@@ -38,50 +38,37 @@ def poisson_probs(lam, n):
 
 
 # ============================================================
-# Tick-based parking schedule
+# Tick-based parking penalty: continuous ramp, no bands
 # ============================================================
+# P = D * r(d),  d = m * ticks_per_block,  r(d) = (clamp(d,600,2400)/2400)^2
+#   d <  600 : r = 1/16     (flat floor; 6.25% >> any 10-block ASERT drift)
+#   d >= 2400: r = 1        (2x rule)
+# Continuous at d = 600 and d = 2400, monotone non-decreasing in d.
+def parking_ratio(tick_depth):
+    d = min(max(float(tick_depth), 600.0), 2400.0)
+    return (d / 2400.0) ** 2
+
+
 def lag_allowed_ticks(m, ticks_per_block):
     """
     Max lag (in blocks) a fork may have behind the main chain before
     its own nodes flip away. Keyed on MAIN chain depth (Stone's model).
-
-    Tick bands (m * ticks_per_block):
-      < 600    : 0.5 blocks
-      600-1799 : 5 blocks    (+300 ticks)
-      1800-2399: 10 blocks   (+600 ticks)
-      >= 2400  : m/2 blocks  (2x work rule)
+    Fork dies iff f < m - lag, i.e. f < m/(1+r); lag = m*r/(1+r),
+    with r keyed on main depth m (fork and main depths coincide at the
+    survival boundary, so keying on m is the standard approximation).
     """
-    tick_depth = m * ticks_per_block
-
-    if tick_depth < 600:
-        return 0.5
-    elif tick_depth < 1800:
-        return 300.0 / ticks_per_block
-    elif tick_depth < 2400:
-        return 600.0 / ticks_per_block
-    else:
-        return m / 2.0
+    r = parking_ratio(m * ticks_per_block)
+    return m * r / (1.0 + r)
 
 
 def penalty_blocks(m, ticks_per_block):
     """
-    Minimum fork length f needed to overtake a defending tip at
-    main-chain depth m (strict inequality: f > m + extra).
-
-    Same tick bands as lag_allowed_ticks, expressed as a threshold.
+    Minimum fork length f to overtake a defending tip at main-chain depth m
+    (strict: f > m + extra). Attacker wins iff f >= penalty_blocks.
+    extra = m*r, with r keyed on main depth m.
     """
-    tick_depth = m * ticks_per_block
-
-    if tick_depth < 600:
-        extra = 0.5
-    elif tick_depth < 1800:
-        extra = 300.0 / ticks_per_block
-    elif tick_depth < 2400:
-        extra = 600.0 / ticks_per_block
-    else:
-        extra = m
-
-    return math.floor(m + extra) + 1
+    r = parking_ratio(m * ticks_per_block)
+    return math.floor(m * (1.0 + r)) + 1
 
 
 # ============================================================
