@@ -6,19 +6,46 @@ Ports Stone's models from "Attacks Against Auto-finalization and
 Fork Parking" with tick-based parking, comparing BCH (10-min blocks)
 against a 1-min block time with wall-clock-scaled parameters.
 
-Generates:
-  1. fork_attack_plot.png              — fork-matching (two-sided parking)
-  2. double_spend_plot_<old>_<new>.png — limited double spend,
-     one chart per (BCH_EMBARGO, NEW_EMBARGO) config
+Two parking penalty functions coexist and are selected with --parking:
+  amaury600 : the legacy banded schedule (matches Stone at 600 ticks).
+  parabola  : the continuous ramp P = D*(clamp(d,600,2400)/2400)^2.
+  both      : evaluate and plot both (roughly doubles runtime).
 
-Also prints, to the console:
-  - the sampled fork-matching curves (CSV), and
-  - the attacker hash share required for a given success probability
-    (default 10% and 50%), via monotone bisection on the curve.
+At **600-tick granularity the two rules are equivalent once the parking
+requirement is rounded to whole blocks** (they differ only as real-valued
+lags). This is asserted, not merely claimed, by verify_parking(); it is
+why the BCH curve may be drawn with either mode. On a 60-tick chain
+'amaury600' is a CONTROL (the legacy rule), not the proposal.
+
+Every attack is a "series" (name/title/tag/x/curves). Each curve carries
+its label, sampled values, a callable, its plot style, and a (pair, role)
+tag so the BCH / 1-min companions can be compared; plots, CSV, intercept
+report, and comparison report all iterate the same list.
+
+Reports (console):
+  - Stone pins (verified: analytic anchors + published figures),
+  - parking equivalence + exact-arithmetic self-test (hard failures),
+  - intercepts per series: x = y, x in --x-targets, y in --y-targets,
+  - BCH vs 1-min comparison: hash ranges where the two schemes are equal,
+    where 1-min is safer, and where BCH is safer, with both curves sampled
+    at each range boundary.
+CSV is written per series only with --csv.
+
+Generates (unless --no-plots):
+  fork_attack_plot.png
+  double_spend_plot_<old>_<new>.png
+
+Reproducibility: the exact command line is echoed at the top of the run.
+A --sweep N... option re-reports the comparison edges at several grid
+resolutions (slow at high N) to confirm edge stability.
 """
 
+import argparse
 import math
 import sys
+from fractions import Fraction
+from functools import lru_cache
+
 import numpy as np
 import matplotlib.pyplot as pyplot
 import matplotlib.ticker as ticker
@@ -26,16 +53,123 @@ import matplotlib.ticker as ticker
 sys.setrecursionlimit(10000)
 
 # ============================================================
-# Shared Poisson helpers (recurrence: no factorial overflow)
+# Parking penalty (both implementations), exact integer arithmetic
+# ============================================================
+# d = m * ticks_per_block is the divergence depth of the main chain.
+#
+#   parabola  : P = D * r(d),  r(d) = (clamp(d,600,2400)/2400)^2.
+#               Continuous; r = 1/16 below 600 ticks, r = 1 from 2400.
+#   amaury600 : the legacy banded lag: <600 -> 1/2 block, 600-1799 ->
+#               300/tpb, 1800-2399 -> 600/tpb, >=2400 -> m/2 (2x rule).
+#
+# Both are evaluated in exact integers; the float forms floor(m*(1+r))
+# and m - lag are NOT reliable when the argument is integral/near-integral.
+
+_DEN = 5_760_000   # 2400^2
+
+# Display/plot metadata for the parking modes.
+MODE_LABELS = {"amaury600": "amaury (legacy)", "parabola": "parabola"}
+MODE_STYLE = {"parabola": ("-", 2.0), "amaury600": ("-.", 1.6)}
+
+
+def _clamped_d2(d):
+    """clamp(d, 600, 2400) squared (the parabola's d^2 term)."""
+    cd = min(max(d, 600), 2400)
+    return cd * cd
+
+
+def fork_dies(m, f, ticks_per_block, parking_mode="parabola"):
+    """
+    True if a fork of length f lagging a main chain of depth m has fallen
+    far enough behind that its own nodes abandon it (Stone two-sided model,
+    keyed on main depth m).  Equivalent to f < m - lag, in exact integers.
+    """
+    d = m * ticks_per_block
+
+    if parking_mode == "parabola":
+        # f < m / (1 + r), r = clamp(d,600,2400)^2 / 2400^2
+        return f * (_DEN + _clamped_d2(d)) < m * _DEN
+
+    if parking_mode == "amaury600":
+        if d < 600:
+            return 2 * f < 2 * m - 1                       # f < m - 1/2
+        if d < 1800:
+            return f * ticks_per_block + 300 < m * ticks_per_block
+        if d < 2400:
+            return f * ticks_per_block + 600 < m * ticks_per_block
+        return 2 * f < m                                   # f < m / 2
+
+    raise ValueError(f"unknown parking mode: {parking_mode}")
+
+
+def penalty_blocks(m, ticks_per_block, parking_mode="parabola"):
+    """
+    Minimum fork length f that overtakes a defending tip at main-chain depth
+    m (the attacker wins iff f >= penalty_blocks). Exact integer arithmetic.
+    """
+    d = m * ticks_per_block
+
+    if parking_mode == "parabola":
+        # f > m * (1 + r); f integer -> m + floor(m * r) + 1
+        return m + (m * _clamped_d2(d)) // _DEN + 1
+
+    if parking_mode == "amaury600":
+        if d < 600:
+            return m + 1                                   # floor(m + 1/2) + 1
+        if d < 1800:
+            return m + 300 // ticks_per_block + 1
+        if d < 2400:
+            return m + 600 // ticks_per_block + 1
+        return 2 * m + 1
+
+    raise ValueError(f"unknown parking mode: {parking_mode}")
+
+
+# Exact-rational references (independent of the integer shortcuts above).
+def _penalty_blocks_ref(m, tpb, mode):
+    d = m * tpb
+    if mode == "parabola":
+        r = Fraction(_clamped_d2(d), _DEN)
+        return math.floor(Fraction(m) * (1 + r)) + 1
+    if mode == "amaury600":
+        if d < 600:
+            extra = Fraction(1, 2)
+        elif d < 1800:
+            extra = Fraction(300, tpb)
+        elif d < 2400:
+            extra = Fraction(600, tpb)
+        else:
+            extra = Fraction(m)
+        return math.floor(Fraction(m) + extra) + 1
+    raise ValueError(mode)
+
+
+def _fork_dies_ref(m, f, tpb, mode):
+    d = m * tpb
+    if mode == "parabola":
+        r = Fraction(_clamped_d2(d), _DEN)
+        return Fraction(f) < Fraction(m) / (1 + r)
+    if mode == "amaury600":
+        if d < 600:
+            lag = Fraction(1, 2)
+        elif d < 1800:
+            lag = Fraction(300, tpb)
+        elif d < 2400:
+            lag = Fraction(600, tpb)
+        else:
+            lag = Fraction(m, 2)
+        return Fraction(f) < Fraction(m) - lag
+    raise ValueError(mode)
+
+
+# ============================================================
+# Poisson helper (returns numpy array; vectorized inner sums)
 # ============================================================
 def poisson_probs(lam, n):
-    """
-    P(X = k) for k = 0..n, using the recurrence
-    P(0) = exp(-lam), P(k+1) = P(k) * lam / (k+1).
-    """
+    """P(X = k) for k = 0..n, via the recurrence (no factorial overflow)."""
     if n < 0:
-        return []
-    probs = [0.0] * (n + 1)
+        return np.zeros(0)
+    probs = np.empty(n + 1)
     probs[0] = math.exp(-lam)
     for k in range(1, n + 1):
         probs[k] = probs[k - 1] * lam / k
@@ -43,61 +177,25 @@ def poisson_probs(lam, n):
 
 
 # ============================================================
-# Tick-based parking penalty: continuous ramp, no bands
-# ============================================================
-# P = D * r(d),  d = m * ticks_per_block,  r(d) = (clamp(d,600,2400)/2400)^2
-#   d <  600 : r = 1/16     (flat floor; 6.25% >> any 10-block ASERT drift)
-#   d >= 2400: r = 1        (2x rule)
-# Continuous at d = 600 and d = 2400, monotone non-decreasing in d.
-def parking_ratio(tick_depth):
-    d = min(max(float(tick_depth), 600.0), 2400.0)
-    return (d / 2400.0) ** 2
-
-
-def lag_allowed_ticks(m, ticks_per_block):
-    """
-    Max lag (in blocks) a fork may have behind the main chain before
-    its own nodes flip away. Keyed on MAIN chain depth (Stone's model).
-    Fork dies iff f < m - lag, i.e. f < m/(1+r); lag = m*r/(1+r),
-    with r keyed on main depth m (fork and main depths coincide at the
-    survival boundary, so keying on m is the standard approximation).
-    """
-    r = parking_ratio(m * ticks_per_block)
-    return m * r / (1.0 + r)
-
-
-def penalty_blocks(m, ticks_per_block):
-    """
-    Minimum fork length f to overtake a defending tip at main-chain depth m
-    (strict: f > m + extra). Attacker wins iff f >= penalty_blocks.
-    extra = m*r, with r keyed on main depth m.
-    """
-    r = parking_ratio(m * ticks_per_block)
-    return math.floor(m * (1.0 + r)) + 1
-
-
-# ============================================================
 # Fork-matching attack (two-sided parking, Stone keying)
 # ============================================================
+@lru_cache(maxsize=None)
 def FinParkFork_TwoSided(attackerHash, finalizationDepth,
-                         parking=True, ticks_per_block=60):
-    """
-    Success probability for the fork-matching attack.
-
-    Monotone increasing in attackerHash, so the threshold search below
-    can bisect.
-    """
+                         parking=True, ticks_per_block=60,
+                         parking_mode="parabola"):
+    """Success probability for the fork-matching attack (memoized)."""
     p = 1.0 - attackerHash
     interval = attackerHash / p
 
     MAX_M = 3 * finalizationDepth + 5
-    W = [[0.0] * (finalizationDepth + 1) for _ in range(MAX_M)]
+    W = [np.zeros(finalizationDepth + 1) for _ in range(MAX_M)]
 
     max_blocks = finalizationDepth + 5
-    poiss = poisson_probs(interval, max_blocks)
-    poiss_above = [0.0] * max_blocks
-    for i in range(max_blocks):
-        poiss_above[i] = 1.0 - sum(poiss[:i])
+    poiss = poisson_probs(interval, max_blocks)          # length max_blocks + 1
+    # poiss_above[i] = 1 - sum(poiss[:i]) = P(X >= i), for i = 0..max_blocks-1
+    poiss_above = np.empty(max_blocks)
+    poiss_above[0] = 1.0
+    poiss_above[1:] = 1.0 - np.cumsum(poiss)[:max_blocks - 1]
 
     for f in range(finalizationDepth, -1, -1):
         if f >= finalizationDepth:
@@ -106,108 +204,23 @@ def FinParkFork_TwoSided(attackerHash, finalizationDepth,
             continue
 
         for m in range(MAX_M - 1, -1, -1):
-            # Explicit bound: the recursion reads W[m + 1].
-            if m + 1 >= MAX_M:
+            if m + 1 >= MAX_M:          # the recursion reads W[m + 1]
                 W[m][f] = 0.0
                 continue
 
-            if m == 0:
-                pass  # no main chain yet, fork is free to start
-            else:
-                if parking:
-                    lag = lag_allowed_ticks(m, ticks_per_block)
-                else:
-                    lag = 0.0
-
-                # Fork flips away if M exceeds F by more than allowed
-                if f < m - lag:
+            if m > 0:
+                dead = (fork_dies(m, f, ticks_per_block, parking_mode)
+                        if parking else (f < m))
+                if dead:
                     W[m][f] = 0.0
                     continue
 
-            acc = 0.0
-            for i in range(0, finalizationDepth - f):
-                acc += poiss[i] * W[m + 1][f + i]
+            n = finalizationDepth - f
+            acc = float(poiss[:n] @ W[m + 1][f:f + n]) if n > 0 else 0.0
             acc += poiss_above[finalizationDepth - f]
             W[m][f] = acc
 
-    return W[0][0]
-
-
-def fork_matching_curves(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB):
-    """Evaluate the four fork-matching curves on the grid x."""
-    return {
-        "bch_park":   [FinParkFork_TwoSided(i, BCH_FIN, True,  BCH_TPB) for i in x],
-        "bch_nopark": [FinParkFork_TwoSided(i, BCH_FIN, False, BCH_TPB) for i in x],
-        "new_park":   [FinParkFork_TwoSided(i, NEW_FIN, True,  NEW_TPB) for i in x],
-        "new_nopark": [FinParkFork_TwoSided(i, NEW_FIN, False, NEW_TPB) for i in x],
-    }
-
-
-# ============================================================
-# Threshold search: attacker hash share for a target success prob
-# ============================================================
-def bracket_from_curve(xs, ys, target):
-    """
-    First grid interval [xs[i-1], xs[i]] with ys[i-1] < target <= ys[i].
-    Returns None if the target is never reached on the sampled range.
-    """
-    for i in range(1, len(ys)):
-        if ys[i - 1] < target <= ys[i]:
-            return xs[i - 1], xs[i]
-    if len(ys) and ys[0] >= target:
-        return xs[0], xs[0]
-    return None
-
-
-def bisect_for_target(fn, lo, hi, target, tol=1e-7, max_iter=100):
-    """Bisect for fn(q) == target, assuming fn is monotone increasing."""
-    for _ in range(max_iter):
-        if hi - lo <= tol:
-            break
-        mid = 0.5 * (lo + hi)
-        if fn(mid) < target:
-            lo = mid
-        else:
-            hi = mid
-    return 0.5 * (lo + hi)
-
-
-def report_fork_matching(x, curves, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
-                         targets=(0.10, 0.50), print_points=True):
-    """Print the sampled curves and the hash thresholds for each target."""
-    if print_points:
-        print("\n" + "=" * 64)
-        print("Chart 1: Fork-matching attack — sampled points")
-        print("=" * 64)
-        print("hash,bch_park,bch_nopark,new_park,new_nopark")
-        for i in range(len(x)):
-            print(f"{x[i]:.6f},{curves['bch_park'][i]:.6f},"
-                  f"{curves['bch_nopark'][i]:.6f},{curves['new_park'][i]:.6f},"
-                  f"{curves['new_nopark'][i]:.6f}")
-
-    specs = [
-        ("BCH 10-min parking   (fin=10)",  "bch_park",   BCH_FIN, True,  BCH_TPB),
-        ("BCH 10-min no-parking",          "bch_nopark", BCH_FIN, False, BCH_TPB),
-        ("1-min     parking   (fin=100)",  "new_park",   NEW_FIN, True,  NEW_TPB),
-        ("1-min     no-parking",           "new_nopark", NEW_FIN, False, NEW_TPB),
-    ]
-
-    print("\n" + "=" * 64)
-    print("Attacker hash share needed for a given success probability")
-    print("=" * 64)
-    for t in targets:
-        print(f"\n  success = {t:.0%}")
-        for label, key, fin, park, tpb in specs:
-            def fn(q, fin=fin, park=park, tpb=tpb):
-                return FinParkFork_TwoSided(q, fin, park, tpb)
-
-            br = bracket_from_curve(x, curves[key], t)
-            if br is None:
-                print(f"    {label:34s}: not reached on [0, 1)")
-                continue
-            lo, hi = br
-            q = lo if lo == hi else bisect_for_target(fn, lo, hi, t)
-            print(f"    {label:34s}: {q:.4f}  ({q:.2%})")
+    return float(W[0][0])
 
 
 # ============================================================
@@ -227,37 +240,26 @@ def doublespendAttack(z, q):
     return 1.0 - sum(dspart(z, q, k) for k in range(0, z + 2))
 
 
-def doublespendAttackTie(z, q):
-    if q > 0.5:
-        return 1.0
-    return 1.0 - sum(dspart(z, q, k) for k in range(0, z + 1))
-
-
 # ============================================================
 # Limited double spend (iterative DP, tick-based parking)
 # ============================================================
+@lru_cache(maxsize=None)
 def limitedDoubleSpendAttack_iter(q, embargo, maxDepth,
-                                  parking=True, ticks_per_block=60):
-    """
-    Stone's limited double spend as a bottom-up DP.
-
-    embargo  — victim's confirmation depth (wall-clock scaled)
-    maxDepth — finalization depth; attack fails if the honest chain
-               reaches this first
-    """
+                                  parking=True, ticks_per_block=60,
+                                  parking_mode="parabola"):
+    """Stone's limited double spend as a bottom-up DP (memoized)."""
     p = 1.0 - q
     interval = q / p
 
     calcDepth = maxDepth * 2 if parking else maxDepth
     poiss = poisson_probs(interval, calcDepth)
+    pref = np.concatenate(([0.0], np.cumsum(poiss)))  # pref[n] = sum poiss[:n]
 
-    W = [[0.0] * (calcDepth + 1) for _ in range(maxDepth + 1)]
+    W = [np.zeros(calcDepth + 1) for _ in range(maxDepth + 1)]
 
     for m in range(maxDepth - 1, -1, -1):
-        if parking:
-            need = penalty_blocks(m, ticks_per_block)
-        else:
-            need = m + 1
+        need = (penalty_blocks(m, ticks_per_block, parking_mode)
+                if parking else m + 1)
 
         for f in range(calcDepth, -1, -1):
             if f >= need and f > embargo:
@@ -269,77 +271,413 @@ def limitedDoubleSpendAttack_iter(q, embargo, maxDepth,
                 W[m][f] = 1.0
                 continue
 
-            acc = 1.0 - sum(poiss[:n])
-            for i in range(n):
-                acc += poiss[i] * W[m + 1][f + i]
+            acc = 1.0 - float(pref[n])
+            acc += float(poiss[:n] @ W[m + 1][f:f + n])
             W[m][f] = acc
 
-    return W[0][0]
+    return float(W[0][0])
 
 
-def print_stone_validation():
-    """Model validation: analytic anchors, then port-check against Stone.
+# ============================================================
+# Series builders
+# ============================================================
+def make_curve(label, x, fn, color, ls, lw, pair=None, role=None):
+    return {"label": label, "ys": [fn(q) for q in x], "fn": fn,
+            "color": color, "ls": ls, "lw": lw, "pair": pair, "role": role}
 
-    Analytic anchors (hand-derived, independent of Stone; q = 2/3 so lam = 2,
-    no parking -- parking is irrelevant at these depths):
-      fin=1: the only live path is the attacker finding >=1 block in the
-        first honest interval, so W = 1 - e^-lam.
-      fin=2: W(1,1) = 1 - e^-lam (one honest interval left, need >=1
-        attacker block), and W(0,0) = P(>=2) + P(=1)*W(1,1)
-        = (1 - 3*e^-2) + 2*e^-2 * (1 - e^-2).
-    These pin the recursion itself, closing the loop that both our port and
-    Stone's Appendix-1 code are one and the same computation.
 
-    Stone port-check: at 600 ticks per block the tick schedule reduces
-    exactly to Stone's parking rules at his parameters, so the model must
-    reproduce his Test() figures there.
+def make_series(name, title, tag, x, curves):
+    return {"name": name, "title": title, "tag": tag, "x": x, "curves": curves}
+
+
+def build_fork_matching(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes):
+    bch_block_min = BCH_TPB // 60
+    new_block_min = NEW_TPB // 60
+    curves = [
+        make_curve(f'BCH {bch_block_min}-min, no parking', x,
+                   lambda q: FinParkFork_TwoSided(q, BCH_FIN, False, BCH_TPB),
+                   'b', '--', 1.2, pair="nopark", role="bch"),
+        make_curve(f'{new_block_min}-min, no parking', x,
+                   lambda q: FinParkFork_TwoSided(q, NEW_FIN, False, NEW_TPB),
+                   'r', '--', 1.2, pair="nopark", role="new"),
+    ]
+    for mode in modes:
+        ls, lw = MODE_STYLE.get(mode, ("-", 2.0))
+        tag = MODE_LABELS.get(mode, mode)
+        curves.append(make_curve(
+            f'BCH {bch_block_min}-min, parking [{tag}] (fin={BCH_FIN})', x,
+            lambda q, mode=mode: FinParkFork_TwoSided(
+                q, BCH_FIN, True, BCH_TPB, mode), 'b', ls, lw,
+            pair=f"park:{mode}", role="bch"))
+        curves.append(make_curve(
+            f'{new_block_min}-min, parking [{tag}] (fin={NEW_FIN})', x,
+            lambda q, mode=mode: FinParkFork_TwoSided(
+                q, NEW_FIN, True, NEW_TPB, mode), 'r', ls, lw,
+            pair=f"park:{mode}", role="new"))
+
+    title = (f'Fork-Matching Attack: BCH {bch_block_min}-min {BCH_FIN}-block '
+             f'vs {new_block_min}-min {NEW_FIN}-block finalization')
+    return make_series("Fork-matching attack", title, "fork_attack_plot",
+                       x, curves)
+
+
+def build_double_spend(BCH_FIN, BCH_TPB, BCH_EMBARGO,
+                       NEW_FIN, NEW_TPB, NEW_EMBARGO, n_points, modes):
+    bch_block_min = BCH_TPB // 60
+    new_block_min = NEW_TPB // 60
+    x = list(np.linspace(0.01, 0.9, n_points))
+
+    curves = []
+    if BCH_EMBARGO == NEW_EMBARGO:
+        curves.append(make_curve(
+            f'Satoshi ({BCH_EMBARGO}-block embargo, any block time)', x,
+            lambda q: doublespendAttack(BCH_EMBARGO, q), 'g', '-', 2.0))
+    else:
+        curves.append(make_curve(
+            f'Satoshi ({BCH_EMBARGO}-block embargo, {bch_block_min}-min)', x,
+            lambda q: doublespendAttack(BCH_EMBARGO, q), 'g', '-', 2.0))
+        curves.append(make_curve(
+            f'Satoshi ({NEW_EMBARGO}-block embargo, {new_block_min}-min)', x,
+            lambda q: doublespendAttack(NEW_EMBARGO, q), 'g', '--', 2.0))
+
+    curves.append(make_curve(
+        f'BCH {bch_block_min}-min, no parking', x,
+        lambda q: limitedDoubleSpendAttack_iter(
+            q, BCH_EMBARGO, BCH_FIN, False, BCH_TPB), 'b', '--', 1.2,
+        pair="nopark", role="bch"))
+    curves.append(make_curve(
+        f'{new_block_min}-min, no parking', x,
+        lambda q: limitedDoubleSpendAttack_iter(
+            q, NEW_EMBARGO, NEW_FIN, False, NEW_TPB), 'r', '--', 1.2,
+        pair="nopark", role="new"))
+
+    for mode in modes:
+        ls, lw = MODE_STYLE.get(mode, ("-", 2.0))
+        tag = MODE_LABELS.get(mode, mode)
+        curves.append(make_curve(
+            f'BCH {bch_block_min}-min, parking [{tag}]', x,
+            lambda q, mode=mode: limitedDoubleSpendAttack_iter(
+                q, BCH_EMBARGO, BCH_FIN, True, BCH_TPB, mode), 'b', ls, lw,
+            pair=f"park:{mode}", role="bch"))
+        curves.append(make_curve(
+            f'{new_block_min}-min, parking [{tag}]', x,
+            lambda q, mode=mode: limitedDoubleSpendAttack_iter(
+                q, NEW_EMBARGO, NEW_FIN, True, NEW_TPB, mode), 'r', ls, lw,
+            pair=f"park:{mode}", role="new"))
+
+    title = (f'Double-spend attack: BCH {bch_block_min}-min x '
+             f'{BCH_EMBARGO}-block embargo vs {new_block_min}-min x '
+             f'{NEW_EMBARGO}-block embargo')
+    name = f"Double-spend attack ({BCH_EMBARGO} vs {NEW_EMBARGO})"
+    tag = f"double_spend_plot_{BCH_EMBARGO}_{NEW_EMBARGO}"
+    return make_series(name, title, tag, x, curves)
+
+
+# ============================================================
+# Interpolation helpers (no model re-evaluation)
+# ============================================================
+def crossing(xs, ys, level):
     """
-    # Analytic anchors (hand-derived, independent of Stone):
-    assert abs(FinParkFork_TwoSided(2 / 3, 1, False, 600)
-               - (1 - math.exp(-2))) < 1e-12
-    assert abs(FinParkFork_TwoSided(2 / 3, 2, False, 600)
-               - (2 * math.exp(-2) * (1 - math.exp(-2))
-                  + (1 - 3 * math.exp(-2)))) < 1e-12
-    print("analytic anchors: PASS (fin=1, fin=2 at q=2/3)")
-
-    print("Stone validation (600-tick, fin=10) vs his published figures:")
-    for label, q, park, expected in [
-        ("F ", 0.50, False, 0.25),
-        ("F ", 2 / 3, False, 0.80),  # Stone's script matches; 0.82 prose is likely a transcription error
-        ("F ", 0.75, False, 0.94),
-        ("PF", 0.50, True, 0.48),
-        ("PF", 2 / 3, True, 0.83),
-        ("PF", 0.75, True, 0.94),
-    ]:
-        p = FinParkFork_TwoSided(q, 10, park, 600)
-        print(f"  {label} {q:.2f} at 10: {p:.4f}  (Stone: ~{expected})")
+    First interior crossing of ys == level, by linear interpolation on the
+    sampled grid. `level` is a scalar or an array as long as xs (pass xs
+    itself for the x = y fixed point).
+    """
+    for i in range(1, len(xs)):
+        lv0 = level if np.isscalar(level) else level[i - 1]
+        lv1 = level if np.isscalar(level) else level[i]
+        d0, d1 = ys[i - 1] - lv0, ys[i] - lv1
+        if d0 == 0.0:
+            return xs[i - 1]
+        if (d0 < 0.0) != (d1 < 0.0):
+            t = d0 / (d0 - d1)
+            return xs[i - 1] + t * (xs[i] - xs[i - 1])
+    return None
 
 
+def eval_at(xs, ys, v):
+    """Linear interpolation of the sampled curve at v."""
+    if v <= xs[0]:
+        return ys[0]
+    if v >= xs[-1]:
+        return ys[-1]
+    for i in range(1, len(xs)):
+        if xs[i] >= v:
+            t = (v - xs[i - 1]) / (xs[i] - xs[i - 1])
+            return ys[i - 1] + t * (ys[i] - ys[i - 1])
+    return ys[-1]
+
+
+# ============================================================
+# Validation
+# ============================================================
+STONE_PINS = [
+    ("F ", 0.50, False, 0.25),
+    ("F ", 2 / 3, False, 0.80),  # script matches; 0.82 prose likely a typo
+    ("F ", 0.75, False, 0.94),
+    ("PF", 0.50, True, 0.48),
+    ("PF", 2 / 3, True, 0.83),
+    ("PF", 0.75, True, 0.94),
+]
+
+
+def verify_stone(parking_modes):
+    failures = 0
+    print("Stone validation")
+
+    anchors = [
+        ("analytic fin=1, q=2/3",
+         FinParkFork_TwoSided(2 / 3, 1, False, 600), 1 - math.exp(-2)),
+        ("analytic fin=2, q=2/3",
+         FinParkFork_TwoSided(2 / 3, 2, False, 600),
+         2 * math.exp(-2) * (1 - math.exp(-2)) + (1 - 3 * math.exp(-2))),
+    ]
+    for name, got, exp in anchors:
+        ok = abs(got - exp) < 1e-9
+        failures += (not ok)
+        print(f"  {'PASS' if ok else 'FAIL'} {name}: {got:.6f}")
+
+    for mode in parking_modes:
+        for label, q, park, exp in STONE_PINS:
+            got = FinParkFork_TwoSided(q, 10, park, 600, mode)
+            ok = round(got, 2) == exp
+            failures += (not ok)
+            print(f"  {'PASS' if ok else 'FAIL'} {label} q={q:.2f} "
+                  f"park={str(park):5s} [{mode}]: {got:.4f} (Stone ~{exp:.2f})")
+
+    if failures:
+        raise SystemExit(f"Stone validation: {failures} failure(s)")
+    print("Stone validation: PASS")
+
+
+def verify_parking():
+    """
+    Exact-arithmetic self-test plus the two-mode equivalence claim:
+    parabola and amaury600 must agree at 600-tick granularity once the
+    parking requirement is rounded to whole blocks, and must differ on a
+    faster chain (else the control is vacuous).
+    """
+    print("Parking validation")
+    fails = 0
+    ms = list(range(1, 65)) + [100, 128, 256, 512, 1000]
+
+    for mode in ("parabola", "amaury600"):
+        for tpb in (1, 2, 3, 5, 10, 60, 120, 300, 600):
+            for m in ms:
+                if penalty_blocks(m, tpb, mode) != _penalty_blocks_ref(m, tpb, mode):
+                    fails += 1
+                    print(f"  FAIL penalty_blocks {mode} m={m} tpb={tpb}")
+                for f in (0, 1, m // 2, m, m + 1, 2 * m, 2 * m + 1):
+                    if (fork_dies(m, f, tpb, mode)
+                            != _fork_dies_ref(m, f, tpb, mode)):
+                        fails += 1
+                        print(f"  FAIL fork_dies {mode} m={m} f={f} tpb={tpb}")
+
+    for m in ms:
+        for f in range(0, 2 * m + 2):
+            if (fork_dies(m, f, 600, "parabola")
+                    != fork_dies(m, f, 600, "amaury600")):
+                fails += 1
+                print(f"  FAIL 600-tick fork_dies m={m} f={f}")
+        if (penalty_blocks(m, 600, "parabola")
+                != penalty_blocks(m, 600, "amaury600")):
+            fails += 1
+            print(f"  FAIL 600-tick penalty_blocks m={m}")
+
+    if all(penalty_blocks(m, 60, "parabola")
+           == penalty_blocks(m, 60, "amaury600") for m in ms):
+        fails += 1
+        print("  FAIL parabola == amaury600 at 60 ticks (control vacuous)")
+
+    if fails:
+        raise SystemExit(f"parking validation: {fails} failure(s)")
+    print("Parking validation: PASS "
+          "(exact forms confirmed; parabola == amaury600 at 600-tick)")
+
+
+# ============================================================
+# CSV output (one file per series, mirroring the plot filenames)
+# ============================================================
+def write_csv(series):
+    path = f"{series['tag']}.csv"
+    x, curves = series["x"], series["curves"]
+    with open(path, "w") as f:
+        f.write("hash," + ",".join(c["label"] for c in curves) + "\n")
+        for i in range(len(x)):
+            row = [f"{x[i]:.6f}"] + [f"{c['ys'][i]:.6f}" for c in curves]
+            f.write(",".join(row) + "\n")
+    print(f"Points written to {path}")
+
+
+# ============================================================
+# Intercept report (all attacks; interpolation only)
+# ============================================================
+def report_intercepts(series_list, x_targets, y_targets):
+    print("\n" + "=" * 64)
+    print("Intercepts")
+    print("=" * 64)
+
+    xt = ", ".join(f"{v:g}" for v in x_targets)
+    yt = ", ".join(f"{v:g}" for v in y_targets)
+
+    for s in series_list:
+        x = s["x"]
+        print(f"\n  [{s['name']}]")
+
+        print("\n    x = y  (success == attacker hash; fixed point)")
+        for c in s["curves"]:
+            r = crossing(x, c["ys"], x)
+            val = f"q={r:.4f} ({r:.2%})" if r is not None else "none on (0, 1)"
+            print(f"      {c['label']:44s}: {val}")
+
+        print(f"\n    x in {{{xt}}}  (success at given attacker hash)")
+        for c in s["curves"]:
+            vals = "  ".join(f"{v:g}->{eval_at(x, c['ys'], v):.4f}"
+                             for v in x_targets)
+            print(f"      {c['label']:44s}: {vals}")
+
+        print(f"\n    y in {{{yt}}}  (attacker hash for given success)")
+        for c in s["curves"]:
+            parts = []
+            for y in y_targets:
+                r = crossing(x, c["ys"], y)
+                parts.append(f"{y:g}->" +
+                             (f"{r:.4f}" if r is not None else "n/r"))
+            print(f"      {c['label']:44s}: " + "  ".join(parts))
+
+
+# ============================================================
+# BCH vs 1-min comparison (per pair, tiled sign segments)
+# ============================================================
+_REL_TXT = {1: "1-min safer", 0: "equal", -1: "BCH safer"}
+_REL_SHORT = {1: "1min", 0: "eq", -1: "BCH"}
+
+
+def _classify(d, tol):
+    if d > tol:
+        return 1
+    if d < -tol:
+        return -1
+    return 0
+
+
+def signed_segments(xs, ya, yb, tol=1e-6):
+    """
+    Partition [xs[0], xs[-1]] by the sign of d = ya - yb. Each crossing is
+    interpolated once and reused as the shared boundary of adjacent
+    segments, so the ranges tile exactly (no gaps, no overlaps).
+    """
+    n = len(xs)
+    d = [ya[i] - yb[i] for i in range(n)]
+    bounds = [xs[0]]
+    signs = []
+    cur = _classify(d[0], tol)
+    for i in range(1, n):
+        c = _classify(d[i], tol)
+        if c != cur:
+            d0, d1 = d[i - 1], d[i]
+            xb = (xs[i - 1] + (xs[i] - xs[i - 1]) * (d0 / (d0 - d1))
+                  if d1 != d0 else xs[i])
+            bounds.append(xb)
+            signs.append(cur)
+            cur = c
+    signs.append(cur)
+    bounds.append(xs[-1])
+    return [(signs[k], bounds[k], bounds[k + 1]) for k in range(len(signs))]
+
+
+def _pair_groups(series):
+    groups = {}
+    for c in series["curves"]:
+        if c["pair"] is None:
+            continue
+        groups.setdefault(c["pair"], {})[c["role"]] = c
+    return groups
+
+
+def _print_series_compare(series, tol, indent="  "):
+    groups = _pair_groups(series)
+    if not groups:
+        return
+    print(f"\n{indent}[{series['name']}]")
+    for pid in sorted(groups):
+        g = groups[pid]
+        if "bch" not in g or "new" not in g:
+            continue
+        xs = series["x"]
+        ya, yb = g["bch"]["ys"], g["new"]["ys"]
+        segs = signed_segments(xs, ya, yb, tol)
+
+        print(f"\n{indent}  {pid}:")
+        print(f"{indent}    {'x range':>17}  {'relation':<11}  "
+              f"{'y_bch @ lo -> hi':>22}  {'y_1min @ lo -> hi':>22}")
+        for sign, xlo, xhi in segs:
+            a_lo, a_hi = eval_at(xs, ya, xlo), eval_at(xs, ya, xhi)
+            b_lo, b_hi = eval_at(xs, yb, xlo), eval_at(xs, yb, xhi)
+            print(f"{indent}    [{xlo:6.2%}, {xhi:6.2%}]  "
+                  f"{_REL_TXT[sign]:<11}  "
+                  f"{a_lo:9.4f} -> {a_hi:8.4f}  "
+                  f"{b_lo:9.4f} -> {b_hi:8.4f}")
+
+        bounds = [segs[0][1]] + [seg[2] for seg in segs]
+        print(f"\n{indent}    boundaries:")
+        print(f"{indent}      {'x':>9}  {'y_bch':>9}  {'y_1min':>9}  "
+              f"{'d = bch - 1min':>15}")
+        for xe in bounds:
+            a = eval_at(xs, ya, xe)
+            b = eval_at(xs, yb, xe)
+            print(f"{indent}      {xe:9.2%}  {a:9.4f}  {b:9.4f}  {a - b:15.2e}")
+
+
+def _compact_compare(series, tol):
+    out = []
+    groups = _pair_groups(series)
+    xs = series["x"]
+    for pid in sorted(groups):
+        g = groups[pid]
+        if "bch" not in g or "new" not in g:
+            continue
+        segs = signed_segments(xs, g["bch"]["ys"], g["new"]["ys"], tol)
+        body = " ".join(f"{_REL_SHORT[s]}[{lo:.2%},{hi:.2%}]"
+                        for s, lo, hi in segs)
+        out.append(f"{pid}: {body}")
+    return out
+
+
+def report_compare(series_list, tol=1e-6):
+    print("\n" + "=" * 72)
+    print("BCH vs 1-min success comparison (d = y_bch - y_1min)")
+    print("=" * 72)
+    for s in series_list:
+        _print_series_compare(s, tol)
+
+    print("\n" + "-" * 72)
+    print("Compact summary:")
+    for s in series_list:
+        for line in _compact_compare(s, tol):
+            print(f"  [{s['name']}] {line}")
+
+
+def report_sweep(args, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes):
+    print("\n" + "=" * 72)
+    print("Edge-stability sweep (fork-matching attack)")
+    print("=" * 72)
+    for npts in args.sweep:
+        x = list(np.linspace(0.01, 0.99, npts))
+        s = build_fork_matching(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes)
+        print(f"\n  n-points = {npts}")
+        for line in _compact_compare(s, args.tol):
+            print(f"    {line}")
+
+
+# ============================================================
+# Plots
+# ============================================================
 def force_grid_010(ax):
-    """Force gridlines every 0.1 on both axes."""
     ax.xaxis.set_major_locator(ticker.MultipleLocator(0.1))
     ax.yaxis.set_major_locator(ticker.MultipleLocator(0.1))
 
 
-# ============================================================
-# Chart 1: fork-matching
-# ============================================================
-def chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, n_points):
-    bch_block_min = BCH_TPB // 60
-    new_block_min = NEW_TPB // 60
-
-    print("\n" + "=" * 64)
-    print("Chart 1: Fork-matching attack (two-sided parking)")
-    print("=" * 64)
-
-    x = np.linspace(0.01, 0.99, n_points)
-    curves = fork_matching_curves(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB)
-
-    y_bch_park = curves["bch_park"]
-    y_bch_nopark = curves["bch_nopark"]
-    y_new_park = curves["new_park"]
-    y_new_nopark = curves["new_nopark"]
-
+def plot_series(series):
     fig = pyplot.figure(figsize=(10, 7))
     ax = fig.add_subplot()
     ax.grid(color=(0.8, 0.8, 0.8))
@@ -347,144 +685,120 @@ def chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, n_points):
     ax.set_xlabel('Attacker hash proportion', fontsize=14)
     ax.set_ylabel('Success probability', fontsize=14)
 
-    ax.plot(x, y_bch_park, 'b-', linewidth=2,
-            label=f'BCH {bch_block_min}-min, parking '
-                  f'(fin={BCH_FIN})')
-    ax.plot(x, y_bch_nopark, 'b--', linewidth=1.5,
-            label=f'BCH {bch_block_min}-min, no parking')
-    ax.plot(x, y_new_park, 'r-', linewidth=2,
-            label=f'{new_block_min}-min, parking (fin={NEW_FIN})')
-    ax.plot(x, y_new_nopark, 'r--', linewidth=1.5,
-            label=f'{new_block_min}-min, no parking')
+    for c in series["curves"]:
+        ax.plot(series["x"], c["ys"], color=c["color"],
+                linestyle=c["ls"], linewidth=c["lw"], label=c["label"])
 
-    ax.legend(fontsize=11)
-    ax.set_title(
-        f'Fork-Matching Attack: BCH {bch_block_min}-min {BCH_FIN}-block finalization vs '
-        f'{new_block_min}-min {NEW_FIN}-block finalization',
-        fontsize=13)
+    ax.legend(fontsize=10)
+    ax.set_title(series["title"], fontsize=13)
     pyplot.tight_layout()
-    pyplot.savefig('fork_attack_plot.png', dpi=150)
-    print(f"Plot saved to fork_attack_plot.png ({n_points} points)")
-    return x, curves
-
-
-# ============================================================
-# Chart 2: double spend
-# ============================================================
-def chart_double_spend(BCH_FIN, BCH_TPB, BCH_EMBARGO,
-                       NEW_FIN, NEW_TPB, NEW_EMBARGO, n_points):
-    bch_block_min = BCH_TPB // 60
-    new_block_min = NEW_TPB // 60
-    wall_min_bch = BCH_EMBARGO * bch_block_min
-    wall_min_new = NEW_EMBARGO * new_block_min
-
-    print("\n" + "=" * 64)
-    print("Chart 2: Double-spend attack")
-    print(f"  BCH embargo: {BCH_EMBARGO} blocks x "
-          f"{bch_block_min} min = {wall_min_bch} min")
-    print(f"  New embargo: {NEW_EMBARGO} blocks x "
-          f"{new_block_min} min = {wall_min_new} min")
-    print("=" * 64)
-
-    x = np.linspace(0.01, 0.9, n_points)
-
-    y_bch_park = [limitedDoubleSpendAttack_iter(
-                    i, BCH_EMBARGO, BCH_FIN, True, BCH_TPB) for i in x]
-    y_bch_nopark = [limitedDoubleSpendAttack_iter(
-                    i, BCH_EMBARGO, BCH_FIN, False, BCH_TPB) for i in x]
-    y_new_park = [limitedDoubleSpendAttack_iter(
-                    i, NEW_EMBARGO, NEW_FIN, True, NEW_TPB) for i in x]
-    y_new_nopark = [limitedDoubleSpendAttack_iter(
-                    i, NEW_EMBARGO, NEW_FIN, False, NEW_TPB) for i in x]
-
-    fig = pyplot.figure(figsize=(10, 7))
-    ax = fig.add_subplot()
-    ax.grid(color=(0.8, 0.8, 0.8))
-    force_grid_010(ax)
-    ax.set_xlabel('Attacker hash proportion', fontsize=14)
-    ax.set_ylabel('Success probability', fontsize=14)
-
-    # Nakamoto baseline(s) — the analytic Satoshi curve depends only
-    # on the number of confirmations, not on block time.
-    if BCH_EMBARGO == NEW_EMBARGO:
-        y_classic = [doublespendAttack(BCH_EMBARGO, i) for i in x]
-        ax.plot(x, y_classic, 'g-', linewidth=2,
-                label=(f'Satoshi ({BCH_EMBARGO}-block embargo, '
-                       f'any block time)'))
-    else:
-        y_classic_bch = [doublespendAttack(BCH_EMBARGO, i) for i in x]
-        y_classic_new = [doublespendAttack(NEW_EMBARGO, i) for i in x]
-        ax.plot(x, y_classic_bch, 'g-', linewidth=2,
-                label=f'Satoshi ({BCH_EMBARGO}-block embargo, '
-                      f'{bch_block_min}-min)')
-        ax.plot(x, y_classic_new, 'g--', linewidth=2,
-                label=f'Satoshi ({NEW_EMBARGO}-block embargo, '
-                      f'{new_block_min}-min)')
-
-    # BCH curves
-    ax.plot(x, y_bch_park, 'b-', linewidth=2,
-            label=(f'BCH {bch_block_min}-min, parking '
-                   f'(fin={BCH_FIN}, embargo {BCH_EMBARGO})'))
-    ax.plot(x, y_bch_nopark, 'b--', linewidth=1.5,
-            label=(f'BCH {bch_block_min}-min, no parking '
-                   f'(fin={BCH_FIN}, embargo {BCH_EMBARGO})'))
-
-    # New scheme curves
-    ax.plot(x, y_new_park, 'r-', linewidth=2,
-            label=(f'{new_block_min}-min, parking '
-                   f'(fin={NEW_FIN}, embargo {NEW_EMBARGO})'))
-    ax.plot(x, y_new_nopark, 'r--', linewidth=1.5,
-            label=(f'{new_block_min}-min, no parking '
-                   f'(fin={NEW_FIN}, embargo {NEW_EMBARGO})'))
-
-    ax.legend(fontsize=11)
-    ax.set_title(
-        f'Double-spend attack: BCH {bch_block_min}-min x '
-        f'{BCH_EMBARGO}-block embargo vs {new_block_min}-min x '
-        f'{NEW_EMBARGO}-block embargo',
-        fontsize=13)
-    pyplot.tight_layout()
-    fname = f"double_spend_plot_{BCH_EMBARGO}_{NEW_EMBARGO}.png"
+    fname = f"{series['tag']}.png"
     pyplot.savefig(fname, dpi=150)
-    print(f"Plot saved to {fname} ({n_points} points)")
+    print(f"Plot saved to {fname}")
+
+
+# ============================================================
+# CLI
+# ============================================================
+def resolve_modes(parking_arg):
+    if parking_arg == "both":
+        return ["parabola", "amaury600"]
+    return [parking_arg]
+
+
+def parse_args():
+    ap = argparse.ArgumentParser(
+        description="Stone fork-matching / double-spend comparison.")
+    ap.add_argument("--parking", choices=("amaury600", "parabola", "both"),
+                    default="parabola",
+                    help="parking penalty (default: parabola). 'amaury600' is "
+                         "the legacy banded rule; on the 60-tick curve it is a "
+                         "CONTROL, not the proposal. The two coincide at 600 "
+                         "ticks (asserted by the parking validation).")
+    ap.add_argument("--bch-fin", type=int, default=10)
+    ap.add_argument("--bch-tpb", type=int, default=600)
+    ap.add_argument("--new-fin", type=int, default=100)
+    ap.add_argument("--new-tpb", type=int, default=60)
+    ap.add_argument("--n-points", type=int, default=160)
+    ap.add_argument("--x-targets", type=float, nargs="+",
+                    default=[0.33, 0.5, 0.67],
+                    help="attacker-hash values for the x-intercept report")
+    ap.add_argument("--y-targets", type=float, nargs="+",
+                    default=[0.1, 0.5, 0.9],
+                    help="success values for the y-intercept report")
+    ap.add_argument("--tol", type=float, default=1e-6,
+                    help="equality tolerance for the BCH vs 1-min comparison")
+    ap.add_argument("--sweep", type=int, nargs="+", default=None,
+                    help="re-report fork-matching comparison edges at these "
+                         "--n-points resolutions (slow at high values)")
+    ap.add_argument("--csv", action="store_true",
+                    help="write one points CSV per series")
+    ap.add_argument("--no-plots", action="store_true",
+                    help="skip PNG generation (numbers only)")
+    return ap.parse_args()
+
+
+def repro_command(args):
+    parts = ["python3", "stone_all_attacks.py",
+             "--parking", args.parking,
+             "--n-points", str(args.n_points),
+             "--x-targets", *[f"{v:g}" for v in args.x_targets],
+             "--y-targets", *[f"{v:g}" for v in args.y_targets],
+             "--tol", f"{args.tol:g}"]
+    if args.sweep:
+        parts += ["--sweep", *[str(v) for v in args.sweep]]
+    return " ".join(parts)
 
 
 # ============================================================
 # Main
 # ============================================================
-if __name__ == "__main__":
-    # BCH baseline: 10-min blocks (600 ticks), 10-block finalization.
-    BCH_FIN = 10
-    BCH_TPB = 600
+def main():
+    args = parse_args()
+    modes = resolve_modes(args.parking)
 
-    # 1-min proposal: 60 ticks per block, 100-block finalization.
-    NEW_FIN = 100
-    NEW_TPB = 60
+    BCH_FIN, BCH_TPB = args.bch_fin, args.bch_tpb
+    NEW_FIN, NEW_TPB = args.new_fin, args.new_tpb
 
-    # Embargo pairs: (BCH blocks, 1-min blocks).
-    # (1, 1)     1-conf (1-min vs 10-min blocks and parking/finalization thresholds)
-    # (1, 10)    ~10 min wall clock
-    # (10, 100)  ~100 min wall clock
-    EMBARGO_CONFIGS = [
-        (1, 1),
-        (1, 10),
-        (10, 100),
+    EMBARGO_CONFIGS = [(1, 1), (1, 10), (10, 100)]
+
+    print("=" * 72)
+    print("Stone fork-matching / double-spend comparison")
+    print(f"reproduce: {repro_command(args)}")
+    print(f"parking mode(s): {', '.join(modes)}")
+    print("=" * 72)
+
+    verify_stone(modes)
+    verify_parking()
+
+    x_fork = list(np.linspace(0.01, 0.99, args.n_points))
+    series_list = [
+        build_fork_matching(x_fork, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes)
     ]
-
-    N_POINTS = 160
-
-    # Success probabilities at which to report the required attacker hash.
-    THRESHOLD_TARGETS = (0.10, 0.50)
-    PRINT_FORK_POINTS = True
-
-    print_stone_validation()
-
-    x, curves = chart_fork_matching(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
-                                    N_POINTS)
-    report_fork_matching(x, curves, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
-                         targets=THRESHOLD_TARGETS,
-                         print_points=PRINT_FORK_POINTS)
+    print(f"  built: {series_list[-1]['name']}")
 
     for bch_embargo, new_embargo in EMBARGO_CONFIGS:
-        chart_double_spend(BCH_FIN, BCH_TPB, bch_embargo,
-                           NEW_FIN, NEW_TPB, new_embargo, N_POINTS)
+        series_list.append(build_double_spend(
+            BCH_FIN, BCH_TPB, bch_embargo,
+            NEW_FIN, NEW_TPB, new_embargo, args.n_points, modes))
+        print(f"  built: {series_list[-1]['name']}")
+
+    if not args.no_plots:
+        print()
+        for s in series_list:
+            plot_series(s)
+
+    if args.csv:
+        print()
+        for s in series_list:
+            write_csv(s)
+
+    report_intercepts(series_list, args.x_targets, args.y_targets)
+    report_compare(series_list, tol=args.tol)
+
+    if args.sweep:
+        report_sweep(args, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes)
+
+
+if __name__ == "__main__":
+    main()

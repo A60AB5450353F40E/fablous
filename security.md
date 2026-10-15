@@ -23,7 +23,7 @@ The following table summarizes what changes and what remains invariant:
 | FTL | 2 hour future limit, running cost of timestamp manipulation | One-time manipulation cost reduced |
 | DAA | Response rate per unit time, ASERT half life (in seconds) | Blocks between adjustments (more frequent recalculation) |
 | Tie-breaking | "First seen" tie-breaking method for competing chains | |
-| Parking | Wall-clock lock-in unchanged at ~40 min, specified as 2,400 ticks (4 ten-minute block-equivalents), escalation dynamics | Block count (4 blocks → 40 blocks); escalation granularity changes (tiered floors ~50/44/40/33%) |
+| Parking | Wall-clock lock-in unchanged at ~40 min, specified as 2,400 ticks (4 ten-minute block-equivalents), escalation dynamics | Block count (4 blocks → 40 blocks); the count-keyed tiers become a continuous ramp in tick depth |
 | Finalization | Wall-clock time (~120 min via the aging gate), chainwork threshold | Block count (10 blocks → 100 blocks) |
 | Orphan races | Acceptable threshold (<2%), transaction inclusion across competing blocks | Natural rate (modest increase due to ping fraction of block interval) |
 
@@ -309,6 +309,8 @@ Under default node policy, an orphan race cannot accidentally escalate to depth 
 When one side breaks a tie by finding a block, the other side sees a chain with more work, auto-unparks it, and switches.
 The losing miner accepts defeat and mines on the winning tip like everyone else.
 
+The numbers here are today's 600-tick schedule; the post-activation equivalents (12 blocks to the first whole-block penalty, 40 to the 2× lock-in) are in [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks).
+
 For the race to continue, the losing side must *deliberately refuse to yield to a higher chainwork tip*, ignoring default policy and continuing to mine their own tip despite seeing a valid heavier chain.
 The defender, too, must *deliberately refuse to yield*, because the default policy would switch him to the attacker's winning tip.
 This scenario is not accidental behavior; it requires intent to fight, from at least two parties.
@@ -331,7 +333,10 @@ Each "must ignore" step is a deliberate choice to deviate from default policy an
 Crucially, *both sides* must have intent to fight.
 If either party follows default policy and accepts a +1 loss, the race ends immediately.
 The decision to fight precedes the parking mechanism: parking doesn't cause the conflict, it just determines how the conflict plays out once depth 4 is reached.
-If the whole network is divided into two blocs of equal hashpower (50:50), the probability of reaching lock-in before one side gains a decisive 2-block lead is (nominal, assuming equal per-block work across both tips):
+
+Once the divergence is deep enough that the penalty reaches a whole block, a single extra block is decisive — the winner's raw +1 is worth +2 effective, because the loser must exceed a full block to answer.
+On the 600-tick schedule that first happens at depth 3, so on the 60-tick schedule it first happens at depth 12 (where `P = 1.08W > W`).
+If the whole network is divided into two blocs of equal hashpower (50:50), the probability of winning each required coin flip along the way to that depth is (nominal, assuming equal per-block work across both tips):
 
     P(lock-in) = 0.5^3 = 12.5%
 
@@ -351,30 +356,38 @@ In later sections, we will examine these attack scenarios with more detail.
 
 ###### Block Parking Interaction With Faster Blocks
 
-Parking thresholds are re-expressed in ticks rather than at the same block count, so the defensive posture carries over to 1-minute blocks, and to any future target block time, without recalibration.
-The penalty is graded by the tick depth of the divergence and anchored to the actual chainwork of the defending tip's latest block, keeping every tier well-defined under ASERT difficulty drift:
+The penalty is re-expressed as a continuous, monotone function of the divergence depth in ticks rather than a set of count-keyed tiers, anchored to the defending tip's work since the fork point.
+Writing `D` for that work and `d` for the divergence depth in ticks, the penalty is `P = D * r(d)` with:
 
-- below 600 ticks (the first 9 one-minute blocks of a split): half of the defending tip's latest block, preserving first-seen stickiness at a granularity 10-minute blocks cannot reach;
-- 600 to 1,799 ticks (blocks 10–29): half of a 10-minute block-equivalent;
-- 1,800 to 2,399 ticks (blocks 30–39): one full 10-minute block-equivalent;
-- 2,400 ticks and above (block 40 onward): twice the defending tip's work since the fork point.
+    r(d) = 1/16             for d < 600
+    r(d) = (d / 2400)^2     for 600 <= d < 2400
+    r(d) = 1                for d >= 2400
+
+so the penalty is a flat 1/16 of `D` below 600 ticks, rises quadratically through the middle, and saturates at `D` from 2,400 ticks onward.
 
 Because 2,400 ticks is exactly four 10-minute block-equivalents, the wall-clock lock-in milestone is unchanged at ~40 minutes, not ~4 minutes as a block-count reading would suggest.
+The ramp is continuous and monotone at both knees: the flat floor meets the parabola at 1/16 (d = 600 ticks), and the parabola meets the 2x cap at 1 (d = 2,400 ticks).
+
+The trigger is unchanged and stays block-count based: any block that would reorganize more than one block of the active tip is parked, at any interval.
+Only the unpark penalty is tick-keyed.
+
 What changes is the granularity of the escalation race and the shape of the finish line.
+The first depth at which a one-block lead no longer suffices moves from 3 blocks to 12: on the old cadence a lucky minority could ride a 3-block streak toward the lock-in, whereas a 60-tick minority must reach 12 blocks before a tie stops being broken by a single extra block, and the flat 1/16 floor sits far above any difficulty drift ASERT can produce in ten blocks.
 
-Through the first 9 one-minute blocks the penalty is only half the latest defending block, so the alternating race that drives the escalation table above survives with the same character as today, but reaching the first structural change now costs 9 "must ignore" events rather than 3.
-At block 10 the penalty steps up to half a 10-minute block-equivalent (roughly 5 one-minute blocks), so a simple +1 lead no longer flips observers: a partial lock-in takes hold.
-It remains escapable, however: with a 50:50 split there is roughly a 38% chance that one side or the other builds the 6-block lead that would unpark its rival during the 20-block runway to the next tier (about 19% per side), so a mere tie does not make the lock robust.
-The tolerance widens to a full block-equivalent (10 one-minute blocks) at block 30, before the final 2x lock-in at block 40.
-
-In steady-state ratio terms the maintenance floors through the tiers are then approximately 50%, 44%, 40%, and 33% (just over 1/3 with the strict inequality), reached by racing each tier's buffer: a bare majority enters the first tier in a tie, ~44% survives the second with a 5-block deficit, ~40% survives the third having increased the deficit to 10, and ~33% sustains the final 2x condition indefinitely.
-These are deterministic ratio floors, not attack-success probabilities; a real attacker needs a margin above each floor for confidence, especially in the short-runway middle tiers, where the exact first-passage numbers are derived in [Security Against Parking Chain Split](#security-against-parking-chain-split).
+In steady-state ratio terms the maintenance floor is `1 / (2 + r(d))`, decreasing monotonically from ~48% at the shallowest parked divergence (60-tick schedule; 44% at 600 ticks) to the unchanged ~33% at the 2,400-tick lock-in.
+These are deterministic ratio floors, not attack-success probabilities; a real attacker needs a margin above each floor for confidence, and the exact first-passage numbers are derived in [Security Against Parking Chain Split](#security-against-parking-chain-split).
 
 The terminal floor is a ratio (the 2x fall-behind tolerance), so it is invariant to block time and untouched by faster blocks.
 Initiation, by contrast, gets harder as variance collapses, raising the bar toward majority hashpower.
 The deliberate-action requirement is likewise unchanged: a split still needs at least two parties refusing to yield to a heavier tip, and faster blocks only change how many blocks that refusal must span.
 
-Overall, faster blocks make parking more robust on three fronts: accidental splits and orphan-race escalation become vanishingly rare because the lock-in path now requires nine deliberate refusals instead of three (0.5^9 ≈ 0.2% versus 0.5^3 = 12.5% at equal hashpower); adversarial split initiation gets harder as the longer, lower-variance race raises the bar toward majority hashpower; and the tenfold-finer block cadence gives operators ten times more samples of each competing tip per unit time, so a forming split is spotted sooner and its hashpower balance read with greater statistical certainty.
+Overall, faster blocks make parking more robust on three fronts:
+
+- Accidental escalation becomes negligible, because the alternating race must win a coin flip at each step until a one-block lead no longer suffices — roughly a dozen steps at the 60-tick cadence, so `0.5^12 ≈ 0.02%` versus the legacy `0.5^3 = 12.5%` at equal hashpower.
+- Adversarial split initiation gets harder as the longer, lower-variance race raises the bar toward majority hashpower.
+- The tenfold-finer block cadence gives operators ten times more samples of each competing tip per unit time, so a forming split is spotted sooner and its hashpower balance read with greater statistical certainty.
+
+Both figures are conditional on the two sides being near-evenly matched and both deliberately refusing to yield, so they are upper bounds on an accidental escalation: compounded with the worst-case ~2% rate at which the initial 1-deep tie accidentally arises, an even split is on the order of one accidental escalation per 200,000 blocks, and a split beyond about 60:40 makes it rarer still.
 
 ##### Block Finalization
 
@@ -408,7 +421,7 @@ In a hash war scenario, operators can manually finalize their tip early, ensurin
 
 ###### Block Finalization Interaction With Faster Blocks
 
-Parking and finalization thresholds are re-expressed in ticks rather than kept at a fixed block count; the tiered schedule is specified in the parking section above.
+Parking and finalization thresholds are re-expressed in ticks rather than kept at a fixed block count; the ramp is specified in the parking section above.
 The finalization depth threshold scales from 10 to 100 blocks to preserve the minimum-depth floor, while the aging gate stays fixed at 120 minutes.
 
 | Mechanism | Current | Proposed | Wall-clock time |
@@ -460,10 +473,10 @@ Censorship on a finalized chain is therefore not an indefinite embargo but a rat
 The cost and duration of each sprint are unchanged by faster blocks: reaching the parking lock-in costs the same 2,400 ticks of chainwork, and the run to finalization is bounded by the same ~120-minute aging gate.
 What changes is the statistics, and the change cuts in both directions.
 The far lock-in now spans 40 one-minute blocks instead of 4 ten-minute blocks, so an uninterrupted minority sweep to that depth is much less likely than the old lucky four-block streak.
-But the tiered parking schedule preserves the asymmetry that favors the defender: the defender needs to get lucky across only one tier at a time and ratchet upward, while the attacker must win every race to keep the embargo closed.
-Winning enough of the first nine blocks to reach the tenth automatically banks that tier's five-block buffer, which lowers the hashpower required to reach the next tier or, at equal hashpower, raises the probability instead.
-At 50:50 the defender's route is therefore better than even and improves as each tier is cleared, so an attacker must command well beyond 51% before the chance of an embargo break approaches zero.
-Faster blocks make the sprint neither cheaper nor hopeless: the single lucky sweep is replaced by a sequence of tiered gates whose structure favors the party that needs to win only once, not the party that must win every time.
+And the ramp preserves the asymmetry that favors the defender: from 600 ticks onward the penalty grows with every tick of divergence, so the defender's position improves continuously past that point rather than in steps.
+Because the maintenance floor `1 / (2 + r(d))` is non-increasing in depth, the defending (active) side needs progressively less hashpower to keep the challenger parked, down to the ~33% floor at the 2,400-tick lock-in.
+At 50:50 the defender's route is therefore better than even and improves as the divergence deepens, so an attacker must command well beyond 51% before the chance of an embargo break approaches zero.
+Faster blocks make the sprint neither cheaper nor hopeless: the single lucky sweep is replaced by a monotone ramp whose gradient favors the party that is already ahead, not the party that must win every race.
 
 #### Security Against Finalization Chain Split
 
@@ -522,42 +535,46 @@ If the attacker mistimes the release, the consequences are asymmetric.
 - Too late (after the honest tip has parked the attacker's chain): the reveal is ignored, and the attacker's work is stranded unless he pivots to a finalization chain split.
 
 If the timing is right, the network splits: nodes that saw the attacker's tip block first stay with it, and the rest stay with the honest tip.
-Each side parks the other and will not switch without double the other's accumulated work since the fork.
+Each side parks the other and, at that depth, will not switch without double the other's accumulated work since the fork.
 But the split is not yet permanent: if the attacker stops mining, the honest side eventually reaches double the parked chain's work, and nodes on the attacker's chain unpark the honest tip and switch, healing the split.
 To make the split stick, the attacker must hold it until finalization — which is the point of the drip.
 
 **Initiation is a majority-hashpower undertaking; maintenance is not.**
 Two issues are routinely conflated in discussions of this attack.
 
-To initiate the split the attacker must reach the parking lock-in depth at least tied with the honest tip, which is where the tiered penalty schedule bites.
-The initiation economics are those already derived in the parking section above: each tier has an even-money survival threshold — roughly 50% hashpower to reach the 10–29 block tier in a tie, 44% to survive to the 30–39 tier carrying the 5-block deficit, 40% to reach the 40-block lock-in carrying the 10-block deficit, and 33% to hold the split to finalization.
-These are coin-flip thresholds, not certainties; a real attacker needs a margin above each floor for confidence.
-After activation the attacker must win the propagation race at every block for 9 consecutive rounds just to reach the first structural lock, where the penalty first exceeds a single block, versus 3 rounds today.
-The shorter-race variance that let a sub-majority miner occasionally luck through three rounds has no analogue across nine: at identical total chainwork the longer, tighter race prices out the lucky streak, so initiation gets strictly harder, not cheaper.
+To initiate the split the attacker must reach the parking lock-in depth at least tied with the honest tip, which is where the penalty function bites strongest.
+The initiation economics are those already derived in the parking section above: the even-money survival threshold is a continuous, monotone function of divergence depth rather than a set of tier edges, decreasing from just under even odds at a shallow divergence toward the unchanged ~33% maintenance floor at the 2,400-tick 2× lock-in.
+These are coin-flip thresholds, not certainties; a real attacker needs a margin above each level for confidence.
+After activation the attacker must win the propagation race for 12 blocks just to reach the first depth where a one-block lead no longer suffices, versus 3 blocks today.
+The shorter-race variance that let a sub-majority miner occasionally luck through three blocks has no analogue across twelve: at identical total chainwork the longer, tighter race prices out the lucky streak, so initiation gets strictly harder, not cheaper.
 
-To maintain an established split, the attacker's chain need only stay within the 2x tolerance: each side parks the other as long as neither falls below half the other's accumulated work since the fork.
-This is a pure ratio, so the weaker side needs at least a third of total hashpower to keep the stronger side parked.
+Once the divergence has reached the 2,400-tick lock-in, the attacker's chain need only stay within the 2x tolerance: each side parks the other as long as neither falls below half the other's accumulated work since the fork.
+This is a pure ratio, so the weaker side then needs at least a third of total hashpower to keep the stronger side parked.
 The floor is scale-invariant — it depends only on the 2x threshold, not on block count — so it is identical under 10-minute and 1-minute blocks.
+Below the lock-in the ramp's tolerance is proportionally tighter, so a shallow split is harder to hold than a deep one — the initiation difficulty carries into the early maintenance phase.
 
 Thus the familiar summary, "the attacker's requirement drops from 51% to 33%," is only half the story: the ~33% applies to maintaining a split that already exists, while initiating one still costs near-majority hashpower, and under faster blocks that initiation is no cheaper and considerably harder to win.
 
 **Stone's fork matching.**
 [Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) analyzed the drip variant, where the attacker feeds target nodes one block at a time.
 The fork then appears as a live, ongoing race — two tips diverging block by block — rather than the sudden bulk reveal of a pre-mined secret chain, although the end state is still a deep divergence.
-Stone's numbers are often quoted as support for the 33% figure, but they measure a different quantity: his success probability is end-to-end, folding initiation and maintenance into one number, computed for a depth-only finalization rule without the 120-minute aging gate, and for a flat 2x parking penalty rather than the tiered tick schedule proposed here.
+Stone's numbers are often quoted as support for the 33% figure, but they measure a different quantity: his success probability is end-to-end, folding initiation and maintenance into one number, computed for a depth-only finalization rule without the 120-minute aging gate, and against the original count-keyed parking rule rather than the tick-keyed ramp proposed here, although under his flat-difficulty assumption the two require the same number of whole blocks at every 600-tick depth.
+The ramp is also more robust against drift: the legacy depth-3 threshold lands exactly on a whole block of work, so a hair of difficulty drift collapses it into a +1 lead, whereas the ramp's 1.6875-block penalty at that depth leaves about two-thirds of a block of margin before the same collapse.
 His headline value, roughly 48% at 50% hashpower for a parked fork match, is therefore neither the maintenance floor nor directly applicable to BCH's actual max(depth, age) finalization.
 What his analysis does establish, and what remains true here, is that parking relaxes the race for a sustaining attacker: the parked fork may fall up to 2x behind without converting target nodes, and timing or ASERT-drift mishaps become tolerable.
 That is the cheap-maintenance stage described above, and it does not cheapen initiation.
-Faster blocks make initiation significantly more expensive — the race to parking runs 40 lower-variance rounds instead of 4 higher-variance ones at identical total chainwork — while leaving the maintenance floor untouched.
+Faster blocks make initiation significantly more expensive — the race to the 2× lock-in runs 40 lower-variance rounds instead of 4 higher-variance ones at identical total chainwork — while leaving the maintenance floor untouched.
 
-Running the model at depth-consistent parameters (a re-implementation of Stone's model: [source](./extras/stone/stone_all_attacks.py)) confirms this direction quantitatively.
-At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minute blocks), the new scheme's fork-matching success curve with parking sits below BCH's current parking curve across the entire sub-majority range, and above the crossing near 0.60 hashpower the two curves converge to near-certainty, where no parking scheme offers resistance anyway — so the attack is harder everywhere it matters, as the figure below shows.
+Running the model at depth-consistent parameters (a re-implementation of Stone's model: [source](./extras/stone/stone_all_attacks.py)) confirms this quantitatively.
+At equivalent wall-clock finalization (100 one-minute blocks against 10 ten-minute blocks), the new scheme's fork-matching success curve with parking sits at or below BCH's current parking curve across the full plotted range, and strictly below it between roughly 8% and 87%; outside that band the curves coincide, both saturating toward 0 at low hash and 1 at high hash, as the figure below shows.
 
 <p align="center"><img src="img/fork_attack_plot.png" width="800"></img></p>
 
 **Figure:** Stone's Fork Matching Attack on Parking and Finalization
 
-Remarkably, this also beats the 10-min no-parking scenario across the same sub-majority range. The gain comes from moving the first structural parking tier from 4 to 10 block confirmations, which eliminates the shallow race a lucky minority could win today, and from sharper per-block convergence at finer granularity, which decays a minority attacker's survival probability faster over the same wall-clock embargo. The hashpower requirement for 50% success probability increases from ~52% to ~57%, and at the low end the difference is more radical: the requirement for 10% success probability increases from ~33% to ~45%.
+The gain comes from moving the first depth at which a one-block lead no longer suffices from 3 to 12 blocks: on the old 600-tick cadence a lucky minority could ride a 3-block streak into the 2× lock-in at depth 4, whereas on the 60-tick cadence a minority must reach 12 blocks before a one-block lead stops sufficing, and the ramp reaches the 2× rule only at 40 blocks (2,400 ticks).
+The finer cadence also packs more independent samples into the same wall-clock window, decaying a minority attacker's survival probability faster over that window.
+The hashpower requirement for 50% success probability increases from ~51% to ~58%, and at the low end the difference is more radical: the requirement for 10% success probability increases from ~33% to ~46%.
 
 In practice the attacker must sustain the fork for `max(depth, 120 minutes)`, which under normal cadence is the ~120-minute aging floor in both block-time regimes, modestly lengthening the window beyond Stone's depth-only figure and making the model's success probabilities upper bounds on the actual end-to-end outcome.
 
@@ -571,7 +588,7 @@ Parking and the aging gate together force the dripping model, for two complement
 - It is the combination — parking forcing the slow drip and aging forcing per-node timing precision across that drip — that makes the split genuinely hard to execute.
 
 **Detection, response, and the coordination game.**
-A fork at or near parking depth is conspicuous: surprise 4-block (after activation, 40-block) reorgs do not happen by accident, and a drip reads as a prolonged orphan race that refuses to resolve.
+A fork at or near the 2× lock-in depth is conspicuous: surprise reorgs of that depth (4 blocks before activation, 40 after) do not happen by accident, and a drip reads as a prolonged orphan race that refuses to resolve.
 Once detected, the network has until finalization to respond, and the wall-clock timescales are the same by design in both regimes: parking lock-in at ~40 minutes, finalization at ~120 minutes on the aging gate, and an ~80-minute response window.
 Faster blocks do not move these milestones; what they change is resolution.
 The tenfold-finer block cadence yields ten times more samples of each competing tip per unit time, so a forming split is identified sooner and its hashpower balance is read with far greater statistical certainty — the divergence of the two tips' block-production rates is itself the signal that a partition is underway.
@@ -610,31 +627,33 @@ The probability of an attacker with hashpower `q` (as a fraction of total networ
 A higher handicap `n` exponentially reduces the chance of success.
 Increasing race length (higher `m`) improves chances for majority attackers but worsens them for minority attackers.
 
-**Table:** Probability to overtake when starting with handicap `n` and before the honest network produces `m` more blocks.
+**Table:** Probability to overtake when starting with handicap `n >= 1` and before the honest network produces `m` more blocks.
+Rows with `n + m <= 3` apply to both schedules; rows with `n + m >= 4` are pre-parking only on the 60-tick schedule.
+`n = 3` has no row in the legacy range, because `n + m <= 3` with `m >= 1` admits no such race.
+The `n = 0` case is the no-handicap double-spend race tabulated in [Security Against Double-Spend Attack](#security-against-double-spend-attack).
 
 n | m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-0 | 1 | 10% | 25% | 33% | 40% | 50% | 60% | 67% | 75% | 90% | 100%
 1 | 1 | 1% | 6% | 11% | 16% | 25% | 36% | 45% | 56% | 81% | 100%
 1 | 2 | 0% | 5% | 11% | 18% | 31% | 48% | 60% | 74% | 95% | 100%
-1 | 3 | 0% | 4% | 10% | 18% | 34% | 54% | 69% | 83% | 98% | 100%
 2 | 1 | 0% | 2% | 4% | 6% | 13% | 22% | 30% | 42% | 73% | 100%
-2 | 2 | 0% | 2% | 4% | 9% | 19% | 34% | 47% | 63% | 92% | 100%
-3 | 1 | 0% | 0% | 1% | 3% | 6% | 13% | 20% | 32% | 66% | 100%
 .. | .. | .. | .. | .. | .. | .. | .. | .. | .. | .. | ..
-1 | 7 | 0% | 1% | 5% | 15% | 40% | 69% | 86% | 96% | 100% | 100%
-1 | 8 | 0% | 1% | 5% | 14% | 40% | 72% | 88% | 97% | 100% | 100%
 1 | 9 | 0% | 1% | 4% | 13% | 41% | 74% | 90% | 98% | 100% | 100%
-2 | 7 | 0% | 0% | 3% | 10% | 30% | 61% | 80% | 94% | 100% | 100%
-2 | 8 | 0% | 0% | 3% | 9% | 31% | 64% | 84% | 96% | 100% | 100%
-3 | 7 | 0% | 0% | 1% | 6% | 23% | 53% | 75% | 92% | 100% | 100%
+1 | 10 | 0% | 0% | 3% | 13% | 41% | 76% | 91% | 99% | 100% | 100%
+1 | 11 | 0% | 0% | 3% | 12% | 42% | 77% | 93% | 99% | 100% | 100%
+2 | 9 | 0% | 0% | 2% | 9% | 32% | 67% | 86% | 97% | 100% | 100%
+2 | 10 | 0% | 0% | 2% | 8% | 33% | 69% | 88% | 98% | 100% | 100%
+3 | 9 | 0% | 0% | 1% | 6% | 25% | 60% | 82% | 96% | 100% | 100%
 
-We calculate only for `n + m <= 4` and `n + m <= 9` because once one side reaches block parking threshold, the race conditions radically change:
+We tabulate the pre-parking race for `n` in {1, 2, 3}, up to the last divergence at which the race is decided before the defending chain reaches the depth where the whole-block penalty applies — `n + m <= 3` on the 600-tick schedule and `n + m <= 12` on the 60-tick schedule.
+At those depths the attacker wins only while the defender's depth stays below the whole-block threshold; one row deeper and a win requires surviving brackets that already carry the penalty.
+The shallow half-block tier does not move the cutoff, because it is re-expressed as first-seen stickiness, so normal reorg dynamics still apply there.
+Beyond that point the race conditions radically change:
 
-- The loser's handicap ramps up to `l = m_winner * 2 - m_loser` blocks worth of chainwork, because parked blocks effectively count at half weight.
+- The loser's handicap then ramps up to `l = m_winner * 2 - m_loser` blocks worth of chainwork, because parked blocks effectively count at half weight.
 - The new race becomes `P(overtake) = I_q(l + 2 * k, k)`, where `k` is the number of additional honest blocks until finalization.
 The loser must overcome handicap `l` while producing double chainwork (`2 * k`) to match each `k` honest blocks.
-- Note that with 10-minute blocks there's a one time jump to the new regimen, while with 1-minute blocks it ramps up: +5 when honest network reaches 10, then additional +5 when it reaches 30, and finally becomes `2 * k` at 40, matching the handicap of 10-minute blocks at 4.
+- Note that with 10-minute blocks the penalty steps from a one-block increment straight to the full 2× between depths 3 and 4, while with 1-minute blocks it ramps continuously from a one-block increment at depth 12 to the full 2× at depth 40.
 
 For this race extension, chances for recovery are really slim (<2%) even for 51% attackers (or defenders, if they lost).
 
@@ -683,26 +702,25 @@ and solving for `X / C` ratio gives us:
 
     X / C = (n + m) * (1 / P(overtake) - 1)
 
-**Table:** Break-even ratio `X / C` (* indicates ratio exceeds 10,000)
+**Table:** Break-even ratio `X / C` for `n >= 1` (* indicates ratio exceeds 10,000).
+Rows with `n + m <= 3` apply to both schedules; rows with `n + m >= 4` are pre-parking only on the 60-tick schedule.
+`n = 3` has no row in the legacy range, because `n + m <= 3` with `m >= 1` admits no such race.
+The `n = 0` case is the no-handicap double-spend race tabulated in [Security Against Double-Spend Attack](#security-against-double-spend-attack).
 
 n | m | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0
 1 | 1 | 198 | 30 | 16 | 11 | 6 | 4 | 2 | 2 | 0 | 0
 1 | 2 | 808 | 56 | 25 | 14 | 7 | 3 | 2 | 1 | 0 | 0
-1 | 3 | 3,146 | 102 | 37 | 18 | 8 | 3 | 2 | 1 | 0 | 0
 2 | 1 | 2,997 | 189 | 80 | 44 | 21 | 11 | 7 | 4 | 1 | 0
-2 | 2 | 8,692 | 252 | 88 | 42 | 17 | 8 | 5 | 2 | 0 | 0
-3 | 1 | * | 1,020 | 333 | 152 | 60 | 27 | 16 | 9 | 2 | 0
 … | … | … | … | … | … | … | … | … | … | … | …
-1 | 7 | * | 768 | 139 | 45 | 12 | 4 | 1 | 0 | 0 | 0
-1 | 8 | * | 1,196 | 183 | 54 | 13 | 4 | 1 | 0 | 0 | 0
 1 | 9 | * | 1,834 | 237 | 64 | 15 | 4 | 1 | 0 | 0 | 0
-2 | 7 | * | 2,137 | 303 | 86 | 21 | 6 | 2 | 1 | 0 | 0
-2 | 8 | * | 3,215 | 384 | 99 | 22 | 6 | 2 | 0 | 0 | 0
-3 | 7 | * | 6,071 | 666 | 161 | 34 | 9 | 3 | 1 | 0 | 0
+1 | 10 | * | 2,779 | 303 | 75 | 16 | 4 | 1 | 0 | 0 | 0
+1 | 11 | * | 4,168 | 385 | 87 | 17 | 4 | 1 | 0 | 0 | 0
+2 | 9 | * | 4,796 | 482 | 113 | 23 | 5 | 2 | 0 | 0 | 0
+2 | 10 | * | 7,101 | 603 | 129 | 24 | 5 | 2 | 0 | 0 | 0
+3 | 9 | * | * | 996 | 200 | 36 | 8 | 3 | 1 | 0 | 0
 
-Due to exponential nature of probabilities, with faster blocks they converge faster in wall-clock time and reach higher multiples, meaning any sniping fight would likely resolve before reaching even the first parking tier.
+Due to exponential nature of probabilities, with faster blocks they converge faster in wall-clock time and reach higher multiples, meaning any sniping fight would likely resolve before reaching even the first incremental penalty.
 
 Still, it is interesting to examine how parking affects the 10-minute blocks game.
 If the attacker has lost the race to parking, he faces a different choice:
@@ -718,7 +736,7 @@ and solving for `X / C` ratio gives us:
 
     X / C = (l + k - 3) / P(overtake) - (l + k + 3)
 
-**Table:** Break-even ratio `X / C` (* indicates ratio is >10k) for attempt to recover from a losing race having mined 3 blocks
+**Table:** Break-even ratio `X / C` (* indicates ratio is >10k) for an attempt to recover from a losing race, having mined 3 blocks.
 
 l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -731,9 +749,10 @@ l | k | 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 5 | 7 | * | * | * | * | 1,215 | 107 | 24 | 1 | -6 | -6
 
 Negative values indicate the attacker is favored to profit even without any extra reward `X`, because continuing salvages the sunk cost (from the current state: win +3 for continue or lose -3 for abandon, a difference of 6).
-We can see how the break-even ratio for a 51% attacker jumps from 60 to 375, and for 67% attacker from 16 to 40, making this path viable only for 75%+ attackers.
+Comparing the two tables, the break-even multiple required to keep racing rises steeply once the loser faces the 2× handicap: at 51% hash it is already in the high hundreds, and at 67% it reaches double digits, so this path is viable only for attackers around 75% and above.
+The pre-parking reference row for that comparison — a one-block loss at depth 4 (`n = 3, m = 1`), one row past the tabulated cutoff — is not shown, because at that depth the whole-block penalty already applies on the 600-tick schedule.
 
-For brevity we omit the tiered calculation for 1-minute blocks, since it is clear that these races become hopeless when parking penalty is applied.
+For brevity we omit the 1-minute calculation, since it is clear that these races become hopeless once the parking penalty is applied.
 
 Above we saw how minority hashpower has low multiples only at low confirmations.
 Even a 0.4 attacker needs a multiple greater than 11 to be tempted to snipe when he's only 1 block behind.
@@ -743,7 +762,7 @@ This means that occurrence of such an attack becomes more plausible due to lower
 However, a 3.4 BCH fee would still be a rare outlier, and in the entire chain's history only 2803 blocks have had a fee greater than 3.4 BCH, only 3 of them at height greater than 500k.
 
 Thus, we expect these sniping events to be extremely rare even with shorter blocks.
-If they do occur, we expect them to resolve by the first parking tier: 4 confirmations (~40 minutes) with 10-minute blocks, or 10 confirmations (~10 minutes) with 1-minute blocks.
+If they do occur, we expect them to resolve at the first incremental penalty: 3 confirmations (~30 minutes) with 10-minute blocks, or 12 confirmations (~12 minutes) with 1-minute blocks.
 Even if they did happen, they'd be less disruptive with faster blocks.
 
 **Implications for Bitcoin Cash**
@@ -797,10 +816,11 @@ m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 8 | 0% | 2% | 8% | 21% | 53% | 79% | 92% | 98% | 100% | 100%
 9 | 0% | 1% | 7% | 20% | 53% | 80% | 93% | 99% | 100% | 100%
 10 | 0% | 1% | 6% | 19% | 54% | 81% | 94% | 99% | 100% | 100%
+11 | 0% | 1% | 5% | 17% | 54% | 83% | 95% | 99% | 100% | 100%
+12 | 0% | 0% | 4% | 16% | 54% | 84% | 96% | 100% | 100% | 100%
 
-We calculate through m=3 for 10-minute blocks: at m=4 the divergence is already 3 blocks deep, where parking's depth-3 one-block penalty begins to bind (and 2× parking applies from m=5 onward).
-For 1-minute blocks the weak shallow tier covers divergence depths 1–9, so the pre-parking race runs through m=10; the first structural tier begins at divergence depth 10 (m=11).
-Rows m=1–3 apply to both regimes; rows m=4–10 are pre-parking only for 1-minute blocks.
+We calculate through m=3 for 10-minute blocks: there the count-keyed penalty's extra work already reaches one full block at the third block of divergence, and the 2× rule applies from the fourth onward.
+For 1-minute blocks the flat 1/16 floor adds no additional block requirement below depth 12.
 
 If the honest network reaches parking first, the attacker's chain will be parked on release and face higher requirements if it is to replace the honest network's tip.
 
@@ -851,6 +871,8 @@ m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 8 | * | 405 | 84 | 33 | 13 | 9 | 8 | 7 | 7 | 7
 9 | * | 646 | 112 | 40 | 15 | 10 | 9 | 8 | 8 | 8
 10 | * | 1,011 | 148 | 48 | 17 | 11 | 10 | 9 | 9 | 9
+11 | * | 1,557 | 192 | 57 | 19 | 12 | 11 | 10 | 10 | 10
+12 | * | 2,367 | 247 | 67 | 20 | 13 | 12 | 11 | 11 | 11
 
 Currently, with 10-min target block time, the BCH block reward is about 3.125 BCH.
 At 1-conf (`m = 2`) the break-even ratio for a 51% attacker is 2, which corresponds to about 6.25 BCH, so a recipient is safe against a 51% attacker only while the attacker's total pending double-spend value stays below that figure.
@@ -898,27 +920,29 @@ For majority attackers, the probability increases but the break-even converges t
 This means that required value to make the attack worthwhile grows linearly with number of confirmations.
 With a 1-minute target the `C` will be 1/10th of 10-minute value, and for some absolute `X` the recipient should ask for 10 times more confirmations to have equal security against 67% hashpower double-spend attack.
 
-The same conclusion falls out of the full bounded race rather than the individual break-even rows, and the figures below show the end-to-end success probability under Stone's model, reimplemented from "Attacks Against Auto-finalization and Fork Parking" ([source](./extras/stone/stone_all_attacks.py)) with the tick-scaled parking schedule substituted for his flat 2× rule (the same model file as the fork-matching figure above).
-The reimplementation reproduces Stone's published figures and hand-derived analytic anchors at his parameters (see `print_stone_validation()`); at 600 ticks the tiered schedule reduces to his parking rule exactly.
+The same conclusion falls out of the full bounded race rather than the individual break-even rows, and the figures below show the end-to-end success probability under Stone's model, reimplemented from "Attacks Against Auto-finalization and Fork Parking" ([source](./extras/stone/stone_all_attacks.py)) with the tick-keyed ramp substituted for his count-keyed parking rule (the same model file as the fork-matching figure above).
+The reimplementation reproduces Stone's published figures and hand-derived analytic anchors at his parameters (see `print_stone_validation()`); at 600 ticks the ramp yields the same whole-block requirement as his parking rule at every depth.
 The curves below differ only in the substituted schedule and finer-grained block times.
 
-Holding the confirmation count fixed instead of scaling it is a real regression: at 1 confirmation in both regimes, the wall-clock cover shrinks tenfold, from ~10 minutes to ~1 minute, and lower end of the success curve rises because block count runway to parking is greater: 3 blocks runway to full parking vs 9 blocks runway to first tier.
+Holding the confirmation count fixed instead of scaling it is a real regression: at 1 confirmation in both regimes, the wall-clock cover shrinks tenfold, from ~10 minutes to ~1 minute, and the success curve rises because the block-count runway to the 2× penalty is greater — 40 blocks instead of 4 — even though the ramp's first incremental penalty appears only at block 12.
 The trade-off is the extra security against [parking chain split](#security-against-parking-chain-split).
-Scaling the count to preserve wall clock flips the comparison: at a 1-confirmation-equivalent policy (1 × 10 minutes versus 10 × 1 minute), and at a 10-confirmation-equivalent policy (10 × 10 minutes versus 100 × 1 minute), the 1-minute scheme sits strictly below current BCH across the sub-majority range, with and without parking.
-The mechanism is the one already described: ten times as many confirmation events per wall-clock embargo decay a minority attacker's survival probability ten times faster in block-count terms, while the parking penalty ramps earlier in wall-clock time — the first structural tier engages after ~10 minutes rather than ~40, and the full 2× handicap still arrives at the same ~40 minutes but after 40 confirmations instead of 4.
-The shallow-embargo comparison shows the same ordering even before the deeper parking tiers matter, so the gain does not depend on the 2× tier alone.
+
+Scaling the count to preserve wall clock flips the comparison over most of the minority range: at a 1-confirmation-equivalent policy (1 × 10 minutes versus 10 × 1 minute), the 1-minute scheme sits strictly below current BCH for an attacker below roughly 47% hash, and the two curves cross near that point.
+Below the crossover the tenfold-larger embargo count dominates: more confirmations means a minority attacker's catch-up probability decays faster.
+Above it the penalty onset dominates instead: the ramp adds no whole block of extra work until the divergence reaches 12 blocks, whereas today's rule first bites at 3, so a near-majority attacker gets more shots to catch up if he falls behind.
 
 <p align="center"><img src="img/double_spend_plot_1_1.png" width="800"></img></p>
 
-**Figure:** Double-spend success with the confirmation count held fixed at 1 (no scaling): 10-minute vs 1-minute blocks. Keeping the same block-count requirement without scaling the depth reduces wall-clock security tenfold. Greater block-count distance to parking lifts the lower end of success curve.
+**Figure:** Double-spend success with the confirmation count held fixed at 1 (no scaling): 10-minute vs 1-minute blocks. Keeping the same block-count requirement without scaling the depth reduces wall-clock security tenfold. The greater block-count runway to the 2× penalty lifts the 1-minute parking curve most in the middle of the range (0.71 vs 0.41 success at 50% hash).
 
 <p align="center"><img src="img/double_spend_plot_1_10.png" width="800"></img></p>
 
-**Figure:** A 1-confirmation policy scaled to equal wall-clock (1 × 10 minutes vs 10 × 1 minute): the 1-minute scheme is strictly harder across the minority-hash range with intercept at ~52% hash-power.
+**Figure:** A 1-confirmation policy scaled to equal wall-clock (1 × 10 minutes vs 10 × 1 minute): the 1-minute scheme is strictly harder below roughly 47% hash, where the curves cross at about 34% success.
 
 <p align="center"><img src="img/double_spend_plot_10_100.png" width="800"></img></p>
 
-**Figure:** A 10-confirmation policy scaled to equal wall-clock (10 × 10 minutes vs 100 × 1 minute): the improvement is concentrated in the minority range, with parking providing strong additional protection and parity at supermajority hashpower. Here parking aids the defender, the opposite of its role in the fork-matching charts.
+**Figure:** A 10-confirmation policy scaled to equal wall-clock (10 × 10 minutes vs 100 × 1 minute): the improvement is concentrated in the <66% range before the two parking curves cross, after which the 1-minute scheme becomes easier because it converges faster (0.77 vs 0.66 success at 67% hash).
+Here parking aids the defender, the opposite of its role in the fork-matching charts.
 
 To conclude, for some deposit value `X`, economic security against supermajority hashpower is preserved (economic security grows linearly with chainwork).
 Against minority hashpower, economic security is reached faster (economic security grows exponentially with chainwork).
@@ -969,7 +993,7 @@ Note that even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majorit
 
 **Direction of *&gamma;* under this CHIP.** Two effects pull in opposite directions and neither is settled enough to sign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10× so honest blocks propagate faster in absolute terms, and the 10× finer cadence provides more independent samples per unit time. The claim elsewhere in this document that selfish-mining risk increases "modestly" is the conservative worst-case reading, not a derived result. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
 
-**What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the measured end-to-end thresholds *rise*: even-odds ~52% → ~57%, 10%-success ~33% → ~45% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
+**What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the measured end-to-end thresholds *rise*: hash needed for 50% success rises from ~51% to ~58%, and hash needed for 10% success rises from ~33% to ~46% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
 
 **Bottom line.** Under the Eyal–Sirer assumptions — uniform per-block reward, non-atomic miners, vanilla selfish mining — the threshold is a function of *&gamma;*, connectivity and tie-breaking, not of target block time, and any claim that faster blocks reduce it under those assumptions must demonstrate that faster blocks raise *&gamma;*.
 The uniform-reward assumption is what makes this a *&gamma;*-only statement, and it is the assumption Carlsten et al. relax: in the fee-dominant regime a selfish miner can profit with arbitrarily low hashpower and arbitrarily poor connectivity by choosing which blocks to withhold based on their fee content, so *&gamma;* is no longer the binding constraint.
@@ -1020,16 +1044,16 @@ At the 60-second target the fixed cost is a material fraction of a gap that can 
 This is a genuine argument in favour of faster blocks, and it rests on real-world engineering limits rather than on the theory the paper develops.
 
 **What bounds the risk.** Three things.
-First, this is not today's regime and not an imminent one: under the [subsidy schedule](#block-subsidy), the coinbase does not become negligible for at least a few decades, and this proposal leaves issuance per hour unchanged.
+First, this is not today's regime and not an imminent one: under the [subsidy schedule](./readme.md#block-subsidy), the coinbase does not become negligible for at least a few decades, and this proposal leaves issuance per hour unchanged.
 Second, both undercutting and petty-compliant tie-breaking are coordination attacks rather than chainwork attacks — they require a third of hashpower to *change its tie-break policy* — and we are not aware of a documented instance of either on a live chain in the decade since publication.
 Third, the paper's own prescription, permanent inflation to keep the block reward non-negligible, would break the 21M cap, which is not open to this or any BCH CHIP.
 
 **Relationship to the rest of this document.**
 [Tie Breaker Rule](#tie-breaker-rule) describes the first-seen rule but did not previously flag it as an assumption; the analysis above depends on it, and this section is the flag.
-Parking's shallow tier is not a different kind of object: it is a chain-selection policy in the same sense that first-seen is, so it is the same thing the coordination attack targets rather than a barrier standing in front of it.
-A miner willing to deviate from first-seen is equally willing to deviate from the half-block out-work requirement, and swapping in a fee-minimizing criterion is the same move Theorem 5.1 already models — the tier decides which tip wins a tie, but the choice of tie-break rule stays a miner-local policy that a third of hashpower can switch.
-The tier therefore does not raise the cost of undercutting; it relocates the knob, and everything the analysis above says about first-seen applies to it verbatim.
-This holds for pure undercutting, which never diverges deeper than one block and so never reaches parking's deeper tiers; the 2× tier would bind only if undercutting were compounded with withholding to build a private fork, and the paper explicitly excludes that combination from its model.
+Parking is not a different kind of object: it is a chain-selection policy in the same sense that first-seen is, so it is the same thing the coordination attack targets rather than a barrier standing in front of it.
+A miner willing to deviate from first-seen is equally willing to deviate from the parking out-work requirement, and swapping in a fee-minimizing criterion is the same move Theorem 5.1 already models — parking decides which tip wins a tie, but the choice of tie-break rule stays a miner-local policy that a third of hashpower can switch.
+Parking therefore does not raise the cost of undercutting; it relocates the knob, and everything the analysis above says about first-seen applies to it verbatim.
+This holds for pure undercutting, which never diverges deeper than one block and so never reaches the parking penalty at all; the 2× region would bind only if undercutting were compounded with withholding to build a private fork, and the paper explicitly excludes that combination from its model.
 
 #### Timewarp Attacks
 
@@ -1168,7 +1192,7 @@ A recurring objection is that the variance reduction this CHIP touts as a benefi
 
 **Variance is the underdog's weapon.** In any race between an attacker with hashpower fraction q and the honest network with 1-q, the minority party can only win by getting lucky. The favorite wins in expectation; the underdog wins only through the variance of the race. Reducing variance therefore transfers advantage from the underdog to the favorite. In every sub-majority attack scenario — shallow double-spends, parking-split initiation, sniping with less than half the hash — the attacker is the underdog and the honest network is the favorite. Reduced variance makes the attacker's lucky streak less likely and makes the honest majority's win more reliable.
 
-This is the same concentration effect the Stone fork-matching model quantifies above: at equal wall-clock embargo, the 1-minute scheme's success curve sits strictly below the 10-minute curve across the sub-majority range, with the even-odds threshold rising from ~52% to ~57% and the 10%-success threshold from ~33% to ~45%. The "predictability" an attacker gains is the predictability of losing.
+This is the same concentration effect the Stone fork-matching model quantifies above: at equal wall-clock to finalization, the 1-minute scheme's fork-matching curve sits at or below the 10-minute curve across the full plotted range, strictly below it between roughly 8% and 87%, with the even-odds threshold rising from ~51% to ~58% and the 10%-success threshold from ~33% to ~46%. The "predictability" an attacker gains is the predictability of losing.
 
 **Predictable attack costs are symmetric.** An attacker renting hash for a fixed window can predict their block count more accurately with 1-minute blocks — but so can the honest network, and the race outcome is governed by relative hashpower, not by either party's absolute count. More events per unit time means the law of large numbers applies sooner, and the law of large numbers favors the majority. The only party whose outcome becomes more predictable in a useful way is the party that was going to win anyway.
 
@@ -1176,7 +1200,7 @@ This is the same concentration effect the Stone fork-matching model quantifies a
 
 **Fixed-size "juicy" targets are the one real exception.** A transaction or output whose absolute value does not scale with block time — a segwit-recovery-style anyone-can-spend, a single whale fee — becomes 10× more attractive relative to the coinbase, because the coinbase shrinks while the target does not. This is conceded in [Security Against Targeted Tip Rewrite (Sniping)](#security-against-targeted-tip-rewrite-sniping): the absolute fee threshold for a profitable snipe drops 10× (e.g., ~34 BCH to ~3.4 BCH). The mitigations are the same as there: such anomalies are rare (three blocks above the 3.4 BCH threshold since height 500,000), the resulting race resolves in ~10 minutes instead of ~40, and parking still bounds any attempt that goes deep. For steady-state fee sniping, where the target is a block's worth of ordinary fees, the target scales down with the block and the ratio is invariant.
 
-**False confidence is a transition risk, not a steady-state property.** A 1-minute confirmation is a weaker synchronization point than a 10-minute one, and the CHIP does not hide this. The risk that an application treats it as equivalent is exactly the confirmation-misread case analyzed in [Silent Assumptions](#silent-assumptions): the `confirmations_ticks` field exists so a service can express the chainwork it actually intended, and the chipnet run ahead of mainnet exists so misreads surface before they can cost money. A service that scales its confirmation count 10× gets the same chainwork with less variance; a service that does not scale is making a policy choice with its eyes open, not being tricked.
+**False confidence is a transition risk, not a steady-state property.** A 1-minute confirmation is a weaker synchronization point than a 10-minute one, and the CHIP does not hide this. The risk that an application treats it as equivalent is exactly the confirmation-misread case analyzed in [Silent Assumptions](./readme.md#silent-assumptions): the `confirmations_ticks` field exists so a service can express the chainwork it actually intended, and the chipnet run ahead of mainnet exists so misreads surface before they can cost money. A service that scales its confirmation count 10× gets the same chainwork with less variance; a service that does not scale is making a policy choice with its eyes open, not being tricked.
 
 **What this means for the "it is just a re-expression" reading.** In the invariant dimensions — throughput, coinbase per hour, chainwork per hour, attack cost per unit of chainwork — the objection is right: 1-minute blocks are a re-expression of 10-minute blocks, and the CHIP does not claim otherwise. In the variant dimensions — user wait-time variance, confirmation granularity, and the underdog's variance advantage — the change is real, and it points in the defender's direction. The honest summary is: faster blocks do not buy more security per hour against a majority attacker (nothing does, short of more hashpower); they buy better user experience, finer confirmation granularity, and a measurable reduction in the sub-majority attacker's odds — at the cost of a higher orphan rate and a one-time transition.
 
@@ -1204,7 +1228,7 @@ Under normal conditions (hashpower matching difficulty), the thresholds are give
 
 | Threshold | 10-minute blocks | 1-minute blocks | Wall-clock time |
 |-----------|------------------|-----------------|-----------------|
-| Parking trigger | 4 blocks | 40 blocks | ~40 min |
+| Parking 2× lock-in | 4 blocks | 40 blocks | ~40 min |
 | Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min |
 | Finalization aging gate | 120 min | 120 min | ~120 min |
 
@@ -1213,20 +1237,20 @@ Auto-finalization fires on `max(depth, aging)`, so under normal cadence the 120-
 Note that if hashpower is split, both tips become slower, extending the runway to parking and finalization.
 In that scenario, reduced hashpower pushes time-to-depth above the 120-minute aging gate, so the depth gate binds instead.
 The following table accounts for the changed `hashpower/difficulty` ratio on each tip and ASERT difficulty reductions in response to missing hashpower.
-Because the parking threshold (2,400 ticks) and the finalization depth floor (10 block-equivalents) are both chainwork-scaled, the wall-clock times are identical in both block-time regimes; only the block counts differ.
+Because the parking lock-in (2,400 ticks) and the finalization depth floor (10 block-equivalents) are both chainwork-scaled, the wall-clock times are identical in both block-time regimes; only the block counts differ.
 
 **Table: Partition Duration Thresholds with Split Hashpower**
 
-| Split | Time to parking | Time to finalization |
+| Split | Time to 2× lock-in | Time to finalization |
 | -- | -- | -- |
 | 10:90 | 388 min | 526 min |
 | 33:67 | 119 min | 176 min |
 | 49:51 | 81 min | 121 min |
 
-**Short partitions (under parking threshold):** The minority chain is abandoned on reconnection, and its transactions return to the mempool.
+**Short partitions (under the parking lock-in):** The minority chain is abandoned on reconnection, and its transactions return to the mempool.
 Resolution is automatic and seamless.
 
-**Medium partitions (between parking and finalization):** The minority side sees the majority chain as parked on reconnection.
+**Medium partitions (between the parking lock-in and finalization):** The minority side sees the majority chain as parked on reconnection.
 If the hashpower split was more uneven than 33:67, the majority chain already exceeds the 2x chainwork threshold required for unparking, and resolution is automatic and seamless.
 If the split was closer to even, both sides may have sufficient chainwork to resist automatic unparking, risking escalation toward finalization.
 The weaker chain still has an objective disadvantage, and its operators are expected to manually unpark the dominant chain to resolve the split.
@@ -1254,7 +1278,7 @@ This is extremely difficult, and miners would detect unusual network behavior we
 
 **What remains unchanged:**
 
-- Parking and finalization wall-clock thresholds (~40 minutes to parking, ~120 minutes to finalization, ~80-minute response window), since both are chainwork-scaled.
+- Parking and finalization wall-clock thresholds (~40 minutes to the 2× lock-in, ~120 minutes to finalization, ~80-minute response window), since both are chainwork-scaled.
 - Automatic reconciliation for partitions under the finalization threshold (assuming a hashpower split more uneven than 33:67).
 - Manual intervention requirement for partitions with near-even hashpower splits exceeding parking or finalization.
 
