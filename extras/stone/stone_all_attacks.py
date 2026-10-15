@@ -575,13 +575,21 @@ def signed_segments(xs, ya, yb, tol=1e-6):
         c = _classify(d[i], tol)
         if c != cur:
             d0, d1 = d[i - 1], d[i]
-            xb = (xs[i - 1] + (xs[i] - xs[i - 1]) * (d0 / (d0 - d1))
-                  if d1 != d0 else xs[i])
+            if d0 == 0.0:
+                xb = xs[i - 1]
+            elif d1 == 0.0:
+                xb = xs[i]
+            elif d0 * d1 < 0.0:                 # genuine sign change
+                xb = xs[i - 1] + (xs[i] - xs[i - 1]) * (d0 / (d0 - d1))
+            else:                               # tol-band edge, no root in span
+                xb = 0.5 * (xs[i - 1] + xs[i])
+            xb = min(max(xb, xs[i - 1]), xs[i]) # keep bounds monotone
             bounds.append(xb)
             signs.append(cur)
             cur = c
     signs.append(cur)
     bounds.append(xs[-1])
+    assert all(bounds[k] <= bounds[k + 1] for k in range(len(bounds) - 1)), bounds
     return [(signs[k], bounds[k], bounds[k + 1]) for k in range(len(signs))]
 
 
