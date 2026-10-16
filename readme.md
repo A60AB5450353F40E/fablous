@@ -934,41 +934,90 @@ To maintain the same nominal depth, we redefine this to 60,000 ticks (equivalent
 Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000`.
 With every interval equal to 600 this reduces to `b - c >= 100`, the current rule.
 
-### Block Parking
+### Block Parking and Unparking
 
-Parking resists a reorganization by requiring the competing chain to exceed the current tip's accumulated work by a penalty that grows with the depth of the reorg, rather than requiring merely one more unit of work.
-Today, the penalty function can be expressed in whole blocks: a competing chain must exceed the current tip by half a block of extra work at reorg depths 1–2, by one full block at depth 3, and by twice the tip's work since the fork point at depth 4 or more.
-The fork point is the most recent block common to both chains, and the comparison is over the work of blocks coming after it.
+Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it. It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later. Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and activation is branch-local, so each side uses the rules in force on its own branch. This proposal changes only the *form* of the penalty, from count-keyed tiers to a single continuous function of tick depth; the trigger and the wall-clock milestones are unchanged.
 
-Write `d` for the divergence depth in ticks, measured as the defending tip's tick minus the fork point's tick, `GetBlockWork(tip)` for the chainwork of the defending tip's newest block, `GetBlockIntervalTime(tip)` for that block's own interval in ticks, `D` for the defending tip's work since the fork point, and `E` for the competing chain's work over that same span.
-The competing chain is accepted only if `E > D + P`, where the required excess `P` is:
+Throughout: `def` is the active tip, `fork` the most recent common ancestor of the active and competing chains (`comp`), and `T(x)` the cumulative tick of `x` on the **defending** branch. Then `d = T(def) - T(fork)` is the divergence depth in ticks, `D` and `E` are the defending and competing work since `fork`, and `W = GetBlockProof(def)` is one block's work at the tip's difficulty. Trigger and penalty use deliberately different measures: the trigger is block-count, `d` is tick-depth.
 
-        P = GetBlockWork(tip) / 2                                    for d < 600
-        P = (GetBlockWork(tip) * 300) / GetBlockIntervalTime(tip)    for 600 <= d < 1800
-        P = (GetBlockWork(tip) * 600) / GetBlockIntervalTime(tip)    for 1800 <= d < 2400
-        P = D                                                        for d >= 2400
+#### Mechanism framework
 
-`GetBlockWork(tip)` is one block's worth of chainwork at the defending tip's difficulty, and `GetBlockWork(tip) / GetBlockIntervalTime(tip)` is therefore chainwork per tick at that difficulty.
-For the first three bands `P` is a fixed amount, so the requirement is a fixed excess over the defending tip; for the fourth band `P` equals the defending tip's own work since the fork point, so the requirement is the fixed ratio `E > 2D`, which is what gives parking its ~1/3 hashpower maintenance floor.
+The base rule is common to the old and new mechanisms — this proposal changes only the penalty, in the sections that follow.
 
-The fixed tiers are keyed to the defending tip's own block: the first band requires half the tip's block work, and the second and third require 300 and 600 ticks' worth of work at the tip's difficulty — half a block and one full block at the 600-tick interval, and proportionally more blocks at shorter intervals.
-Keying the shallow tiers to fixed amounts rather than to an amount that grows with depth is what lets a first-seen tip stick at shallow depth without an escalating penalty, and it keeps every tier defined under ASERT difficulty drift, whether the tip consists of 10-minute blocks, 1-minute blocks, or a mix across the activation boundary.
-At a 600-tick tip the bands land at the same depths as the legacy rule — reorgs of 1 and 2 blocks in the half-block band, of 3 blocks in the one-block band, of 4 or more in the ratio band — and at uniform difficulty the amounts are identical.
-The one difference is which block's work the fixed tiers measure: the legacy implementation computed the depth-2 and depth-3 penalties from the first block(s) after the fork point, while this specification uses the tip's own block, a difference bounded by the difficulty drift across those two blocks and absent at uniform difficulty.
-The first band (`d < 600`) is unreachable before activation, because a pre-activation one-block divergence is already 600 ticks and lands in the second band (`600 <= d < 1800`), where the formula reduces to `GetBlockWork(tip) / 2` — the half-block excess the legacy rule applies at depth 1–2.
-At the 1-minute steady state, `d < 600` corresponds to the first 9 blocks of a split, the 600–1,799 band to 10–29 blocks, the 1,800–2,399 band to 30–39 blocks, and `d >= 2400` to 40 blocks and beyond.
+Most work wins; first-seen breaks a tie. Two blocks sharing a parent also share the parent's required target (ASERT derives it from the parent's timestamp), so they carry **identical** work. A depth-1 race is therefore an exact tie, always resolved by first-seen: a challenger needs a full block of extra work to usurp, never parity. That is the one-block hysteresis.
 
-The band edges are absolute tick amounts, and the widths 600, 1,200, and 600 are sized to the 600-tick interval: because every interval is at most 600 ticks, each additional block advances the divergence depth by at most the narrowest band, so a reorg cannot skip a band and a single block can never reach the one-block or ratio tiers.
-This makes `tau <= 600` load-bearing for parking as well as for the locktime bound, and is a second independent reason the ceiling is normative.
-If the ceiling were ever relaxed, a single block could cross a band edge outright — a 1,800-tick block would reach the one-block band and a 2,400-tick block the ratio band on its own — so the bands would have to be re-examined and re-specified, most naturally by re-deriving the edges from whole intervals, before such a schedule could be adopted.
+Under the original DAA, difficulty is constant across the 2,016-block window, so the hysteresis is exact throughout. Under a per-block DAA work varies: siblings still tie, but once a one-behind tip catches up, the two equal-height tips have *different parents* and may carry different work. Parity stops being a tie, and tips can flip-flop on drift alone. The depth-2 trigger restores the margin — conditionally, and only if the penalty exceeds reachable drift.
 
-Parking bands are keyed to the defending branch, so they are chain-local: during a boundary straddle, nodes defending the 60-tick branch and nodes defending the 600-tick branch may compute different bands for the same divergence (3 blocks = band 1 vs band 3), inheriting the same first-seen subjectivity parking already has.
-Therefore, parking resolution is well-defined even when the two branches carry different interval schedules after the fork point (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
+Three stages, each treated below:
 
-The parking trigger itself is unchanged: a newly received block is marked parked when it would cause a reorg deeper than one block, measured in block count, not ticks.
-With the trigger still block-count based and the penalty tick-banded, the shallow band becomes first-seen stickiness expressed in ticks: the half-block cushion absorbs ASERT's small difficulty drift, so an equal-depth tip cannot displace a first-seen one, and parking decisions simply occur at 1-minute instead of 10-minute granularity, while the 2,400-tick lock-in is unchanged.
+- **Parking** flags a received block that would disconnect two or more active blocks.
+- **Unparking** clears the flag when the candidate clears the penalty.
+- **Chain selection** then reorgs to it.
 
-See also [Security Analysis: Block Parking](./security.md#block-parking).
+#### Parking trigger
+
+With `def` the active tip and `fork` their most recent common ancestor, depth is `height(def) - height(fork)`:
+
+- `fork == def` — extends the tip, connected normally.
+- `fork == def - 1` — depth-1 sibling tie, not parked; first-seen decides.
+- `fork <= def - 2` — depth-2 or deeper; the received block is parked.
+
+Only the received block is flagged; it is still validated and stored, and later descendants inherit a parked ancestor. The trigger is block-count and unchanged by this proposal, and is gated by the deep-reorg policy flag.
+
+#### Unparking criteria
+
+Chain selection re-tests a parked chain whenever it is the highest-work candidate — in steady state, when it is extended. It passes iff
+
+$$
+E > D + P, \qquad P = D \cdot \frac{x^2}{5{,}760{,}000}, \qquad x = \operatorname{clamp}(d,\, 600,\, 2400)
+$$
+
+with the quotient floored and $5{,}760{,}000 = 2400^2$. The clamp makes this one expression with no separate arms: $D/16$ below 600 ticks, rising quadratically to $D$ at 2400. Since $P \le D$, the requirement is never more than $E > 2D$, and the comparison is strict, so exact equality stays parked.
+
+$P$ is a 256-bit multiply by the 32-bit factor $x^2$ followed by a divide, and cannot wrap. Chainwork is collision-bound at $2^{128}$ (mainnet is on the order of $2^{93}$); even at $D = 2^{128}$ the product stays below $2^{151}$.
+
+#### After unparking
+
+Unparking is the gate, not a preceding selection step: the candidate is already the highest-work entry, so clearing the flag lets the same selection pass reorg to it. The displaced chain is not parked automatically — it becomes a parked candidate again only when next extended. Mutual unpark is impossible: summing the two criteria gives $D + E > D + E + P_A + P_B$.
+
+#### Properties
+
+**Branch-local activation.** The rule applied is the one on the branch being defended: a pre-activation branch keeps the legacy count-keyed penalty, a post-activation branch runs the ramp, and both depth and penalty are read from that branch's schedule. No rule compares ticks across branches, so a boundary straddle is well defined. The two rules agree at every reachable depth on a uniform 600-tick branch and diverge only below 600-tick intervals.
+
+**Chain-local.** All quantities key on the defending branch, and the penalty keys on the defending tip's own block rather than the first block(s) after the fork; the two coincide at uniform difficulty, and drift between them is far below one block.
+
+**Knee stability.** Because every interval is at most 600 ticks, a single block advances the divergence by at most 600 ticks and cannot jump across a knee. The deep-reorg trigger itself remains block-count-based.
+
+##### Tie protection
+
+The shallowest parked depth is two blocks, and the two cadences land differently:
+
+- 60-tick: $d = 120 < 600$, flat $D/16 = W/8$; needs $\epsilon = 6.25\%$, $\Delta t = \text{halflife}\cdot\log_2(1.0625) \approx 4.2$ h.
+- 600-tick: $d = 1200$, quadratic $D/4 = W/2$; needs $\epsilon = 25\%$, $\Delta t \approx 15.5$ h.
+
+A single extra block ($W$) clears either. The deviation required is hours, against a median-time-past floor of minutes (5–6 at 60 ticks, ~50 at 600), and a shallow branch cannot drag MTP down without many low-timestamp blocks. Drift cannot clear the floor, so the depth-2 tie is settled by work. The flat $D/16$ is unreachable at a 600-tick cadence, since the depth-2 trigger puts the shallowest parked divergence at $d = 1200$.
+
+##### Deep protection
+
+From $d = 2400$ the penalty is the full $D$, so the challenge needs $E > 2D$. That ratio carries the ~33% maintenance floor and the ~40-minute wall-clock milestone. This end is unchanged; the rewrite is about how the penalty reaches it.
+
+##### Monotonicity
+
+$(D + P)/D = 1 + (x/2400)^2$ is non-decreasing in $d$, so there is no sawtooth and no mid-ramp dip — the property the count-keyed step lacked.
+
+##### Shape anchors
+
+The penalty is $P/D = (d/2400)^2$, saturated at its own $d = 600$ value: the unique quadratic through $(0, 0)$, $(1200, 1/4)$, and $(2400, 1)$. It matches the current rule at the two intent-carrying anchors — half a block at two 600-tick blocks, $2\times$ at four — and changes only the in-between, where the count-keyed rule was never sampled. Saturation removes the free constant the unsaturated parabola would need to stay positive at the origin.
+
+| `d` (ticks) | wall clock | `P / D` | minimum share per side |
+|---|---|---|---|
+| `< 600` | `< 10 min` | `1/16` | `~48.5%` |
+| 1200 | 20 min | `1/4` | `~44.4%` |
+| 1800 | 30 min | `9/16` | `~39.0%` |
+| 2400 | 40 min | `1` | `~33.3%` |
+| `> 2400` | `> 40 min` | `1` | `~33.3%` |
+
+The share column is $1/(2 + P/D)$: while the weaker side holds at least that fraction, neither side can unpark the other. It falls monotonically, which is what makes the penalty favor the party already ahead.
 
 ### Block Finalization (Rolling Checkpoints)
 
