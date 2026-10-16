@@ -940,12 +940,13 @@ Here's the section, reformatted — one sentence per line, no LaTeX, with the bo
 
 Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it.
 It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later.
-Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and activation is branch-local, so each side uses the rules in force on its own branch.
-This proposal replaces the count-keyed tiers with a single continuous function of tick depth on post-activation branches; the trigger, the pre-activation rule, and the wall-clock milestones are unchanged.
+Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP upgrade activation (branch-local until the upgrade solidifies).
+This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on post-activation branches, rather than a simple re-scaling of the rule.
+This approach is justified in sections below {todo}.
 
-Throughout, `def` is the active tip, `fork` the most recent common ancestor of the active and competing chains (`comp`), and `T(x)` the cumulative tick of `x` on the defending branch.
+Throughout, `def` is the active (defending) tip, `comp` is the tip of the competing branch under evaluation, `fork` their most recent common ancestor, and `T(x)` the cumulative tick of `x` on the defending branch.
 Then `d = T(def) - T(fork)` is the divergence depth in ticks, and `D` and `E` are the defending and competing work since `fork`.
-`W = GetBlockProof(def)` is one block's work at the tip's difficulty, used only in the exposition below; the rule itself reads `D` and `d`.
+`W` is one block's work at the defending tip's difficulty, used only in the exposition below; the rule itself reads `D` and `d`.
 The trigger and the penalty use deliberately different measures: the trigger is block-count, `d` is tick-depth.
 
 #### Mechanism framework
@@ -957,13 +958,12 @@ Two blocks sharing a parent also share the parent's required target (ASERT deriv
 A depth-1 race is therefore an exact tie, always resolved by first-seen: a challenger needs a full block of extra work to usurp, never parity.
 That is the one-block hysteresis.
 
-Under the original DAA, difficulty is constant across the 2,016-block window, so the hysteresis is exact throughout.
-Under a per-block DAA work varies: siblings still tie, but once a one-behind tip catches up, the two equal-height tips have different parents and may carry different work.
-Parity stops being a tie, and tips can flip-flop on drift alone.
-The depth-2 trigger restores the margin — conditionally, and only if the penalty exceeds reachable drift.
+Under Bitcoin's original DAA, difficulty was constant across the 2,016-block window, so the hysteresis was exact throughout.
+Under a per-block DAA, the work varies: siblings still tie, but once a one-behind tip catches up, the two equal-height tips have different parents and may carry different work.
+Height parity stops being a tie, and tips can flip-flop on subtle DAA changes alone.
+The depth-2 trigger restores the hysteresis — conditionally, and only if the penalty exceeds reachable drift.
 
 Three stages: parking flags a candidate; unparking is a gate applied within chain selection; and only if that gate passes does the same selection pass reorg to it.
-The trigger, the gate, and the selection are treated in turn.
 
 #### Parking trigger
 
@@ -979,7 +979,7 @@ The trigger is block-count and unchanged by this proposal, and is gated by the d
 #### Unparking criteria
 
 Chain selection re-tests a parked chain whenever it is the highest-work candidate — in steady state, when it is extended.
-It passes iff
+It passes iff:
 
     E > D + P
     P = D * x^2 / 5,760,000
@@ -991,43 +991,41 @@ Since `P <= D`, the requirement is never more than `E > 2D`, and the comparison 
 
 `P` is a 256-bit multiply by the 23-bit factor `x^2` followed by a divide.
 Since `x^2 <= 5,760,000 < 2^23`, the product stays below `2^256` provided `D < 2^233`; an implementation MAY assert that precondition in debug builds.
-It is unreachable by orders of magnitude — `D = 2^233` would require more hashes than have ever been computed on all SHA256d chains combined — so an implementation that simply assumes it cannot diverge.
+It is unreachable in practice — even if every SHA256d network hashed at today's combined rate until the end of the universe, the precondition would still hold — so an implementation that simply assumes it cannot diverge.
 This bound applies only to the direct multiply: an implementation that carries the multiply-and-divide as a quotient and remainder has no constraint on `D` at all.
 
 #### After unparking
 
 Unparking is the gate, not a preceding selection step: the candidate is already the highest-work entry, so clearing the flag lets the same selection pass reorg to it.
 The displaced chain is not parked automatically — it becomes a parked candidate again only when next extended.
-Mutual unpark is impossible: summing the two criteria gives `D + E > D + E + P_A + P_B`.
 
 #### Properties
 
-Branch-local activation.
-The rule applied is the one on the branch being defended, and the switch is keyed on the defending tip's height: once the tip is at `H_a` or later (`height(def) >= H_a`) the tick-depth ramp applies, and otherwise the legacy count-keyed penalty does.
-This keys on the activation mechanism rather than the cadence: the schedule switch takes effect the moment `H_a` connects, so a tip at `H_a` is the first whose next block is mined under the upgraded rules.
-Each rule is evaluated against its own branch's measure — a block count for the legacy penalty, a tick depth for the ramp — and no rule compares ticks across branches, so a boundary straddle is well defined.
+##### Branch locality
 
-Chain-local.
 All quantities key on the defending branch, and the penalty is proportional to `D`, the whole work since the fork.
 
-##### Tie protection
+Branch-local MTP activation means the rule keys on the defending branch: while that branch has not reached `H_a` (`height(def) < H_a`) the legacy count-keyed penalty applies, and once `H_a` is at the tip or buried (`height(def) >= H_a`) the tick-depth ramp applies to every competing candidate.
+
+##### Same height hysteresis
 
 The shallowest parked depth is two blocks, and the two cadences land differently:
 
-- 60-tick: `d = 120 < 600`, flat `D/16 = W/8`; clearing it takes a schedule deviation of 6.25%, or `halflife * log2(1.0625)`, about 4.2 hours.
+- 60-tick: `d = 120 < 600`, flat `D/16 = W/8`; clearing it with same-height tip takes a DAA deviation of 6.25%, or `halflife * log2(1.0625)`, about 4.2 hours timestamp deviation with ASERT.
 - 600-tick: `d = 1200`, quadratic `D/4 = W/2`; clearing it takes 25%, about 15.5 hours.
 
 A single extra block (`W`) clears either.
-The deviation required is hours, against a median-time-past lag of minutes (5–6 at 60 ticks, roughly 50 at 600), and a shallow branch cannot drag MTP down without many low-timestamp blocks.
-Drift cannot clear either penalty, so the depth-2 tie is settled by work.
+The deviation required is hours, against a median-time-past lag of minutes (roughly 5 at 60 ticks, and 50 at 600), and a shallow branch cannot drag MTP down enough without having manipulated the MTP-FTL window first, see [Security Analysis: Timewarp Attacks](./security.md#timewarp-attacks).
+Drift practically cannot clear either penalty, so the depth-2 tie is settled by a whole work unit `W`.
 The flat `D/16` is unreachable at a 600-tick cadence, since the depth-2 trigger puts the shallowest parked divergence at `d = 1200`.
-A one-block lead stops clearing once `P >= W`: at 60 ticks that is the 12th block (`d ≈ 702`; `d = 660` gives `0.83 W` and `d = 720` gives `1.08 W`), and at 600 ticks it is depth 3 (`d = 1200` gives `W/2` and `d = 1800` gives `1.6875 W`).
+A one-block lead stops clearing once `P >= W`, the crossing treated under [Deep reorg protection](#deep-reorg-protection).
 
-##### Deep protection
+##### Deep reorg protection
 
+At a 60-tick cadence the penalty exceeds one whole block's work from `d = 702` (the 12th block), serving as an early but small deterrent; at 600 ticks the same crossing is `d = 1512`, inside the third block.
 From `d = 2400` the penalty is the full `D`, so the challenge needs `E > 2D`.
 That ratio carries the roughly 33% maintenance floor and the roughly 40-minute wall-clock milestone.
-This end is unchanged; the rewrite is about how the penalty reaches it.
+This end is unchanged; the CHIP's rewrite is about how the penalty reaches it.
 
 ##### Monotonicity
 
@@ -1035,7 +1033,8 @@ This end is unchanged; the rewrite is about how the penalty reaches it.
 
 ##### Shape anchors
 
-The penalty is `P/D = (x/2400)^2`, saturated at its own `d = 600` value: the unique quadratic through `(0, 0)`, `(1200, 1/4)`, and `(2400, 1)`, and the derivation of those anchors and the comparison against the current rule are in the parking dossier.
+The penalty is `P/D = (x/2400)^2`, saturated at its own `d = 600` value: the unique quadratic through `(0, 0)`, `(1200, 1/4)`, and `(2400, 1)`.
+The derivation of those anchors and the comparison against the current rule are in sections below {todo}.
 Saturation is what supplies the shallow floor: the raw parabola vanishes at the origin, so a positive shallow penalty would otherwise need a free additive constant, whereas holding the curve at its own `d = 600` value gives it without one.
 
 | d (ticks) | wall clock | P / D | minimum share per side |
