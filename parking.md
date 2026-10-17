@@ -352,72 +352,61 @@ The first four are historical stages, kept as evidence. The fifth is the final
 saturated square.
 
 | # | Curve | P for 600 &le; d &lt; 2400 | P for d &lt; 600 | Key feature |
+| 1 | CHIP-1 (height-keyed Amaury staircase) | already P = D | 30&rho;, 60&rho;, then d | 2&times; lock-in collapses to d = 240 at 60 ticks |
+| 2 | wip1 (tick-keyed Amaury) | d&rho;/2, then (d &minus; 600)&rho;/2 | 0 | penalty halves at d = 1200 |
+| 3 | CHIP-2 (tick-scaled Amaury staircase) | 300&rho;, then 600&rho; | 30&rho; flat | sawtooth E/D, sticky shallow |
+| 4 | CHIP-3 (saturated parabola) | D &middot; d&sup2; / 5,760,000 | D/16 flat | monotone, one expression, tie-protective |
+
+Plot colours: CHIP-1 red dashed (#d62728), wip1 purple dashed (#9467bd),
+CHIP-2 blue (#1f77b4), CHIP-3 pink (#e377c2).
+
+### Penalty P vs tick depth (units of rho)
+
+| d | CHIP-1 | wip1 | CHIP-2 | CHIP-3 |
 |---|---|---|---|---|
-| 1 | CHIP original (Amaury's shape, stretched &times;600) | 300&rho;, then 600&rho; | 30&rho; flat | sawtooth E/D, sticky shallow |
-| 2 | Amaury height-keyed (block switch, &tau; = 60) | already P = D | 30&rho;/60&rho;/240&rho; | 600-grid illusion breaks at 60-grid |
-| 3 | Literal tick-rescale (wip1) | d&rho;/2, then (d &minus; 600)&rho;/2 | 0 | penalty halves at d = 1200 |
-| 4 | Linear through Amaury's points | 300&rho; &rarr; 600&rho; &rarr; D | 0.5 &middot; d | non-monotone E/D |
-| 5 | Saturated square (final) | D &middot; d&sup2; / 5,760,000 | D/16 flat | monotone, one expression, tie-protective |
-
-Plot colours: CHIP original / Amaury shape-stretch blue (#1f77b4), Amaury
-height-keyed red dashed (#d62728), literal tick-rescale purple dashed
-(#9467bd), Linear green (#2ca02c), Saturated square pink (#e377c2).
-
-### Penalty P vs tick depth
-
-Values in units of &rho;.
-
-| d | CHIP step | Amaury height | Amaury tick | Linear | Square |
-|---|---:|---:|---:|---:|---:|
-| 60 | 30 | 30 | 0 | 30 | 3.75 |
-| 120 | 30 | 30 | 0 | 60 | 7.5 |
-| 180 | 30 | 60 | 0 | 90 | 11.25 |
-| 240 | 30 | 240 | 0 | 120 | 15 |
-| 600 | 300 | 600 | 300 | 300 | 37.5 |
-| 900 | 300 | 900 | 450 | 300 | 126.6 |
-| 1200 | 300 | 1200 | 300 | 300 | 300 |
-| 1500 | 300 | 1500 | 450 | 450 | 585.9 |
-| 1800 | 600 | 1800 | 600 | 600 | 1012.5 |
-| 2100 | 600 | 2100 | 750 | 1500 | 1607.8 |
-| 2400 | 2400 | 2400 | 2400 | 2400 | 2400 |
+| 60 | 30 | 0 | 30 | 3.75 |
+| 120 | 30 | 0 | 30 | 7.5 |
+| 180 | 60 | 0 | 30 | 11.25 |
+| 240 | 240 | 0 | 30 | 15 |
+| 600 | 600 | 300 | 300 | 37.5 |
+| 900 | 900 | 450 | 300 | 126.6 |
+| 1200 | 1200 | 300 | 300 | 300 |
+| 1500 | 1500 | 450 | 300 | 585.9 |
+| 1800 | 1800 | 600 | 600 | 1012 |
+| 2100 | 2100 | 750 | 600 | 1608 |
+| 2400 | 2400 | 2400 | 2400 | 2400 |
 
 ![Penalty P vs tick depth](img/parking_penalty.png)
 
-### Required-work multiple E/D vs tick depth
+### Required-work multiple E/D = (P+D)/D
 
-E/D = (D+P)/D.
-
-| d | CHIP step | Amaury height | Amaury tick | Linear | Square |
-|---|---:|---:|---:|---:|---:|
-| 60 | 1.500 | 1.500 | 1.000 | 1.500 | 1.0625 |
-| 120 | 1.250 | 1.250 | 1.000 | 1.500 | 1.0625 |
-| 180 | 1.167 | 1.333 | 1.000 | 1.500 | 1.0625 |
-| 240 | 1.125 | 2.000 | 1.000 | 1.500 | 1.0625 |
-| 600 | 1.500 | 2.000 | 1.500 | 1.500 | 1.0625 |
-| 900 | 1.333 | 2.000 | 1.500 | 1.333 | 1.1406 |
-| 1200 | 1.250 | 2.000 | 1.250 | 1.250 | 1.2500 |
-| 1500 | 1.200 | 2.000 | 1.300 | 1.300 | 1.3906 |
-| 1800 | 1.333 | 2.000 | 1.333 | 1.333 | 1.5625 |
-| 2100 | 1.286 | 2.000 | 1.357 | 1.714 | 1.7656 |
-| 2400 | 2.000 | 2.000 | 2.000 | 2.000 | 2.0000 |
+| d | CHIP-1 | wip1 | CHIP-2 | CHIP-3 |
+|---|---|---|---|---|
+| 60 | 1.5 | 1 | 1.5 | 1.062 |
+| 120 | 1.25 | 1 | 1.25 | 1.062 |
+| 180 | 1.333 | 1 | 1.167 | 1.062 |
+| 240 | 2 | 1 | 1.125 | 1.062 |
+| 600 | 2 | 1.5 | 1.5 | 1.062 |
+| 900 | 2 | 1.5 | 1.333 | 1.141 |
+| 1200 | 2 | 1.25 | 1.25 | 1.25 |
+| 1500 | 2 | 1.3 | 1.2 | 1.391 |
+| 1800 | 2 | 1.333 | 1.333 | 1.562 |
+| 2100 | 2 | 1.357 | 1.286 | 1.766 |
+| 2400 | 2 | 2 | 2 | 2 |
 
 ![Required-work multiple E/D vs tick depth](img/parking_required_multiple.png)
 
 ## How to read the dossier
 
-- CHIP original (blue) — Amaury's shape stretched to ticks, plus the 30&rho;
-  band below 600. Inherits Amaury's two flaws verbatim: E/D sawtooths, and the
-  flat half-block cushion makes shallow tips sticky.
-- Amaury height-keyed (red) — the block-count switch run at 60-tick blocks
-  without rescaling: the 2&times; lock-in lands at d = 240, four blocks.
-- Literal tick-rescale (purple) — the window-halving port; coincides with
-  Amaury at the 600-grid but ramps in between and halves the penalty at
-  d = 1200.
-- Linear through Amaury's points (green) — continuous P, but E/D is
-  non-monotone; the flat middle is where it dips.
-- Saturated square (pink) — the final shape: flat at D/16 below 600, the
-  square from 600 to 2400, 2&times; from 2400. One expression, monotone in
-  E/D, tie-protective at the shallow end, no work floor, no tick comparison.
+- CHIP-1 (red) — the unmodified height-keyed Amaury staircase: the count-keyed
+  switch run verbatim at 60-tick blocks, so the 2&times; lock-in lands at d = 240,
+  four blocks.
+- wip1 (purple) — the tick-keyed port; window-halving turns the staircase into
+  linear segments that collide at d = 1200, so the penalty halves there.
+- CHIP-2 (blue) — the tick-scaled Amaury staircase: flat bands sized to the
+  tick grid, inheriting Amaury's sawtooth E/D and sticky-shallow behaviour.
+- CHIP-3 (pink) — the final saturated parabola: flat at D/16 below 600, the
+  square from 600 to 2400, 2&times; from 2400; monotone in E/D, no free constants.
 
 The conclusion in one line: the step was a fine function sampled at
 {600, 1200, 1800, 2400}; at finer granularity only the square survives the two
