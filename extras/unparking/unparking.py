@@ -270,7 +270,7 @@ def _plot(ds, kind, path):
     ax = fig.add_subplot()
     ax.grid(color=(0.8, 0.8, 0.8))
     ax.xaxis.set_major_locator(ticker.MultipleLocator(300))
-    ax.set_xlim(0, LOCK)
+    ax.set_xlim(0, 3000)
 
     for _key, _short, label, color, ls, lw, fn in CURVES:
         if kind == "p":
@@ -281,7 +281,7 @@ def _plot(ds, kind, path):
 
     if kind == "p":
         ax.yaxis.set_major_locator(ticker.MultipleLocator(300))
-        ax.set_ylim(0, LOCK)
+        ax.set_ylim(0, 3000)
         ax.set_ylabel("penalty P (units of rho)", fontsize=14)
         ax.set_title("Parking penalty P vs tick depth", fontsize=13)
     else:
@@ -366,6 +366,7 @@ def main():
         raise SystemExit(1)
 
     ds = list(np.linspace(0.0, LOCK, args.n_points))
+    ds.append(3000.0)   # one sample past the lock-in to show the clamped tail
 
     if not args.no_plots:
         print()
