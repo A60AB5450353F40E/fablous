@@ -6,16 +6,27 @@ Ports Stone's models from "Attacks Against Auto-finalization and
 Fork Parking" with tick-based parking, comparing BCH (10-min blocks)
 against a 1-min block time with wall-clock-scaled parameters.
 
-Two parking penalty functions coexist and are selected with --parking:
-  amaury600 : the legacy banded schedule (matches Stone at 600 ticks).
-  parabola  : the continuous ramp P = D*(clamp(d,600,2400)/2400)^2.
-  both      : evaluate and plot both (roughly doubles runtime).
+Four parking penalty shapes coexist and are selected with --parking:
+  chip1 : CHIP-1, the height-keyed Amaury staircase run verbatim: keyed on
+          block count, so the 2x rule lands at 4 blocks (d = 240 at 60
+          ticks). A CONTROL, not the proposal.
+  wip1  : the tick-keyed window-halving port: emulated depth floor(d/600),
+          penalty D/2 at depth 1 and (D - 600rho)/2 at depths 2-3. Linear
+          segments that collide at d = 1200.
+  chip2 : CHIP-2, the legacy banded schedule stretched to ticks (matches
+          Stone at 600 ticks): <600 -> 1/2 block, 600-1799 -> 300/tpb,
+          1800-2399 -> 600/tpb, >=2400 -> m/2 (2x rule).
+  chip3 : CHIP-3, the continuous ramp P = D*(clamp(d,600,2400)/2400)^2.
+          Continuous; r = 1/16 below 600 ticks, r = 1 from 2400.
+  all   : evaluate and plot all four (quadruples runtime).
+  chip23: the two CHIP curves chip2 + chip3.
 
-At **600-tick granularity the two rules are equivalent once the parking
-requirement is rounded to whole blocks** (they differ only as real-valued
-lags). This is asserted, not merely claimed, by verify_parking(); it is
-why the BCH curve may be drawn with either mode. On a 60-tick chain
-'amaury600' is a CONTROL (the legacy rule), not the proposal.
+At **600-tick granularity all four modes are equivalent once
+the parking requirement is rounded to whole blocks** (they differ only as
+real-valued lags). This is asserted, not merely claimed, by verify_parking();
+it is why the BCH curve may be drawn with any of the four modes. On a
+60-tick chain chip1 and chip2 are CONTROLS (the legacy rule), not the
+proposal.
 
 Every attack is a "series" (name/title/tag/x/curves). Each curve carries
 its label, sampled values, a callable, its plot style, and a (pair, role)
@@ -53,23 +64,40 @@ import matplotlib.ticker as ticker
 sys.setrecursionlimit(10000)
 
 # ============================================================
-# Parking penalty (both implementations), exact integer arithmetic
+# Parking penalty (all implementations), exact integer arithmetic
 # ============================================================
 # d = m * ticks_per_block is the divergence depth of the main chain.
+# Both the band selection and the penalty magnitude key on the main chain's
+# depth m; the fork's length f enters only as the "how far behind" quantity.
 #
-#   parabola  : P = D * r(d),  r(d) = (clamp(d,600,2400)/2400)^2.
-#               Continuous; r = 1/16 below 600 ticks, r = 1 from 2400.
-#   amaury600 : the legacy banded lag: <600 -> 1/2 block, 600-1799 ->
-#               300/tpb, 1800-2399 -> 600/tpb, >=2400 -> m/2 (2x rule).
+#   chip1     : height-keyed staircase; bands key on block count m (tpb
+#               unused by design), so the 2x rule lands at depth 4.
+#   wip1      : window-halving; emulated depth floor(d/600); P = m/2 at
+#               emulated depth 1, (m - 600/tpb)/2 at depths 2-3.
+#   chip2     : legacy banded lag: <600 -> 1/2 block, 600-1799 ->
+#               300/tpb, 1800-2399 -> 600/tpb, >=2400 -> D (2x rule).
+#   chip3     : P = D * r(d),  r(d) = (clamp(d,600,2400)/2400)^2.
 #
-# Both are evaluated in exact integers; the float forms floor(m*(1+r))
+# All are evaluated in exact integers; the float forms floor(m*(1+r))
 # and m - lag are NOT reliable when the argument is integral/near-integral.
 
 _DEN = 5_760_000   # 2400^2
 
-# Display/plot metadata for the parking modes.
-MODE_LABELS = {"amaury600": "amaury (legacy)", "parabola": "parabola"}
-MODE_STYLE = {"parabola": ("-", 2.0), "amaury600": ("-.", 1.6)}
+# Display/plot metadata for the parking modes. Each mode gets a distinct
+# linestyle; the role colour (BCH blue / 1-min red) is applied by the series
+# builders, so all four shapes stay distinguishable within each role.
+MODE_LABELS = {
+    "chip1": "CHIP-1 (height-keyed)",
+    "wip1": "wip1 (tick-keyed)",
+    "chip2": "CHIP-2 (tick-scaled)",
+    "chip3": "CHIP-3 (parabola)",
+}
+MODE_STYLE = {
+    "chip1": (":", 1.5),
+    "wip1": ("--", 1.5),
+    "chip2": ("-.", 1.6),
+    "chip3": ("-", 2.0),
+}
 
 
 def _clamped_d2(d):
@@ -78,7 +106,7 @@ def _clamped_d2(d):
     return cd * cd
 
 
-def fork_dies(m, f, ticks_per_block, parking_mode="parabola"):
+def fork_dies(m, f, ticks_per_block, parking_mode="chip3"):
     """
     True if a fork of length f lagging a main chain of depth m has fallen
     far enough behind that its own nodes abandon it (Stone two-sided model,
@@ -86,11 +114,29 @@ def fork_dies(m, f, ticks_per_block, parking_mode="parabola"):
     """
     d = m * ticks_per_block
 
-    if parking_mode == "parabola":
-        # f < m / (1 + r), r = clamp(d,600,2400)^2 / 2400^2
-        return f * (_DEN + _clamped_d2(d)) < m * _DEN
+    if parking_mode == "chip1":
+        # Height-keyed Amaury staircase: bands key on block count, not ticks.
+        # tpb is ignored by design; the 2x rule lands at depth 4 blocks.
+        if m <= 2:
+            return 2 * f < 2 * m - 1                       # f < m - 1/2
+        if m == 3:
+            return f < m - 1                               # f < m - 1
+        return 2 * f < m                                   # f < m / 2
 
-    if parking_mode == "amaury600":
+    if parking_mode == "wip1":
+        # Tick-keyed window-halving, main-chain perspective (consistent with
+        # the other modes): the main's own span m keys both the band and the
+        # penalty P(m); the fork dies when it falls behind by more than P(m).
+        # e=0: P=0; e=1: P=m/2; e=2..3: P=(m - 600/tpb)/2; e>=4: P=m (2x).
+        if d < 600:
+            return f < m                                    # P = 0
+        if d < 1200:
+            return 2 * f < m                                # f < m/2
+        if d < 2400:
+            return 2 * f * ticks_per_block < m * ticks_per_block + 600
+        return 2 * f < m                                    # f < m / 2
+
+    if parking_mode == "chip2":
         if d < 600:
             return 2 * f < 2 * m - 1                       # f < m - 1/2
         if d < 1800:
@@ -99,21 +145,39 @@ def fork_dies(m, f, ticks_per_block, parking_mode="parabola"):
             return f * ticks_per_block + 600 < m * ticks_per_block
         return 2 * f < m                                   # f < m / 2
 
+    if parking_mode == "chip3":
+        # f < m / (1 + r), r = clamp(d,600,2400)^2 / 2400^2
+        return f * (_DEN + _clamped_d2(d)) < m * _DEN
+
     raise ValueError(f"unknown parking mode: {parking_mode}")
 
 
-def penalty_blocks(m, ticks_per_block, parking_mode="parabola"):
+def penalty_blocks(m, ticks_per_block, parking_mode="chip3"):
     """
     Minimum fork length f that overtakes a defending tip at main-chain depth
     m (the attacker wins iff f >= penalty_blocks). Exact integer arithmetic.
     """
     d = m * ticks_per_block
 
-    if parking_mode == "parabola":
-        # f > m * (1 + r); f integer -> m + floor(m * r) + 1
-        return m + (m * _clamped_d2(d)) // _DEN + 1
+    if parking_mode == "chip1":
+        # Main-chain perspective of the height-keyed staircase (no tpb).
+        if m <= 2:
+            return m + 1                                   # floor(m + 1/2) + 1
+        if m == 3:
+            return m + 2                                   # floor(m + 1) + 1
+        return 2 * m + 1                                   # floor(m + m) + 1
 
-    if parking_mode == "amaury600":
+    if parking_mode == "wip1":
+        # Main-chain perspective of the window-halving port, span m.
+        if d < 600:
+            return m + 1                                   # P = 0
+        if d < 1200:
+            return 3 * m // 2 + 1                          # P = m/2
+        if d < 2400:
+            return (3 * m * ticks_per_block - 600) // (2 * ticks_per_block) + 1
+        return 2 * m + 1                                   # P = m
+
+    if parking_mode == "chip2":
         if d < 600:
             return m + 1                                   # floor(m + 1/2) + 1
         if d < 1800:
@@ -122,16 +186,36 @@ def penalty_blocks(m, ticks_per_block, parking_mode="parabola"):
             return m + 600 // ticks_per_block + 1
         return 2 * m + 1
 
+    if parking_mode == "chip3":
+        # f > m * (1 + r); f integer -> m + floor(m * r) + 1
+        return m + (m * _clamped_d2(d)) // _DEN + 1
+
     raise ValueError(f"unknown parking mode: {parking_mode}")
 
 
 # Exact-rational references (independent of the integer shortcuts above).
 def _penalty_blocks_ref(m, tpb, mode):
     d = m * tpb
-    if mode == "parabola":
-        r = Fraction(_clamped_d2(d), _DEN)
-        return math.floor(Fraction(m) * (1 + r)) + 1
-    if mode == "amaury600":
+    if mode == "chip1":
+        # tpb is unused: the height-keyed rule knows only block counts.
+        if m <= 2:
+            extra = Fraction(1, 2)
+        elif m == 3:
+            extra = Fraction(1)
+        else:
+            extra = Fraction(m)
+        return math.floor(Fraction(m) + extra) + 1
+    if mode == "wip1":
+        if d < 600:
+            extra = Fraction(0)
+        elif d < 1200:
+            extra = Fraction(m, 2)
+        elif d < 2400:
+            extra = Fraction(m, 2) - Fraction(300, tpb)
+        else:
+            extra = Fraction(m)
+        return math.floor(Fraction(m) + extra) + 1
+    if mode == "chip2":
         if d < 600:
             extra = Fraction(1, 2)
         elif d < 1800:
@@ -141,15 +225,32 @@ def _penalty_blocks_ref(m, tpb, mode):
         else:
             extra = Fraction(m)
         return math.floor(Fraction(m) + extra) + 1
+    if mode == "chip3":
+        r = Fraction(_clamped_d2(d), _DEN)
+        return math.floor(Fraction(m) * (1 + r)) + 1
     raise ValueError(mode)
 
 
 def _fork_dies_ref(m, f, tpb, mode):
     d = m * tpb
-    if mode == "parabola":
-        r = Fraction(_clamped_d2(d), _DEN)
-        return Fraction(f) < Fraction(m) / (1 + r)
-    if mode == "amaury600":
+    if mode == "chip1":
+        if m <= 2:
+            lag = Fraction(1, 2)
+        elif m == 3:
+            lag = Fraction(1)
+        else:
+            lag = Fraction(m, 2)
+        return Fraction(f) < Fraction(m) - lag
+    if mode == "wip1":
+        # Main-chain perspective, matching fork_dies: lag = P(m).
+        if d < 600:
+            return Fraction(f) < Fraction(m)
+        if d < 1200:
+            return Fraction(f) < Fraction(m, 2)
+        if d < 2400:
+            return Fraction(f) < (Fraction(m) + Fraction(600, tpb)) / 2
+        return Fraction(f) < Fraction(m, 2)
+    if mode == "chip2":
         if d < 600:
             lag = Fraction(1, 2)
         elif d < 1800:
@@ -159,6 +260,9 @@ def _fork_dies_ref(m, f, tpb, mode):
         else:
             lag = Fraction(m, 2)
         return Fraction(f) < Fraction(m) - lag
+    if mode == "chip3":
+        r = Fraction(_clamped_d2(d), _DEN)
+        return Fraction(f) < Fraction(m) / (1 + r)
     raise ValueError(mode)
 
 
@@ -182,7 +286,7 @@ def poisson_probs(lam, n):
 @lru_cache(maxsize=None)
 def FinParkFork_TwoSided(attackerHash, finalizationDepth,
                          parking=True, ticks_per_block=60,
-                         parking_mode="parabola"):
+                         parking_mode="chip3"):
     """Success probability for the fork-matching attack (memoized)."""
     p = 1.0 - attackerHash
     interval = attackerHash / p
@@ -246,7 +350,7 @@ def doublespendAttack(z, q):
 @lru_cache(maxsize=None)
 def limitedDoubleSpendAttack_iter(q, embargo, maxDepth,
                                   parking=True, ticks_per_block=60,
-                                  parking_mode="parabola"):
+                                  parking_mode="chip3"):
     """Stone's limited double spend as a bottom-up DP (memoized)."""
     p = 1.0 - q
     interval = q / p
@@ -423,6 +527,9 @@ STONE_PINS = [
 def verify_stone(parking_modes):
     failures = 0
     print("Stone validation")
+    # Stone's published figures were computed for the legacy count-keyed
+    # rule at 600-tick blocks, which all four modes reproduce there.
+    stone_equiv_modes = {"chip1", "wip1", "chip2", "chip3"}
 
     anchors = [
         ("analytic fin=1, q=2/3",
@@ -437,6 +544,10 @@ def verify_stone(parking_modes):
         print(f"  {'PASS' if ok else 'FAIL'} {name}: {got:.6f}")
 
     for mode in parking_modes:
+        if mode not in stone_equiv_modes:
+            print(f"  SKIP Stone pins [{mode}] "
+                  "(not legacy-equivalent at 600 ticks)")
+            continue
         for label, q, park, exp in STONE_PINS:
             got = FinParkFork_TwoSided(q, 10, park, 600, mode)
             ok = round(got, 2) == exp
@@ -451,16 +562,16 @@ def verify_stone(parking_modes):
 
 def verify_parking():
     """
-    Exact-arithmetic self-test plus the two-mode equivalence claim:
-    parabola and amaury600 must agree at 600-tick granularity once the
-    parking requirement is rounded to whole blocks, and must differ on a
-    faster chain (else the control is vacuous).
+    Exact-arithmetic self-test plus the equivalence claims:
+    all four modes must agree at 600-tick granularity once the parking
+    requirement is rounded to whole blocks; and chip1/wip1/chip3 must differ
+    from chip2 on a faster chain (else the controls are vacuous).
     """
     print("Parking validation")
     fails = 0
     ms = list(range(1, 65)) + [100, 128, 256, 512, 1000]
 
-    for mode in ("parabola", "amaury600"):
+    for mode in ("chip1", "wip1", "chip2", "chip3"):
         for tpb in (1, 2, 3, 5, 10, 60, 120, 300, 600):
             for m in ms:
                 if penalty_blocks(m, tpb, mode) != _penalty_blocks_ref(m, tpb, mode):
@@ -472,26 +583,32 @@ def verify_parking():
                         fails += 1
                         print(f"  FAIL fork_dies {mode} m={m} f={f} tpb={tpb}")
 
+    # 600-tick whole-block equivalence for all four modes vs chip2.
     for m in ms:
         for f in range(0, 2 * m + 2):
-            if (fork_dies(m, f, 600, "parabola")
-                    != fork_dies(m, f, 600, "amaury600")):
+            for mode in ("chip1", "wip1", "chip3"):
+                if fork_dies(m, f, 600, mode) != fork_dies(m, f, 600, "chip2"):
+                    fails += 1
+                    print(f"  FAIL 600-tick fork_dies {mode} vs chip2 "
+                          f"m={m} f={f}")
+        for mode in ("chip1", "wip1", "chip3"):
+            if penalty_blocks(m, 600, mode) != penalty_blocks(m, 600, "chip2"):
                 fails += 1
-                print(f"  FAIL 600-tick fork_dies m={m} f={f}")
-        if (penalty_blocks(m, 600, "parabola")
-                != penalty_blocks(m, 600, "amaury600")):
-            fails += 1
-            print(f"  FAIL 600-tick penalty_blocks m={m}")
+                print(f"  FAIL 600-tick penalty_blocks {mode} vs chip2 m={m}")
 
-    if all(penalty_blocks(m, 60, "parabola")
-           == penalty_blocks(m, 60, "amaury600") for m in ms):
-        fails += 1
-        print("  FAIL parabola == amaury600 at 60 ticks (control vacuous)")
+    # 60-tick divergence: the three rescalings must differ from the
+    # tick-scaled staircase somewhere (else the comparison is vacuous).
+    for mode in ("chip1", "wip1", "chip3"):
+        if not any(penalty_blocks(m, 60, mode) != penalty_blocks(m, 60, "chip2")
+                   for m in ms):
+            fails += 1
+            print(f"  FAIL {mode} == chip2 at 60 ticks (control vacuous)")
 
     if fails:
         raise SystemExit(f"parking validation: {fails} failure(s)")
     print("Parking validation: PASS "
-          "(exact forms confirmed; parabola == amaury600 at 600-tick)")
+          "(exact forms confirmed; all four agree at 600-tick; "
+          "chip1/wip1/chip3 differ from chip2 at 60 ticks)")
 
 
 # ============================================================
@@ -709,20 +826,27 @@ def plot_series(series):
 # CLI
 # ============================================================
 def resolve_modes(parking_arg):
-    if parking_arg == "both":
-        return ["parabola", "amaury600"]
+    if parking_arg == "all":
+        return ["chip1", "wip1", "chip2", "chip3"]
+    if parking_arg == "chip23":
+        return ["chip2", "chip3"]
     return [parking_arg]
 
 
 def parse_args():
     ap = argparse.ArgumentParser(
         description="Stone fork-matching / double-spend comparison.")
-    ap.add_argument("--parking", choices=("amaury600", "parabola", "both"),
-                    default="parabola",
-                    help="parking penalty (default: parabola). 'amaury600' is "
-                         "the legacy banded rule; on the 60-tick curve it is a "
-                         "CONTROL, not the proposal. The two coincide at 600 "
-                         "ticks (asserted by the parking validation).")
+    ap.add_argument("--parking",
+                    choices=("chip1", "wip1", "chip2", "chip3",
+                             "all", "chip23"),
+                    default="chip3",
+                    help="parking penalty shape (default: chip3). "
+                         "chip1 = CHIP-1 height-keyed staircase (control); "
+                         "wip1 = window-halving port; chip2 = CHIP-2 "
+                         "tick-scaled staircase; chip3 = CHIP-3 proposal. "
+                         "'all' runs all four; 'chip23' runs chip2+chip3. "
+                         "all four coincide at 600 ticks "
+                         "(asserted by the parking validation).")
     ap.add_argument("--bch-fin", type=int, default=10)
     ap.add_argument("--bch-tpb", type=int, default=600)
     ap.add_argument("--new-fin", type=int, default=100)
