@@ -942,7 +942,7 @@ Parking resists a reorganization by requiring a competing chain to out-work the 
 It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later.
 Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP upgrade activation (branch-local until the upgrade solidifies).
 This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on post-activation branches, rather than a simple re-scaling of the rule.
-This approach is justified in sections below {todo}.
+This approach is justified in [Rationale: Block Unparking Penalty](./parking.md).
 
 Throughout, `def` is the active (defending) tip, `comp` is the tip of the competing branch under evaluation, `fork` their most recent common ancestor, and `T(x)` the cumulative tick of `x` on the defending branch.
 Then `d = T(def) - T(fork)` is the divergence depth in ticks, and `D` and `E` are the defending and competing work since `fork`.
@@ -1034,7 +1034,7 @@ This end is unchanged; the CHIP's rewrite is about how the penalty reaches it.
 ##### Shape anchors
 
 The penalty is `P/D = (x/2400)^2`, saturated at its own `d = 600` value: the unique quadratic through `(0, 0)`, `(1200, 1/4)`, and `(2400, 1)`.
-The derivation of those anchors and the comparison against the current rule are in sections below {todo}.
+The derivation of those anchors and the comparison against the current rule can be found in [Rationale: Block Unparking Penalty](./parking.md).
 Saturation is what supplies the shallow floor: the raw parabola vanishes at the origin, so a positive shallow penalty would otherwise need a free additive constant, whereas holding the curve at its own `d = 600` value gives it without one.
 
 | d (ticks) | wall clock | P / D | minimum share per side |

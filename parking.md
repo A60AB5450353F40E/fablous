@@ -1,470 +1,198 @@
-# Block Parking Penalty — Design Dossier
+# Rationale: Block Unparking Penalty
 
-This document records how the block-parking penalty went from a tiered step
-function to a single smooth curve, and how the tie-protection role moved out
-of a work floor into the curve's own shallow value. It exists because the
-interesting result is not the formula — it is why the formula, and why the
-alternatives are worse.
+Parking stops a chain from being replaced by one that merely matches its work: a competing chain must beat the active tip by a margin that grows with the depth of the reorg.
+This document argues for the CHIP's chosen shape of that margin.
 
-## Notation
+Notation, used sparingly: `d` is the divergence depth in ticks, `D` the defending chain's work since the fork, `P` the extra work a competing chain must produce, and `W` one block's work at the tip's difficulty.
+At constant difficulty `D` grows in proportion to `d`, which is what makes the ratio `P/D` the interesting quantity.
 
-All figures assume uniform difficulty, so the defending branch's work since
-the fork is D = &rho; &middot; d, with &rho; the fork block's chainwork per
-tick and d = T(def) &minus; T(F) the divergence depth in ticks. Penalties are
-quoted in units of &rho;. Plots are at a 60-tick fork, the post-activation
-cadence where granularity actually exposes what follows.
+## The current rule has no answer between its sample points
 
-`T(x)` is the cumulative tick of block `x`, inclusive of its own interval.
-`def` is the defending tip, `F` the most recent common ancestor. The competing
-tip is `comp` where it appears.
+The pre-CHIP rule is a step in *block counts*: half a block of extra work at depths 1–2, one block at depth 3, twice the defending span from depth 4 on.
+It was written for a chain where one block is one 600-tick interval, so it only ever gets evaluated at 600, 1200, 1800 and 2400 ticks.
+Read those depths as ticks on a one-minute chain and they become 10, 20, 30 and 40 blocks; read them as block counts and the lock-in arrives at four blocks — four minutes.
 
-## History
+So "keep the current rule" is underdetermined, and there are four defensible readings of it:
 
-The parking penalty went through six distinct stages. They are recorded here
-in order, because each stage was a reaction to a specific flaw in the one
-before it.
-
-**1. Amaury's original (legacy).** The count-keyed step in BCH ABC / BCHN:
-half a block at depth 1 and 2, one block at depth 3, and the 2&times; lock-in
-— the full defending span D — at depth 4 and beyond. At 600-tick granularity
-this is sampled only at d &isin; {600, 1200, 1800, 2400}, where it reads 1.5,
-1.25, 1.333, 2.0 and looks reasonable.
-
-**2. The CHIP's first drafts kept it verbatim.** The early edits of this CHIP
-proposed carrying Amaury's count-keyed shape unchanged and defended it in
-security.md. It did not pass scrutiny: a count-keyed switch run at 60-tick
-blocks means "depth 4" is four one-minute blocks — d = 240 — so the network's
-parking lock-in collapses tenfold, and the defence had to argue for a property
-the rule no longer had.
-
-**3. A literal tick-rescale (wip1).** A first implementation added an
-`EmulateDepth` helper, computed block depth as `floor(tickDiff / 600)` (the
-purple curve in the tables and plots), and kept the original window-halving
-physics against that emulated depth:
-
-- emulated depth 1: walk nothing back, penalise half of the full span
-  (`P = D/2`);
-- emulated depth 2 or 3: walk "one full 10-minute block" back, penalise half
-  of the remainder;
-- emulated depth 0 (`d < 600`): no penalty at all — the first appearance of a
-  zero-below-600 idea;
-- emulated depth 4+: the full 2&times;.
-
-At uniform difficulty this is exactly the dashed purple curve: P = D/2 for
-emulated depth 1, (D &minus; 600&rho;)/2 for depths 2&ndash;3, 0 below 600,
-and D at depth 4+. This fixed the count-keying (depth is now measured in
-10-minute equivalents), but the halving physics breaks at d = 1200: "half of
-D" collides with "half of D minus 600 ticks" at the seam, so the penalty
-halves there — non-monotone in P, not just in E/D.
-
-**4. The CHIP's step rule (the previous "current").** In response to the
-non-monotonicity above, the CHIP replaced the ramps with flat fixed-excess
-bands — 300&rho; from 600 to 1,799 ticks, 600&rho; from 1,800 to 2,399 — and
-added a 30&rho; band below 600. A solid fix to non-monotonicity in P, but it
-moved the problem: the step has non-monotone E/D (the sawtooth) and the flat
-cushion makes shallow tips artificially sticky.
-
-**5. The square.** The curve that keeps the two anchors worth keeping, drops
-Amaury's inherited flaws, and is monotone in E/D:
-P = D &middot; (d/2400)&sup2;.
-
-**6. The final shape (this dossier's conclusion).** Two further corrections
-collapsed three candidates into one.
-
-First, tie protection. We tried to restore Amaury's "+1 flips a tie" with a
-half-block work floor below 600, and went down a fork-vs-tip interval rabbit
-hole: a fork-keyed floor demands five short blocks to clear a straddle tie, a
-tip-keyed floor drops the cushion tenfold at the boundary. We then tried a
-tick-tallness condition (`T(comp) > T(def)`) stated directly. That is
-*correct* as a mechanism — a tick comparison captures "+1" precisely where a
-work band only approximates it — but it is also a genuinely different thing
-from a work penalty: it makes the parking code depend on the tick schedule,
-whose branch-local nature pre-solidification complicates a chain-selection
-path that is currently schedule-agnostic and upgrade-agnostic. It was set
-aside, not as wrong but as out of scope: if a tick-tallness rule is worth
-having, it is a change to tip-selection policy that deserves a proposal of its
-own.
-
-Second, the magnitude of the shallow floor. Saturated at the square's own
-10-block value rather than at half a block, the floor is not an arbitrary
-constant: it is the parabola evaluated at d = 600, so the whole penalty
-remains one expression with no free constant, and the shallow flat is simply
-the ramp's own starting height. That resolves the "monotone E/D" tension: the
-curve is flat-then-rising, never decreasing, so the sawtooth is gone and the
-tie is still protected.
-
-## Where the final shape came from
-
-The question the whole history converges on is: what two things must a parking
-rule provide, and does one expression serve both?
-
-**Tie protection.** At equal work and equal height, the penalty must be
-positive enough that a same-work competitor cannot flip the tip on drift, and
-small enough that a single genuine +1 block clears it. On the old flat-DAA
-cadence this was free: chainwork per block was constant, so a +1 was always
-exactly one block of work, and the tie was settled by first-seen with no one
-able to cheat the comparison.
-
-**Deep protection.** From d = 2400 on, the penalty must be the full 2&times;
-(P = D) — the lock-in that carries the ~33% maintenance floor and the
-~40-minute wall-clock milestone. Every candidate in this dossier shares this;
-the disagreement was never about the deep end.
-
-The square supplies the deep end exactly (P = D at d = 2400) and supplies tie
-protection *approximately* at the shallow end — too approximately, because
-d/2400 is tiny for d &lt; 600 and drift is not. Saturating the curve at its
-own d = 600 value (P = D/16 below 600) closes that gap while keeping the
-one-expression shape.
-
-## What Amaury's function actually is
-
-Amaury's penalty is a step in block counts, and the 600-grid was a property of
-the cadence, not of the function. There are two ways to port a block-count
-switch to a tick schedule, and they coincide with Amaury only at the 600-grid
-sample points {600, 1200, 1800, 2400}:
-
-- Stretch the shape (what the step rule did): keep the values {half, half,
-  one, 2&times;} and re-key the depth thresholds to ticks. Between the sample
-  points this is flat bands — correct at the sample points, but it inherits
-  Amaury's sawtooth E/D and sticky-shallow behaviour unchanged.
-- Keep the switch but interpret the depths as ticks (the literal
-  window-halving): the penalty ramps between the sample points and, at
-  d = 1200, "half of D" collides with "half of D minus 600 ticks", so the
-  penalty itself halves — non-monotone in P, not just in E/D.
-
-And the block-count switch run unmodified at a 60-tick cadence is the third,
-worst case: depth 4 lands at d = 240 — four blocks — collapsing the 2&times;
-lock-in tenfold.
-
-So Amaury's function is not a good curve that the 600-grid happened to sample
-favourably: it is a step in blocks, and only one tick-rescaling (the
-shape-stretch) even reproduces it at the sample points, carrying its two flaws
-verbatim.
-
-There is, however, a reading under which Amaury's shallow tiers were doing
-real work: they re-introduce the flat-DAA "$+1$ to usurp" hysteresis that the
-per-block cw-144 target adjustment removed. That reading is worth stating
-because "drop the shallow penalty entirely" is not a neutral simplification —
-it would discard the property the shallow tiers were quietly restoring. The
-dossier treats this as an inference about function, not a claim about intent.
-
-## The cw-144 drift fragility
-
-Amaury's depth 3 was the one tier that sat on a quantization knife-edge. Its
-penalty was keyed to exactly one block of work (the work of the first two
-blocks after the fork), so accumulated drift across those blocks decided
-whether clearing it needed one more block or two:
-
-- if the defending span's per-block work drifted down so the penalty read
-  ~0.99 blocks, one extra block (4 total) cleared it;
-- if it drifted up to ~1.01 blocks, a competing fork needed a *second* extra
-  block (5 total).
-
-A ~1% drift across three blocks moved the answer. Tiers 1 and 2 were safe: a
-half-block penalty needs a full half-block of drift to round the block count
-up, which is unreachable in a shallow split. Tier 4+ (the ratio) was safe for
-the same reason. Only depth 3, with its penalty pegged flush against one
-block, let drift decide the fork's outcome — the one place Amaury's rule was
-observably fragile even on the cadence it was written for.
-
-The square fixes exactly this: its depth-3 penalty is D &middot; (3/4)&sup2;
-= 1.69 blocks, sitting firmly *between* one and two, with ~0.31 blocks of
-margin on each side. Drift cannot round it either way, so depth 3 always
-requires two clean blocks to clear — the "5 total" outcome Amaury's formula
-intended but could only express as a drift-decided coin flip once difficulty
-started moving.
-
-## The linear attempt
-
-The natural next move was to keep the four 600-grid sample points and connect
-them with straight segments — continuous P, matching Amaury's values at every
-old band edge. It fails the second test: the flat middle makes (P+D)/D dip
-(1.5 &rarr; 1.25 &rarr; 2.0). Linearity and monotonicity are incompatible
-here, because any flat segment makes the multiple fall.
-
-## The square
-
-The properties actually wanted:
-
-1. (P+D)/D monotone (no sawtooth, no mid-ramp dip);
-2. near-zero slope at the origin (shallow divergences barely penalised);
-3. pass through the two anchors that carried Amaury's intent: half a block at
-   d = 1200, the full 2&times; at d = 2400.
-
-The unique quadratic through (0, 0), (1200, 1/4), (2400, 1) satisfies all
-three:
-
-P = D &middot; (d / 2400)&sup2;
-
-(P+D)/D = 1 + (d / 2400)&sup2;
-
-It agrees with Amaury exactly at depths 2 and 4+ on the old cadence, and
-deliberately relaxes depth 1 and tightens depth 3 as the structural price of
-monotonic interpolation through the two anchors that mattered.
-
-Because the square runs to nearly nothing at the origin, it is **saturated at
-its own 10-block value** rather than left unclipped:
-
-P = D &middot; (clamp(d, 600, 2400) / 2400)&sup2;
-
-so below 600 ticks the penalty is the flat D/16 = 6.25% of the span since the
-fork, and above 2400 it is D. One function, monotone in E/D, no free
-constants, no band edges, no separate tie condition.
-
-## The tie problem
-
-The property the square's shallow end must still deliver is Amaury's "+1 flips
-a tie": at equal work and equal height, a same-work competitor must not flip
-the tip on drift, while a single genuine +1 must. The half-block floor
-(P = W/2 below 600) delivered this on the old cadence but broke on the tick
-cadence:
-
-- keyed to the fork block, a straddle tie (fork pre-activation, tips
-  post-activation) demands five short blocks of extra work to clear;
-- keyed to the defending tip, the floor drops tenfold at the activation
-  boundary, silently weakening first-seen at depth 1;
-- neither pins the property, because "+1" is a count/tick property, not a work
-  property.
-
-The alternative — a tick-tallness condition `T(comp) > T(def)` — is correct as
-a mechanism but is a comparison against a branch-local schedule, not a work
-penalty. It was set aside for encapsulation and scope (see History stage 6),
-not because it is wrong.
-
-The saturated square supplies the same tie protection as a work penalty, at
-D/16, without any of that machinery: positive (so a same-work competitor
-cannot flip on drift), far below one block (so a single +1 clears it), and a
-pure function of D (so no tick comparison, no schedule lookup, no straddle
-special-casing).
-
-### Hysteresis: with vs without
-
-"Hysteresis" here = a switching deadband: below the threshold the node holds
-the parked state, so a tie doesn't flip on drift and a +1 lead does. The width
-of that deadband is the penalty P. A zero penalty at shallow depth = no
-hysteresis (pure most-work, drift settles ties).
-
-| Dimension | With hysteresis (D/16 floor + square) | Without hysteresis (P = 0 below 600) |
+| candidate | how it extends the old rule | lock-in lands at |
 |---|---|---|
-| Shallow tie (equal work) | first-seen holds | first-seen holds |
-| +1 lead | flips | flips only if heavier than drift |
-| +1 from behind | no flip (tie); needs +2 | flips if drift favours it (~50%) |
-| Depth-1 selection policy | stays first-seen | drifts to "extend the lower-timestamp tip" |
-| MTP-shading equilibrium | none | persistent low-timestamp bias, difficulty trends up |
-| FTL&minus;MTP gap | never widens | grows over time &rarr; ~2-day tail exploit becomes conceivable |
-| Stubborn-miner incentive | removed | present ("stick if +1 flips them") |
-| Lead stickiness at 2&ndash;9 deep | ~1 block (cleared by a genuine +1) | none |
-| Accidental-split persistence | slightly higher (lead must be genuine) | slightly lower (anything heavier flips fast) |
-| Complexity | 0 (P = D/16 is f(D)) | 0 |
-| Matches Amaury `case 1` / flat-DAA | yes | no |
-| Cost in the rare 2&ndash;9-deep race | ~1 block of resolution time | none |
+| **CHIP-1** | run the block-count switch unchanged | 4 blocks (240 ticks) |
+| **wip1** | same switch, but read depth in 600-tick units, and halve the span | 2400 ticks |
+| **CHIP-2** | keep the old values, re-key the thresholds to ticks | 2400 ticks |
+| **CHIP-3** | replace the step with a smooth curve | 2400 ticks |
 
-The two options are identical except in the rare 2&ndash;9-deep race
-(~p<sub>orphan</sub>&sup2;), but the standing costs differ: hysteresis carries
-no per-block cost, while no-hysteresis carries a continuous MTP-shading
-equilibrium that no single event makes visible. We land on the left column.
+The first three reproduce the old rule exactly at 600-tick sampling.
+CHIP-3 deliberately does not: it differs at depth 3 (see below), and its depth-1 value also differs, though that tier is never reached because a depth-1 reorg is not parked.
+So sampling cannot choose between them.
+The first discriminator is therefore not the shape of the ramp but *where the lock-in sits*: CHIP-1 moves the ~40-minute milestone to ~4 minutes, and is set aside for that reason alone.
 
-The third reason the tie must not be settled by drift is that drift is
-deterministic: the two same-height tips' timestamps are already in their
-headers, so which tip's child will be heavier is computable before any second
-block is mined. A miner can therefore determine in advance which tied tip the
-network will prefer, and build on it in secret — buying, at ~0.01% difficulty
-cost, an option to win the tie with certainty. This is the failure mode
-identified in [a 2013 bitcointalk discussion of tiebreaking
-rules](https://bitcointalk.org/index.php?topic=355644.msg3814317): a
-deterministic tiebreak removes the "broadcast as fast as possible" incentive,
-because it no longer matters who propagates first. First-seen keeps the winner
-unpredictable until the second block, which is exactly the property that
-preserves the broadcast incentive — and the D/16 floor is what keeps the
-comparison unpredictable against a same-work competitor.
+<p align="center"><img src="img/parking_penalty.png" width="800"></img></p>
 
-## Flat-DAA outcome equivalence
+**Figure:** Penalty `P` against divergence depth, in units of `ρ` (one tick's work).
+CHIP-1's lock-in arrives at `d = 240`; every other candidate holds it at `d = 2400`.
+The flat-then-jump candidate is introduced below.
 
-At 600-tick granularity under a *constant* per-block difficulty, the
-saturated square and Amaury's step demand the same integer number of blocks
-to flip at every divergence depth, even though their continuous penalties
-differ at depths 1 and 3:
+## The three questions that decide the rest
 
-| depth | Amaury penalty | square penalty | blocks to flip (both) | drift-sensitive for Amaury? |
-|---|---|---|---|---|
-| 1 | w/2 | w/16 | 2 | no |
-| 2 | w/2 | w/4 | 3 | no |
-| 3 | w | 1.69 w | 5 | **yes** |
-| 4 | D (= 4w) | D | 8 | no |
-| 5+ | D | D | double | no |
+Three different attacks care about the penalty, and they do not want the same thing.
 
-The race is quantized in whole blocks: any penalty strictly between 0 and one
-block, or between one and two blocks, requires the same whole-block count to
-overcome. The square was anchored at exactly Amaury's depth-2 half-block and
-depth-4 2&times;, so the two rules agree wherever the quantization binds, and
-differ only in sub-block slack — how *tempted* a competitor is to stay, not in
-the fork-winner outcome. On the cadence that actually ran under flat DAA, the
-new rule and Amaury's rule produce identical outcomes; the change is confined
-to the smoothness of the in-between, where Amaury's curve was never sampled
-anyway.
+| question | what it needs from the rule |
+|---|---|
+| **What does an attack cost?** | the lock-in at the intended wall-clock depth |
+| **Can a hidden chain overtake a confirmed payment?** | the requirement to rise with each confirmation, and to stop rising into a cap |
+| **Will a public race drag on?** | each additional block to make the race harder, not easier |
 
-The one place flat DAA did *not* save Amaury is the drift-sensitive depth-3
-cell above: his "one block" penalty sat flush against the quantization
-boundary, so once cw-144's per-block target made drift non-zero, the fork's
-outcome at depth 3 became a coin flip between 4 and 5 blocks. The square's
-1.69-block penalty removes that sensitivity — see [The cw-144 drift
-fragility](#the-cw-144-drift-fragility). So the equivalence is exact on the
-cadence that ran flat DAA, and the square is strictly *better* the moment
-difficulty drifts, which is the actual regime the network has been in since
-cw-144 and remains in under ASERT.
+The first is about end-to-end cost.
+The second and third are both about race length, differing only in who sets it: the recipient's confirmation policy fixes it in one case, and either side can extend it in the other.
+They are worth keeping apart, because a curve can pass one and fail another.
 
-## Branch-locality
+### Cost
 
-The penalty keys on the defending branch's own schedule, which is correct.
-Pre-activation the whole span is 600-tick, so Amaury's step and the saturated
-square agree exactly at the sample points; post-activation the square runs.
-No consensus rule compares tick values across branches — every tick-dependent
-rule is evaluated within a single branch, and chain selection itself never
-inspects absolute ticks; competing branches are compared on chainwork exactly
-as before.
+Parking's practical value is that holding a competing chain alive to maintain a split requires sustained hashpower, and the power requirement falls as the parking penalty falls.
+The lock-in depth fixes how long the maximum requirement lasts: at 2400 ticks an attacker must hold their share for roughly forty minutes; at 240 ticks, roughly four.
+The same success probability at one tenth the price is not the same security.
+This eliminates CHIP-1, whose end-to-end probability curve is otherwise fine.
 
-Mutual-unpark flip-flop is impossible: a simultaneous mutual unpark would
-require both penalties to satisfy P<sub>A</sub> + P<sub>B</sub> &le; 0, which
-cannot hold once either penalty is positive, and unpark only runs on a newly
-connected block. Pre-activation depth-0 (fork == tip) is safe: D = 0, so
-P = 0 regardless of schedule — no "case 0" regression.
+### Secret reorganisations
 
-## Attack-surface result (Stone fork-matching, re-run)
+A double-spend does not choose its minimum race length; the recipient's confirmation policy does.
+The recipient releases at `m-1` confirmations, so the race is at least `m` blocks long and at most the finalization cut-off long, and the only question is whether the attacker can out-produce the requirement at that depth before the target block is finalized.
 
-Re-running Stone's fork-matching model against the saturated square at
-depth-consistent finalization (100 one-minute blocks vs 10 ten-minute blocks)
-gives a strictly *better* outcome than before. With the step-plus-deadband the
-1-minute parking curve crossed above the 10-minute no-parking curve near 0.60
-hash proportion; with the saturated square the 1-minute parking curve sits
-strictly below 10-minute no-parking across the whole sub-majority range, and
-the even-odds intercept reads ~0.57 hash (vs ~0.52 for 10-minute parking).
+That needs two things.
 
-The security implication is the strongest form of the claim: under the new
-rule, 1-minute parking is *strictly* harder to exploit than having no parking
-at all on the old cadence, at every attack strength below the majority
-intercept — the earlier crossing is gone, not merely shifted.
+First, the requirement must rise with every confirmation, or waiting buys no extra security on top of classic Nakamoto.
+This is what eliminates **wip1**: its penalty halves at 1200 ticks, so a payment with 20 confirmations is protected *less* than one with 19.
 
-![Fork-matching attack](img/fork_attack_plot.png)
+Second, the protection must be graded across the depths a recipient might plausibly choose, not a step.
+Here the flat-fix candidate is instructive: a single half-block for everything below the lock-in, then a jump to the full 2×.
+Its penalty never decreases, so the first test passes — but because it is a fixed amount, its *relative* requirement shrinks as the span grows:
 
-## The five curves side by side
+| confirmations (60-tick blocks) | flat rule | smooth curve |
+|---|---|---|
+| 20 | 1.025 × D | 1.25 × D |
+| 30 | 1.017 × D | 1.56 × D |
+| 39 | 1.013 × D | 1.95 × D |
+| 40 | 2 × D | 2 × D |
 
-The first four are historical stages, kept as evidence. The fifth is the final
-saturated square.
+Every policy short of the lock-in gets almost nothing extra, then one extra confirmation doubles the requirement.
+A service wanting a twenty- or thirty-minute window — an entirely reasonable policy — sits inside the less protected band.
+The smooth curve instead approaches the cap gradually, so the deeper the reorg attempted, the closer the wall sits.
 
-| # | Curve | P for 600 &le; d &lt; 2400 | P for d &lt; 600 | Key feature |
-| 1 | CHIP-1 (height-keyed Amaury staircase) | already P = D | 30&rho;, 60&rho;, then d | 2&times; lock-in collapses to d = 240 at 60 ticks |
-| 2 | wip1 (tick-keyed Amaury) | d&rho;/2, then (d &minus; 600)&rho;/2 | 0 | penalty halves at d = 1200 |
-| 3 | CHIP-2 (tick-scaled Amaury staircase) | 300&rho;, then 600&rho; | 30&rho; flat | sawtooth E/D, sticky shallow |
-| 4 | CHIP-3 (saturated parabola) | D &middot; d&sup2; / 5,760,000 | D/16 flat | monotone, one expression, tie-protective |
+The ramp's shape matters least at the extremes.
+At one confirmation every candidate that imposes any positive penalty gives the same answer, because a sub-block penalty rounds up to one extra block; at and beyond the lock-in every candidate has the same 2× rule.
+It matters in between.
+What shapes a given policy's curve there is not only the penalty at its depth, but how many blocks separate that depth from the 2× threshold and from finalization, since those two distances set how much runway the attacker has to converge.
+Convergence improves above-hashpower-threshold attacker's odds, and reduces below-threshold attacker's odds.
 
-Plot colours: CHIP-1 red dashed (#d62728), wip1 purple dashed (#9467bd),
-CHIP-2 blue (#1f77b4), CHIP-3 pink (#e377c2).
+### Public races
 
-### Penalty P vs tick depth (units of rho)
+In an open race neither side has a minimum race length nor a fixed finishing line except finalization, so what matters is whether extending the race helps or hurts the attacker.
+If the requirement grows with depth, the side that establishes a lead becomes progressively more entrenched, and the trailing side's rational move is to concede early rather than fight a race whose terms keep worsening.
+If it shrinks, dragging it out remains an option.
 
-| d | CHIP-1 | wip1 | CHIP-2 | CHIP-3 |
-|---|---|---|---|---|
-| 60 | 30 | 0 | 30 | 3.75 |
-| 120 | 30 | 0 | 30 | 7.5 |
-| 180 | 60 | 0 | 30 | 11.25 |
-| 240 | 240 | 0 | 30 | 15 |
-| 600 | 600 | 300 | 300 | 37.5 |
-| 900 | 900 | 450 | 300 | 126.6 |
-| 1200 | 1200 | 300 | 300 | 300 |
-| 1500 | 1500 | 450 | 300 | 585.9 |
-| 1800 | 1800 | 600 | 600 | 1012 |
-| 2100 | 2100 | 750 | 600 | 1608 |
-| 2400 | 2400 | 2400 | 2400 | 2400 |
+This eliminates **CHIP-2**, whose flat bands make the requirement fall across each band (the "sawtooth"), and the flat-then-jump candidate, whose requirement is constant across the whole shallow range and then collapses onto the 2× rule on a single block.
 
-![Penalty P vs tick depth](img/parking_penalty.png)
+<p align="center"><img src="img/parking_required_multiple.png" width="800"></img></p>
 
-### Required-work multiple E/D = (P+D)/D
+**Figure:** Required multiple `E/D = 1 + P/D`, the quantity the acceptance test actually constrains.
+CHIP-3 rises monotonically toward 2; CHIP-2 sawtooths across its bands; the flat-then-jump candidate decays across the shallow range and then steps; wip1 dips at `d = 1200`; CHIP-1 sits at 2 from its early lock-in.
 
-| d | CHIP-1 | wip1 | CHIP-2 | CHIP-3 |
-|---|---|---|---|---|
-| 60 | 1.5 | 1 | 1.5 | 1.062 |
-| 120 | 1.25 | 1 | 1.25 | 1.062 |
-| 180 | 1.333 | 1 | 1.167 | 1.062 |
-| 240 | 2 | 1 | 1.125 | 1.062 |
-| 600 | 2 | 1.5 | 1.5 | 1.062 |
-| 900 | 2 | 1.5 | 1.333 | 1.141 |
-| 1200 | 2 | 1.25 | 1.25 | 1.25 |
-| 1500 | 2 | 1.3 | 1.2 | 1.391 |
-| 1800 | 2 | 1.333 | 1.333 | 1.562 |
-| 2100 | 2 | 1.357 | 1.286 | 1.766 |
-| 2400 | 2 | 2 | 2 | 2 |
+## The shallow end: keeping ties decided by work
 
-![Required-work multiple E/D vs tick depth](img/parking_required_multiple.png)
+The base rule is that most work wins, with first-seen breaking a tie.
+Two blocks sharing a parent also share the parent's target — ASERT derives it from the parent's timestamp — so they carry identical work, and a depth-1 race is an exact tie: a challenger needs a full block of extra work, never parity.
+That margin is what stops ties being settled by luck.
 
-## How to read the dossier
+It was free under Bitcoin's original DAA, where difficulty was constant across the 2,016-block window.
+cw-144 made difficulty adjust every block, and ASERT kept it that way: siblings still tie, but once a one-behind tip catches up the two equal-height tips have different parents and may carry different work, so parity stops meaning "tie" and drift alone can flip a tip.
+The legacy rule's shallow tiers — half a block, half a block, one block — are plausibly an attempt to restore that margin.
+That is an inference about function, not a documented intent.
 
-- CHIP-1 (red) — the unmodified height-keyed Amaury staircase: the count-keyed
-  switch run verbatim at 60-tick blocks, so the 2&times; lock-in lands at d = 240,
-  four blocks.
-- wip1 (purple) — the tick-keyed port; window-halving turns the staircase into
-  linear segments that collide at d = 1200, so the penalty halves there.
-- CHIP-2 (blue) — the tick-scaled Amaury staircase: flat bands sized to the
-  tick grid, inheriting Amaury's sawtooth E/D and sticky-shallow behaviour.
-- CHIP-3 (pink) — the final saturated parabola: flat at D/16 below 600, the
-  square from 600 to 2400, 2&times; from 2400; monotone in E/D, no free constants.
+A curve whose shallow penalty is zero or negligible loses it again.
+**wip1** has no penalty below 600 ticks, so the first ten one-minute blocks of a divergence are unprotected and drift decides.
+The unsaturated parabola fails for the same reason: at two blocks its penalty is about `W/200`, which a timestamp deviation of roughly twenty minutes can clear — well inside the reachable window.
 
-The conclusion in one line: the step was a fine function sampled at
-{600, 1200, 1800, 2400}; at finer granularity only the square survives the two
-requirements — monotone E/D and a positive-but-sub-block shallow penalty — and
-saturating the square at its own 10-block value gives the shallow end its tie
-protection for free.
+Restoring the margin by comparing ticks directly — requiring `T(comp) > T(def)` — was considered and set aside: it is a schedule-dependent comparison rather than a work penalty, and belongs in a tip-selection proposal of its own.
 
-## Normative rule
+The saturated parabola keeps a floor of `D/16`, which at the shallowest parked depth is `W/8`.
+That is enough: clearing it requires 6.25% more work across the span, which under ASERT needs about four hours of timestamp drift, whereas the reachable window is bounded by a median-time-past floor of about five minutes and a future-time-limit ceiling of two hours — just over two hours in total, well short of four.
+Drift cannot reach it, so the tie is settled by work — which is all the shallow end has to do.
 
-- **Block parking.**
-  With `def` the defending tip, `F` the most recent common ancestor of the two
-  chains, `D` the defending branch's work since `F`, `E` the competing
-  branch's work since `F`, and `d = T(def) - T(F)` the divergence depth in
-  ticks, the competing chain is accepted only if `E > D + P`, where the
-  required excess `P` is:
-    - `D * clamp(d, 600, 2400)^2 / 5,760,000` when `d < 2400`;
-    - `D`                                          when `d >= 2400`.
-  Equivalently, with `x = clamp(d, 600, 2400)`: `P = D * x^2 / 5,760,000`
-  (and `P = D` at `d >= 2400`). Below 600 ticks this is the flat `D/16`.
-  The quotient is floored. `d^2 < 5,760,000` fits in 32 bits; `D` is 256-bit
-  chainwork, so the product is computed in wide-enough arithmetic (a 256-bit
-  multiply-by-32-bit used with wrapping would violate this). `P` grows
-  monotonically from `D/16` at `d = 600` through `D/4` at `d = 1200` to `D`
-  at `d = 2400`, where the rule is `E > 2D`.
-  See [Block Parking](#block-parking).
+## The sanity check
 
-## Remaining to-dos
+The fork-matching model asks a fourth question: given an attacker with a sustained share of hashpower, what is their probability of success?
+Parking *helps* the attacker in this model, because the 2× tolerance lets a split survive while behind on raw chainwork.
+Every parking rule scores worse than no parking at 50% hashpower; that is the price of the maintenance floor, not a regression.
 
-1. **Spec bullet** — the single expression above (`x = clamp(d, 600, 2400)`;
-   `P = D*x^2/5,760,000`; `D` at `d >= 2400`), with the `clamp` stated so the
-   `d < 600` flat `D/16` is implicit in the formula rather than a separate
-   arm.
-2. **Reference** — replace the `d < 600 → P = 0` arm with `x = clamp(d, 600,
-   2400)` and compute `P = D*x^2/5,760,000` in wide arithmetic; drop the old
-   `ParkingBand` / step `RequiredWorkToUnpark`.
-3. **Stone port + figures** — the re-run plot above replaces the stale one;
-   update the caption in security.md from "above the crossing near 0.60" to
-   "strictly below, no crossing", and the even-odds figure to ~57%.
-4. **Vectors** — pin the flat `D/16` region (d = 120, 300), the ramp
-   (d = 900, 1500, 2100), the seam (d = 600), and the lock-in (d = 2400);
-   the existing boundary-only suite passes the earlier curves identically.
-5. **Prose** — the `## Block Parking` section, its band-edge tables,
-   `parking_finalization_ticks.h` / `.cpp`, and any security.md mentions of
-   the step all need the same update to the saturated square.
+Read that way, it confirms rather than ranks:
 
-## Open item (unresolved, flagged honestly)
+| 1-minute chain | success at 50% hash | hashpower for 10% success |
+|---|---|---|
+| today's rule, rescaled (CHIP-1) | 47% | 36% |
+| no parking | 8% | 51% |
+| CHIP-3 | 22% | 46% |
 
-Whether a tick-tallness condition (`T(comp) > T(def)`) should ever gate
-unparking, separate from the work penalty, was considered and set aside —
-not because it is wrong, but because it is a different mechanism from work:
-it depends on the tick schedule, whose branch-local nature pre-solidification
-makes it awkwardly coupled to a chain-selection path that is currently
-schedule-agnostic. If it is worth adopting, it should be proposed and defended
-as a change to tip-selection policy in its own right. Recorded here so future
-readers know it was weighed, not overlooked.
+No candidate is worse than today, and the rescaled ones are stronger.
+The spread among the rescaled curves is small — much smaller than the gap to no parking — which is exactly why the decision rests on the questions above rather than on this model.
+The model holds hashpower fixed and integrates a race; it has no term for how long that hashpower must be rented, which is the cost question, and no term for deterrence, which is the race question.
 
-The drift-vs-first-seen question motivating it does not need the cw-144
-empirical check people hoped for: orphans are not in the canonical chain, so
-they cannot be reconstructed, and the base orphan rate puts 2-deep races below
-the noise floor regardless. The case rests instead on the deterministic-drift
-argument above, which stands without magnitude estimates.
+<p align="center"><img src="img/fork_attack_plot_all.png" width="800"></img></p>
+
+**Figure:** Fork-matching success for all five candidates, at depth-consistent finalization (100 one-minute blocks against 10 ten-minute blocks).
+The parking curves sit above the no-parking pair throughout the middle of the range, which is the model telling on itself: it measures split maintenance, not overall security.
+
+### Double-spend configurations
+
+The same model run for three confirmation policies, included for completeness.
+The first holds the count fixed and is the wall-clock trade-off of faster blocks rather than a property of the penalty shape; the other two scale the count to preserve wall clock, which is the policy-equivalent comparison.
+
+<p align="center"><img src="img/double_spend_plot_1_1_all.png" width="560"></img></p>
+
+**Figure:** Confirmation count held fixed at 1 (no scaling).
+
+<p align="center"><img src="img/double_spend_plot_1_10_all.png" width="560"></img></p>
+
+**Figure:** Scaled to equal wall clock: 1 × 10-minute against 10 × 1-minute confirmations.
+
+<p align="center"><img src="img/double_spend_plot_10_100_all.png" width="560"></img></p>
+
+**Figure:** Scaled at ten confirmations: 10 × 10-minute against 100 × 1-minute.
+
+## Why this curve
+
+Three anchors carry the old rule's intent: no penalty at zero depth, half a block at depth 2 (1200 ticks), the full 2× at depth 4 (2400 ticks).
+The lowest-order curve through them is the parabola, `P/D = (d/2400)²`, held flat below 600 ticks at its own value there (`D/16`) so the shallow end never reaches zero.
+
+Two further properties fall out and matter more than the elegance:
+
+- **It reads only two numbers**, the span's work `D` and its depth `d`.
+  The step rules need a block's worth of work and a block's interval, which have no clean meaning for a span that straddles the activation boundary — the launch-day case.
+- **It is smooth everywhere**, so no confirmation policy sits on a cliff edge.
+
+One legacy artefact is worth a footnote: on a 600-tick chain the old rule's depth-3 penalty sat exactly on a whole block of work, so a hair of difficulty drift decided whether the fork needed four blocks or five.
+The parabola puts that depth comfortably between one and two blocks.
+This only matters for a 600-tick chain, which is not the one being deployed, so it is a remark rather than an argument.
+
+## Verdict
+
+| candidate | cost | secret reorg | public race | shallow tie | needs only `D`, `d` |
+|---|---|---|---|---|---|
+| CHIP-1 | **fails** (4 min lock-in) | yes | yes | yes | no |
+| wip1 | yes | **fails** (penalty halves) | **fails** | **fails** (no floor) | no |
+| CHIP-2 | yes | yes | **fails** (sawtooth) | yes | no |
+| flat-then-jump | yes | **fails** (ungraded) | **fails** (cliff) | yes | no |
+| **CHIP-3** | yes | yes | yes | yes | yes |
+
+Each rejection has a distinct cause, and none of them is "it is weaker against an attacker" — on the one model available, all the rescaled candidates are comparable and all improve on today.
+The choice is about *where the protection sits*, *whether it is graded*, and *whether the shallow end survives drift* — not about the size of the final number.
+
+Note:
+
+- A tick-tallness rule (`T(comp) > T(def)`) was considered as a means to have the 1-block hysteresis.
+  It was quickly dismissed as it is a schedule-dependent comparison rather than a work penalty, and offers no benefit over the saturated approach.
+
+## Appendix
+
+- Shape tables and plots: `./extras/unparking/unparking.py --tables`.
+- Attack numbers: `./extras/stone/stone_all_attacks.py --parking all`.
+- The deployed rule needs `(D, d)` only; the block-work and interval arguments in the reference exist for the rejected curves.

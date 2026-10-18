@@ -6,7 +6,7 @@ Ports Stone's models from "Attacks Against Auto-finalization and
 Fork Parking" with tick-based parking, comparing BCH (10-min blocks)
 against a 1-min block time with wall-clock-scaled parameters.
 
-Four parking penalty shapes coexist and are selected with --parking:
+Five parking penalty shapes coexist and are selected with --parking:
   chip1 : CHIP-1, the height-keyed Amaury staircase run verbatim: keyed on
           block count, so the 2x rule lands at 4 blocks (d = 240 at 60
           ticks). A CONTROL, not the proposal.
@@ -16,15 +16,21 @@ Four parking penalty shapes coexist and are selected with --parking:
   chip2 : CHIP-2, the legacy banded schedule stretched to ticks (matches
           Stone at 600 ticks): <600 -> 1/2 block, 600-1799 -> 300/tpb,
           1800-2399 -> 600/tpb, >=2400 -> m/2 (2x rule).
+  jump  : the flat-then-jump fix: a single 1/2 block for every d < 2400,
+          then the 2x rule. Drift-proof (nothing sits flush on a whole-block
+          boundary) but non-monotone in P/D, which is why it is not the
+          proposal. Deliberately NOT legacy-equivalent at 600 ticks: it
+          replaces the depth-3 one-block tier with a half block.
   chip3 : CHIP-3, the continuous ramp P = D*(clamp(d,600,2400)/2400)^2.
           Continuous; r = 1/16 below 600 ticks, r = 1 from 2400.
-  all   : evaluate and plot all four (quadruples runtime).
+  all   : evaluate and plot all five (quintuples runtime).
   chip23: the two CHIP curves chip2 + chip3.
 
-At **600-tick granularity all four modes are equivalent once
+At **600-tick granularity chip1, wip1, chip2, and chip3 are equivalent once
 the parking requirement is rounded to whole blocks** (they differ only as
 real-valued lags). This is asserted, not merely claimed, by verify_parking();
-it is why the BCH curve may be drawn with any of the four modes. On a
+it is why the BCH curve may be drawn with any of those four modes. jump is
+the exception, and its single depth-3 difference is pinned explicitly. On a
 60-tick chain chip1 and chip2 are CONTROLS (the legacy rule), not the
 proposal.
 
@@ -76,6 +82,7 @@ sys.setrecursionlimit(10000)
 #               emulated depth 1, (m - 600/tpb)/2 at depths 2-3.
 #   chip2     : legacy banded lag: <600 -> 1/2 block, 600-1799 ->
 #               300/tpb, 1800-2399 -> 600/tpb, >=2400 -> D (2x rule).
+#   jump      : flat 1/2 block for every d < 2400, then D (2x rule).
 #   chip3     : P = D * r(d),  r(d) = (clamp(d,600,2400)/2400)^2.
 #
 # All are evaluated in exact integers; the float forms floor(m*(1+r))
@@ -85,17 +92,19 @@ _DEN = 5_760_000   # 2400^2
 
 # Display/plot metadata for the parking modes. Each mode gets a distinct
 # linestyle; the role colour (BCH blue / 1-min red) is applied by the series
-# builders, so all four shapes stay distinguishable within each role.
+# builders, so all five shapes stay distinguishable within each role.
 MODE_LABELS = {
     "chip1": "CHIP-1 (height-keyed)",
     "wip1": "wip1 (tick-keyed)",
     "chip2": "CHIP-2 (tick-scaled)",
+    "jump": "jump (flat 1/2, then 2x)",
     "chip3": "CHIP-3 (parabola)",
 }
 MODE_STYLE = {
     "chip1": (":", 1.5),
     "wip1": ("--", 1.5),
     "chip2": ("-.", 1.6),
+    "jump": ((0, (4, 1, 1, 1, 1, 1)), 1.5),
     "chip3": ("-", 2.0),
 }
 
@@ -145,6 +154,15 @@ def fork_dies(m, f, ticks_per_block, parking_mode="chip3"):
             return f * ticks_per_block + 600 < m * ticks_per_block
         return 2 * f < m                                   # f < m / 2
 
+    if parking_mode == "jump":
+        # Flat half-block for every depth below the lock-in, then the 2x rule.
+        # No tier sits flush against a whole-block boundary, so drift cannot
+        # round the requirement either way -- but P/D falls, so the rule is
+        # non-monotone in the ratio that the criterion actually constrains.
+        if d < 2400:
+            return 2 * f < 2 * m - 1                       # f < m - 1/2
+        return 2 * f < m                                   # f < m / 2
+
     if parking_mode == "chip3":
         # f < m / (1 + r), r = clamp(d,600,2400)^2 / 2400^2
         return f * (_DEN + _clamped_d2(d)) < m * _DEN
@@ -186,6 +204,12 @@ def penalty_blocks(m, ticks_per_block, parking_mode="chip3"):
             return m + 600 // ticks_per_block + 1
         return 2 * m + 1
 
+    if parking_mode == "jump":
+        # Flat half-block below the lock-in, then the 2x rule.
+        if d < 2400:
+            return m + 1                                   # floor(m + 1/2) + 1
+        return 2 * m + 1
+
     if parking_mode == "chip3":
         # f > m * (1 + r); f integer -> m + floor(m * r) + 1
         return m + (m * _clamped_d2(d)) // _DEN + 1
@@ -225,6 +249,9 @@ def _penalty_blocks_ref(m, tpb, mode):
         else:
             extra = Fraction(m)
         return math.floor(Fraction(m) + extra) + 1
+    if mode == "jump":
+        extra = Fraction(1, 2) if d < 2400 else Fraction(m)
+        return math.floor(Fraction(m) + extra) + 1
     if mode == "chip3":
         r = Fraction(_clamped_d2(d), _DEN)
         return math.floor(Fraction(m) * (1 + r)) + 1
@@ -259,6 +286,9 @@ def _fork_dies_ref(m, f, tpb, mode):
             lag = Fraction(600, tpb)
         else:
             lag = Fraction(m, 2)
+        return Fraction(f) < Fraction(m) - lag
+    if mode == "jump":
+        lag = Fraction(1, 2) if d < 2400 else Fraction(m, 2)
         return Fraction(f) < Fraction(m) - lag
     if mode == "chip3":
         r = Fraction(_clamped_d2(d), _DEN)
@@ -527,8 +557,9 @@ STONE_PINS = [
 def verify_stone(parking_modes):
     failures = 0
     print("Stone validation")
-    # Stone's published figures were computed for the legacy count-keyed
-    # rule at 600-tick blocks, which all four modes reproduce there.
+    # Stone's published figures were computed for the legacy count-keyed rule
+    # at 600-tick blocks. chip1/wip1/chip2/chip3 reproduce it there; jump does
+    # not, because it replaces the depth-3 one-block tier with a half block.
     stone_equiv_modes = {"chip1", "wip1", "chip2", "chip3"}
 
     anchors = [
@@ -563,15 +594,17 @@ def verify_stone(parking_modes):
 def verify_parking():
     """
     Exact-arithmetic self-test plus the equivalence claims:
-    all four modes must agree at 600-tick granularity once the parking
-    requirement is rounded to whole blocks; and chip1/wip1/chip3 must differ
-    from chip2 on a faster chain (else the controls are vacuous).
+    chip1, wip1, chip2, and chip3 must agree at 600-tick granularity once the
+    parking requirement is rounded to whole blocks; jump must agree everywhere
+    except at depth 3 (its deliberate difference); and the 60-tick rescalings
+    must each differ from chip2 somewhere (else the controls are vacuous).
     """
     print("Parking validation")
     fails = 0
     ms = list(range(1, 65)) + [100, 128, 256, 512, 1000]
+    all_modes = ("chip1", "wip1", "chip2", "jump", "chip3")
 
-    for mode in ("chip1", "wip1", "chip2", "chip3"):
+    for mode in all_modes:
         for tpb in (1, 2, 3, 5, 10, 60, 120, 300, 600):
             for m in ms:
                 if penalty_blocks(m, tpb, mode) != _penalty_blocks_ref(m, tpb, mode):
@@ -583,7 +616,7 @@ def verify_parking():
                         fails += 1
                         print(f"  FAIL fork_dies {mode} m={m} f={f} tpb={tpb}")
 
-    # 600-tick whole-block equivalence for all four modes vs chip2.
+    # 600-tick whole-block equivalence for the legacy-equivalent modes.
     for m in ms:
         for f in range(0, 2 * m + 2):
             for mode in ("chip1", "wip1", "chip3"):
@@ -596,9 +629,27 @@ def verify_parking():
                 fails += 1
                 print(f"  FAIL 600-tick penalty_blocks {mode} vs chip2 m={m}")
 
-    # 60-tick divergence: the three rescalings must differ from the
-    # tick-scaled staircase somewhere (else the comparison is vacuous).
-    for mode in ("chip1", "wip1", "chip3"):
+    # jump is deliberately NOT legacy-equivalent at 600 ticks: it drops the
+    # depth-3 one-block tier to a half block. Pin that it differs exactly
+    # there and nowhere else.
+    for m in ms:
+        same = (all(fork_dies(m, f, 600, "jump") == fork_dies(m, f, 600, "chip2")
+                    for f in range(0, 2 * m + 2))
+                and penalty_blocks(m, 600, "jump")
+                == penalty_blocks(m, 600, "chip2"))
+        if m == 3:
+            if same:
+                fails += 1
+                print("  FAIL jump == chip2 at 600 ticks m=3 "
+                      "(depth-3 tier must differ)")
+        elif not same:
+            fails += 1
+            print(f"  FAIL jump != chip2 at 600 ticks m={m} "
+                  "(only depth 3 may differ)")
+
+    # 60-tick divergence: each rescaling must differ from the tick-scaled
+    # staircase somewhere (else the comparison is vacuous).
+    for mode in ("chip1", "wip1", "jump", "chip3"):
         if not any(penalty_blocks(m, 60, mode) != penalty_blocks(m, 60, "chip2")
                    for m in ms):
             fails += 1
@@ -607,8 +658,8 @@ def verify_parking():
     if fails:
         raise SystemExit(f"parking validation: {fails} failure(s)")
     print("Parking validation: PASS "
-          "(exact forms confirmed; all four agree at 600-tick; "
-          "chip1/wip1/chip3 differ from chip2 at 60 ticks)")
+          "(exact forms confirmed; chip1/wip1/chip2/chip3 agree at 600-tick; "
+          "jump differs only at depth 3; all rescalings differ at 60 ticks)")
 
 
 # ============================================================
@@ -827,7 +878,7 @@ def plot_series(series):
 # ============================================================
 def resolve_modes(parking_arg):
     if parking_arg == "all":
-        return ["chip1", "wip1", "chip2", "chip3"]
+        return ["chip1", "wip1", "chip2", "jump", "chip3"]
     if parking_arg == "chip23":
         return ["chip2", "chip3"]
     return [parking_arg]
@@ -837,15 +888,16 @@ def parse_args():
     ap = argparse.ArgumentParser(
         description="Stone fork-matching / double-spend comparison.")
     ap.add_argument("--parking",
-                    choices=("chip1", "wip1", "chip2", "chip3",
+                    choices=("chip1", "wip1", "chip2", "jump", "chip3",
                              "all", "chip23"),
                     default="chip3",
                     help="parking penalty shape (default: chip3). "
                          "chip1 = CHIP-1 height-keyed staircase (control); "
                          "wip1 = window-halving port; chip2 = CHIP-2 "
-                         "tick-scaled staircase; chip3 = CHIP-3 proposal. "
-                         "'all' runs all four; 'chip23' runs chip2+chip3. "
-                         "all four coincide at 600 ticks "
+                         "tick-scaled staircase; jump = flat half-block then "
+                         "2x; chip3 = CHIP-3 proposal. 'all' runs all five; "
+                         "'chip23' runs chip2+chip3. chip1/wip1/chip2/chip3 "
+                         "coincide at 600 ticks; jump differs at depth 3 "
                          "(asserted by the parking validation).")
     ap.add_argument("--bch-fin", type=int, default=10)
     ap.add_argument("--bch-tpb", type=int, default=600)
@@ -853,10 +905,10 @@ def parse_args():
     ap.add_argument("--new-tpb", type=int, default=60)
     ap.add_argument("--n-points", type=int, default=160)
     ap.add_argument("--x-targets", type=float, nargs="+",
-                    default=[0.33, 0.5, 0.67],
+                    default=[0.1, 0.33, 0.5, 0.67, 0.9],
                     help="attacker-hash values for the x-intercept report")
     ap.add_argument("--y-targets", type=float, nargs="+",
-                    default=[0.1, 0.5, 0.9],
+                    default=[0.1, 0.33, 0.5, 0.67, 0.9],
                     help="success values for the y-intercept report")
     ap.add_argument("--tol", type=float, default=1e-6,
                     help="equality tolerance for the BCH vs 1-min comparison")
