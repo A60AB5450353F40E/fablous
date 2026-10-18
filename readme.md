@@ -934,8 +934,6 @@ To maintain the same nominal depth, we redefine this to 60,000 ticks (equivalent
 Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000`.
 With every interval equal to 600 this reduces to `b - c >= 100`, the current rule.
 
-Here's the section, reformatted — one sentence per line, no LaTeX, with the boundary key, the "form" wording, the dossier pointer, and the MTP-lag wording all folded in.
-
 ### Block Parking and Unparking
 
 Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it.
