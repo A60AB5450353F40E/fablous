@@ -26,7 +26,7 @@ CHIP-3 deliberately does not: it differs at depth 3 (see below), and its depth-1
 So sampling cannot choose between them.
 The first discriminator is therefore not the shape of the ramp but *where the lock-in sits*: CHIP-1 moves the ~40-minute milestone to ~4 minutes, and is set aside for that reason alone.
 
-<p align="center"><img src="img/parking_penalty.png" width="800"></img></p>
+<p align="center"><img src="img/parking_penalty.png" width="560"></img></p>
 
 **Figure:** Penalty `P` against divergence depth, in units of `ρ` (one tick's work).
 CHIP-1's lock-in arrives at `d = 240`; every other candidate holds it at `d = 2400`.
@@ -92,7 +92,7 @@ If it shrinks, dragging it out remains an option.
 
 This eliminates **CHIP-2**, whose flat bands make the requirement fall across each band (the "sawtooth"), and the flat-then-jump candidate, whose requirement is constant across the whole shallow range and then collapses onto the 2× rule on a single block.
 
-<p align="center"><img src="img/parking_required_multiple.png" width="800"></img></p>
+<p align="center"><img src="img/parking_required_multiple.png" width="560"></img></p>
 
 **Figure:** Required multiple `E/D = 1 + P/D`, the quantity the acceptance test actually constrains.
 CHIP-3 rises monotonically toward 2; CHIP-2 sawtooths across its bands; the flat-then-jump candidate decays across the shallow range and then steps; wip1 dips at `d = 1200`; CHIP-1 sits at 2 from its early lock-in.
@@ -136,7 +136,7 @@ No candidate is worse than today, and the rescaled ones are stronger.
 The spread among the rescaled curves is small — much smaller than the gap to no parking — which is exactly why the decision rests on the questions above rather than on this model.
 The model holds hashpower fixed and integrates a race; it has no term for how long that hashpower must be rented, which is the cost question, and no term for deterrence, which is the race question.
 
-<p align="center"><img src="img/fork_attack_plot_all.png" width="800"></img></p>
+<p align="center"><img src="img/fork_attack_plot_all.png" width="560"></img></p>
 
 **Figure:** Fork-matching success for all five candidates, at depth-consistent finalization (100 one-minute blocks against 10 ten-minute blocks).
 The parking curves sit above the no-parking pair throughout the middle of the range, which is the model telling on itself: it measures split maintenance, not overall security.
