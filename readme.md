@@ -30,7 +30,9 @@ It is fundamentally a change to block frequency, and not much else.
 
 A 1-second "tick" unit re-expresses everything that is height-sensitive, so this cadence change — and any future one — is a schedule entry rather than a protocol rewrite.
 
-**Who benefits.** The payoff does not rest on a prediction about adoption. Current users benefit directly: wherever a 0-conf payment degrades to a 1-conf wait — risk-flagged transactions, mempool desyncs, exchanges, multi-coin wallets — the fallback drops from a high-variance ~10-minute wait to under 3 minutes in 95% of cases. This is the baseline improvement; any new users attracted are upside on top of it.
+**Who benefits.** The payoff does not rest on a prediction about adoption.
+Current users benefit directly: wherever a 0-conf payment degrades to a 1-conf wait — risk-flagged transactions, mempool desyncs, exchanges, multi-coin wallets — the fallback drops from a high-variance ~10-minute wait to under 3 minutes in 95% of cases.
+This is the baseline improvement; any new users attracted are upside on top of it.
 
 **What changes**
 
@@ -38,6 +40,7 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 - Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
 - The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
 - Coinbase maturity, parking, and finalization are redefined in ticks so their security-budget (maturity), depth (finalization), and chainwork (parking) meaning and wall-clock thresholds are preserved exactly.
+- Parking's penalty becomes a single continuous function of tick depth instead of count-keyed tiers, so its wall-clock lock-in stays at ~40 minutes while the escalation it guards now runs 40 lower-variance blocks rather than 4 higher-variance ones.
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
 - Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
@@ -47,15 +50,15 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 - The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard; the only deviation is the integer-division shortfall (1–9 sats less per 10-minute block) documented in [Block Subsidy](#block-subsidy).
 - No already-set `nLocktime` / `nSequence` lock releases early; height-mode values keep the old 10-minute scale (the field is redefined for future values — see [Why Normalize...](#why-normalize-height-mode-locktime-and-sequence-rather-than-preserve-raw-height)).
 - ASERT's timewarp-resistance properties, which depend only on timestamps.
-- Finalization still fires at ~120 minutes and parking at ~40 minutes.
+- Finalization still fires at ~120 minutes, and parking's 2× lock-in still lands at ~40 minutes.
 - Attack threshold floors: ~33% to maintain a parked split, ~67% to execute a finalization split, both chainwork-scaled.
 - The security model: Nakamoto consensus, hashpower economics, chainwork accumulation per unit time.
 
 **What gets safer**
 
 1. Minority double-spend attackers face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo, the end-to-end success curve sits strictly below today's across the sub-majority range.
-2. Parking-split initiation gets harder: the even-odds hashpower threshold rises from ~52% to ~57%, and the 10%-success threshold from ~33% to ~45%.
-3. Accidental escalation to parking becomes vanishingly unlikely (0.5⁹ ≈ 0.2% versus 0.5³ = 12.5% at equal hashpower).
+2. Parking-split initiation gets harder: the even-odds hashpower threshold rises from ~51% to ~58%, and the 10%-success threshold from ~33% to ~46%.
+3. Accidental escalation to parking becomes vanishingly unlikely (0.5¹² ≈ 0.02% versus 0.5³ = 12.5% at equal hashpower), because a one-block lead stops sufficing only at the 12th block rather than the 3rd.
 4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
 
 **The five questions people often ask**
@@ -64,13 +67,23 @@ A 1-second "tick" unit re-expresses everything that is height-sensitive, so this
 The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
 The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
-*Can light wallets afford 10× more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size. Dogecoin has run 1-minute blocks since 2013 with continuous indexer and wallet support. See [Header Chain Growth](#header-chain-growth).
+*Can light wallets afford 10× more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size.
+Dogecoin has run 1-minute blocks since 2013 with continuous indexer and wallet support.
+See [Header Chain Growth](#header-chain-growth).
 
-*Will it still be Bitcoin?* The fixed 21M supply, the peer-to-peer cash mission, and the no-trusted-third-party promise are all untouched — halving timing is exact by construction. Block time was never one of those promises: it was a practical guess that appears once in the whitepaper as a memory estimate, and Satoshi's pre-release code used 15 minutes. BCH has already replaced its "heartbeat" (the DAA) three times; what hurt in the past was poor execution, not change itself. See [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks).
+*Will it still be Bitcoin?* The fixed 21M supply, the peer-to-peer cash mission, and the no-trusted-third-party promise are all untouched — halving timing is exact by construction.
+Block time was never one of those promises: it was a practical guess that appears once in the whitepaper as a memory estimate, and Satoshi's pre-release code used 15 minutes.
+BCH has already replaced its "heartbeat" (the DAA) three times; what hurt in the past was poor execution, not change itself.
+See [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks).
 
-*What about activation risk — the long tail of software that silently keeps running?* The risky failure is confirmation-based crediting (or any block-count timer) now weighting 1/10th the chainwork — a policy change, not a bug, which is why the change ships the `confirmations_ticks` field and a chipnet run ahead of mainnet. The rest of the long tail is cosmetic drift costing support tickets, not losses. Monero and Zcash both shipped block-time changes under a live third-party ecosystem without a confirmation-misread loss. See [Silent Assumptions](#silent-assumptions).
+*What about activation risk — the long tail of software that silently keeps running?* The risky failure is confirmation-based crediting (or any block-count timer) now weighting 1/10th the chainwork — a policy change, not a bug, which is why the change ships the `confirmations_ticks` field and a chipnet run ahead of mainnet.
+The rest of the long tail is cosmetic drift costing support tickets, not losses.
+Monero and Zcash both shipped block-time changes under a live third-party ecosystem without a confirmation-misread loss.
+See [Silent Assumptions](#silent-assumptions).
 
-*Do faster blocks make mining attacks easier?* No: the selfish-mining threshold is set by the attacker's connectivity (&gamma;), not by block time, so it is unchanged; reduced variance favors the favorite, and in sub-majority races the attacker is the underdog. Rent-a-hash temporary-majority cost is likewise unchanged. See [Security Analysis](./security.md).
+*Do faster blocks make mining attacks easier?* No: the selfish-mining threshold is set by the attacker's connectivity (&gamma;), not by block time, so it is unchanged; reduced variance favors the favorite, and in sub-majority races the attacker is the underdog.
+Rent-a-hash temporary-majority cost is likewise unchanged.
+See [Security Analysis](./security.md).
 
 **Where the receipts are**
 
@@ -79,6 +92,7 @@ The full analysis is in [Mining Centralization Risk](#mining-centralization-risk
 | Variance math and UX scenarios | [Benefits](#benefits), [Motivation: Detailed Analysis](./motivation.md) |
 | Tick mechanics and the activation grid | [Blockchain Height Abstraction](#blockchain-height-abstraction), [Specification](#specification) |
 | Subsidy, DAA, ABLA | respective [Technical Description](#technical-description) sections |
+| Parking ramp and escalation thresholds | [Block Parking and Unparking](#block-parking-and-unparking), [Rationale: Block Unparking Penalty](./parking.md) |
 | Orphan rates and mining centralization | [Mining Centralization Risk](#mining-centralization-risk) |
 | Header chain growth and SPV mitigations | [Header Chain Growth](#header-chain-growth) |
 | Image and "still Bitcoin?" | [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks) |
