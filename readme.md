@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-16
+        Last Edit Date: 2026-10-19
 
 ## Contents
 
@@ -1003,7 +1003,7 @@ Since `P <= D`, the requirement is never more than `E > 2D`, and the comparison 
 
 `P` is a 256-bit multiply by the 23-bit factor `x^2` followed by a divide.
 Since `x^2 <= 5,760,000 < 2^23`, the product stays below `2^256` provided `D < 2^233`; an implementation MAY assert that precondition in debug builds.
-It is unreachable in practice — even if every SHA256d network hashed at today's combined rate until the end of the universe, the precondition would still hold — so an implementation that simply assumes it cannot diverge.
+It is unreachable in practice — even if every SHA256d network hashed at today's combined rate until the end of the universe, the precondition would still hold — but it is a bound that must hold rather than a case to handle: an implementation SHOULD assert it in debug builds, and one that cannot demonstrate it MUST carry the multiply-and-divide as a quotient and remainder, below.
 This bound applies only to the direct multiply: an implementation that carries the multiply-and-divide as a quotient and remainder has no constraint on `D` at all.
 
 #### After unparking
@@ -1283,6 +1283,11 @@ The 600-tick interval divides the tick timeline into a fixed grid, and the halvi
 Requiring every schedule change to land on a grid boundary guarantees halvings continue to fall exactly on the original `600 * N` schedule for any future target block time, matching the factor and alignment constraints in [Block Subsidy](#block-subsidy).
 
 On every activation network, pre-activation blocks each contribute 600 ticks, so grid-alignment is satisfied automatically on all activation networks: each pre-activation block's tick count is a multiple of 600, and the condition selects the same block the MTP condition alone would.
+
+For this upgrade the grid clause is therefore vacuous, and the predicate reduces to the MTP test alone — the activation predicate BCHN already implements for MTP upgrades (`IsUpgrade...Enabled` and its `isupgrade…enabled` fixture, which this activation reuses).
+The grid clause is load-bearing only for *subsequent* schedule changes, which do not begin from a uniform 600-tick past and must therefore be snapped up to the nearest height whose tick is a multiple of 600.
+The activation height itself is derived from the observed branch rather than read from consensus params, so `H_a` is per branch until it is solidified (see [Activation and schedule solidification](#activation-and-schedule-solidification)); only the lookup mechanism is the existing chain-walking activation check.
+
 Regtest has no MTP-based activation; its schedule is set directly for local testing, and an implementation MUST NOT infer an MTP-based activation on regtest.
 
 | Network | Activation MTP |
@@ -1360,7 +1365,7 @@ Each rule either states the complete rule or explicitly designates its linked su
   A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks.
   With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both on the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where `P = D / 16` for `d < 600`, `P = D * d^2 / 5,760,000` for `600 <= d < 2,400`, and `P = D` for `d >= 2,400`.
   While the defending branch is pre-activation, the legacy count-keyed penalty applies unchanged.
-  Once active, `D * d^2` overflow is unreachable — it would require work over the span of ~2^233 — so implementations may handle that edge case however they want without risk of consensus divergence.
+  Once active, `D * d^2` overflow MUST NOT be reachable — it would require work over the span of ~2^233 — and an implementation that cannot demonstrate that bound MUST carry the multiply-and-divide as a quotient and remainder rather than relying on the direct multiply.
   See [Block Parking and Unparking](#block-parking-and-unparking).
 - **Block finalization.**
   The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.

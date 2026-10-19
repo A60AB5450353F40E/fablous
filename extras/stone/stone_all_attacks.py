@@ -46,6 +46,10 @@ Reports (console):
   - BCH vs 1-min comparison: hash ranges where the two schemes are equal,
     where 1-min is safer, and where BCH is safer, with both curves sampled
     at each range boundary.
+  - double-spend figures: the analytic "Satoshi" baseline is the UNBOUNDED
+    gambler's-ruin form (no finalization cutoff), while the simulated curves
+    are bounded by the simulation horizon. See doublespendAttack()'s docstring
+    before comparing the two; part of the vertical gap is the model.
 CSV is written per series only with --csv.
 
 Generates (unless --no-plots):
@@ -369,6 +373,23 @@ def dspart(z, q, k):
 
 
 def doublespendAttack(z, q):
+    """Classic Nakamoto gambler's-ruin double spend, UNBOUNDED in time.
+
+    `z` is the confirmation embargo. Equal-work tips are resolved first-seen, so
+    a private tip level with the honest one does not displace it: the attacker
+    needs one block MORE. That strict lead is what the +1 in `z + 1` encodes, so
+    doublespendAttack(1, q) equals the published AttackerSuccessProbability for
+    z = 2 (0.0509779 at q = 0.1), not z = 1 (0.2045873). A reader checking the
+    number against the whitepaper table will see "two confirmations"; that is
+    the strict-lead shift, not a mismatched embargo.
+
+    No finalization cutoff, so an attacker who falls behind may keep racing and
+    collect the tail past the recipient's release depth. This is therefore an
+    upper envelope over horizons, not the model the double-spend tables in
+    security.md tabulate (bounded I_q(m, m)) nor the DP curves below (bounded at
+    the simulation horizon). Do not compare across these without naming which
+    game each curve plays.
+    """
     if q > 0.5:
         return 1.0
     return 1.0 - sum(dspart(z, q, k) for k in range(0, z + 2))
@@ -464,16 +485,20 @@ def build_double_spend(BCH_FIN, BCH_TPB, BCH_EMBARGO,
     curves = []
     if BCH_EMBARGO == NEW_EMBARGO:
         curves.append(make_curve(
-            f'Satoshi ({BCH_EMBARGO}-block embargo, any block time)', x,
+            f'Satoshi, unbounded ({BCH_EMBARGO}-block embargo, any block time)', x,
             lambda q: doublespendAttack(BCH_EMBARGO, q), 'g', '-', 2.0))
     else:
         curves.append(make_curve(
-            f'Satoshi ({BCH_EMBARGO}-block embargo, {bch_block_min}-min)', x,
+            f'Satoshi, unbounded ({BCH_EMBARGO}-block embargo, {bch_block_min}-min)', x,
             lambda q: doublespendAttack(BCH_EMBARGO, q), 'g', '-', 2.0))
         curves.append(make_curve(
-            f'Satoshi ({NEW_EMBARGO}-block embargo, {new_block_min}-min)', x,
+            f'Satoshi, unbounded ({NEW_EMBARGO}-block embargo, {new_block_min}-min)', x,
             lambda q: doublespendAttack(NEW_EMBARGO, q), 'g', '--', 2.0))
 
+    # Bounded games: these stop at the simulation horizon (maxDepth, doubled
+    # when parking is on) and apply the parking penalty at each depth. The
+    # unbounded Satoshi baseline above does neither, so part of the vertical
+    # gap to it is the model rather than the schedule.
     curves.append(make_curve(
         f'BCH {bch_block_min}-min, no parking', x,
         lambda q: limitedDoubleSpendAttack_iter(

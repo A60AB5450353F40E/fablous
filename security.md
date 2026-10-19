@@ -802,6 +802,12 @@ But real attackers are bounded by practical considerations, and Bitcoin Cash par
 First, we examine how probabilities change before the parking mechanism takes effect.
 They're given by `P(overtake) = I_q(m, m)`, which is the probability of attacker producing `m` blocks before the network produces `m` blocks.
 
+This is the *bounded* race: the attacker must win by the recipient's release depth, and is assumed to give up if he has not, so the tail past that depth is not collected.
+The unbounded form — the classic gambler's-ruin walk, where a patient attacker may fall behind and still catch up later — is strictly larger, and is what the analytic "Satoshi" curve in later figures below plots.
+The two differ by exactly that tail (2.8% versus 5.1% at `q = 0.1` on a two-block bar), and neither is bounded by finalization, whereas the simulated parking curves are.
+Tables below tabulate the bounded form; figures name the model they draw.
+Do not compare an entry from one against a curve from the other without noting which game each is playing.
+
 **Table:** Probability to double-spend against a recipient requiring `m-1` confirmations before honest network reaches `m` blocks
 
 m | 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
@@ -921,6 +927,9 @@ This means that required value to make the attack worthwhile grows linearly with
 With a 1-minute target the `C` will be 1/10th of 10-minute value, and for some absolute `X` the recipient should ask for 10 times more confirmations to have equal security against 67% hashpower double-spend attack.
 
 The same conclusion falls out of the full bounded race rather than the individual break-even rows, and the figures below show the end-to-end success probability under Stone's model, reimplemented from "Attacks Against Auto-finalization and Fork Parking" ([source](./extras/stone/stone_all_attacks.py)) with the tick-keyed ramp substituted for his count-keyed parking rule (the same model file as the fork-matching figure above).
+The flat "Satoshi" baseline drawn in those figures is the unbounded analytic form, not the bounded `I_q` race tabulated above, and the simulated curves are bounded by the simulated horizon (finalization depth, doubled when parking is on).
+Part of the vertical gap between the baseline and the simulated curves is therefore the model, not the schedule; the schedule-dependent comparison is between the simulated curves, which are drawn under the same bounds in both regimes.
+
 The reimplementation reproduces Stone's published figures and hand-derived analytic anchors at his parameters (see `print_stone_validation()`); at 600 ticks the ramp yields the same whole-block requirement as his parking rule at every depth.
 The curves below differ only in the substituted schedule and finer-grained block times.
 

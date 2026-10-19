@@ -397,7 +397,7 @@ std::vector<ParkVec> makeParkingVectors() {
          .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 374'400,
          .accept = true,
          .note = "E/D = 1.095 per block against a 1.0625 requirement: accepted "
-                 "with 374,400 of slack, the mirror of the 3.03% rejection "
+                 "with 374,400 of slack, the mirror of the 3.25% rejection "
                  "above and the second deliberately off-boundary vector"},
 
         // ---- shorter but heavier competitor ----

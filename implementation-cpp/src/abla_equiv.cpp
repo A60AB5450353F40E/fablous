@@ -375,7 +375,7 @@ int main(int argc, char** argv) {
                 if (j == k - 1) {
                     // Chunk i complete; state after chunk i = preview.
                     ChunkEntry ce;
-                    ce.cn        = re.cn;              // == N0 + i + 1
+                    ce.cn        = re.cn;              // == N0 + i
                     ce.blocksize = x[i];               // full chunk, == old blocksize
                     ce.epsilon   = preview.GetControlBlockSize() / scalingFactor;
                     ce.beta      = preview.GetElasticBufferSize() / scalingFactor;

@@ -61,8 +61,8 @@
 // constant, so the shallow end never reaches zero.
 //
 // At the 600-tick schedule D = (d / 600) * W for one block's work W, so the
-// anchors reproduce the legacy amounts at depths 2 (D/4 = W/2) and 4 and
-// beyond (D = 2x-since-fork), and strengthen depth 3 (9/16 of a three-block
+// anchors reproduce the legacy amounts at d = 1200 (D/4 = W/2) and d >= 2400
+// (D = 2x-since-fork), and strengthen d = 1800 (9/16 of a three-block
 // span = 1.6875 W against the legacy one W, which also clears that tier off the
 // whole-block boundary that ASERT drift used to decide). The first discrete
 // depth at which a one-block lead no longer suffices is the 12th 60-tick block,
@@ -72,10 +72,11 @@
 // at P = D/16 = W/8.
 //
 // Integer procedure: multiply first, then divide, and floor once. The factor is
-// at most 5,760,000 < 2^23, so D * d^2 stays below 2^256 while D < 2^233,
-// which is unreachable in practice and asserted in debug builds only; an
-// implementation that carries the multiply-and-divide as a quotient and
-// remainder has no constraint on D at all. Reading only (D, d) is the point:
+// at most 5,760,000 < 2^23, so D * d^2 stays below 2^256 while D < 2^233.
+// That bound MUST NOT be reachable; it is asserted in debug builds, and an
+// implementation that cannot demonstrate it carries the multiply-and-divide as
+// a quotient and remainder, which has no constraint on D at all. Reading only
+// (D, d) is the point:
 // the rule needs no notion of a block's work or of a block's interval, and a
 // span whose depth straddles a schedule entry -- the activation boundary most
 // of all -- is still well defined, because d is a difference of two cumulative
@@ -192,7 +193,7 @@ inline arith_uint256 ParkingPenalty(const arith_uint256 &tipChainWork,
     const uint32_t rampTicksSquared = rampTicks * rampTicks;
 
     // D * d^2 < 2^256 requires D < 2^256 / 2^23, i.e. fewer than 234
-    // significant bits. Unreachable in practice, so this guards the direct
+    // significant bits. MUST NOT be reachable, so this guards the direct
     // multiply in debug builds rather than branching at runtime.
     assert(workSinceFork.bits() < 234);
 
