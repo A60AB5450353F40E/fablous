@@ -1528,55 +1528,58 @@ Please see:
 
 - [parking_finalization_ticks.h](implementation-cpp/src/parking_finalization_ticks.h)
 
-for the reference implementation of the tick-scaled parking penalty and the
-tick-scaled finalization depth gate.
+for the reference implementation of the tick-scaled parking penalty and the tick-scaled finalization depth gate.
 
-The parking half mirrors the structure of `validation.cpp`'s
-`FindMostWorkChain` automatic unparking block so the tick-scaled logic slots in
-with minimal modification:
+The parking half mirrors the structure of `validation.cpp`'s `FindMostWorkChain` automatic unparking block so the tick-scaled logic slots in with minimal modification:
 
-```cpp
-const arith_uint256 requiredWork = parking_ticks::RequiredWorkToUnpark(
-    pindexTip->nChainWork,
-    pindexFork->nChainWork,
-    GetBlockProof(*pindexTip),
-    blockTicks.GetBlockIntervalTime(pindexTip->nHeight),
-    blockTicks.HeightToTick(pindexTip->nHeight) -
-        blockTicks.HeightToTick(pindexFork->nHeight));
-if (pindexNew->nChainWork > requiredWork) {
-    UnparkBlock(pindexTest);
-}
-```
+    ```cpp
+    const arith_uint256 requiredWork = parking_ticks::RequiredWorkToUnpark(
+        pindexTip->nChainWork,
+        pindexFork->nChainWork,
+        blockTicks.HeightToTick(pindexTip->nHeight) -
+            blockTicks.HeightToTick(pindexFork->nHeight));
+    if (pindexNew->nChainWork > requiredWork) {
+        UnparkBlock(pindexTest);
+    }
+    ```
 
-`GetBlockProof` is byte-for-byte equivalent to BCHN's `chain.cpp`
-implementation. The divergence depth is measured in ticks rather than blocks,
-and the switch keys on that tick depth; the strict `>` comparison is
-unchanged. The deep-reorg parking trigger (`AcceptBlock`'s
-`pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based.
+The divergence depth is measured in ticks rather than blocks — the difference of two cumulative ticks, both read on the defending branch's schedule — and the penalty is the saturated parabola `P = D * clamp(d, 600, 2400)^2 / 5,760,000`, with the quotient floored once after the multiply.
+The strict `>` comparison is unchanged, so exact equality stays parked.
+
+The rule therefore reads only two numbers: the defending branch's work since the fork point, and the divergence depth in ticks.
+It needs no notion of a block's work and none of a block's interval, which is what makes a span that straddles a schedule entry — the activation boundary most of all — well defined.
+The same property keeps the rule clear of the launch-day case, where a span straddles the activation boundary and neither a block's work nor a block's interval has a single value across it.
+
+The penalty is exposed separately as `ParkingPenalty`, and the clamped ramp argument as `ParkingRampTicks`, so callers and vectors can pin the floor, the cap, and the penalty as distinct values rather than re-deriving them from the threshold.
+
+The deep-reorg parking trigger (`AcceptBlock`'s `pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based.
+
+Activation is branch-local, and the handover is the caller's business: the ramp applies once the defending branch's tip is at or past `H_a` (`height(def) >= H_a`), and the legacy count-keyed penalty applies below it.
+
+Exactly one case is out of scope for the module: a defending branch that is still pre-activation.
+Its tiers key on the work of the first block(s) after the fork point rather than on the span's total, so they need ancestry work the ramp's `(D, d)` signature cannot express — and they are deployed BCHN code, where upstream's own tests are more authoritative than a re-derivation.
+A caller in that position applies `validation.cpp`'s own switch verbatim.
+
+A span that straddles the activation boundary but whose tip is post-activation is in scope: the branch is on the ramp, and `d` simply sums 600-tick intervals below the seam and 60-tick intervals above it.
 
 The finalization half mirrors `validation.cpp`'s `FindBlockToFinalize`:
 
-```cpp
-uint64_t finalizedHeight = parking_ticks::NO_BLOCK;
-if (parking_ticks::FindBlockToFinalize(
-        blockTicks, pindexNew->nHeight, headerReceivedTimes,
-        GetTime(), finalizationDelay,
-        pindexFinalized ? pindexFinalized->nHeight : parking_ticks::NO_BLOCK,
-        finalizedHeight)) {
-    FinalizeBlockInternal(config, state, ::ChainActive()[finalizedHeight]);
-}
-```
+    ```cpp
+    uint64_t finalizedHeight = parking_ticks::NO_BLOCK;
+    if (parking_ticks::FindBlockToFinalize(
+            blockTicks, pindexNew->nHeight, headerReceivedTimes,
+            GetTime(), finalizationDelay,
+            pindexFinalized ? pindexFinalized->nHeight : parking_ticks::NO_BLOCK,
+            finalizedHeight)) {
+        FinalizeBlockInternal(config, state, ::ChainActive()[finalizedHeight]);
+    }
+    ```
 
-The candidate is the shallowest block at least 6,000 ticks below the newly
-connected tip; if it is not aged enough, the walk proceeds to older blocks one
-at a time, exactly as the legacy code. A block is aged iff
-`now >= headerReceivedTime + finalizationDelay`, with a receive time of zero
-(disk-loaded) meaning already aged. As in the legacy implementation, the check
-runs only when a new block connects, never on a timer, and the node startup
-grace period is a caller precondition rather than part of the evaluator.
+The candidate is the shallowest block at least 6,000 ticks below the newly connected tip; if it is not aged enough, the walk proceeds to older blocks one at a time, exactly as the legacy code.
+A block is aged iff `now >= headerReceivedTime + finalizationDelay`, with a receive time of zero (disk-loaded) meaning already aged.
+As in the legacy implementation, the check runs only when a new block connects, never on a timer, and the node startup grace period is a caller precondition rather than part of the evaluator.
 
-The self-test and vector generator, which pin the shared evaluators against
-hand-derived golden vectors, are in:
+The self-test and vector generator, which pin the shared evaluators against hand-derived golden vectors, are in:
 
 - [parking_finalization_ticks_test.cpp](implementation-cpp/src/parking_finalization_ticks_test.cpp).
 
@@ -1820,45 +1823,36 @@ and the JSON test vectors it generates:
 
 - [tests/parking_finalization/parking_finalization.json](tests/parking_finalization/parking_finalization.json).
 
-`parking_finalization_ticks_test` verifies the tick-scaled parking penalty and the
-tick-scaled finalization depth gate against hand-derived golden pins and emits
-them as JSON. Every `expected` value in `parking_finalization.json` is a
-hand-authored pin, mirrored by the self-test's own assertions; the generator
-re-verifies the reference implementation against the pins before writing, and
-refuses to emit if any pin fails. All chainwork values are emitted as
-64-character hex strings (`arith_uint256`), heights and ticks as decimal
-strings.
+`parking_finalization_ticks_test` verifies the tick-scaled parking penalty and the tick-scaled finalization depth gate against hand-derived golden pins and emits them as JSON.
+Every `expected` value in `parking_finalization.json` is a hand-authored pin, mirrored by the self-test's own assertions; the generator re-verifies the reference implementation against the pins before writing, and refuses to emit if any pin fails.
+All chainwork values are emitted as 64-character hex strings (`arith_uint256`), heights and ticks as decimal strings, and the reject/accept outcome as a boolean.
+
+The parking vectors carry the rule's own inputs directly — the fork's chainwork, the defender's span work, the competitor's span work, and a height pair that derives the divergence depth through a schedule — so no block's work is computed and no `nBits` value is used.
+The fork's chainwork cancels in the comparison, and it is carried and varied only to prove that it cancels.
+Because the depth is derived from the height pair rather than supplied, a vector cannot silently disagree with its own schedule.
 
 `parking_finalization.json` contains:
 
-- `constants`: the parking band edges (600, 1,800, 2,400 ticks), the
-  finalization depth (6,000 ticks), the 120-minute finalization delay, and the
-  uniform `nBits` used by every scenario.
-- `schedules`: the default 600-tick schedule, the activation schedule
-  `{1,000, 60}`, and a 300-tick segment for mixed-interval coverage.
-- `parking`: one entry per scenario, keyed by `fork`, `defenderTip`, and
-  `competitorTip`, with the defender's and competitor's `nBits`, the derived
-  `tickDepth`, `tipIntervalTime`, `tipChainWork`, `forkChainWork`,
-  `competingChainWork`, `penalty`, `requiredWork`, `band`, and the
-  `accept`/reject outcome. The reject/accept pairs sit exactly on
-  `competingChainWork == requiredWork`, pinning the strict `>` comparison.
-  Coverage spans legacy 600-tick equivalence (depths 1–4), the 60-tick steady
-  state (depths 9/10/30/40), divergence straddling the activation boundary,
-  and the 300-tick mixed segment.
-- `finalization`: one entry per scenario, keyed by `tip` (the block whose
-  connection triggered the check), `alreadyFinalized`, `now`,
-  `finalizationDelay`, and a sparse `received` map of header receive times
-  (unlisted blocks are disk-loaded and treated as aged), with the derived
-  `candidate` and `finalizedBlock`. Coverage pins the legacy depth-10
-  equivalence, the walk-back-when-not-aged behavior, the inclusive age
-  boundary, the already-finalized skip, the none-aged walk to genesis, the
-  100-block 60-tick depth, and candidates landing across the activation
-  boundary and in the 300-tick segment.
+- `constants`: the base block interval (600 ticks), the parking floor and lock-in (600 and 2,400 ticks), the ramp denominator (5,760,000), the finalization depth (6,000 ticks), the 120-minute finalization delay, and the span-work unit the vectors are denominated in.
+- `schedules`: four named schedules — the default 600-tick schedule (`empty`), the activation schedule `{1,000, 60}` (`activation_1K`), a 300-tick segment (`mixed300`), and a one-tick schedule (`fine1`) that makes the divergence depth exact for the knee probes.
+  Each entry `{height, tau}` sets the interval of the blocks strictly above that height.
+- `parking`: one entry per scenario, keyed by `fork` and `defenderTip`, with the derived `tickDepth` and `rampTicks`, the `forkChainWork`, `tipChainWork` and `competingChainWork` totals, the two span works (`workSinceFork`, `competingWorkSinceFork`), the `penalty` and `requiredWork`, the penalty as the exact rational `penaltyNum`/`penaltyDen`, `slackVsThreshold` (the competitor's span work minus the threshold), and the `accept`/reject outcome.
+  Most vectors sit exactly on the threshold, `slackVsThreshold` of 0 rejecting and 1 accepting, which is what pins the strict `>` comparison; two deliberately sit off it and pin their margin instead.
+  Spans are denominated in units of the ramp denominator so that every anchor penalty is integral, with a non-integral span included on purpose to pin the single floor after the multiply, and a span past 64 bits to exercise the 256-bit path.
+  Coverage spans legacy 600-tick equivalence at depths 1–4, reproducing the legacy half-block at depth 2 and the 2× rule from depth 4 on, and deliberately stronger at depth 3, where the legacy tier sat flush on a whole-block boundary.
+  Coverage continues through the 60-tick steady state at the shallowest parked depth and at every interior anchor (d = 660, 720, 900, 1,200), plus the cap at depth 40.
+  It also covers divergence straddling the activation boundary, a same-block-count competitor carrying more per-block work, a shorter-but-heavier competitor, knee probes at 599/600/601 and 2,399/2,400/2,401 ticks, a cross-schedule identity at the same tick depth, and fork-base invariance including a base with its low bit set.
+- `finalization`: one entry per scenario, keyed by `tip` (the block whose connection triggered the check), `alreadyFinalized`, `now`, `finalizationDelay`, and a sparse `received` map of header receive times (unlisted blocks are disk-loaded and treated as aged), with the derived `candidate` and `finalizedBlock`.
+  Coverage pins the legacy depth-10 equivalence, the walk-back-when-not-aged behavior, the inclusive age boundary from both sides, the already-finalized skip, the none-aged walk to genesis, and the 100-block 60-tick depth.
+  It also covers candidates landing on the activation block and just below it, a walk-back crossing the activation boundary, the 300-tick segment at two points, and a chain shorter than the depth gate producing no candidate at all.
 
-Running `./parking_finalization_ticks_test` verifies the reference implementation
-against all of the above; running `./parking_finalization_ticks_test --generate`
-emits `tests/parking_finalization/parking_finalization.json` and refuses to emit if any pin
-fails.
+A property block re-derives, as arithmetic on the span work alone, the identities the rationale leans on.
+It pins that the clamped expression floors to `floor(D / 16)` below the floor and to exactly `D` at the cap, and that the clamp is continuous at both knees and saturates above the cap.
+It pins that the penalty is monotone in depth and never exceeds `D`, that the two interior fractions the vectors quote are exact, and that a one-block lead stops sufficing at the 12th 60-tick block — stated without reference to any per-block work, and pinned on both sides of the crossing.
+Three further checks are invariance rather than arithmetic: a given tick depth yields the same penalty whether it was reached on a 600-, 300- or 60-tick schedule, the fork's chainwork affects neither the penalty nor the verdict, and scaling both span works does not move a verdict away from the boundary.
+One guards the straddle arithmetic itself, so the seam vectors' notes cannot drift if schedule semantics change.
+
+Running `./parking_finalization_ticks_test` verifies the reference implementation against all of the above; running `./parking_finalization_ticks_test --generate` emits `tests/parking_finalization/parking_finalization.json` and refuses to emit if any pin fails.
 
 ### Block Subsidy Tests
 
