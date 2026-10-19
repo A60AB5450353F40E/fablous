@@ -64,18 +64,24 @@
 // anchors reproduce the legacy amounts at depths 2 (D/4 = W/2) and 4 and
 // beyond (D = 2x-since-fork), and strengthen depth 3 (9/16 of a three-block
 // span = 1.6875 W against the legacy one W, which also clears that tier off the
-// whole-block boundary that ASERT drift used to decide). The first depth at
-// which a one-block lead no longer suffices (P >= W) is d = 702, the 12th
-// 60-tick block. At the 60-tick schedule the shallowest parked divergence is
-// two blocks (d = 120), which sits on the floor at P = D/16 = W/8.
+// whole-block boundary that ASERT drift used to decide). The first discrete
+// depth at which a one-block lead no longer suffices is the 12th 60-tick block,
+// where P = 1.08 W > W; the continuous crossing P = W sits at d = 702, between
+// the 11th (d = 660, P = 0.83 W) and 12th. At the 60-tick schedule the
+// shallowest parked divergence is two blocks (d = 120), which sits on the floor
+// at P = D/16 = W/8.
 //
 // Integer procedure: multiply first, then divide, and floor once. The factor is
 // at most 5,760,000 < 2^23, so D * d^2 stays below 2^256 while D < 2^233,
 // which is unreachable in practice and asserted in debug builds only; an
 // implementation that carries the multiply-and-divide as a quotient and
 // remainder has no constraint on D at all. Reading only (D, d) is the point:
-// the rule needs no notion of a block's work or of a block's interval, which
-// are not well defined for a span straddling the activation boundary.
+// the rule needs no notion of a block's work or of a block's interval, and a
+// span whose depth straddles a schedule entry -- the activation boundary most
+// of all -- is still well defined, because d is a difference of two cumulative
+// ticks on one branch. A fork at height 999 against a tip at 1001 on the
+// 1-minute schedule reads d = 660, not the 720 two 60-tick blocks or the 1,200
+// two 600-tick blocks would suggest.
 //
 // The deep-reorg parking trigger (AcceptBlock's
 // `pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based and
@@ -84,12 +90,19 @@
 // Activation is branch-local, and the handover is the caller's business: the
 // ramp applies once the defending branch's tip is at or past H_a
 // (height(def) >= H_a) and the legacy count-keyed penalty applies below it.
-// The legacy arm is deliberately not modeled here, because its tiers key on the
-// work of the first block(s) after the fork point rather than on the span's
-// total, so they need ancestry work that the ramp's (D, d) signature cannot
-// express. A caller that must evaluate a pre-activation defending branch
-// applies validation.cpp's switch verbatim; this header's trigger note above
-// already names the shape it keeps.
+// Exactly one case is therefore out of scope for this module: a defending
+// branch still pre-activation. The legacy arm is deliberately not modeled here,
+// because its tiers key on the work of the first block(s) after the fork point
+// rather than on the span's total, so they need ancestry work that the ramp's
+// (D, d) signature cannot express -- and because it is deployed BCHN code,
+// where upstream's own tests are more authoritative than a re-derivation here.
+// A caller that must evaluate a pre-activation defending branch applies
+// validation.cpp's switch verbatim, as quoted above.
+//
+// A span that straddles the activation boundary but whose *tip* is
+// post-activation is in scope and is covered by the vectors: the branch is on
+// the ramp, and d simply sums 600-tick intervals below the seam and 60-tick
+// intervals above it.
 //
 // ==== Finalization ====
 //
@@ -149,7 +162,7 @@ inline constexpr uint32_t PARKING_RAMP_DENOMINATOR = 2400u * 2400u;
 
 static_assert(PARKING_RAMP_DENOMINATOR ==
                   PARKING_LOCK_IN_TICKS * PARKING_LOCK_IN_TICKS,
-              "44the ramp denominator must be the lock-in depth squared");
+              "the ramp denominator must be the lock-in depth squared");
 
 // The ramp's clamped tick argument, clamp(tickDepth, 600, 2400). Exposed so
 // callers and vectors can pin the two knees independently of the chainwork
@@ -207,28 +220,6 @@ inline arith_uint256 RequiredWorkToUnpark(const arith_uint256 &tipChainWork,
 inline bool CanUnpark(const arith_uint256 &competingChainWork,
                       const arith_uint256 &requiredWork) {
     return competingChainWork > requiredWork;
-}
-
-// One block's chainwork contribution at the given compact nBits target,
-// byte-for-byte equivalent to BCHN chain.cpp GetBlockProof. Returns 0 for an
-// invalid compact encoding (negative, overflow, or zero target).
-//
-// The unpark ramp no longer needs this -- it reads chainwork totals and the
-// tick depth only, which is what lets it span the activation boundary. It is
-// kept for callers and vectors that derive per-block work from a header's
-// nBits, and for the pre-activation legacy arm described in the file header.
-inline arith_uint256 GetBlockProof(uint32_t nBits) {
-    bool fNegative = false;
-    bool fOverflow = false;
-    arith_uint256 target;
-    target.SetCompact(nBits, &fNegative, &fOverflow);
-    if (fNegative || fOverflow || target == 0) {
-        return arith_uint256{};
-    }
-    // 2**256 / (target + 1), computed as ~target / (target + 1) + 1.
-    arith_uint256 den = target;
-    den += uint64_t(1);
-    return (~target / den) + arith_uint256(uint64_t(1));
 }
 
 // ---------------------------------------------------------------------------

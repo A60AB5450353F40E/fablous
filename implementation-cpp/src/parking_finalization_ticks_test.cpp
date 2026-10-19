@@ -8,28 +8,28 @@
 // chainwork (which cancels in the comparison and is varied only to prove that),
 // the defender's span work D, the competitor's span work E, and a height pair
 // that derives the tick depth d through a schedule. Blocks' work is therefore
-// never computed, and the test does not depend on GetBlockProof or on any
-// nBits value.
+// never computed, and the test does not depend on any per-block proof or nBits
+// value.
 //
-// The pins are the clamped ramp argument clamp(d, 600, 2400), the penalty as an
-// exact rational of D (P = D * pNum / pDen, floored once after the multiply),
-// the competitor's span work relative to the threshold (relSlack = E - (D + P)),
-// and the accept/reject boolean. Expected penalties are computed as
-// (D * pNum) / pDen in integer arithmetic, which is the same rational as
-// floor(D * rampTicks^2 / 5,760,000), so the pins are hand-checkable and
-// schedule-independent while the emitted hex is what a cross-implementation
-// check consumes.
+// The pins are: d itself (derived from the height pair through the schedule, so
+// a height pair cannot go wrong without a failure), the clamped ramp argument
+// clamp(d, 600, 2400), the penalty as an exact rational of D (P = D * pNum /
+// pDen, floored once after the multiply), the competitor's span work relative to
+// the threshold (relSlack = E - (D + P)), and the accept/reject boolean.
+// Expected penalties are computed as (D * pNum) / pDen in integer arithmetic,
+// which is the same rational as floor(D * rampTicks^2 / 5,760,000), so the pins
+// are hand-checkable and schedule-independent while the emitted hex is what a
+// cross-implementation check consumes.
 //
 // Most vectors sit exactly on the threshold: relSlack = 0 rejects (pinning the
-// strict >), relSlack = 1 accepts. Two deliberately do not: the reachable-drift
-// vector is rejected while comfortably below the threshold, and its relSlack
-// pins the margin, so the check that keeps vectors from drifting away from the
-// boundary does not also swallow the vectors that are meant to sit away from it.
+// strict >), relSlack = 1 accepts. Two deliberately do not, and pin their
+// margin instead: a rejected one comfortably below the threshold and an
+// accepted one comfortably above it.
 //
-// Vector spans are denominated in units of U = 5,760,000, the ramp
-// denominator, so that D = k * U makes every ramp fraction integral: the pins
-// then read P = k * rampTicks^2 exactly, with no flooring to reason about, and
-// the boundary pair E = D + P (reject) / E = D + P + 1 (accept) sits exactly on
+// Vector spans are denominated in units of U = 5,760,000, the ramp denominator,
+// so that D = k * U makes every ramp fraction integral: the pins then read
+// P = k * rampTicks^2 exactly, with no flooring to reason about, and the
+// boundary pair E = D + P (reject) / E = D + P + 1 (accept) sits exactly on
 // competingChainWork == requiredWork for every anchor including the sub-block
 // ones. Vectors with D far from a multiple of U are included on purpose, to pin
 // the single floor after the multiply; one vector pushes D past 64 bits to
@@ -48,7 +48,12 @@
 //     2x-since-fork) and is deliberately stronger at depth 3, where the legacy
 //     one-block tier also sat flush on a whole-block boundary.
 //   - 60-tick steady state: the same anchors one tick per block, including the
-//     shallowest depth the parking trigger reaches.
+//     shallowest depth the parking trigger reaches and every interior anchor
+//     (d = 660, 720, 900, 1200).
+//   - Activation straddle: a fork below H_a against a tip above it, so the span
+//     sums 600-tick intervals beneath the seam and 60-tick intervals above. This
+//     is the case the (D, d) signature exists for; the flat floor is what keeps
+//     such a shallow straddle from landing below the ramp's own floor.
 //   - Same block count, heavier competitor: the comparison reduces to per-block
 //     work, so the threshold is w_c / w_d > 1 + r(d) independent of the block
 //     count. The pair at the shallowest parked depth is the exact floor, 17/16.
@@ -58,6 +63,8 @@
 //     cheapest such shape a defender at the top of the floor band.
 //   - Knee probes on a one-tick schedule: d = 599/600/601 and 2399/2400/2401
 //     pin both knees from either side.
+//   - Cross-schedule identity: the same tick depth reached on a 300-tick
+//     schedule yields the same penalty and verdict as on a 60-tick one.
 //   - Fork-base and scale invariance, and a wide-value case.
 //
 // The property block re-derives the identities the documents lean on, stated as
@@ -66,7 +73,8 @@
 // lead stops sufficing is the 12th 60-tick block. Two of them are invariance
 // checks rather than arithmetic: the fork's chainwork must not affect either the
 // penalty or the verdict, and scaling both span works must not change the
-// verdict away from the boundary.
+// verdict away from the boundary. One is a guard on the straddle arithmetic
+// itself, so the seam vectors' notes cannot drift if schedule semantics change.
 //
 // Finalization vectors pin the candidate (shallowest block at >= 6,000 ticks
 // burial), the walk-back-when-not-aged behavior, the inclusive age test, the
@@ -111,19 +119,21 @@ constexpr const char *BASE_HUGE =
 constexpr const char *BASE_HUGE_ODD =
     "0100000000000000000000000000000000000000000000000000000000000001";
 
+// Designated initialisers throughout, so a dropped or reordered field is a
+// compile error rather than a silently shifted pin.
 struct ParkVec {
     const char *name;
     const char *schedule;
-    uint64_t fork;
-    uint64_t defTip;
-    uint64_t compTip;        // annotation: blocks in the competitor's span
+    uint64_t fork;        // fork point height
+    uint64_t defTip;      // defending tip height; d = T(defTip) - T(fork)
+    uint64_t tickDepth;   // hand-derived d
     const char *forkWorkHex; // base chainwork at the fork (cancels)
-    uint64_t d;              // defender's span work
-    uint64_t e;              // competitor's span work
-    uint32_t rampTicks;      // hand-derived clamp(d, PARKING_FLOOR, LOCK_IN)
-    uint64_t pNum;           // P = d * pNum / pDen, exact and floored
+    uint64_t workD;       // defender's span work
+    uint64_t workE;       // competitor's span work
+    uint32_t rampTicks;   // hand-derived clamp(d, PARKING_FLOOR, LOCK_IN)
+    uint64_t pNum;        // P = workD * pNum / pDen, exact and floored
     uint64_t pDen;
-    int64_t relSlack;        // pinned E - (d + P); 0 rejects, 1 accepts
+    int64_t relSlack;     // pinned workE - (workD + P); 0 rejects, 1 accepts
     bool accept;
     const char *note;
 };
@@ -175,245 +185,454 @@ arith_uint256 parseWork(const char *hex) {
     return w;
 }
 
-// P = D * clamp(d,600,2400)^2 / 5,760,000, hand-reduced to pNum/pDen. With
-// D = k * U the penalty is exactly k * rampTicks^2, which is what the notes
-// below quote; the pins are written as literals so they cannot follow the code.
 std::vector<ParkVec> makeParkingVectors() {
     return {
         // ---- 600-tick schedule, legacy equivalence (fork 1000) ----
         // Legacy amounts are quoted in units of one 600-tick block's work,
         // which is U here. The old rule was half a block at depths 1-2, one
         // block at depth 3, and twice the defending span from depth 4 on.
-        {"legacy_depth1_reject", "empty", 1000, 1001, 1001, BASE_ZERO,
-         U, 6'120'000, 600, 1, 16, 0, false,
-         "d=600: P = D/16 = U/16. The legacy depth-1 tier was half a block; the "
-         "ramp deliberately differs, and depth 1 is never parked anyway (the "
-         "trigger is block-count, depth >= 2), so this tier exists only so the "
-         "ramp is defined and continuous at its own knee"},
-        {"legacy_depth1_accept", "empty", 1000, 1001, 1002, BASE_ZERO,
-         U, 6'120'001, 600, 1, 16, 1, true, "one unit above the threshold"},
-        {"legacy_depth2_reject", "empty", 1000, 1002, 1002, BASE_ZERO,
-         2 * U, 14'400'000, 1200, 1, 4, 0, false,
-         "d=1200: P = D/4 = U/2, reproducing the legacy depth-2 half-block "
-         "exactly; E == D + P stays parked"},
-        {"legacy_depth2_accept", "empty", 1000, 1002, 1003, BASE_ZERO,
-         2 * U, 14'400'001, 1200, 1, 4, 1, true, "one unit above the threshold"},
-        {"legacy_depth3_reject", "empty", 1000, 1003, 1003, BASE_ZERO,
-         3 * U, 27'000'000, 1800, 9, 16, 0, false,
-         "d=1800: P = 9D/16 = 1.6875 U. The legacy tier was one whole block, so "
-         "the ramp is stronger here, and 1.6875 U clears the whole-block "
-         "boundary that difficulty drift used to decide at this depth"},
-        {"legacy_depth3_accept", "empty", 1000, 1003, 1004, BASE_ZERO,
-         3 * U, 27'000'001, 1800, 9, 16, 1, true, "one unit above the threshold"},
-        {"legacy_depth4_reject", "empty", 1000, 1004, 1004, BASE_ZERO,
-         4 * U, 46'080'000, 2400, 1, 1, 0, false,
-         "d=2400: P = D, the 2x rule; E == 2D stays parked"},
-        {"legacy_depth4_accept", "empty", 1000, 1004, 1005, BASE_ZERO,
-         4 * U, 46'080'001, 2400, 1, 1, 1, true, "one unit above the threshold"},
+        {.name = "legacy_depth1_reject", .schedule = "empty", .fork = 1000,
+         .defTip = 1001, .tickDepth = 600, .forkWorkHex = BASE_ZERO, .workD = U,
+         .workE = 6'120'000, .rampTicks = 600, .pNum = 1, .pDen = 16,
+         .relSlack = 0, .accept = false,
+         .note = "d=600: P = D/16 = U/16. The legacy depth-1 tier was half a "
+                 "block; the ramp deliberately differs, and depth 1 is never "
+                 "parked anyway (the trigger is block-count, depth >= 2), so "
+                 "this tier exists only so the ramp is defined and continuous "
+                 "at its own knee"},
+        {.name = "legacy_depth1_accept", .schedule = "empty", .fork = 1000,
+         .defTip = 1001, .tickDepth = 600, .forkWorkHex = BASE_ZERO, .workD = U,
+         .workE = 6'120'001, .rampTicks = 600, .pNum = 1, .pDen = 16,
+         .relSlack = 1, .accept = true, .note = "one unit above the threshold"},
+        {.name = "legacy_depth2_reject", .schedule = "empty", .fork = 1000,
+         .defTip = 1002, .tickDepth = 1200, .forkWorkHex = BASE_ZERO,
+         .workD = 2 * U, .workE = 14'400'000, .rampTicks = 1200, .pNum = 1,
+         .pDen = 4, .relSlack = 0, .accept = false,
+         .note = "d=1200: P = D/4 = U/2, reproducing the legacy depth-2 "
+                 "half-block exactly; E == D + P stays parked"},
+        {.name = "legacy_depth2_accept", .schedule = "empty", .fork = 1000,
+         .defTip = 1002, .tickDepth = 1200, .forkWorkHex = BASE_ZERO,
+         .workD = 2 * U, .workE = 14'400'001, .rampTicks = 1200, .pNum = 1,
+         .pDen = 4, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "legacy_depth3_reject", .schedule = "empty", .fork = 1000,
+         .defTip = 1003, .tickDepth = 1800, .forkWorkHex = BASE_ZERO,
+         .workD = 3 * U, .workE = 27'000'000, .rampTicks = 1800, .pNum = 9,
+         .pDen = 16, .relSlack = 0, .accept = false,
+         .note = "d=1800: P = 9D/16 = 1.6875 U. The legacy tier was one whole "
+                 "block, so the ramp is stronger here, and 1.6875 U clears the "
+                 "whole-block boundary that difficulty drift used to decide at "
+                 "this depth"},
+        {.name = "legacy_depth3_accept", .schedule = "empty", .fork = 1000,
+         .defTip = 1003, .tickDepth = 1800, .forkWorkHex = BASE_ZERO,
+         .workD = 3 * U, .workE = 27'000'001, .rampTicks = 1800, .pNum = 9,
+         .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "legacy_depth4_reject", .schedule = "empty", .fork = 1000,
+         .defTip = 1004, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
+         .workD = 4 * U, .workE = 46'080'000, .rampTicks = 2400, .pNum = 1,
+         .pDen = 1, .relSlack = 0, .accept = false,
+         .note = "d=2400: P = D, the 2x rule; E == 2D stays parked"},
+        {.name = "legacy_depth4_accept", .schedule = "empty", .fork = 1000,
+         .defTip = 1004, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
+         .workD = 4 * U, .workE = 46'080'001, .rampTicks = 2400, .pNum = 1,
+         .pDen = 1, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
 
         // ---- 60-tick steady state (activation at 1000, fork 1010) ----
         // Same block counts on both sides, so the threshold is a per-block work
         // ratio of 1 + r(d).
-        {"t60_depth2_floor_reject", "activation_1K", 1010, 1012, 1012,
-         BASE_ZERO, 2 * U, 12'240'000, 600, 1, 16, 0, false,
-         "d=120, the shallowest depth the trigger parks: clamped, so P = D/16 = "
-         "U/8. A tip pinned at the future-time limit carries ~2.9% less "
-         "difficulty per block than baseline and can only walk its clock back "
-         "~5 minutes per block, so the widest durable gap two tips can hold is "
-         "~3%, below this 6.25% floor: the depth-2 tie stays settled by work"},
-        {"t60_depth2_floor_accept", "activation_1K", 1010, 1012, 1013,
-         BASE_ZERO, 2 * U, 12'240'001, 600, 1, 16, 1, true,
-         "one unit above the threshold: +6.25% per block clears it"},
-        {"t60_depth12_reject", "activation_1K", 1010, 1022, 1022, BASE_ZERO,
-         12 * U, 75'340'800, 720, 9, 100, 0, false,
-         "d=720: P = 9D/100 = 6.22 U. This is the first depth at which a "
-         "one-block lead stops sufficing, because r(d) = 0.09 has grown past "
-         "1/12"},
-        {"t60_depth12_accept", "activation_1K", 1010, 1022, 1023, BASE_ZERO,
-         12 * U, 75'340'801, 720, 9, 100, 1, true, "one unit above the threshold"},
-        {"t60_quarter1200_reject", "activation_1K", 1010, 1030, 1030,
-         BASE_ZERO, 20 * U, 144'000'000, 1200, 1, 4, 0, false,
-         "d=1200: P = D/4 = 5U"},
-        {"t60_quarter1200_accept", "activation_1K", 1010, 1030, 1031,
-         BASE_ZERO, 20 * U, 144'000'001, 1200, 1, 4, 1, true,
-         "one unit above the threshold"},
-        {"t60_depth30_reject", "activation_1K", 1010, 1040, 1040, BASE_ZERO,
-         30 * U, 270'000'000, 1800, 9, 16, 0, false,
-         "d=1800: P = 9D/16 = 97,200,000, so the threshold is 270,000,000"},
-        {"t60_depth30_accept", "activation_1K", 1010, 1040, 1041, BASE_ZERO,
-         30 * U, 270'000'001, 1800, 9, 16, 1, true, "one unit above the threshold"},
-        {"t60_cap2400_reject", "activation_1K", 1010, 1050, 1050, BASE_ZERO,
-         40 * U, 460'800'000, 2400, 1, 1, 0, false, "d=2400: P = D = 40U"},
-        {"t60_cap2400_accept", "activation_1K", 1010, 1050, 1051, BASE_ZERO,
-         40 * U, 460'800'001, 2400, 1, 1, 1, true, "one unit above the threshold"},
+        {.name = "t60_depth2_floor_reject", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_ZERO, .workD = 2 * U, .workE = 12'240'000,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
+         .accept = false,
+         .note = "d=120, the shallowest depth the trigger parks: clamped, so "
+                 "P = D/16 = U/8. A tip pinned at the future-time limit carries "
+                 "~2.9% less difficulty per block than baseline and can only "
+                 "walk its clock back ~5 minutes per block, so the widest "
+                 "durable gap two tips can hold is ~3%, below this 6.25% floor: "
+                 "the depth-2 tie stays settled by work"},
+        {.name = "t60_depth2_floor_accept", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_ZERO, .workD = 2 * U, .workE = 12'240'001,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold: +6.25% per block clears it"},
+        {.name = "t60_depth11_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1021, .tickDepth = 660, .forkWorkHex = BASE_ZERO,
+         .workD = 11 * U, .workE = 68'151'600, .rampTicks = 660, .pNum = 121,
+         .pDen = 1600, .relSlack = 0, .accept = false,
+         .note = "d=660: P = 121D/1600 = 0.831875 U, still under one block, so "
+                 "a one-block lead clears it (see prop_first_whole_block_"
+                 "crossing). The continuous crossing P = W sits between this "
+                 "depth and the next, at d = 702"},
+        {.name = "t60_depth11_accept", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1021, .tickDepth = 660, .forkWorkHex = BASE_ZERO,
+         .workD = 11 * U, .workE = 68'151'601, .rampTicks = 660, .pNum = 121,
+         .pDen = 1600, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "t60_depth12_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1022, .tickDepth = 720, .forkWorkHex = BASE_ZERO,
+         .workD = 12 * U, .workE = 75'340'800, .rampTicks = 720, .pNum = 9,
+         .pDen = 100, .relSlack = 0, .accept = false,
+         .note = "d=720: P = 9D/100 = 1.08 U, the first depth at which P > W, "
+                 "so a one-block lead stops sufficing here (r(d) = 0.09 has "
+                 "grown past 1/12)"},
+        {.name = "t60_depth12_accept", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1022, .tickDepth = 720, .forkWorkHex = BASE_ZERO,
+         .workD = 12 * U, .workE = 75'340'801, .rampTicks = 720, .pNum = 9,
+         .pDen = 100, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "t60_depth15_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1025, .tickDepth = 900, .forkWorkHex = BASE_ZERO,
+         .workD = 15 * U, .workE = 98'550'000, .rampTicks = 900, .pNum = 9,
+         .pDen = 64, .relSlack = 0, .accept = false,
+         .note = "d=900: P = 9D/64 = 2.109375 U"},
+        {.name = "t60_depth15_accept", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1025, .tickDepth = 900, .forkWorkHex = BASE_ZERO,
+         .workD = 15 * U, .workE = 98'550'001, .rampTicks = 900, .pNum = 9,
+         .pDen = 64, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "t60_quarter1200_reject", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1030, .tickDepth = 1200,
+         .forkWorkHex = BASE_ZERO, .workD = 20 * U, .workE = 144'000'000,
+         .rampTicks = 1200, .pNum = 1, .pDen = 4, .relSlack = 0,
+         .accept = false, .note = "d=1200: P = D/4 = 5U"},
+        {.name = "t60_quarter1200_accept", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1030, .tickDepth = 1200,
+         .forkWorkHex = BASE_ZERO, .workD = 20 * U, .workE = 144'000'001,
+         .rampTicks = 1200, .pNum = 1, .pDen = 4, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "t60_depth30_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1040, .tickDepth = 1800, .forkWorkHex = BASE_ZERO,
+         .workD = 30 * U, .workE = 270'000'000, .rampTicks = 1800, .pNum = 9,
+         .pDen = 16, .relSlack = 0, .accept = false,
+         .note = "d=1800: P = 9D/16 = 97,200,000, so the threshold is "
+                 "270,000,000"},
+        {.name = "t60_depth30_accept", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1040, .tickDepth = 1800, .forkWorkHex = BASE_ZERO,
+         .workD = 30 * U, .workE = 270'000'001, .rampTicks = 1800, .pNum = 9,
+         .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "t60_cap2400_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1050, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
+         .workD = 40 * U, .workE = 460'800'000, .rampTicks = 2400, .pNum = 1,
+         .pDen = 1, .relSlack = 0, .accept = false,
+         .note = "d=2400: P = D = 40U"},
+        {.name = "t60_cap2400_accept", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1050, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
+         .workD = 40 * U, .workE = 460'800'001, .rampTicks = 2400, .pNum = 1,
+         .pDen = 1, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+
+        // ---- divergence straddling the activation boundary (H_a in the span) ----
+        // The branch's tip is post-activation, so the ramp applies; d sums
+        // 600-tick intervals below the seam and 60-tick intervals above it.
+        {.name = "straddle_seam_reject", .schedule = "activation_1K",
+         .fork = 999, .defTip = 1001, .tickDepth = 660,
+         .forkWorkHex = BASE_ZERO, .workD = U, .workE = 6'195'600,
+         .rampTicks = 660, .pNum = 121, .pDen = 1600, .relSlack = 0,
+         .accept = false,
+         .note = "fork 999, tip 1001: d = T(1001) - T(999) = 600,060 - 599,400 "
+                 "= 660, because block 1000 contributes 600 ticks and block "
+                 "1001 contributes 60. Two 60-tick blocks would read 720 and "
+                 "two 600-tick blocks would read 1,200; the ramp must read "
+                 "neither. r(660) = 121/1600, so P = 435,600 at D = U, and "
+                 "E == D + P stays parked"},
+        {.name = "straddle_seam_accept", .schedule = "activation_1K",
+         .fork = 999, .defTip = 1001, .tickDepth = 660,
+         .forkWorkHex = BASE_ZERO, .workD = U, .workE = 6'195'601,
+         .rampTicks = 660, .pNum = 121, .pDen = 1600, .relSlack = 1,
+         .accept = true, .note = "one unit above the threshold"},
+        {.name = "straddle_interior_reject", .schedule = "activation_1K",
+         .fork = 998, .defTip = 1002, .tickDepth = 1320,
+         .forkWorkHex = BASE_ZERO, .workD = U, .workE = 7'502'400,
+         .rampTicks = 1320, .pNum = 121, .pDen = 400, .relSlack = 0,
+         .accept = false,
+         .note = "fork 998, tip 1002: d = 600,120 - 598,800 = 1,320, an "
+                 "interior straddle point; r = 121/400, so P = 1,742,400 at "
+                 "D = U"},
+        {.name = "straddle_interior_accept", .schedule = "activation_1K",
+         .fork = 998, .defTip = 1002, .tickDepth = 1320,
+         .forkWorkHex = BASE_ZERO, .workD = U, .workE = 7'502'401,
+         .rampTicks = 1320, .pNum = 121, .pDen = 400, .relSlack = 1,
+         .accept = true, .note = "one unit above the threshold"},
+        {.name = "straddle_tip_is_activation", .schedule = "activation_1K",
+         .fork = 999, .defTip = 1000, .tickDepth = 600,
+         .forkWorkHex = BASE_ZERO, .workD = U, .workE = 6'120'000,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
+         .accept = false,
+         .note = "fork 999, tip 1000: d = 600 from a single 600-tick block, and "
+                 "height(def) == H_a, so the tip is on the ramp rather than the "
+                 "legacy arm. The one input that distinguishes the two readings "
+                 "of the handover predicate"},
 
         // ---- same block count, heavier competitor ----
-        {"same_count_3pct_rejected", "activation_1K", 1010, 1012, 1012,
-         BASE_ZERO, 2 * U, 11'865'600, 600, 1, 16, -374'400, false,
-         "E/D = 1.03 per block, the widest durable differential two tips can "
-         "hold on timestamps alone, against a 1.0625 requirement: rejected, and "
-         "rejected at every depth, because r(d) only grows from here. The slack "
-         "pin is E - (D + P) = -374,400, i.e. 3.25% of D short of the threshold"},
-        {"same_count_floor_reject", "activation_1K", 1010, 1012, 1012,
-         BASE_ZERO, 2 * U, 12'240'000, 600, 1, 16, 0, false,
-         "the exact threshold at the shallowest parked depth: +6.25% per block, "
-         "i.e. 17/16, and no more is needed because both spans hold two blocks"},
-        {"same_count_floor_accept", "activation_1K", 1010, 1012, 1013,
-         BASE_ZERO, 2 * U, 12'240'001, 600, 1, 16, 1, true,
-         "one unit above the threshold"},
+        {.name = "same_count_3pct_rejected", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_ZERO, .workD = 2 * U, .workE = 11'865'600,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = -374'400,
+         .accept = false,
+         .note = "E/D = 1.03 per block, the widest durable differential two "
+                 "tips can hold on timestamps alone, against a 1.0625 "
+                 "requirement: rejected, and rejected at every depth, because "
+                 "r(d) only grows from here. The slack pin is E - (D + P) = "
+                 "-374,400, i.e. 3.25% of D short of the threshold"},
+        {.name = "same_count_floor_reject", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_ZERO, .workD = 2 * U, .workE = 12'240'000,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
+         .accept = false,
+         .note = "the exact threshold at the shallowest parked depth: +6.25% "
+                 "per block, i.e. 17/16, and no more is needed because both "
+                 "spans hold two blocks"},
+        {.name = "same_count_floor_accept", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_ZERO, .workD = 2 * U, .workE = 12'240'001,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "same_count_9p5pct_accepted", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_ZERO, .workD = 2 * U, .workE = 12'614'400,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 374'400,
+         .accept = true,
+         .note = "E/D = 1.095 per block against a 1.0625 requirement: accepted "
+                 "with 374,400 of slack, the mirror of the 3.03% rejection "
+                 "above and the second deliberately off-boundary vector"},
 
         // ---- shorter but heavier competitor ----
-        {"short_span2_of_depth3_reject", "activation_1K", 1010, 1013, 1012,
-         BASE_ZERO, 3 * U, 18'360'000, 600, 1, 16, 0, false,
-         "defender at depth 3, competitor holds 2 blocks. d = 180 is inside the "
-         "flat floor band, so the requirement is (3/2) * 17/16 = 51/32, i.e. "
-         "each competitor block must average ~59.4% more work than the "
-         "defender's. Deeper shorter-chain shapes are cheaper, see below"},
-        {"short_span2_of_depth3_accept", "activation_1K", 1010, 1013, 1013,
-         BASE_ZERO, 3 * U, 18'360'001, 600, 1, 16, 1, true,
-         "one unit above the threshold"},
-        {"short_span9_of_depth10_reject", "activation_1K", 1010, 1020, 1019,
-         BASE_ZERO, 10 * U, 61'200'000, 600, 1, 16, 0, false,
-         "the cheapest shorter-chain shape: defender at depth 10 against a "
-         "9-block competitor needs E > 1.0625 D, i.e. (10/9) * 17/16 = 1.1806, "
-         "or ~18.1% more work per competitor block"},
-        {"short_span9_of_depth10_accept", "activation_1K", 1010, 1020, 1020,
-         BASE_ZERO, 10 * U, 61'200'001, 600, 1, 16, 1, true,
-         "one unit above the threshold"},
+        {.name = "short_span2_of_depth3_reject", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1013, .tickDepth = 180,
+         .forkWorkHex = BASE_ZERO, .workD = 3 * U, .workE = 18'360'000,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
+         .accept = false,
+         .note = "defender at depth 3, competitor holds 2 blocks. d = 180 is "
+                 "inside the flat floor band, so the requirement is "
+                 "(3/2) * 17/16 = 51/32, i.e. each competitor block must "
+                 "average ~59.4% more work than the defender's. Deeper "
+                 "shorter-chain shapes are cheaper, see below"},
+        {.name = "short_span2_of_depth3_accept", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1013, .tickDepth = 180,
+         .forkWorkHex = BASE_ZERO, .workD = 3 * U, .workE = 18'360'001,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "short_span9_of_depth10_reject", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1020, .tickDepth = 600,
+         .forkWorkHex = BASE_ZERO, .workD = 10 * U, .workE = 61'200'000,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
+         .accept = false,
+         .note = "the cheapest shorter-chain shape: defender at depth 10 "
+                 "against a 9-block competitor needs E > 1.0625 D, i.e. "
+                 "(10/9) * 17/16 = 1.1806, or ~18.1% more work per competitor "
+                 "block"},
+        {.name = "short_span9_of_depth10_accept", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1020, .tickDepth = 600,
+         .forkWorkHex = BASE_ZERO, .workD = 10 * U, .workE = 61'200'001,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+
+        // ---- cross-schedule identity: 300-tick segment ----
+        // Same (D, d) as t60_quarter1200_reject, reached on a different
+        // schedule: the ramp reads ticks, so penalty and verdict are identical.
+        {.name = "mixed300_quarter1200_reject", .schedule = "mixed300",
+         .fork = 101, .defTip = 105, .tickDepth = 1200,
+         .forkWorkHex = BASE_ZERO, .workD = 20 * U, .workE = 144'000'000,
+         .rampTicks = 1200, .pNum = 1, .pDen = 4, .relSlack = 0,
+         .accept = false,
+         .note = "d = T(105) - T(101) = 61,500 - 60,300 = 1,200 on a 300-tick "
+                 "segment: identical penalty and verdict to "
+                 "t60_quarter1200_reject at the same tick depth on a 60-tick "
+                 "schedule"},
+        {.name = "mixed300_quarter1200_accept", .schedule = "mixed300",
+         .fork = 101, .defTip = 105, .tickDepth = 1200,
+         .forkWorkHex = BASE_ZERO, .workD = 20 * U, .workE = 144'000'001,
+         .rampTicks = 1200, .pNum = 1, .pDen = 4, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
 
         // ---- knee probes (one-tick schedule, so d is exact) ----
-        {"knee_599_reject", "fine1", 1000, 1599, 1599, BASE_ZERO,
-         U, 6'120'000, 600, 1, 16, 0, false,
-         "one tick below the floor: clamped to 600, P = D/16 = U/16"},
-        {"knee_600_reject", "fine1", 1000, 1600, 1600, BASE_ZERO,
-         U, 6'120'000, 600, 1, 16, 0, false,
-         "at the floor: same value as 599, so the clamp is continuous"},
-        {"knee_601_reject", "fine1", 1000, 1601, 1601, BASE_ZERO,
-         U, 6'121'201, 601, 361201, 5760000, 0, false,
-         "one tick above the floor: unclamped, P = D * 601^2/5,760,000, "
-         "strictly greater than D/16"},
-        {"knee_2399_reject", "fine1", 1000, 3399, 3399, BASE_ZERO,
-         U, 11'515'201, 2399, 5755201, 5760000, 0, false,
-         "one tick below the cap: P = D * 2399^2/5,760,000, strictly less "
-         "than D"},
-        {"knee_2400_reject", "fine1", 1000, 3400, 3400, BASE_ZERO,
-         U, 11'520'000, 2400, 1, 1, 0, false, "at the cap: P = D"},
-        {"knee_2401_reject", "fine1", 1000, 3401, 3401, BASE_ZERO,
-         U, 11'520'000, 2400, 1, 1, 0, false,
-         "one tick past the cap: clamped, so P is still D and not the "
-         "extrapolated D * 2401^2/5,760,000"},
+        {.name = "knee_599_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 1599, .tickDepth = 599, .forkWorkHex = BASE_ZERO, .workD = U,
+         .workE = 6'120'000, .rampTicks = 600, .pNum = 1, .pDen = 16,
+         .relSlack = 0, .accept = false,
+         .note = "one tick below the floor: clamped to 600, P = D/16 = U/16"},
+        {.name = "knee_600_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 1600, .tickDepth = 600, .forkWorkHex = BASE_ZERO, .workD = U,
+         .workE = 6'120'000, .rampTicks = 600, .pNum = 1, .pDen = 16,
+         .relSlack = 0, .accept = false,
+         .note = "at the floor: same value as 599, so the clamp is continuous"},
+        {.name = "knee_601_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 1601, .tickDepth = 601, .forkWorkHex = BASE_ZERO, .workD = U,
+         .workE = 6'121'201, .rampTicks = 601, .pNum = 361'201,
+         .pDen = 5'760'000, .relSlack = 0, .accept = false,
+         .note = "one tick above the floor: unclamped, "
+                 "P = D * 601^2/5,760,000, strictly greater than D/16"},
+        {.name = "knee_2399_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 3399, .tickDepth = 2399, .forkWorkHex = BASE_ZERO,
+         .workD = U, .workE = 11'515'201, .rampTicks = 2399, .pNum = 5'755'201,
+         .pDen = 5'760'000, .relSlack = 0, .accept = false,
+         .note = "one tick below the cap: P = D * 2399^2/5,760,000, strictly "
+                 "less than D"},
+        {.name = "knee_2400_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 3400, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
+         .workD = U, .workE = 11'520'000, .rampTicks = 2400, .pNum = 1,
+         .pDen = 1, .relSlack = 0, .accept = false, .note = "at the cap: P = D"},
+        {.name = "knee_2401_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 3401, .tickDepth = 2401, .forkWorkHex = BASE_ZERO,
+         .workD = U, .workE = 11'520'000, .rampTicks = 2400, .pNum = 1,
+         .pDen = 1, .relSlack = 0, .accept = false,
+         .note = "one tick past the cap: clamped, so P is still D and not the "
+                 "extrapolated D * 2401^2/5,760,000"},
 
         // ---- wide values and awkward spans ----
-        {"wide_span_reject", "activation_1K", 1010, 1012, 1012, BASE_ZERO,
-         16'000'000'000'000'000'000ull, 17'000'000'000'000'000'000ull,
-         600, 1, 16, 0, false,
-         "D = 1.6e19: the intermediate D * 600^2 is around 2^82, well past 64 "
-         "bits, and the penalty is still exactly D/16"},
-        {"wide_span_accept", "activation_1K", 1010, 1012, 1013, BASE_ZERO,
-         16'000'000'000'000'000'000ull, 17'000'000'000'000'000'001ull,
-         600, 1, 16, 1, true, "one unit above the threshold"},
-        {"odd_span_ramp_reject", "fine1", 1000, 1700, 1700, BASE_ZERO,
-         8'590'065'666ull, 9'320'817'779ull, 700, 49, 576, 0, false,
-         "D not a multiple of the denominator and d off the anchors: "
-         "P = floor(D * 49/576) = 730,752,113, which pins the single floor "
-         "after the multiply"},
-        {"odd_span_ramp_accept", "fine1", 1000, 1700, 1701, BASE_ZERO,
-         8'590'065'666ull, 9'320'817'780ull, 700, 49, 576, 1, true,
-         "one unit above the threshold"},
+        {.name = "wide_span_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1012, .tickDepth = 120, .forkWorkHex = BASE_ZERO,
+         .workD = 16'000'000'000'000'000'000ull,
+         .workE = 17'000'000'000'000'000'000ull, .rampTicks = 600, .pNum = 1,
+         .pDen = 16, .relSlack = 0, .accept = false,
+         .note = "D = 1.6e19: the intermediate D * 600^2 is around 2^82, well "
+                 "past 64 bits, and the penalty is still exactly D/16"},
+        {.name = "wide_span_accept", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1012, .tickDepth = 120, .forkWorkHex = BASE_ZERO,
+         .workD = 16'000'000'000'000'000'000ull,
+         .workE = 17'000'000'000'000'000'001ull, .rampTicks = 600, .pNum = 1,
+         .pDen = 16, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
+        {.name = "odd_span_ramp_reject", .schedule = "fine1", .fork = 1000,
+         .defTip = 1700, .tickDepth = 700, .forkWorkHex = BASE_ZERO,
+         .workD = 8'590'065'666ull, .workE = 9'320'817'779ull, .rampTicks = 700,
+         .pNum = 49, .pDen = 576, .relSlack = 0, .accept = false,
+         .note = "D not a multiple of the denominator and d off the anchors: "
+                 "P = floor(D * 49/576) = 730,752,113 (remainder 546), which "
+                 "pins the single floor after the multiply"},
+        {.name = "odd_span_ramp_accept", .schedule = "fine1", .fork = 1000,
+         .defTip = 1700, .tickDepth = 700, .forkWorkHex = BASE_ZERO,
+         .workD = 8'590'065'666ull, .workE = 9'320'817'780ull, .rampTicks = 700,
+         .pNum = 49, .pDen = 576, .relSlack = 1, .accept = true,
+         .note = "one unit above the threshold"},
 
         // ---- the fork's chainwork cancels ----
-        {"base_huge_reject", "activation_1K", 1010, 1012, 1012, BASE_HUGE,
-         2 * U, 12'240'000, 600, 1, 16, 0, false,
-         "same spans and depth as t60_depth2_floor_reject with a huge base: "
-         "same penalty, same verdict"},
-        {"base_huge_odd_reject", "activation_1K", 1010, 1012, 1012,
-         BASE_HUGE_ODD, 2 * U, 12'240'000, 600, 1, 16, 0, false,
-         "and with the base's low bit set, so the subtraction cannot be "
-         "truncating anywhere"},
+        {.name = "base_huge_reject", .schedule = "activation_1K", .fork = 1010,
+         .defTip = 1012, .tickDepth = 120, .forkWorkHex = BASE_HUGE,
+         .workD = 2 * U, .workE = 12'240'000, .rampTicks = 600, .pNum = 1,
+         .pDen = 16, .relSlack = 0, .accept = false,
+         .note = "same spans and depth as t60_depth2_floor_reject with a huge "
+                 "base: same penalty, same verdict"},
+        {.name = "base_huge_odd_reject", .schedule = "activation_1K",
+         .fork = 1010, .defTip = 1012, .tickDepth = 120,
+         .forkWorkHex = BASE_HUGE_ODD, .workD = 2 * U, .workE = 12'240'000,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
+         .accept = false,
+         .note = "and with the base's low bit set, so the subtraction cannot "
+                 "be truncating anywhere"},
     };
 }
 
 std::vector<FinalizationVec> makeFinalizationVectors() {
     // All blocks unlisted in `received` are disk-loaded (receive time 0), i.e.
     // already aged once now >= finalizationDelay.
+    constexpr int64_t DELAY = parking_ticks::DEFAULT_FINALIZATION_DELAY;
+    constexpr uint64_t NONE = parking_ticks::NO_BLOCK;
     return {
         // ---- legacy (600-tick) depth 10, all aged: candidate = tip - 10 ----
-        {"fin_legacy_depth10_aged", "empty", 110, parking_ticks::NO_BLOCK,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 100, true, 100,
-         "candidate = tip - 10 = block 100; everything disk-loaded and aged"},
+        {.name = "fin_legacy_depth10_aged", .schedule = "empty", .tip = 110,
+         .alreadyFinalized = NONE, .now = NOW, .finalizationDelay = DELAY,
+         .received = {}, .expectedCandidate = 100, .expectFinalized = true,
+         .expectedBlock = 100,
+         .note = "candidate = tip - 10 = block 100; everything disk-loaded and "
+                 "aged"},
 
         // ---- walk back when the candidate has not aged ----
-        {"fin_legacy_walkback", "empty", 110, parking_ticks::NO_BLOCK,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {{100, NOW}}, 100,
-         true, 99,
-         "block 100 received 'now' so not aged; walk back to block 99 (aged)"},
+        {.name = "fin_legacy_walkback", .schedule = "empty", .tip = 110,
+         .alreadyFinalized = NONE, .now = NOW, .finalizationDelay = DELAY,
+         .received = {{100, NOW}}, .expectedCandidate = 100,
+         .expectFinalized = true, .expectedBlock = 99,
+         .note = "block 100 received 'now' so not aged; walk back to block 99 "
+                 "(aged)"},
 
         // ---- inclusive age test at the exact boundary ----
-        {"fin_legacy_age_exact", "empty", 110, parking_ticks::NO_BLOCK,
-         107200, parking_ticks::DEFAULT_FINALIZATION_DELAY, {{100, 100000}},
-         100, true, 100,
-         "now == receiveTime + delay is aged (>= is inclusive)"},
-        {"fin_legacy_age_one_short", "empty", 110, parking_ticks::NO_BLOCK,
-         107199, parking_ticks::DEFAULT_FINALIZATION_DELAY, {{100, 100000}},
-         100, true, 99, "one second short of the age gate walks back instead"},
+        {.name = "fin_legacy_age_exact", .schedule = "empty", .tip = 110,
+         .alreadyFinalized = NONE, .now = 107200, .finalizationDelay = DELAY,
+         .received = {{100, 100000}}, .expectedCandidate = 100,
+         .expectFinalized = true, .expectedBlock = 100,
+         .note = "now == receiveTime + delay is aged (>= is inclusive)"},
+        {.name = "fin_legacy_age_one_short", .schedule = "empty", .tip = 110,
+         .alreadyFinalized = NONE, .now = 107199, .finalizationDelay = DELAY,
+         .received = {{100, 100000}}, .expectedCandidate = 100,
+         .expectFinalized = true, .expectedBlock = 99,
+         .note = "one second short of the age gate walks back instead"},
 
         // ---- stop at the already-finalized block ----
-        {"fin_legacy_already_finalized", "empty", 110, 100,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 100, false,
-         parking_ticks::NO_BLOCK,
-         "candidate 100 is already finalized; the walk stops; blocks below are "
-         "disk-loaded and aged, so walking past would have finalized 99"},
+        {.name = "fin_legacy_already_finalized", .schedule = "empty", .tip = 110,
+         .alreadyFinalized = 100, .now = NOW, .finalizationDelay = DELAY,
+         .received = {}, .expectedCandidate = 100, .expectFinalized = false,
+         .expectedBlock = NONE,
+         .note = "candidate 100 is already finalized; the walk stops; blocks "
+                 "below are disk-loaded and aged, so walking past would have "
+                 "finalized 99"},
 
         // ---- nothing aged: no finalization ----
-        {"fin_legacy_none_aged", "empty", 20, parking_ticks::NO_BLOCK,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY,
-         {{0, NOW}, {1, NOW}, {2, NOW}, {3, NOW}, {4, NOW}, {5, NOW},
-          {6, NOW}, {7, NOW}, {8, NOW}, {9, NOW}, {10, NOW}},
-         10, false, parking_ticks::NO_BLOCK,
-         "candidate 10 and every block below it received 'now'; walk terminates "
-         "at genesis with nothing"},
+        {.name = "fin_legacy_none_aged", .schedule = "empty", .tip = 20,
+         .alreadyFinalized = NONE, .now = NOW, .finalizationDelay = DELAY,
+         .received = {{0, NOW}, {1, NOW}, {2, NOW}, {3, NOW}, {4, NOW},
+                      {5, NOW}, {6, NOW}, {7, NOW}, {8, NOW}, {9, NOW},
+                      {10, NOW}},
+         .expectedCandidate = 10, .expectFinalized = false,
+         .expectedBlock = NONE,
+         .note = "candidate 10 and every block below it received 'now'; walk "
+                 "terminates at genesis with nothing"},
 
         // ---- 60-tick: 100 blocks = 6,000 ticks ----
-        {"fin_t60_depth100_aged", "activation_1K", 1150,
-         parking_ticks::NO_BLOCK, NOW,
-         parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 1050, true, 1050,
-         "tip 1150: candidate = 100 one-minute blocks back = block 1050"},
+        {.name = "fin_t60_depth100_aged", .schedule = "activation_1K",
+         .tip = 1150, .alreadyFinalized = NONE, .now = NOW,
+         .finalizationDelay = DELAY, .received = {}, .expectedCandidate = 1050,
+         .expectFinalized = true, .expectedBlock = 1050,
+         .note = "tip 1150: candidate = 100 one-minute blocks back = block "
+                 "1050"},
 
         // ---- candidate landing exactly on the activation block ----
-        {"fin_t60_straddle_activation", "activation_1K", 1100,
-         parking_ticks::NO_BLOCK, NOW,
-         parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 1000, true, 1000,
-         "T(1100) - 6000 = 600,000 = T(1000): candidate is the activation "
-         "block"},
-        {"fin_t60_candidate_preactivation", "activation_1K", 1090,
-         parking_ticks::NO_BLOCK, NOW,
-         parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 999, true, 999,
-         "T(1090) - 6000 = 599,400 = T(999): candidate sits below activation"},
+        {.name = "fin_t60_straddle_activation", .schedule = "activation_1K",
+         .tip = 1100, .alreadyFinalized = NONE, .now = NOW,
+         .finalizationDelay = DELAY, .received = {}, .expectedCandidate = 1000,
+         .expectFinalized = true, .expectedBlock = 1000,
+         .note = "T(1100) - 6000 = 600,000 = T(1000): candidate is the "
+                 "activation block"},
+        {.name = "fin_t60_candidate_preactivation", .schedule = "activation_1K",
+         .tip = 1090, .alreadyFinalized = NONE, .now = NOW,
+         .finalizationDelay = DELAY, .received = {}, .expectedCandidate = 999,
+         .expectFinalized = true, .expectedBlock = 999,
+         .note = "T(1090) - 6000 = 599,400 = T(999): candidate sits below "
+                 "activation"},
 
         // ---- walkback crossing the activation boundary ----
-        {"fin_t60_walkback_cross_activation", "activation_1K", 1100,
-         parking_ticks::NO_BLOCK, NOW,
-         parking_ticks::DEFAULT_FINALIZATION_DELAY, {{1000, NOW}}, 1000,
-         true, 999,
-         "candidate 1000 (activation block) not aged; walk back to "
-         "pre-activation block 999"},
+        {.name = "fin_t60_walkback_cross_activation", .schedule = "activation_1K",
+         .tip = 1100, .alreadyFinalized = NONE, .now = NOW,
+         .finalizationDelay = DELAY, .received = {{1000, NOW}},
+         .expectedCandidate = 1000, .expectFinalized = true,
+         .expectedBlock = 999,
+         .note = "candidate 1000 (activation block) not aged; walk back to "
+                 "pre-activation block 999"},
 
         // ---- mixed 300-tick segment ----
-        {"fin_mixed_mid600", "mixed300", 101, parking_ticks::NO_BLOCK,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 90, true, 90,
-         "T(101)=60,300; block 91 is only 5,700 ticks deep, so candidate is "
-         "block 90 (6,300 deep)"},
-        {"fin_mixed_300region", "mixed300", 140, parking_ticks::NO_BLOCK,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {}, 120, true, 120,
-         "20 blocks of 300 ticks = 6,000 ticks: candidate = block 120"},
+        {.name = "fin_mixed_mid600", .schedule = "mixed300", .tip = 101,
+         .alreadyFinalized = NONE, .now = NOW, .finalizationDelay = DELAY,
+         .received = {}, .expectedCandidate = 90, .expectFinalized = true,
+         .expectedBlock = 90,
+         .note = "T(101)=60,300; block 91 is only 5,700 ticks deep, so "
+                 "candidate is block 90 (6,300 deep)"},
+        {.name = "fin_mixed_300region", .schedule = "mixed300", .tip = 140,
+         .alreadyFinalized = NONE, .now = NOW, .finalizationDelay = DELAY,
+         .received = {}, .expectedCandidate = 120, .expectFinalized = true,
+         .expectedBlock = 120,
+         .note = "20 blocks of 300 ticks = 6,000 ticks: candidate = block 120"},
 
-        // ---- walkback to genesis ----
-        {"fin_legacy_short_chain", "empty", 5, parking_ticks::NO_BLOCK,
-         NOW, parking_ticks::DEFAULT_FINALIZATION_DELAY, {},
-         parking_ticks::NO_BLOCK, false, parking_ticks::NO_BLOCK,
-         "T(5) = 3,000 < 6,000: chain shallower than the depth gate has no "
-         "candidate (legacy GetAncestor returns nullptr); nothing finalizes "
-         "even though every block is disk-loaded and aged"},
+        // ---- chain shorter than the depth gate ----
+        {.name = "fin_legacy_short_chain", .schedule = "empty", .tip = 5,
+         .alreadyFinalized = NONE, .now = NOW, .finalizationDelay = DELAY,
+         .received = {}, .expectedCandidate = NONE, .expectFinalized = false,
+         .expectedBlock = NONE,
+         .note = "T(5) = 3,000 < 6,000: chain shallower than the depth gate has "
+                 "no candidate (legacy GetAncestor returns nullptr); nothing "
+                 "finalizes even though every block is disk-loaded and aged"},
     };
 }
 
@@ -437,32 +656,35 @@ void expectTrue(VerifyResult &r, const char *name, const char *what,
 }
 
 // Run one parking vector against the reference evaluator; fills derived
-// values.
+// values. The variable is `derived` rather than `d` because `d` is the tick
+// depth everywhere else in this file.
 struct ParkDerived {
     arith_uint256 forkChainWork, tipChainWork, competingChainWork;
-    arith_uint256 D, E, penalty, requiredWork;
+    arith_uint256 spanWorkD, spanWorkE, penalty, requiredWork;
     uint64_t tickDepth = 0;
     uint32_t rampTicks = 0;
     bool accept = false;
 };
 
 ParkDerived computePark(const BlockTicks &bt, const ParkVec &v) {
-    ParkDerived d;
-    d.forkChainWork = parseWork(v.forkWorkHex);
-    d.D = arith_uint256(v.d);
-    d.E = arith_uint256(v.e);
+    ParkDerived derived;
+    derived.forkChainWork = parseWork(v.forkWorkHex);
+    derived.spanWorkD = arith_uint256(v.workD);
+    derived.spanWorkE = arith_uint256(v.workE);
     // The fork's chainwork cancels, but the evaluator takes absolute totals,
     // so it is carried explicitly rather than assumed zero.
-    d.tipChainWork = d.forkChainWork + d.D;
-    d.competingChainWork = d.forkChainWork + d.E;
-    d.tickDepth = bt.HeightToTick(v.defTip) - bt.HeightToTick(v.fork);
-    d.rampTicks = parking_ticks::ParkingRampTicks(d.tickDepth);
-    d.penalty = parking_ticks::ParkingPenalty(d.tipChainWork, d.forkChainWork,
-                                              d.tickDepth);
-    d.requiredWork = parking_ticks::RequiredWorkToUnpark(
-        d.tipChainWork, d.forkChainWork, d.tickDepth);
-    d.accept = parking_ticks::CanUnpark(d.competingChainWork, d.requiredWork);
-    return d;
+    derived.tipChainWork = derived.forkChainWork + derived.spanWorkD;
+    derived.competingChainWork = derived.forkChainWork + derived.spanWorkE;
+    derived.tickDepth = bt.HeightToTick(v.defTip) - bt.HeightToTick(v.fork);
+    derived.rampTicks = parking_ticks::ParkingRampTicks(derived.tickDepth);
+    derived.penalty = parking_ticks::ParkingPenalty(
+        derived.tipChainWork, derived.forkChainWork, derived.tickDepth);
+    derived.requiredWork = parking_ticks::RequiredWorkToUnpark(
+        derived.tipChainWork, derived.forkChainWork, derived.tickDepth);
+    derived.accept =
+        parking_ticks::CanUnpark(derived.competingChainWork,
+                                 derived.requiredWork);
+    return derived;
 }
 
 struct FinDerived {
@@ -476,16 +698,16 @@ FinDerived computeFin(const BlockTicks &bt, const FinalizationVec &v) {
     for (const auto &[h, t] : v.received) {
         rec[h] = t;
     }
-    FinDerived d;
-    d.candidate = parking_ticks::FinalizationCandidate(
+    FinDerived derived;
+    derived.candidate = parking_ticks::FinalizationCandidate(
         bt, v.tip, parking_ticks::FINALIZATION_DEPTH_TICKS);
     uint64_t out = parking_ticks::NO_BLOCK;
-    d.finalized = parking_ticks::FindBlockToFinalize(
+    derived.finalized = parking_ticks::FindBlockToFinalize(
         bt, v.tip, rec, v.now, v.finalizationDelay, v.alreadyFinalized, out);
-    if (d.finalized) {
-        d.finalizedBlock = out;
+    if (derived.finalized) {
+        derived.finalizedBlock = out;
     }
-    return d;
+    return derived;
 }
 
 // Structural identities the documents depend on, re-derived here so a formula
@@ -499,23 +721,23 @@ void verifyProperties(VerifyResult &r) {
                                       parking_ticks::PARKING_FLOOR_TICKS);
     const uint32_t capSq = uint32_t(parking_ticks::PARKING_LOCK_IN_TICKS *
                                     parking_ticks::PARKING_LOCK_IN_TICKS);
+    const arith_uint256 zero{};
 
     // The clamped form and the piecewise form are the same rule: below the
     // floor the numerator is exactly 1/16, so the clamped expression floors to
     // floor(D / 16). The last two spans are chosen odd and huge.
-    for (uint64_t dSpan : {1ull, 2ull, 7ull, 12345ull, 8'590'065'666ull,
-                           16'000'000'000'000'000'000ull}) {
-        const arith_uint256 D = arith_uint256(dSpan) * uint64_t(U);
+    for (uint64_t k : {1ull, 2ull, 7ull, 12345ull, 8'590'065'666ull,
+                       16'000'000'000'000'000'000ull}) {
+        const arith_uint256 D = arith_uint256(k) * uint64_t(U);
         expectTrue(r, "prop_floor_is_one_sixteenth",
                    "floor(D * 600^2 / 5,760,000) == floor(D / 16)",
                    (D * floorSq) / den == D / sixteen);
     }
     // At and above the cap the same expression is exactly D.
-    for (uint64_t dSpan : {1ull, 7ull, 41ull, 999ull,
-                           16'000'000'000'000'000'000ull}) {
-        const arith_uint256 D = arith_uint256(dSpan) * uint64_t(U);
-        expectTrue(r, "prop_cap_is_D",
-                   "floor(D * 2400^2 / 5,760,000) == D",
+    for (uint64_t k : {1ull, 7ull, 41ull, 999ull,
+                       16'000'000'000'000'000'000ull}) {
+        const arith_uint256 D = arith_uint256(k) * uint64_t(U);
+        expectTrue(r, "prop_cap_is_D", "floor(D * 2400^2 / 5,760,000) == D",
                    (D * capSq) / den == D);
     }
 
@@ -544,8 +766,7 @@ void verifyProperties(VerifyResult &r) {
     bool monotone = true;
     bool bounded = true;
     for (uint64_t d = 1; d <= 2500; ++d) {
-        const arith_uint256 p =
-            parking_ticks::ParkingPenalty(D, arith_uint256{}, d);
+        const arith_uint256 p = parking_ticks::ParkingPenalty(D, zero, d);
         if (d > 1 && p < prevPenalty) {
             monotone = false;
         }
@@ -564,24 +785,25 @@ void verifyProperties(VerifyResult &r) {
                "penalty is non-decreasing in depth", monotone);
     expectTrue(r, "prop_penalty_never_exceeds_D",
                "penalty <= D for every depth", bounded);
-
-    // The first depth at which a one-block lead stops sufficing, stated without
-    // any per-block work: a competitor one block longer wins iff r(d) < 1 / n,
-    // which fails first at n = 12.
-    for (uint64_t n : {11ull, 12ull}) {
-        const arith_uint256 span = arith_uint256(U) * uint32_t(n);
-        const arith_uint256 oneMore = arith_uint256(U) * uint32_t(n + 1);
-        const arith_uint256 p =
-            parking_ticks::ParkingPenalty(span, arith_uint256{}, 60 * n);
-        const bool wins = parking_ticks::CanUnpark(oneMore, span + p);
-        expectTrue(r, "prop_first_whole_block_crossing",
-                   "a one-block lead wins at n = 11 and loses at n = 12",
-                   wins == (n == 11));
-    }
     expectTrue(r, "prop_ramp_at_660_and_720",
                "r(660) = 121/1600 and r(720) = 9/100",
                penaltyAt660 * uint64_t(1600) == D * uint64_t(121) &&
                    penaltyAt720 * uint64_t(100) == D * uint64_t(9));
+
+    // The first depth at which a one-block lead stops sufficing, stated without
+    // any per-block work: a competitor one block longer wins iff r(d) < 1 / n,
+    // which fails first at n = 12. Pinned on both sides of the crossing.
+    for (uint64_t n : {10ull, 11ull, 12ull, 13ull}) {
+        const arith_uint256 span = arith_uint256(U) * uint32_t(n);
+        const arith_uint256 oneMore = arith_uint256(U) * uint32_t(n + 1);
+        const arith_uint256 p =
+            parking_ticks::ParkingPenalty(span, zero, 60 * n);
+        const bool wins = parking_ticks::CanUnpark(oneMore, span + p);
+        expectTrue(r, "prop_first_whole_block_crossing",
+                   "a one-block lead wins at n = 10 and 11, loses at n = 12 "
+                   "and 13",
+                   wins == (n <= 11));
+    }
 
     // Same tick depth, different schedule, same fraction of the span: the ramp
     // is keyed to ticks, not to block counts.
@@ -596,15 +818,22 @@ void verifyProperties(VerifyResult &r) {
                "d = 1200 gives D/4 on the 600-tick, 300-tick and 60-tick "
                "schedules",
                dLegacy == 1200 && dMixed == 1200 && dFast == 1200 &&
-                   parking_ticks::ParkingPenalty(DCross, arith_uint256{},
-                                                 dLegacy) ==
+                   parking_ticks::ParkingPenalty(DCross, zero, dLegacy) ==
                        DCross / arith_uint256(uint64_t(4)) &&
-                   parking_ticks::ParkingPenalty(DCross, arith_uint256{},
-                                                 dMixed) ==
+                   parking_ticks::ParkingPenalty(DCross, zero, dMixed) ==
                        DCross / arith_uint256(uint64_t(4)) &&
-                   parking_ticks::ParkingPenalty(DCross, arith_uint256{},
-                                                 dFast) ==
+                   parking_ticks::ParkingPenalty(DCross, zero, dFast) ==
                        DCross / arith_uint256(uint64_t(4)));
+
+    // The straddle arithmetic the seam vectors rest on: on the 1-minute
+    // schedule a span with H_a inside it sums 600-tick intervals below the seam
+    // and 60-tick intervals above. Guards the notes against schedule drift.
+    const uint64_t dSeam = fast.HeightToTick(1001) - fast.HeightToTick(999);
+    const uint64_t dInterior =
+        fast.HeightToTick(1002) - fast.HeightToTick(998);
+    expectTrue(r, "prop_straddle_depth",
+               "T(1001)-T(999) == 660 and T(1002)-T(998) == 1320",
+               dSeam == 660 && dInterior == 1320);
 
     // The fork's chainwork must not affect the penalty or the verdict, at any
     // base, including one whose low bits are set.
@@ -624,14 +853,13 @@ void verifyProperties(VerifyResult &r) {
 
     // Scaling both spans must not move a comfortable verdict.
     for (uint64_t k : {1ull, 3ull, 97ull}) {
-        const arith_uint256 dScaled = arith_uint256(U) * uint32_t(2) * k;
+        const arith_uint256 dScaled = arith_uint256(U) * uint32_t(2) * uint32_t(k);
         const arith_uint256 eScaled = dScaled * uint64_t(103) / uint64_t(100);
         const arith_uint256 p =
-            parking_ticks::ParkingPenalty(dScaled, arith_uint256{}, 120);
+            parking_ticks::ParkingPenalty(dScaled, zero, 120);
         expectTrue(r, "prop_span_scaling_invariance",
                    "a 1.03 ratio is rejected at every scale",
-                   parking_ticks::CanUnpark(arith_uint256{}, dScaled + p) ==
-                           false &&
+                   parking_ticks::CanUnpark(zero, dScaled + p) == false &&
                        eScaled < dScaled + p);
     }
 }
@@ -658,46 +886,49 @@ VerifyResult verifyAll(bool verbose) {
     for (const auto &v : parkVecs) {
         const auto &s = findSched(scheds, v.schedule);
         BlockTicks bt(s.entries);
-        const ParkDerived d = computePark(bt, v);
+        const ParkDerived derived = computePark(bt, v);
         bool ok = true;
 
-        if (d.rampTicks != v.rampTicks) {
-            reportMismatch(r, v.name, "rampTicks", std::to_string(v.rampTicks),
-                           std::to_string(d.rampTicks));
+        if (derived.tickDepth != v.tickDepth) {
+            reportMismatch(r, v.name, "tickDepth",
+                           std::to_string(v.tickDepth),
+                           std::to_string(derived.tickDepth));
             ok = false;
         }
-        if (d.D != arith_uint256(v.d) || d.E != arith_uint256(v.e)) {
-            reportMismatch(r, v.name, "spanWork", std::to_string(v.d),
-                           d.D.GetHex());
+        if (derived.rampTicks != v.rampTicks) {
+            reportMismatch(r, v.name, "rampTicks",
+                           std::to_string(v.rampTicks),
+                           std::to_string(derived.rampTicks));
             ok = false;
         }
-        const arith_uint256 Pexp =
-            (arith_uint256(v.d) * uint32_t(v.pNum)) / arith_uint256(v.pDen);
-        if (!(d.penalty == Pexp)) {
-            reportMismatch(r, v.name, "penalty", Pexp.GetHex(),
-                           d.penalty.GetHex());
+        const arith_uint256 expectedPenalty =
+            (arith_uint256(v.workD) * arith_uint256(v.pNum)) /
+            arith_uint256(v.pDen);
+        if (!(derived.penalty == expectedPenalty)) {
+            reportMismatch(r, v.name, "penalty", expectedPenalty.GetHex(),
+                           derived.penalty.GetHex());
             ok = false;
         }
         // The competitor's span work is pinned relative to the threshold, so a
         // vector cannot drift away from the boundary and still pass. Signed, so
         // subtract in the direction that cannot wrap.
-        const arith_uint256 boundary = d.D + d.penalty;
+        const arith_uint256 boundary = derived.spanWorkD + derived.penalty;
         bool slackOk = false;
         if (v.relSlack >= 0) {
-            slackOk = (d.E - boundary) ==
+            slackOk = (derived.spanWorkE - boundary) ==
                       arith_uint256(uint64_t(v.relSlack));
         } else {
-            slackOk = (boundary - d.E) ==
+            slackOk = (boundary - derived.spanWorkE) ==
                       arith_uint256(uint64_t(-v.relSlack));
         }
         if (!slackOk) {
-            reportMismatch(r, v.name, "relSlack",
-                           std::to_string(v.relSlack), d.E.GetHex());
+            reportMismatch(r, v.name, "relSlack", std::to_string(v.relSlack),
+                           derived.spanWorkE.GetHex());
             ok = false;
         }
-        if (d.accept != v.accept) {
+        if (derived.accept != v.accept) {
             reportMismatch(r, v.name, "accept", v.accept ? "true" : "false",
-                           d.accept ? "true" : "false");
+                           derived.accept ? "true" : "false");
             ok = false;
         }
         if (verbose) {
@@ -711,25 +942,25 @@ VerifyResult verifyAll(bool verbose) {
     for (const auto &v : finVecs) {
         const auto &s = findSched(scheds, v.schedule);
         BlockTicks bt(s.entries);
-        const FinDerived d = computeFin(bt, v);
+        const FinDerived derived = computeFin(bt, v);
         bool ok = true;
 
-        if (d.candidate != v.expectedCandidate) {
+        if (derived.candidate != v.expectedCandidate) {
             reportMismatch(r, v.name, "candidate",
                            std::to_string(v.expectedCandidate),
-                           std::to_string(d.candidate));
+                           std::to_string(derived.candidate));
             ok = false;
         }
-        if (d.finalized != v.expectFinalized) {
+        if (derived.finalized != v.expectFinalized) {
             reportMismatch(r, v.name, "finalized",
                            v.expectFinalized ? "true" : "false",
-                           d.finalized ? "true" : "false");
+                           derived.finalized ? "true" : "false");
             ok = false;
         }
-        if (d.finalized && d.finalizedBlock != v.expectedBlock) {
+        if (derived.finalized && derived.finalizedBlock != v.expectedBlock) {
             reportMismatch(r, v.name, "finalizedBlock",
                            std::to_string(v.expectedBlock),
-                           std::to_string(d.finalizedBlock));
+                           std::to_string(derived.finalizedBlock));
             ok = false;
         }
         if (verbose) {
@@ -792,21 +1023,22 @@ int runGenerator(const std::string &outPath) {
         "quotient floored, and slackVsThreshold pins "
         "competingWorkSinceFork - (D + penalty): the vectors that sit on the "
         "threshold use 0 to reject (pinning the strict >) and 1 to accept, "
-        "while vectors that deliberately sit away from it pin their margin. "
-        "Finalization: candidate is the shallowest block at >= 6,000 ticks "
-        "burial; the walk finalizes the candidate if now >= receiveTime + delay "
-        "(inclusive) else walks back one block at a time, stopping at the "
-        "already-finalized block; receiveTime 0 means disk-loaded = aged. The "
-        "finalization check runs only when a new block connects (the `tip` "
-        "field); the node startup grace period is a caller precondition, not a "
-        "vector. Chainwork uses arith_uint256; hex fields are 64-char "
-        "big-endian.";
+        "while vectors that deliberately sit away from it pin their margin. A "
+        "span may straddle a schedule entry, including the activation "
+        "boundary, as long as the defending tip is at or past it; the legacy "
+        "count-keyed penalty for a still-pre-activation defending branch is "
+        "deployment code and is out of scope here. Finalization: candidate is "
+        "the shallowest block at >= 6,000 ticks burial; the walk finalizes the "
+        "candidate if now >= receiveTime + delay (inclusive) else walks back "
+        "one block at a time, stopping at the already-finalized block; "
+        "receiveTime 0 means disk-loaded = aged. The finalization check runs "
+        "only when a new block connects (the `tip` field); the node startup "
+        "grace period is a caller precondition, not a vector. Chainwork uses "
+        "arith_uint256; hex fields are 64-char big-endian.";
     out["constants"] = {
         {"BASE_BLOCK_INTERVAL_TIME", u64s(BASE_BLOCK_INTERVAL_TIME)},
-        {"PARKING_FLOOR_TICKS",
-         u64s(parking_ticks::PARKING_FLOOR_TICKS)},
-        {"PARKING_LOCK_IN_TICKS",
-         u64s(parking_ticks::PARKING_LOCK_IN_TICKS)},
+        {"PARKING_FLOOR_TICKS", u64s(parking_ticks::PARKING_FLOOR_TICKS)},
+        {"PARKING_LOCK_IN_TICKS", u64s(parking_ticks::PARKING_LOCK_IN_TICKS)},
         {"PARKING_RAMP_DENOMINATOR",
          u64s(parking_ticks::PARKING_RAMP_DENOMINATOR)},
         {"FINALIZATION_DEPTH_TICKS",
@@ -827,27 +1059,26 @@ int runGenerator(const std::string &outPath) {
     for (const auto &v : parkVecs) {
         const auto &s = findSched(scheds, v.schedule);
         BlockTicks bt(s.entries);
-        const ParkDerived d = computePark(bt, v);
+        const ParkDerived derived = computePark(bt, v);
 
         parkArr.push_back({
             {"name", v.name},
             {"schedule", v.schedule},
             {"fork", u64s(v.fork)},
             {"defenderTip", u64s(v.defTip)},
-            {"competitorTip", u64s(v.compTip)},
-            {"tickDepth", u64s(d.tickDepth)},
-            {"rampTicks", d.rampTicks},
-            {"forkChainWork", d.forkChainWork.GetHex()},
-            {"tipChainWork", d.tipChainWork.GetHex()},
-            {"competingChainWork", d.competingChainWork.GetHex()},
-            {"workSinceFork", d.D.GetHex()},
-            {"competingWorkSinceFork", d.E.GetHex()},
-            {"penalty", d.penalty.GetHex()},
-            {"requiredWork", d.requiredWork.GetHex()},
+            {"tickDepth", u64s(derived.tickDepth)},
+            {"rampTicks", derived.rampTicks},
+            {"forkChainWork", derived.forkChainWork.GetHex()},
+            {"tipChainWork", derived.tipChainWork.GetHex()},
+            {"competingChainWork", derived.competingChainWork.GetHex()},
+            {"workSinceFork", derived.spanWorkD.GetHex()},
+            {"competingWorkSinceFork", derived.spanWorkE.GetHex()},
+            {"penalty", derived.penalty.GetHex()},
+            {"requiredWork", derived.requiredWork.GetHex()},
             {"penaltyNum", u64s(v.pNum)},
             {"penaltyDen", u64s(v.pDen)},
             {"slackVsThreshold", std::to_string(v.relSlack)},
-            {"accept", d.accept},
+            {"accept", derived.accept},
             {"note", v.note},
         });
     }
@@ -857,7 +1088,7 @@ int runGenerator(const std::string &outPath) {
     for (const auto &v : finVecs) {
         const auto &s = findSched(scheds, v.schedule);
         BlockTicks bt(s.entries);
-        const FinDerived d = computeFin(bt, v);
+        const FinDerived derived = computeFin(bt, v);
 
         json rec = json::array();
         for (const auto &[h, t] : v.received) {
@@ -875,11 +1106,12 @@ int runGenerator(const std::string &outPath) {
             {"now", v.now},
             {"finalizationDelay", v.finalizationDelay},
             {"received", rec},
-            {"candidate", d.candidate == parking_ticks::NO_BLOCK
+            {"candidate", derived.candidate == parking_ticks::NO_BLOCK
                               ? json("none")
-                              : json(u64s(d.candidate))},
+                              : json(u64s(derived.candidate))},
             {"finalizedBlock",
-             d.finalized ? json(u64s(d.finalizedBlock)) : json("none")},
+             derived.finalized ? json(u64s(derived.finalizedBlock))
+                               : json("none")},
             {"note", v.note},
         });
     }
