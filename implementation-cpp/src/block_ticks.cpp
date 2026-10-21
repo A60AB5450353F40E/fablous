@@ -1,7 +1,14 @@
 #include "block_ticks.h"
+
 #include <algorithm>
-#include <cassert>
 #include <stdexcept>
+#include <string>
+
+BlockTicks::BlockTicks() {
+    // Empty schedule: every block contributes BASE_BLOCK_INTERVAL_TIME, so this
+    // is HeightToTick(MAX_HEIGHT) for the default mapping.
+    tickAtMaxHeight_ = HeightToTick(MAX_HEIGHT);
+}
 
 void BlockTicks::validate() const {
     uint64_t prev_height = 0;                        // previous entry's height
@@ -12,19 +19,25 @@ void BlockTicks::validate() const {
     for (const IntervalChange& e : intervalChangeSchedule) {
         if (e.tau < MIN_BLOCK_INTERVAL_TIME || e.tau > MAX_BLOCK_INTERVAL_TIME) {
             throw std::invalid_argument(
-                "Scheduled target block interval out of range");
+                "scheduled block interval " + std::to_string(e.tau) +
+                " out of range at entry height " + std::to_string(e.height));
         }
         if (BASE_BLOCK_INTERVAL_TIME % e.tau != 0) {
             throw std::invalid_argument(
-                "tau must divide BASE_BLOCK_INTERVAL_TIME");
+                "scheduled block interval " + std::to_string(e.tau) +
+                " does not divide BASE_BLOCK_INTERVAL_TIME at entry height " +
+                std::to_string(e.height));
         }
         if (e.height > MAX_HEIGHT) {
             throw std::invalid_argument(
-                "Schedule entry height exceeds MAX_HEIGHT");
+                "schedule entry height " + std::to_string(e.height) +
+                " exceeds MAX_HEIGHT " + std::to_string(MAX_HEIGHT));
         }
         if (!first && e.height <= prev_height) {
             throw std::invalid_argument(
-                "Schedule must be strictly ascending in height");
+                "schedule entry height " + std::to_string(e.height) +
+                " not greater than previous entry height " +
+                std::to_string(prev_height));
         }
 
         // tick(e.height) = tick(prev_height) + (e.height - prev_height) * prev_tau.
@@ -33,7 +46,10 @@ void BlockTicks::validate() const {
         uint64_t tick = prev_tick + (e.height - prev_height) * prev_tau;
         if (tick % BASE_BLOCK_INTERVAL_TIME != 0) {
             throw std::invalid_argument(
-                "Schedule entry tick must be aligned to the BASE grid");
+                "schedule entry height " + std::to_string(e.height) +
+                " has tick " + std::to_string(tick) +
+                ", not a multiple of BASE_BLOCK_INTERVAL_TIME " +
+                std::to_string(BASE_BLOCK_INTERVAL_TIME));
         }
 
         prev_height = e.height;
@@ -76,9 +92,9 @@ uint64_t BlockTicks::GetNextBlockIntervalTime(uint64_t height) const noexcept {
 
 uint64_t BlockTicks::HeightToTick(uint64_t height) const noexcept {
     if (height == 0) return 0;
-    // Domain clamp. For the default schedule this is exactly where the sum
-    // would overflow; for a smaller final tau it is conservative.
-    assert(height <= MAX_HEIGHT && "height outside the BlockTicks domain");
+    // Domain clamp, part of the documented contract: heights above MAX_HEIGHT
+    // saturate. For the default schedule this is exactly where the sum would
+    // overflow; for a smaller final tau it is conservative.
     if (height > MAX_HEIGHT) return MAX_TICK;
 
     uint64_t total = 0;
@@ -111,7 +127,7 @@ uint64_t BlockTicks::TickToHeight(uint64_t ticks) const noexcept {
 
     // Beyond this point the answer would exceed the representable height domain;
     // clamp to the maximum rather than wrap in the final division.
-    if (ticks >= HeightToTick(MAX_HEIGHT)) {
+    if (ticks >= tickAtMaxHeight_) {
         return MAX_HEIGHT;
     }
 

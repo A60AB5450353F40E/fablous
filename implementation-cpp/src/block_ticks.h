@@ -31,6 +31,21 @@ tau must divide BASE_BLOCK_INTERVAL_TIME.
 BASE_BLOCK_INTERVAL_TIME must divide tick(n)
     (tick(n) inclusive of block n's own interval).
 Height of entry must not exceed MAX_HEIGHT.
+
+CHIP correspondence
+-------------------
+The CHIP denotes by H_a the last block mined under the previous target
+interval (tau), and writes the schedule as {H_a, next_tau}. An entry
+{n, tau} here is exactly that pair: block n keeps the old interval, block
+n + 1 and every following block use tau until the next entry. Equivalently,
+for an entry {H_a, next_tau}:
+  GetBlockIntervalTime(H_a)     == the previous tau
+  GetNextBlockIntervalTime(H_a) == next_tau
+Consequently H_a is not arbitrary: the grid rule below ("BASE must divide
+tick(n)") requires the CHIP's activation height to be chosen so that the
+cumulative tick at H_a is a multiple of BASE_BLOCK_INTERVAL_TIME.
+H_a == 0 is permitted (genesis is the last block with the old tau, so block
+1 is the first with the new one).
 */
 
 // Maximum block interval (ticks = seconds), 600 == 10 minutes
@@ -60,6 +75,8 @@ static_assert(BASE_BLOCK_INTERVAL_TIME == MAX_BLOCK_INTERVAL_TIME);
 // HeightToTick/TickToHeight and the grid check well-defined.
 inline constexpr uint64_t MAX_HEIGHT = UINT64_MAX / MAX_BLOCK_INTERVAL_TIME - 1u;
 static_assert(MAX_HEIGHT + 1u == UINT64_MAX / MAX_BLOCK_INTERVAL_TIME);
+// The -1u must not degenerate into a full-width height (only possible if
+// MAX_BLOCK_INTERVAL_TIME were 0 or 1); callers add 1 to probe the boundary.
 static_assert(MAX_HEIGHT < UINT64_MAX);
 
 // Largest cumulative tick BlockTicks will represent: the tick of MAX_HEIGHT when every
@@ -70,18 +87,22 @@ static_assert(MAX_HEIGHT < UINT64_MAX);
 inline constexpr uint64_t MAX_TICK = MAX_HEIGHT * MAX_BLOCK_INTERVAL_TIME;
 
 struct IntervalChange {
-    uint64_t height; // entry applies to blocks > height
+    uint64_t height; // CHIP's H_a: last block with the previous tau;
+                     //   entry applies to blocks > height
     uint64_t tau;    // ticks contributed by each such block
 };
 
 struct BlockTicks {
     // Default: empty schedule, every block uses BASE_BLOCK_INTERVAL_TIME
-    BlockTicks() = default;
+    BlockTicks();
 
     // Initialize from a schedule. Constraints are as documented at the top;
     // throws std::invalid_argument on violation.
     explicit BlockTicks(std::vector<IntervalChange> schedule)
-        : intervalChangeSchedule(std::move(schedule)) { validate(); }
+        : intervalChangeSchedule(std::move(schedule)) {
+        validate();
+        tickAtMaxHeight_ = HeightToTick(MAX_HEIGHT);
+    }
 
     // Read-only view of the schedule (sorted, validated). Cannot be mutated
     // through this interface.
@@ -120,6 +141,12 @@ private:
     // (i.e., block height+1 and onwards) to tau, until the next override.
     // Invariant maintained by the constructor via validate().
     std::vector<IntervalChange> intervalChangeSchedule;
+
+    // Cached HeightToTick(MAX_HEIGHT) for this schedule: the tick at or above
+    // which TickToHeight saturates. <= MAX_TICK, with equality only when the
+    // final segment's tau is MAX_BLOCK_INTERVAL_TIME. Set once by the
+    // constructors; the schedule is immutable afterwards.
+    uint64_t tickAtMaxHeight_ = 0;
 
     // Throws std::invalid_argument on an ill-formed schedule.
     void validate() const;
