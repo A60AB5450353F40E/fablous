@@ -30,7 +30,7 @@ tau must be in [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME].
 tau must divide BASE_BLOCK_INTERVAL_TIME.
 BASE_BLOCK_INTERVAL_TIME must divide tick(n)
     (tick(n) inclusive of block n's own interval).
-Height of entry must not exceed MAX_TICK_HEIGHT.
+Height of entry must not exceed MAX_HEIGHT.
 */
 
 // Maximum block interval (ticks = seconds), 600 == 10 minutes
@@ -51,10 +51,23 @@ static_assert(BASE_BLOCK_INTERVAL_TIME <= MAX_BLOCK_INTERVAL_TIME);
 // the clamping in State::GetBlockSizeLimit()/NextBlockState().
 static_assert(BASE_BLOCK_INTERVAL_TIME == MAX_BLOCK_INTERVAL_TIME);
 
-// Largest height whose cumulative tick is guaranteed representable in uint64_t.
-// With the default 600-tick interval this is ~3.07e16 blocks, i.e. ~585 billion years at 10-minute blocks.
-// That is effectively unreachable, but it makes HeightToTick/TickToHeight and the grid check well-defined.
-inline constexpr uint64_t MAX_TICK_HEIGHT = UINT64_MAX / MAX_BLOCK_INTERVAL_TIME;
+// Largest height BlockTicks represents: one below the largest height whose cumulative
+// tick still fits in uint64_t. The extra -1 keeps MAX_HEIGHT + 1 representable for every
+// MAX_BLOCK_INTERVAL_TIME, so callers may probe the first out-of-domain height without
+// wrapping (relevant if the BASE == MAX guard is ever relaxed).
+// With the default 600-tick interval this is ~3.07e16 blocks, i.e. ~585 billion years at
+// 10-minute blocks. That is effectively unreachable, but it makes
+// HeightToTick/TickToHeight and the grid check well-defined.
+inline constexpr uint64_t MAX_HEIGHT = UINT64_MAX / MAX_BLOCK_INTERVAL_TIME - 1u;
+static_assert(MAX_HEIGHT + 1u == UINT64_MAX / MAX_BLOCK_INTERVAL_TIME);
+static_assert(MAX_HEIGHT < UINT64_MAX);
+
+// Largest cumulative tick BlockTicks will represent: the tick of MAX_HEIGHT when every
+// block uses MAX_BLOCK_INTERVAL_TIME. This is a domain bound, not solely an overflow
+// bound: with a final tau below MAX_BLOCK_INTERVAL_TIME, heights above MAX_HEIGHT are
+// still clamped even though their true tick would fit. Consequently HeightToTick and
+// TickToHeight are inverses only within the MAX_HEIGHT domain.
+inline constexpr uint64_t MAX_TICK = MAX_HEIGHT * MAX_BLOCK_INTERVAL_TIME;
 
 struct IntervalChange {
     uint64_t height; // entry applies to blocks > height
@@ -78,12 +91,15 @@ struct BlockTicks {
 
     // Based on configured schedule, convert height to tick.
     // Height 0 -> 0 ticks. For h > 0, sum tau of blocks 1..h.
+    // Heights above MAX_HEIGHT are outside the representable domain and
+    // saturate to MAX_TICK, even when the schedule's final tau would keep
+    // the true tick below UINT64_MAX.
     [[nodiscard]] uint64_t HeightToTick(uint64_t height) const noexcept;
 
     // Based on configured schedule, convert tick to height.
     // Returns the highest height whose cumulative ticks <= ticks.
     // (Tick 0 -> height 0.)
-    // Inputs at or beyond HeightToTick(MAX_TICK_HEIGHT) saturate to MAX_TICK_HEIGHT,
+    // Inputs at or beyond HeightToTick(MAX_HEIGHT) saturate to MAX_HEIGHT,
     // since larger heights are not representable.
     [[nodiscard]] uint64_t TickToHeight(uint64_t ticks) const noexcept;
 

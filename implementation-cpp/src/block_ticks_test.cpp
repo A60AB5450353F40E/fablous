@@ -77,8 +77,6 @@ json scheduleJson(const std::vector<IntervalChange>& s) {
 // the normative pins. The reference implementation is what gets checked
 // against them, not the other way around.
 std::vector<SchedSpec> makeSchedSpecs() {
-    const uint64_t satTick = MAX_TICK_HEIGHT * BASE_BLOCK_INTERVAL_TIME;
-
     return {
         {"empty",
          {},
@@ -96,14 +94,20 @@ std::vector<SchedSpec> makeSchedSpecs() {
              {"TickToHeight", 600, 1, "exact boundary -> 1 block"},
              {"TickToHeight", 599, 0, "rounds down"},
              {"TickToHeight", 6000, 10, ""},
-             {"HeightToTick", MAX_TICK_HEIGHT, satTick,
+             {"HeightToTick", MAX_HEIGHT, MAX_TICK,
               "largest representable height"},
-             {"TickToHeight", satTick, MAX_TICK_HEIGHT,
+             {"TickToHeight", MAX_TICK, MAX_HEIGHT,
               "exact saturation threshold"},
-             {"TickToHeight", UINT64_MAX, MAX_TICK_HEIGHT,
+             {"TickToHeight", UINT64_MAX, MAX_HEIGHT,
               "beyond threshold saturates"},
-             {"TickToHeight", satTick - BASE_BLOCK_INTERVAL_TIME,
-              MAX_TICK_HEIGHT - 1u, "one block short of saturation"},
+             {"TickToHeight", MAX_TICK - BASE_BLOCK_INTERVAL_TIME,
+              MAX_HEIGHT - 1u, "one block short of saturation"},
+             {"TickToHeight", MAX_TICK - 1u, MAX_HEIGHT - 1u,
+              "top-edge round down"},
+             {"HeightToTick", MAX_HEIGHT + 1u, MAX_TICK,
+              "height beyond domain saturates"},
+             {"HeightToTick", UINT64_MAX, MAX_TICK,
+              "clamp holds for a max-valued height"},
          },
          {}},
 
@@ -138,6 +142,10 @@ std::vector<SchedSpec> makeSchedSpecs() {
              {"HeightToTick", 10, 600, ""},
              {"TickToHeight", 60, 1, ""},
              {"TickToHeight", 600, 10, ""},
+             {"HeightToTick", MAX_HEIGHT, 1'844'674'407'370'955'100ull,
+              "MAX_HEIGHT with tau=60: computed, not clamped"},
+             {"HeightToTick", MAX_HEIGHT + 1u, MAX_TICK,
+              "clamp is conservative for tau=60"},
              {"GetNextBlockIntervalTime", UINT64_MAX, 60,
               "final segment tau"},
          },
@@ -186,8 +194,11 @@ std::vector<SchedSpec> makeSchedSpecs() {
              {"HeightToTick", 50'000, 30'000'000, ""},
              {"HeightToTick", 50'001, 30'000'300, ""},
              {"HeightToTick", 70'000, 36'000'000, ""},
+             {"HeightToTick", 100'000, 45'000'000, "end of the 300-tick segment"},
              {"HeightToTick", 140'000, 69'000'000, ""},
+             {"HeightToTick", 150'000, 75'000'000, "end of the second 600-tick segment"},
              {"HeightToTick", 170'000, 76'200'000, ""},
+             {"HeightToTick", 200'000, 78'000'000, "end of the 60-tick segment"},
              {"HeightToTick", 250'000, 108'000'000, ""},
 
              // TickToHeight (including rounding-down edges)
@@ -224,7 +235,7 @@ std::vector<ValSpec> makeValSpecs() {
         {"duplicate_height_rejected", {{10, 300}, {10, 60}}, false},
         {"descending_rejected", {{20, 300}, {10, 60}}, false},
         {"grid_misalignment_rejected", {{0, 60}, {9, 600}}, false},
-        {"height_over_max_rejected", {{MAX_TICK_HEIGHT + 1u, 300}}, false},
+        {"height_over_max_rejected", {{MAX_HEIGHT + 1u, 300}}, false},
         {"uint64_max_rejected", {{UINT64_MAX, 300}}, false},
         {"height_zero_entry_accepted", {{0, 60}}, true},
         {"valid_multi_entry_accepted",
@@ -338,16 +349,19 @@ int runGenerator(const std::string& outPath) {
         "hand-derived golden pins; the self-test verifies the reference "
         "implementation against them, and the generator refuses to emit "
         "unless every pin passes. Schedule semantics: an entry {height, tau} "
-        "sets the interval for blocks > height; height 0 is an accessor "
-        "special case (genesis contributes 0 ticks), not a schedule entry. "
-        "TickToHeight rounds down and saturates at MAX_TICK_HEIGHT. All "
+        "sets the interval for blocks > height; genesis itself contributes "
+        "0 ticks and always reports the default interval, but an entry at "
+        "height 0 is valid and sets block 1's interval. "
+        "TickToHeight rounds down and saturates at MAX_HEIGHT. "
+        "HeightToTick saturates at MAX_TICK. All "
         "integer values are decimal strings to preserve full 64-bit "
         "precision.";
     out["constants"] = {
         {"BASE_BLOCK_INTERVAL_TIME", u64s(BASE_BLOCK_INTERVAL_TIME)},
         {"MAX_BLOCK_INTERVAL_TIME", u64s(MAX_BLOCK_INTERVAL_TIME)},
         {"MIN_BLOCK_INTERVAL_TIME", u64s(MIN_BLOCK_INTERVAL_TIME)},
-        {"MAX_TICK_HEIGHT", u64s(MAX_TICK_HEIGHT)},
+        {"MAX_HEIGHT", u64s(MAX_HEIGHT)},
+        {"MAX_TICK", u64s(MAX_TICK)},
     };
 
     json schedArr = json::array();

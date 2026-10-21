@@ -1,5 +1,6 @@
 #include "block_ticks.h"
 #include <algorithm>
+#include <cassert>
 #include <stdexcept>
 
 void BlockTicks::validate() const {
@@ -17,9 +18,9 @@ void BlockTicks::validate() const {
             throw std::invalid_argument(
                 "tau must divide BASE_BLOCK_INTERVAL_TIME");
         }
-        if (e.height > MAX_TICK_HEIGHT) {
+        if (e.height > MAX_HEIGHT) {
             throw std::invalid_argument(
-                "Schedule entry height exceeds MAX_TICK_HEIGHT");
+                "Schedule entry height exceeds MAX_HEIGHT");
         }
         if (!first && e.height <= prev_height) {
             throw std::invalid_argument(
@@ -75,6 +76,10 @@ uint64_t BlockTicks::GetNextBlockIntervalTime(uint64_t height) const noexcept {
 
 uint64_t BlockTicks::HeightToTick(uint64_t height) const noexcept {
     if (height == 0) return 0;
+    // Domain clamp. For the default schedule this is exactly where the sum
+    // would overflow; for a smaller final tau it is conservative.
+    assert(height <= MAX_HEIGHT && "height outside the BlockTicks domain");
+    if (height > MAX_HEIGHT) return MAX_TICK;
 
     uint64_t total = 0;
     uint64_t cursor = 1;          // first block contributing ticks
@@ -106,8 +111,8 @@ uint64_t BlockTicks::TickToHeight(uint64_t ticks) const noexcept {
 
     // Beyond this point the answer would exceed the representable height domain;
     // clamp to the maximum rather than wrap in the final division.
-    if (ticks >= HeightToTick(MAX_TICK_HEIGHT)) {
-        return MAX_TICK_HEIGHT;
+    if (ticks >= HeightToTick(MAX_HEIGHT)) {
+        return MAX_HEIGHT;
     }
 
     uint64_t cumulative = 0;
