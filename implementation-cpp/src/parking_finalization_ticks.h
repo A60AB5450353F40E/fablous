@@ -88,16 +88,16 @@
 // `pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based and
 // is unchanged by this proposal; only the unpark penalty is tick-scaled.
 //
-// Activation is branch-local, and the handover is the caller's business: the
-// ramp applies once the defending branch's tip is at or past H_a
-// (height(def) >= H_a) and the legacy count-keyed penalty applies below it.
-// Exactly one case is therefore out of scope for this module: a defending
-// branch still pre-activation. The legacy arm is deliberately not modeled here,
-// because its tiers key on the work of the first block(s) after the fork point
-// rather than on the span's total, so they need ancestry work that the ramp's
-// (D, d) signature cannot express -- and because it is deployed BCHN code,
-// where upstream's own tests are more authoritative than a re-derivation here.
-// A caller that must evaluate a pre-activation defending branch applies
+// Activation is branch-local, and the handover is the caller's business: the ramp
+// applies once H_a + 1 is part of the defending branch (height(def) >= H_a + 1),
+// and the legacy count-keyed penalty applies while the tip is still at or below
+// H_a (height(def) <= H_a). Exactly one case is therefore out of scope for this
+// module: a defending branch whose tip is at or below H_a. The legacy arm is
+// deliberately not modeled here, because its tiers key on the work of the first
+// block(s) after the fork point rather than on the span's total, so they need
+// ancestry work that the ramp's (D, d) signature cannot express -- and because it
+// is deployed BCHN code, where upstream's own tests are more authoritative than a
+// re-derivation here. A caller that must evaluate such a branch applies
 // validation.cpp's switch verbatim, as quoted above.
 //
 // A span that straddles the activation boundary but whose *tip* is

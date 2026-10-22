@@ -968,7 +968,7 @@ With every interval equal to 600 this reduces to `b - c >= 100`, the current rul
 Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it.
 It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later.
 Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP upgrade activation (branch-local until the upgrade solidifies).
-This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on post-activation branches, rather than a simple re-scaling of the rule.
+This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on branches that contain post-activation blocks, rather than a simple re-scaling of the rule.
 This approach is justified in [Rationale: Block Unparking Penalty](./parking.md).
 
 Throughout, `def` is the active (defending) tip, `comp` is the tip of the competing branch under evaluation, `fork` their most recent common ancestor, and `T(x)` the cumulative tick of `x` on the defending branch.
@@ -1032,7 +1032,7 @@ The displaced chain is not parked automatically — it becomes a parked candidat
 
 All quantities key on the defending branch, and the penalty is proportional to `D`, the whole work since the fork.
 
-Branch-local MTP activation means the rule keys on the defending branch: while that branch has not reached `H_a` (`height(def) < H_a`) the legacy count-keyed penalty applies, and once `H_a` is at the tip or buried (`height(def) >= H_a`) the tick-depth ramp applies to every competing candidate.
+Branch-local MTP activation means the rule keys on the defending branch: while that branch has not yet connected `H_a + 1` (`height(def) <= H_a`) the legacy count-keyed penalty applies, and once `H_a + 1` is part of it (`height(def) >= H_a + 1`) the tick-depth ramp applies to every competing candidate.
 
 ##### Same height hysteresis
 
@@ -1379,8 +1379,8 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Block parking and unparking.**
   A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks.
   With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both on the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where `P = D / 16` for `d < 600`, `P = D * d^2 / 5,760,000` for `600 <= d < 2,400`, and `P = D` for `d >= 2,400`.
-  While the defending branch is pre-activation, the legacy count-keyed penalty applies unchanged.
-  Once active, `D * d^2` overflow MUST NOT be reachable — it would require work over the span of ~2^233 — and an implementation that cannot demonstrate that bound MUST carry the multiply-and-divide as a quotient and remainder rather than relying on the direct multiply.
+  While the defending branch's tip is at or before `H_a` (`height(def) <= H_a`), the legacy count-keyed penalty applies unchanged; once the branch contains `H_a + 1` (`height(def) >= H_a + 1`), the penalty is the ramp above.
+  Once the ramp applies, `D * d^2` overflow MUST NOT be reachable — it would require work over the span of ~2^233 — and an implementation that cannot demonstrate that bound MUST carry the multiply-and-divide as a quotient and remainder rather than relying on the direct multiply.
   See [Block Parking and Unparking](#block-parking-and-unparking).
 - **Block finalization.**
   The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.

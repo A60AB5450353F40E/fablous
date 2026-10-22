@@ -357,15 +357,17 @@ std::vector<ParkVec> makeParkingVectors() {
          .forkWorkHex = BASE_ZERO, .workD = U, .workE = 7'502'401,
          .rampTicks = 1320, .pNum = 121, .pDen = 400, .relSlack = 1,
          .accept = true, .note = "one unit above the threshold"},
-        {.name = "straddle_tip_is_activation", .schedule = "activation_1K",
-         .fork = 999, .defTip = 1000, .tickDepth = 600,
+        {.name = "seam_first_ramp_block", .schedule = "activation_1K",
+         .fork = 1000, .defTip = 1001, .tickDepth = 60,
          .forkWorkHex = BASE_ZERO, .workD = U, .workE = 6'120'000,
          .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 0,
          .accept = false,
-         .note = "fork 999, tip 1000: d = 600 from a single 600-tick block, and "
-                 "height(def) == H_a, so the tip is on the ramp rather than the "
-                 "legacy arm. The one input that distinguishes the two readings "
-                 "of the handover predicate"},
+         .note = "fork 1000, tip 1001: the first span whose defending tip is past "
+                 "the activation block, so the ramp applies; d = T(1001) - T(1000) "
+                 "= 60, clamped to the 600-tick floor, so P = D/16 = U/16. A tip "
+                 "at 1000 itself (H_a) still takes the legacy count-keyed arm and "
+                 "is out of scope here; that one block is what separates the two "
+                 "readings of the handover predicate"},
 
         // ---- same block count, heavier competitor ----
         {.name = "same_count_3pct_rejected", .schedule = "activation_1K",
@@ -1024,10 +1026,11 @@ int runGenerator(const std::string &outPath) {
         "competingWorkSinceFork - (D + penalty): the vectors that sit on the "
         "threshold use 0 to reject (pinning the strict >) and 1 to accept, "
         "while vectors that deliberately sit away from it pin their margin. A "
-        "span may straddle a schedule entry, including the activation "
-        "boundary, as long as the defending tip is at or past it; the legacy "
-        "count-keyed penalty for a still-pre-activation defending branch is "
-        "deployment code and is out of scope here. Finalization: candidate is "
+        "span may straddle a schedule entry, including the activation boundary, "
+        "as long as H_a + 1 is part of the defending branch "
+        "(height(def) >= H_a + 1); the legacy count-keyed penalty for a tip still "
+        "at or below H_a (height(def) <= H_a) is out of scope here. "
+        "Finalization: candidate is "
         "the shallowest block at >= 6,000 ticks burial; the walk finalizes the "
         "candidate if now >= receiveTime + delay (inclusive) else walks back "
         "one block at a time, stopping at the already-finalized block; "
