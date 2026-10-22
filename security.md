@@ -145,7 +145,8 @@ The ["first seen" tie-breaker rule](https://nakamotoinstitute.org/library/bitcoi
 ##### Timestamp Manipulation
 
 Block timestamps are self-reported by miners and only loosely constrained by consensus rules.
-A block's timestamp must be greater than the median of the previous 11 blocks ("median time past", or MTP), and nodes will reject blocks with timestamps [more than 2 hours in the future](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/chain.h#L34).
+A block's timestamp must be greater than the median of the previous 11 blocks ("median time past", or MTP), and nodes will reject blocks with timestamps [more than 2 hours ahead of the node's network-adjusted time](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3764) -- its local clock plus a peer-derived offset, as described in [Future Time Limit and Network Adjusted Time](#future-time-limit-and-network-adjusted-time).
+
 Within these bounds, miners can report inaccurate timestamps without violating consensus.
 
 This matters because the DAA uses block timestamps as its only input.
@@ -166,6 +167,35 @@ Miners can still report timestamps up to 2 hours in the future, but with 1-minut
 If a majority attacker reports ceiling timestamps for 6 consecutive blocks, MTP advances toward FTL. With 10-minute blocks, MTP spans ~100 minutes and settles roughly 50 minutes behind FTL.
 With 1-minute blocks, MTP spans only ~10 minutes and settles roughly 5 minutes behind FTL, placing it ~1:55 ahead of real time.
 This slightly changes edge cases with BCH ASERT-DAA, as we will discuss later ([Timewarp Attacks](#timewarp-attacks)).
+
+##### Future Time Limit and Network-Adjusted Time
+
+The two bounds on a block's timestamp are not the same kind of quantity.
+The lower bound, median-time-past (MTP), is chain-derived: every node holding the same blocks computes the same value and rejects the same blocks as too old.
+The upper bound, the future-time limit (FTL), is node-local, and therefore subjective.
+FTL is itself a timestamp — the node's network-adjusted time plus a fixed two-hour margin ([`MAX_FUTURE_BLOCK_TIME`](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/chain.h#L38)), applied in [contextual header validation](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3816).
+Network-adjusted time is the node's local clock plus an offset learned from its peers, capped at 70 minutes by default.
+A correctly-clocked node sitting at the maximum positive offset therefore accepts timestamps up to 190 minutes ahead of true time — the margin plus the cap — the same figure the original analysis of this weakness arrived at.
+
+The offset is estimated rather than measured.
+Each handshake carries the peer's reported time; the node keeps a bounded collection of the differences between those reports and its own clock, one entry per distinct peer address, seeded with a single zero so the local clock holds a standing vote of its own.
+The estimate is the median of that collection, reconsidered only at odd collection sizes and never once the collection is full, so a long-running node's estimate freezes permanently after a couple of hundred handshakes.
+That freezing reads like a defect and is retained deliberately: an estimate that cannot be moved is one that cannot be attacked.
+A median beyond the cap is not adopted — the offset resets to zero, and the operator is warned, though only when no peer's report came within a few minutes of the local clock, which is the case where the local clock is the likelier culprit.
+
+Two correctly functioning nodes may therefore hold FTLs up to 140 minutes apart, which exceeds the two-hour margin separating an acceptable header from a rejected one.
+Since that margin is precisely the test deciding whether an otherwise valid block is acceptable, the disagreement is a disagreement about validity: a miner stamping blocks from a skewed estimate produces blocks some nodes reject as too new, while a node with a skewed estimate accepts a chain others will not extend.
+
+How the collection is filled matters more than its arithmetic, in two ways.
+First, samples are accepted only from connections the node itself initiated ([outbound only since 2021](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/99146608de09e5208ca1811a3b06bd1fd141b288)): a peer cannot contribute by connecting to the node, it must be reached by it, so the offset cannot be moved by dialling a victim repeatedly.
+Second, reporting is asymmetric — a node that initiates a connection reports its raw clock, while a node that responds reports its adjusted time.
+In every connection the initiator learns the responder's offset and the responder learns nothing, so an adopted offset is re-transmitted to everyone who later dials its holder.
+Skew spreads outward along the direction of connection initiation, one hop per handshake, and because each node transmits its raw clock plus an already-capped offset rather than an accumulated one, a chain of adopters settles at that value instead of compounding it.
+
+Together, the 200-sample cap and the freeze confine the exposure to a node's first hours of uptime: feelers run every two minutes on average and are outbound, so each contributes a sample before disconnecting, and the collection fills within a day of startup — after which the estimate is fixed for the life of the process.
+Because the collection lives in process memory, a restart empties it — the same action that clears an adopted skew also re-opens the window, which is why an attacker with patience prefers nodes that restart frequently.
+
+This proposal leaves all of it alone: the two-hour margin, the 70-minute cap, the estimation method, and the rule about whose reports count.
 
 ##### Difficulty Adjustment Algorithm (DAA)
 
@@ -1077,7 +1107,7 @@ The intervals do not overlap: each window's start point is the block immediately
 The ends of adjustment windows are spaced 2016 blocks apart, but each window actually contains 2015 blocks so they do not link up by having a shared point.
 This means that whoever can manipulate just those 2 blocks' timestamps can disproportionately affect the next window's difficulty.
 
-Block timestamps are bounded by median-time-past (MTP) and future-time-limit (FTL), but only FTL advances in real-time (2h ahead of node's local clock).
+Block timestamps are bounded by median-time-past (MTP) and future-time-limit (FTL), but only FTL advances in real-time (2 hours ahead of the node's network-adjusted time: its local clock plus a peer-derived offset capped at 70 minutes by default).
 Setting the start or end to FTL while keeping the other end honest could adjust difficulty only by 2/336 (~0.6%).
 If MTP is honest it will typically lag behind real time for ~1 hour, so sticking start or end to MTP could adjust difficulty only by 1/336 (~0.3%).
 This means that a minority miner getting lucky with one or both timestamps can't do much, best he can hope for is ~0.9% move in desired direction.
@@ -1182,6 +1212,44 @@ Overall, faster blocks preserve ASERT's timewarp resistance while modestly impro
 
 Note that [independent research](https://github.com/zawy12/difficulty-algorithms/issues/30) has suggested that these boundaries should be even tighter (monotonic block time, FTL much smaller than target block time) to avoid selfish mining scenarios (where miners exploit timestamp flexibility to gain unfair advantages), but that is beyond the scope of this proposal.
 Tightening of the lower bound is a convenient side effect of this proposal, but full tightening will require dedicated research.
+
+#### Timejacking Attack
+
+The subjectivity described in [Future Time Limit and Network Adjusted Time](#future-time-limit-and-network-adjusted-time) is exploitable, and was identified in 2011 by Alex Boverman in [Timejacking & Bitcoin](http://culubas.blogspot.com/2011/05/timejacking-bitcoin_802.html).
+The attack needs no consensus rule broken and no majority of hashpower; it needs only that one node's notion of "now" be moved away from everyone else's.
+
+The entry route has narrowed since 2011, though the arithmetic has not.
+The original description assumed an attacker could poison the estimate by connecting to the victim repeatedly; [sampling outbound connections only](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/99146608de09e5208ca1811a3b06bd1fd141b288) closes that door, and the sample cap described above means a long-running node's estimate cannot be moved at all.
+Neither eliminates the vector: feeler connections are also outbound and also contribute samples, so the question becomes how hard it is to place attacker-controlled addresses in the victim's address database and be dialled from it.
+That is a materially higher bar than opening a socket, which is why the remaining exposure is bounded rather than theoretical.
+
+If an attacker can push a victim's network-adjusted time backwards by the full cap, the victim's FTL sits 70 minutes below the honest network's.
+A block stamped inside that window is ordinary by the network's standard and impossibly futuristic by the victim's.
+The premise is not hypothetical: block templates take their timestamp from the miner's own network-adjusted time, so a miner whose offset is skewed stamps that skew directly into the block it produces.
+
+The sequence is short.
+The attacker supplies the victim with samples far in the past, displacing the median.
+A block is then mined with a timestamp above the victim's FTL but below the network's — either by the attacker, which may stamp its own block anywhere up to the network's ceiling, or by those skewed miners.
+The network accepts it and builds on it; the victim rejects it as too new, and cannot connect any later block either, since each descends from the one it refused.
+
+The rejection is not a verdict on the block.
+Every check runs before the header is entered into the block index, and nothing on that path records a failure, so a refused block leaves no trace and becomes acceptable once the victim's bound passes it.
+What makes the situation durable is that block timestamps advance at much the same rate as the bound, so a chain that keeps extending stays ahead of the victim indefinitely.
+The practical remedy is to restart, which discards the learned offset outright, since it is process-local and has no expiry.
+
+The descendants fail earlier still, and more expensively.
+Because the refused block was never indexed, each later block presents as one whose parent is unknown, and that lookup happens before its timestamp is examined.
+The node scores the delivering peer ten points per failed header delivery against a default banning threshold of one hundred, and a batch of headers stops at its first bad one, so reaching the threshold takes roughly ten such deliveries from one connection.
+At a ten-minute cadence that is a slow bleed; at one minute it is about ten minutes.
+This is the one place where the cadence change is not neutral: the accrual is per header rather than per unit time, so a timejacked node does not merely stall, it progressively bans the honest peers relaying the chain it cannot join.
+That harm falls only on the timejacked node, and the bans outlive the mistake, so an operator who restarts without clearing them may find itself short of peers.
+
+Nothing else interacts.
+The margin, the cap, and the estimation method are unchanged, so the duration of an isolation is unchanged: whatever the attacker achieves in minutes today, it achieves in the same minutes after.
+The cadence adds ten times as many blocks over that span, which changes the block count but not the chainwork — a victim accumulating a stale chain accrues the same work per minute as before, so anything shown to it during isolation is unchanged in the only units that matter.
+Finalization is where the attack bites hardest, because the isolation has no natural expiry: its `max(depth, age)` trigger is reached long before any recovery, so a prolonged timejack leaves a node finalized on the wrong chain rather than merely lagging.
+That is a pre-existing property of finalization's weak subjectivity, not something introduced here, and the same passive local check that detects a pre-staged chain split detects it: any observed alternate block below the finalization horizon is the signal, and no external information is needed.
+Parking is likewise unaffected: its penalty is a ratio of the defending work over the span, so however long the victim is held back, the requirement it faces is the same multiple of that work at either cadence.
 
 #### Orphan Rate Impact on Attack Scenarios
 

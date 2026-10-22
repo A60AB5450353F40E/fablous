@@ -852,6 +852,21 @@ Because the 11-block (10 intervals) window covers less wall-clock time at a 1-mi
 During the transition the MTP-to-wall-clock gap closes as 1-minute blocks replace 10-minute blocks in the window, in up to five steps of roughly 9 minutes each.
 These are smaller than the jumps that already occur from natural block-time variance and are not expected to cause issues.
 
+### Future Time Limit and Network-Adjusted Time
+
+This proposal alters neither constant on the timestamp surface: the two-hour margin that turns network-adjusted time into the future-time limit (FTL), nor the 70-minute cap on the peer-derived offset applied to the local clock.
+The mechanism behind those constants, and its weak subjectivity, are described in [Security Analysis: Future Time Limit and Network Adjusted Time](./security.md#future-time-limit-and-network-adjusted-time).
+
+What changes is the distance between the two bounds.
+MTP is the median of eleven timestamps, so when timestamps are pinned near FTL it settles five intervals below it: 50 minutes below at 600 ticks, 5 minutes below at 60 ticks.
+The FTL itself does not move, so at a one-minute cadence the MTP-derived release ceiling sits roughly 115 minutes ahead of real time instead of roughly 70.
+
+That widens the band of time-mode locks an adversary able to pin timestamps near FTL can make mature early, from "shorter than ~70 minutes" to "shorter than ~115 minutes".
+The incentive structure and the hashpower required are unchanged: advancing the median takes six of every eleven timestamps in either regime, since five leave it unmoved.
+Locks below ~70 minutes were already outside the security-bearing range, so the additional 45 minutes are the practical loss.
+
+Tightening the margin, the offset cap, or both is deferred to a separate CHIP; see the closing note of [Security Analysis: Timewarp Attacks](./security.md#timewarp-attacks).
+
 ### UTXO Database
 
 The UTXO database stores block height to evaluate checksequence and coinbase maturity consensus rules.
