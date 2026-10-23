@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-19
+        Last Edit Date: 2026-10-23
 
 ## Contents
 
@@ -481,7 +481,7 @@ Its entries must satisfy:
 - Every entry satisfies `tick(H) % 600 == 0`, where `tick(H)` is the entry height's own tick, inclusive of its own contribution.
 
 A conforming schedule is one that satisfies every constraint in this list.
-Implementations MUST reject a schedule that violates any of these constraints, at construction time rather than at first use, so that a non-conforming schedule can never reach validation.
+A schedule that violates any constraint in this list is outside the scope of this specification: the guarantees stated for the mechanisms that depend on it do not hold, and an implementation is not required to detect the violation, since it can only arise from a configuration error rather than from chain data.
 
 These constraints are restated normatively in [Specification: Activation and tick schedule](#activation-and-tick-schedule); the two lists are maintained together.
 
@@ -492,6 +492,9 @@ Four accessor conventions follow from the definition and are normative (restated
 `GetNextBlockIntervalTime(h)` returns the interval that block `h + 1` will contribute.
 `HeightToTick(h)` returns the cumulative ticks of block `h`, inclusive of its own interval, and `TickToHeight(t)` returns the greatest height whose cumulative ticks do not exceed `t`.
 The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); its own target interval is the default 600, since no schedule entry precedes it, so `GetBlockIntervalTime(0)` returns 600 by convention. `GetNextBlockIntervalTime(0)` is the target interval of block 1.
+
+Throughout this document `tau(x)` shorthand denotes the target interval of block `x`, the interval used to mine `x`, so `tau(x)` is exactly what `GetBlockIntervalTime(x)` returns, and `tau(x + 1)` matches `GetNextBlockIntervalTime(x)`.
+The shorthand `T(x)` denotes the tick at height `x`, inclusive of the block's own contribution and is exactly what `HeightToTick(x)` returns.
 
 #### Activation and schedule solidification
 
@@ -1021,9 +1024,8 @@ The clamp makes this one expression with no separate arms: `D/16` below 600 tick
 Since `P <= D`, the requirement is never more than `E > 2D`, and the comparison is strict, so exact equality stays parked.
 
 `P` is a 256-bit multiply by the 23-bit factor `x^2` followed by a divide.
-Since `x^2 <= 5,760,000 < 2^23`, the product stays below `2^256` provided `D < 2^233`; an implementation MAY assert that precondition in debug builds.
-It is unreachable in practice — even if every SHA256d network hashed at today's combined rate until the end of the universe, the precondition would still hold — but it is a bound that must hold rather than a case to handle: an implementation SHOULD assert it in debug builds, and one that cannot demonstrate it MUST carry the multiply-and-divide as a quotient and remainder, below.
-This bound applies only to the direct multiply: an implementation that carries the multiply-and-divide as a quotient and remainder has no constraint on `D` at all.
+Since `x^2 <= 5,760,000 < 2^23`, the product stays below `2^256` for `D < 2^233`, which is unreachable by an enormous margin — even if every SHA256d network hashed at today's combined rate until the end of the universe, the bound would still hold — so the direct multiply is the specified procedure, and no implementation needs to check, guard, or assert it.
+Work beyond that bound is outside the scope of this specification rather than a case to handle, and a quotient-and-remainder formulation is permitted but not required.
 
 #### After unparking
 
@@ -1344,7 +1346,7 @@ The schedule is subject to the following constraints, which are normative for th
 - Every entry satisfies that `tau` divides 600.
 - Every entry satisfies `tick(H) % 600 == 0`, inclusive of the entry block's own contribution.
 
-Implementations MUST reject a schedule that violates any of these constraints, at construction time rather than at first use.
+A schedule that violates any of them is likewise outside the scope of this specification, and implementations are not required to reject it: the list bounds which schedules the mechanisms below are specified for, and a violation voids their guarantees rather than defining an error path.
 The activation entry satisfies these constraints by construction and needs no separate validation.
 
 The constraint list is a precondition for every schedule-dependent mechanism specified in this document, and each mechanism's stated guarantees hold only for schedules that satisfy it.
@@ -1363,8 +1365,8 @@ Throughout this list, `T(x)` denotes the tick of block `x`, inclusive of its own
 Each rule either states the complete rule or explicitly designates its linked subsection as carrying the normative detail; a subsection so designated is normative for that rule:
 
 - **Tick schedule.**
-  For the schedules defined by this proposal, entries are strictly ascending in height and every entry satisfies `1 <= tau <= 600`, `tau` divides 600, and `tick(H) % 600 == 0`; implementations reject non-conforming schedules.
-  This is a forward commitment for the BCH networks rather than a rule the CHIP imposes on later CHIPs; a schedule that relaxes the constraint list is out of scope.
+  For the schedules defined by this proposal, entries are strictly ascending in height and every entry satisfies `1 <= tau <= 600`, `tau` divides 600, and `tick(H) % 600 == 0`.
+  This is a forward commitment for the BCH networks rather than a rule the CHIP imposes on later CHIPs: a schedule that relaxes the constraint list is out of scope, its guarantees do not hold, and an implementation is not required to reject it.
   On `regtest` the upgrade is off by default and only an explicit start-up supply can enable it; the per-network times above do not apply.
   See [Blockchain Height Abstraction](#blockchain-height-abstraction).
 - **Block subsidy.**
@@ -1392,7 +1394,7 @@ Each rule either states the complete rule or explicitly designates its linked su
   A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks.
   With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both on the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where `P = D / 16` for `d < 600`, `P = D * d^2 / 5,760,000` for `600 <= d < 2,400`, and `P = D` for `d >= 2,400`.
   While the defending branch's tip is at or before `H_a` (`height(def) <= H_a`), the legacy count-keyed penalty applies unchanged; once the branch contains `H_a + 1` (`height(def) >= H_a + 1`), the penalty is the ramp above.
-  Once the ramp applies, `D * d^2` overflow MUST NOT be reachable — it would require work over the span of ~2^233 — and an implementation that cannot demonstrate that bound MUST carry the multiply-and-divide as a quotient and remainder rather than relying on the direct multiply.
+  The product `D * d^2` stays below 2^256 for `D < 2^233`, a bound that real chainwork cannot approach, so the direct multiply is used without a guard and no check is required; work beyond that bound is outside the scope of this specification.
   See [Block Parking and Unparking](#block-parking-and-unparking).
 - **Block finalization.**
   The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
