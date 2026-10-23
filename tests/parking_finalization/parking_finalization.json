@@ -1,5 +1,5 @@
 {
-  "description": "Tick-scaled block-parking (automatic unparking) and finalization (rolling checkpoints) vectors, mirroring validation.cpp's FindMostWorkChain and FindBlockToFinalize structures. Parking: requiredWork = tipChainWork + penalty, accepted iff the competing tip's chainwork strictly exceeds requiredWork; penalty P = D * clamp(tickDepth, 600, 2400)^2 / 5,760,000 with the quotient floored, where D = tipChainWork - forkChainWork and tickDepth is the divergence depth in ticks on the defending branch's schedule. The rule reads only (D, tickDepth), so the vectors carry the fork's chainwork (which cancels), the defender's span work and the competitor's span work directly, and heights only serve to derive the tick depth through a schedule. No block's work is computed and no nBits value is used. Equivalently, P = D/16 below 600 ticks, P = D * tickDepth^2 / 5,760,000 from 600 up to 2400, and P = D from 2400 onward. penaltyNum/penaltyDen express P as D*num/den with the quotient floored, and slackVsThreshold pins competingWorkSinceFork - (D + penalty): the vectors that sit on the threshold use 0 to reject (pinning the strict >) and 1 to accept, while vectors that deliberately sit away from it pin their margin. A span may straddle a schedule entry, including the activation boundary, as long as H_a + 1 is part of the defending branch (height(def) >= H_a + 1); the legacy count-keyed penalty for a tip still at or below H_a (height(def) <= H_a) is out of scope here. Finalization: candidate is the shallowest block at >= 6,000 ticks burial; the walk finalizes the candidate if now >= receiveTime + delay (inclusive) else walks back one block at a time, stopping at the already-finalized block; receiveTime 0 means disk-loaded = aged. The finalization check runs only when a new block connects (the `tip` field); the node startup grace period is a caller precondition, not a vector. Chainwork uses arith_uint256; hex fields are 64-char big-endian.",
+  "description": "Tick-scaled block-parking (automatic unparking) and finalization (rolling checkpoints) vectors, mirroring validation.cpp's FindMostWorkChain and FindBlockToFinalize structures. Parking: requiredWork = tipChainWork + penalty, accepted iff the competing tip's chainwork strictly exceeds requiredWork; penalty P = D * clamp(tickDepth, 600, 2400)^2 / 5,760,000 with the quotient floored, where D = tipChainWork - forkChainWork and tickDepth is the divergence depth in ticks on the defending branch's schedule. The rule reads only (D, tickDepth), so the vectors carry the fork's chainwork (which cancels), the defender's span work and the competitor's span work directly, and heights only serve to derive the tick depth through a schedule. No block's work is computed and no nBits value is used. Equivalently, P = D/16 below 600 ticks, P = D * tickDepth^2 / 5,760,000 from 600 up to 2400, and P = D from 2400 onward. penaltyNum/penaltyDen express P as D*num/den with the quotient floored, and slackVsThreshold pins competingWorkSinceFork - (D + penalty): the vectors that sit on the threshold use 0 to reject (pinning the strict >) and 1 to accept, while vectors that deliberately sit away from it pin their margin. The penalty_depth* vectors use the never-activated `empty` schedule, so they pin the penalty function only: a chain-level verdict at those depths comes from the legacy arm, which would flip penalty_depth1_accept and penalty_depth3_reject. A span may straddle a schedule entry, including the activation boundary, as long as H_a + 1 is part of the defending branch (height(def) >= H_a + 1); the legacy count-keyed penalty for a tip still at or below H_a (height(def) <= H_a) is out of scope here. Finalization: candidate is the shallowest block at >= 6,000 ticks burial; the walk finalizes the candidate if now >= receiveTime + delay (inclusive) else walks back one block at a time, stopping at the already-finalized block; receiveTime 0 means disk-loaded = aged. The finalization check runs only when a new block connects (the `tip` field); the node startup grace period is a caller precondition, not a vector. Chainwork uses arith_uint256; hex fields are 64-char big-endian.",
   "constants": {
     "BASE_BLOCK_INTERVAL_TIME": "600",
     "PARKING_FLOOR_TICKS": "600",
@@ -44,7 +44,7 @@
   ],
   "parking": [
     {
-      "name": "legacy_depth1_reject",
+      "name": "penalty_depth1_reject",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1001",
@@ -64,7 +64,7 @@
       "note": "d=600: P = D/16 = U/16. The legacy depth-1 tier was half a block; the ramp deliberately differs, and depth 1 is never parked anyway (the trigger is block-count, depth >= 2), so this tier exists only so the ramp is defined and continuous at its own knee"
     },
     {
-      "name": "legacy_depth1_accept",
+      "name": "penalty_depth1_accept",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1001",
@@ -81,10 +81,10 @@
       "penaltyDen": "16",
       "slackVsThreshold": "1",
       "accept": true,
-      "note": "one unit above the threshold"
+      "note": "one unit above the ramp threshold. The legacy arm would need D + W/2 = 3U/2 at this depth and reject E = 1.0625U, so the accept pins the penalty function only"
     },
     {
-      "name": "legacy_depth2_reject",
+      "name": "penalty_depth2_reject",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1002",
@@ -104,7 +104,7 @@
       "note": "d=1200: P = D/4 = U/2, reproducing the legacy depth-2 half-block exactly; E == D + P stays parked"
     },
     {
-      "name": "legacy_depth2_accept",
+      "name": "penalty_depth2_accept",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1002",
@@ -124,7 +124,7 @@
       "note": "one unit above the threshold"
     },
     {
-      "name": "legacy_depth3_reject",
+      "name": "penalty_depth3_reject",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1003",
@@ -141,10 +141,10 @@
       "penaltyDen": "16",
       "slackVsThreshold": "0",
       "accept": false,
-      "note": "d=1800: P = 9D/16 = 1.6875 U. The legacy tier was one whole block, so the ramp is stronger here, and 1.6875 U clears the whole-block boundary that difficulty drift used to decide at this depth"
+      "note": "d=1800: P = 9D/16 = 1.6875 U. The legacy tier was one whole block, so the ramp is stronger here, and 1.6875 U clears the whole-block boundary that difficulty drift used to decide at this depth. The legacy arm would need D + W = 4U and accept E = 4.6875U, so the reject pins the penalty function only"
     },
     {
-      "name": "legacy_depth3_accept",
+      "name": "penalty_depth3_accept",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1003",
@@ -164,7 +164,7 @@
       "note": "one unit above the threshold"
     },
     {
-      "name": "legacy_depth4_reject",
+      "name": "penalty_depth4_reject",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1004",
@@ -184,7 +184,7 @@
       "note": "d=2400: P = D, the 2x rule; E == 2D stays parked"
     },
     {
-      "name": "legacy_depth4_accept",
+      "name": "penalty_depth4_accept",
       "schedule": "empty",
       "fork": "1000",
       "defenderTip": "1004",
@@ -582,6 +582,26 @@
       "slackVsThreshold": "0",
       "accept": false,
       "note": "fork 1000, tip 1001: the first span whose defending tip is past the activation block, so the ramp applies; d = T(1001) - T(1000) = 60, clamped to the 600-tick floor, so P = D/16 = U/16. A tip at 1000 itself (H_a) still takes the legacy count-keyed arm and is out of scope here; that one block is what separates the two readings of the handover predicate"
+    },
+    {
+      "name": "seam_first_ramp_block_accept",
+      "schedule": "activation_1K",
+      "fork": "1000",
+      "defenderTip": "1001",
+      "tickDepth": "60",
+      "rampTicks": 600,
+      "forkChainWork": "0000000000000000000000000000000000000000000000000000000000000000",
+      "tipChainWork": "000000000000000000000000000000000000000000000000000000000057e400",
+      "competingChainWork": "00000000000000000000000000000000000000000000000000000000005d6241",
+      "workSinceFork": "000000000000000000000000000000000000000000000000000000000057e400",
+      "competingWorkSinceFork": "00000000000000000000000000000000000000000000000000000000005d6241",
+      "penalty": "0000000000000000000000000000000000000000000000000000000000057e40",
+      "requiredWork": "00000000000000000000000000000000000000000000000000000000005d6240",
+      "penaltyNum": "1",
+      "penaltyDen": "16",
+      "slackVsThreshold": "1",
+      "accept": true,
+      "note": "accept twin of seam_first_ramp_block, completing the file's on-threshold pair for the handover boundary: one unit above P = D/16 accepts, one unit below rejects"
     },
     {
       "name": "same_count_3pct_rejected",

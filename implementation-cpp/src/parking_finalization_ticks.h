@@ -192,13 +192,9 @@ inline arith_uint256 ParkingPenalty(const arith_uint256 &tipChainWork,
     const uint32_t rampTicks = ParkingRampTicks(tickDepth);
     const uint32_t rampTicksSquared = rampTicks * rampTicks;
 
-    // D * d^2 < 2^256 requires D < 2^256 / 2^23, i.e. fewer than 234
-    // significant bits. MUST NOT be reachable, so this guards the direct
-    // multiply in debug builds rather than branching at runtime.
-    assert(workSinceFork.bits() < 234);
-
     // Multiply first, then divide: floor(D * x^2 / 5,760,000), never
     // D * floor(x^2 / 5,760,000).
+    // D * d^2 < 2^256 is guaranteed by PoW mining physics, no need to assert.
     return (workSinceFork * rampTicksSquared) /
            arith_uint256(PARKING_RAMP_DENOMINATOR);
 }

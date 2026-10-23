@@ -43,17 +43,22 @@
 //
 // Families:
 //
-//   - 600-tick legacy equivalence: at a uniform 600-tick cadence the ramp
-//     reproduces the legacy amounts at depths 2 and 4+ (half a block, then
-//     2x-since-fork) and is deliberately stronger at depth 3, where the legacy
-//     one-block tier also sat flush on a whole-block boundary.
+//   - penalty-function depths: the ramp at depths 1-4 on a uniform 600-tick
+//     schedule, reproducing the legacy amounts at depths 2 and 4+ (half a
+//     block, then 2x-since-fork) and deliberately stronger at depth 3, where
+//     the legacy one-block tier sat flush on a whole-block boundary. These use
+//     a never-activated schedule, so they pin ParkingPenalty only and no
+//     chain-level verdict follows from them.
 //   - 60-tick steady state: the same anchors one tick per block, including the
 //     shallowest depth the parking trigger reaches and every interior anchor
 //     (d = 660, 720, 900, 1200).
-//   - Activation straddle: a fork below H_a against a tip above it, so the span
-//     sums 600-tick intervals beneath the seam and 60-tick intervals above. This
-//     is the case the (D, d) signature exists for; the flat floor is what keeps
-//     such a shallow straddle from landing below the ramp's own floor.
+//   - Activation boundary: the handover itself (fork at H_a, tip at H_a + 1, so
+//     the first ramp-governed span is a single 60-tick block clamped to the
+//     floor), plus true straddles where a fork below H_a meets a tip above it
+//     and the span sums 600-tick intervals beneath the seam and 60-tick
+//     intervals above. The straddles are the case the (D, d) signature exists
+//     for; the flat floor is what keeps such a shallow span from landing below
+//     the ramp's own floor.
 //   - Same block count, heavier competitor: the comparison reduces to per-block
 //     work, so the threshold is w_c / w_d > 1 + r(d) independent of the block
 //     count. The pair at the shallowest parked depth is the exact floor, 17/16.
@@ -187,11 +192,15 @@ arith_uint256 parseWork(const char *hex) {
 
 std::vector<ParkVec> makeParkingVectors() {
     return {
-        // ---- 600-tick schedule, legacy equivalence (fork 1000) ----
-        // Legacy amounts are quoted in units of one 600-tick block's work,
-        // which is U here. The old rule was half a block at depths 1-2, one
-        // block at depth 3, and twice the defending span from depth 4 on.
-        {.name = "legacy_depth1_reject", .schedule = "empty", .fork = 1000,
+        // ---- penalty function at depths 1-4, 600-tick schedule (fork 1000) ----
+        // The `empty` schedule is never activated, and the module evaluates the
+        // ramp unconditionally, so these are penalty-function vectors rather
+        // than chain-level verdicts: a never-activated branch is governed by
+        // the legacy arm, which flips the depth-1 accept and the depth-3
+        // reject. Legacy amounts are quoted in units of one 600-tick block's
+        // work, U: half a block at depths 1-2, one block at depth 3, and twice
+        // the defending span from depth 4 on. Depths 2 and 4 agree exactly.
+        {.name = "penalty_depth1_reject", .schedule = "empty", .fork = 1000,
          .defTip = 1001, .tickDepth = 600, .forkWorkHex = BASE_ZERO, .workD = U,
          .workE = 6'120'000, .rampTicks = 600, .pNum = 1, .pDen = 16,
          .relSlack = 0, .accept = false,
@@ -200,40 +209,44 @@ std::vector<ParkVec> makeParkingVectors() {
                  "parked anyway (the trigger is block-count, depth >= 2), so "
                  "this tier exists only so the ramp is defined and continuous "
                  "at its own knee"},
-        {.name = "legacy_depth1_accept", .schedule = "empty", .fork = 1000,
+        {.name = "penalty_depth1_accept", .schedule = "empty", .fork = 1000,
          .defTip = 1001, .tickDepth = 600, .forkWorkHex = BASE_ZERO, .workD = U,
          .workE = 6'120'001, .rampTicks = 600, .pNum = 1, .pDen = 16,
-         .relSlack = 1, .accept = true, .note = "one unit above the threshold"},
-        {.name = "legacy_depth2_reject", .schedule = "empty", .fork = 1000,
+         .relSlack = 1, .accept = true,
+         .note = "one unit above the ramp threshold. The legacy arm would need "
+                 "D + W/2 = 3U/2 at this depth and reject E = 1.0625U, so the "
+                 "accept pins the penalty function only"},
+        {.name = "penalty_depth2_reject", .schedule = "empty", .fork = 1000,
          .defTip = 1002, .tickDepth = 1200, .forkWorkHex = BASE_ZERO,
          .workD = 2 * U, .workE = 14'400'000, .rampTicks = 1200, .pNum = 1,
          .pDen = 4, .relSlack = 0, .accept = false,
          .note = "d=1200: P = D/4 = U/2, reproducing the legacy depth-2 "
                  "half-block exactly; E == D + P stays parked"},
-        {.name = "legacy_depth2_accept", .schedule = "empty", .fork = 1000,
+        {.name = "penalty_depth2_accept", .schedule = "empty", .fork = 1000,
          .defTip = 1002, .tickDepth = 1200, .forkWorkHex = BASE_ZERO,
          .workD = 2 * U, .workE = 14'400'001, .rampTicks = 1200, .pNum = 1,
          .pDen = 4, .relSlack = 1, .accept = true,
          .note = "one unit above the threshold"},
-        {.name = "legacy_depth3_reject", .schedule = "empty", .fork = 1000,
+        {.name = "penalty_depth3_reject", .schedule = "empty", .fork = 1000,
          .defTip = 1003, .tickDepth = 1800, .forkWorkHex = BASE_ZERO,
          .workD = 3 * U, .workE = 27'000'000, .rampTicks = 1800, .pNum = 9,
          .pDen = 16, .relSlack = 0, .accept = false,
          .note = "d=1800: P = 9D/16 = 1.6875 U. The legacy tier was one whole "
                  "block, so the ramp is stronger here, and 1.6875 U clears the "
                  "whole-block boundary that difficulty drift used to decide at "
-                 "this depth"},
-        {.name = "legacy_depth3_accept", .schedule = "empty", .fork = 1000,
+                 "this depth. The legacy arm would need D + W = 4U and accept "
+                 "E = 4.6875U, so the reject pins the penalty function only"},
+        {.name = "penalty_depth3_accept", .schedule = "empty", .fork = 1000,
          .defTip = 1003, .tickDepth = 1800, .forkWorkHex = BASE_ZERO,
          .workD = 3 * U, .workE = 27'000'001, .rampTicks = 1800, .pNum = 9,
          .pDen = 16, .relSlack = 1, .accept = true,
          .note = "one unit above the threshold"},
-        {.name = "legacy_depth4_reject", .schedule = "empty", .fork = 1000,
+        {.name = "penalty_depth4_reject", .schedule = "empty", .fork = 1000,
          .defTip = 1004, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
          .workD = 4 * U, .workE = 46'080'000, .rampTicks = 2400, .pNum = 1,
          .pDen = 1, .relSlack = 0, .accept = false,
          .note = "d=2400: P = D, the 2x rule; E == 2D stays parked"},
-        {.name = "legacy_depth4_accept", .schedule = "empty", .fork = 1000,
+        {.name = "penalty_depth4_accept", .schedule = "empty", .fork = 1000,
          .defTip = 1004, .tickDepth = 2400, .forkWorkHex = BASE_ZERO,
          .workD = 4 * U, .workE = 46'080'001, .rampTicks = 2400, .pNum = 1,
          .pDen = 1, .relSlack = 1, .accept = true,
@@ -368,6 +381,14 @@ std::vector<ParkVec> makeParkingVectors() {
                  "at 1000 itself (H_a) still takes the legacy count-keyed arm and "
                  "is out of scope here; that one block is what separates the two "
                  "readings of the handover predicate"},
+        {.name = "seam_first_ramp_block_accept", .schedule = "activation_1K",
+         .fork = 1000, .defTip = 1001, .tickDepth = 60,
+         .forkWorkHex = BASE_ZERO, .workD = U, .workE = 6'120'001,
+         .rampTicks = 600, .pNum = 1, .pDen = 16, .relSlack = 1,
+         .accept = true,
+         .note = "accept twin of seam_first_ramp_block, completing the file's "
+                 "on-threshold pair for the handover boundary: one unit above "
+                 "P = D/16 accepts, one unit below rejects"},
 
         // ---- same block count, heavier competitor ----
         {.name = "same_count_3pct_rejected", .schedule = "activation_1K",
@@ -1025,19 +1046,22 @@ int runGenerator(const std::string &outPath) {
         "quotient floored, and slackVsThreshold pins "
         "competingWorkSinceFork - (D + penalty): the vectors that sit on the "
         "threshold use 0 to reject (pinning the strict >) and 1 to accept, "
-        "while vectors that deliberately sit away from it pin their margin. A "
-        "span may straddle a schedule entry, including the activation boundary, "
-        "as long as H_a + 1 is part of the defending branch "
-        "(height(def) >= H_a + 1); the legacy count-keyed penalty for a tip still "
-        "at or below H_a (height(def) <= H_a) is out of scope here. "
-        "Finalization: candidate is "
-        "the shallowest block at >= 6,000 ticks burial; the walk finalizes the "
-        "candidate if now >= receiveTime + delay (inclusive) else walks back "
-        "one block at a time, stopping at the already-finalized block; "
-        "receiveTime 0 means disk-loaded = aged. The finalization check runs "
-        "only when a new block connects (the `tip` field); the node startup "
-        "grace period is a caller precondition, not a vector. Chainwork uses "
-        "arith_uint256; hex fields are 64-char big-endian.";
+        "while vectors that deliberately sit away from it pin their margin. The "
+        "penalty_depth* vectors use the never-activated `empty` schedule, so they "
+        "pin the penalty function only: a chain-level verdict at those depths "
+        "comes from the legacy arm, which would flip penalty_depth1_accept and "
+        "penalty_depth3_reject. A span may straddle a schedule entry, including "
+        "the activation boundary, as long as H_a + 1 is part of the defending "
+        "branch (height(def) >= H_a + 1); the legacy count-keyed penalty for a "
+        "tip still at or below H_a (height(def) <= H_a) is out of scope here. "
+        "Finalization: candidate is the shallowest block at >= 6,000 ticks "
+        "burial; the walk finalizes the candidate if now >= receiveTime + delay "
+        "(inclusive) else walks back one block at a time, stopping at the "
+        "already-finalized block; receiveTime 0 means disk-loaded = aged. The "
+        "finalization check runs only when a new block connects (the `tip` "
+        "field); the node startup grace period is a caller precondition, not a "
+        "vector. Chainwork uses arith_uint256; hex fields are 64-char "
+        "big-endian.";
     out["constants"] = {
         {"BASE_BLOCK_INTERVAL_TIME", u64s(BASE_BLOCK_INTERVAL_TIME)},
         {"PARKING_FLOOR_TICKS", u64s(parking_ticks::PARKING_FLOOR_TICKS)},
