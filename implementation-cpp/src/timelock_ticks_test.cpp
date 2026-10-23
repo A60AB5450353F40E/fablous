@@ -214,6 +214,30 @@ std::vector<TimelockVec> makeVectors() {
          {{50'200, false}, {50'201, true}}, {},
          "strictness where 600*L (30,060,000) is exactly a block tick inside a "
          "300-tick segment"},
+
+        // ---- coinbase shape escape ----
+        {"lock_coinbase_height_minus_1", "activation_1M", VecKind::Locktime,
+         /* a = */ 1'000'001, 0, /* inputSeq = */ 0xfffffffe, /* release = */ 1'000'011,
+         {{1'000'002, false}, {1'000'010, false}, {1'000'011, true}}, {},
+         "BIP-54 trap: a coinbase template stamping nLockTime = height-1 with a "
+         "non-final input sequence. A coinbase in block H_a+1 carries the value "
+         "1,000,000, whose 600,000,000-tick boundary T(1,000,001) = 600,000,060 "
+         "exceeds, so that block is valid. One block later the value is 1,000,001, "
+         "whose 600,000,600-tick boundary T(1,000,002) = 600,000,120 does not exceed, "
+         "so block H_a+2 is invalid. The same value only becomes final again at "
+         "1,000,011, because 60-tick blocks advance the boundary by one 600-tick "
+         "chunk every ten blocks. That fixed value therefore recovers; a template "
+         "that keeps stamping height-1 never does, since its value advances once per "
+         "block while the boundary advances once per ten. Block 1,000,010 is the "
+         "equality case, T(b) == 600 * nLockTime, and must not be final."},
+
+        {"lock_coinbase_height_minus_1_ok", "activation_1M", VecKind::Locktime,
+         /* a = */ 1'000'000, 0, /* inputSeq = */ 0xfffffffe, /* release = */ 1'000'001,
+         {{1'000'000, false}, {1'000'001, true}}, {},
+         "the other half of the BIP-54 trap: the template landing on H_a+1 carries "
+         "nLockTime = height-1 = 1,000,000, whose boundary 600 * 1,000,000 = "
+         "600,000,000 is exceeded by T(1,000,001) = 600,000,060, so H_a+1 is valid "
+         "and the first break is H_a+2."},
     };
 }
 
@@ -258,6 +282,10 @@ bool evalMempool(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t tip
 // quantities in the vectors ("0xffffffff", "0xfffffffe"), not decimal, so the
 // old `"0x" + u64s(v)` form emitted "0x4294967294" -- a hex prefix on decimal
 // digits, which is not the value it names and does not read as one.
+// Deliberately duplicated in timelock_cli.cpp / timelock_ticks_test.cpp,
+// not hoisted into timelock_ticks.h: keeping it in each TU lets the test
+// exercise its own copy, and four lines does not justify coupling the
+// header to a formatter.
 std::string hex32(uint32_t v) {
     char buf[11]; // "0x" + 8 digits + NUL
     std::snprintf(buf, sizeof(buf), "0x%08x", static_cast<unsigned>(v));

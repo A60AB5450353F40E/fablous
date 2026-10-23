@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-23
+        Last Edit Date: 2026-10-24
 
 ## Contents
 
@@ -1139,6 +1139,9 @@ The rule is therefore:
 - From the block built on the activation block `H_a`, a coinbase transaction is invalid if its version is 1 AND its locktime is 0 AND the sum of its outputs is at least 25 BCH.
 
 This forbids the shared shape rather than a list of transaction IDs, so no consensus-critical table or lookup is needed; a miner avoiding the shape can never produce a duplicate.
+That shape covers 227,834 of the 227,836 pre-BIP-34 coinbases; 192,401 of those 227,834 could collide, and the remaining 35,433 either commit no height or commit one below activation.
+They are rejected by shape regardless, so the rule's reach is also a margin against census error: it never consults the committed height, and a coinbase misjudged non-collidable is still rejected by shape.
+Coverage of the census, and the size of that margin, are measured by [extras/bip-34/census_sweep.sql](./extras/bip-34/census_sweep.sql).
 The alternative suggested [by Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#p-1996-bip30-verification-12) — enforcing `locktime == height` on coinbases — is equally simple but may interfere with existing miner templates, so this shape-based rule is preferred.
 It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH.
 A coinbase that dodges the shape rule with a non-zero locktime must still be final, which for a coinbase with a non-final input sequence requires `600 * nLockTime < T(h)` for the block `h` containing it, because the height-mode lock is normalized like any other.
@@ -1656,25 +1659,46 @@ Please see:
 
 for the reference implementation of the tick-scaled block subsidy. It mirrors
 `validation.cpp`'s `GetBlockSubsidy`, re-expressed in ticks per the
-[Block Subsidy](#block-subsidy) section:
+[Block Subsidy](#block-subsidy) section, with the era length taken as the
+network parameter `chunksPerEra` (210,000 on the BCH networks, 150 on regtest)
+rather than as a constant:
 
 ```cpp
-inline uint64_t GetBlockSubsidyTicks(uint64_t tick, uint64_t tau) {
-    const uint64_t halvings = HalvingsOfTick(tick);   // chunk(tick) / 210'000
+inline uint64_t GetBlockSubsidyTicks(const HalvingSchedule sched, uint64_t tick,
+                                     uint64_t tau) {
+    const uint64_t halvings = HalvingsOfTick(sched, tick); // chunk/chunksPerEra
     if (halvings >= MAX_HALVINGS) return 0;
-    return ((BASE_SUBSIDY * COIN * tau) / 600) >> halvings;
+    return ((BASE_SUBSIDY * COIN) >> halvings) * tau / 600;
 }
 ```
 
 where `chunk(tick) = (tick + 599) / 600` is the 600-tick chunk containing the
 block's interval. On the uniform 600-tick schedule `chunk(h) == h`, so this is
-identical to the legacy `height / 210,000` form at every height. The chunk
-keying — rather than a raw `tick / 126,000,000` — is what keeps each era's
-total equal to the legacy ideal under shorter target times.
+identical to the legacy `height / chunksPerEra` form at every height. The chunk
+keying — rather than a raw `tick / (600 * chunksPerEra)` — is what keeps each
+era's total equal to the legacy ideal under shorter target times.
 
 The self-test and vector generator are in:
 
 - [subsidy_ticks_test.cpp](implementation-cpp/src/subsidy_ticks_test.cpp).
+
+#### Coinbase Shape Rule (BIP-34) Implementation
+
+Please see:
+
+- [bip34.h](implementation-cpp/src/bip34.h)
+
+for the reference implementation of the coinbase shape rule.
+It reads four quantities and nothing else — the coinbase *transaction* `nVersion`, its `nLockTime`, the sum of its output values, and the block height's position relative to `H_a` — so it consults no coinbase script, no ticks, and no timestamps, and the header includes no other module.
+The rule is therefore independent of the target block time and of the tick schedule.
+Note that `version` here is the coinbase transaction version, not the block version: BIP-34 itself concerns block version 2, which is unrelated.
+
+Only the invalid/valid verdict is consensus.
+The reasons the header can report — `valid_exempt`, `valid_version`, `valid_locktime`, `valid_too_low` — exist for diagnostics and readable test output; a conforming implementation may test the conditions in a different order, or test the gate last as a short circuit, and reach the same verdict with a different reason.
+
+The self-test and vector generator are in:
+
+- [bip34_test.cpp](implementation-cpp/src/bip34_test.cpp).
 
 ## Test Cases
 
@@ -1950,9 +1974,9 @@ emitted as decimal satoshi strings.
 
 `subsidy.json` contains:
 
-- `constants`: the halving interval (126,000,000 ticks), the legacy height
-  interval (210,000 blocks), the base subsidy, and the last nonzero era for
-  each interval tested.
+- `constants`: the chunk counts per era for the BCH networks (210,000) and
+  regtest (150), the corresponding era lengths in ticks (126,000,000 and
+  90,000), the base subsidy, and the last nonzero era for each interval tested.
 - `schedules`: the default 600-tick schedule, the activation schedule
   `{1,000,000, 60}`, a 3-second change at block 123,456, and a 1-second
   schedule from block 1.
@@ -1970,7 +1994,7 @@ emitted as decimal satoshi strings.
   era, so the minted supply curve is checkable era by era.
 - `totals`: the grand total for each schedule.
 
-The pins span four properties: tau-600 equivalence with the legacy height
+The pins span five properties: tau-600 equivalence with the legacy height
 formula at every height up to four halvings; the truncated range-`/10`
 identity `GetBlockSubsidyTicks(tick, 60) == GetBlockSubsidyTicks(tick, 600) / 10`
 (exact for every halving, because
@@ -1979,11 +2003,37 @@ structure for every schedule, including that each era spans exactly
 126,000,000 end ticks; and the grand totals, three of which match the
 [Block Subsidy Shortfall](#block-subsidy-shortfall) table's rows directly
 (legacy, 60 s, and 3 s) and one of which matches its 1 s row plus a documented
-200-satoshi genesis term.
+200-satoshi genesis term; and regtest's 150-chunk era, which is the only place
+the chunk count is exercised at a value other than 210,000, pinning an era
+length of 90,000 ticks, its halving boundary, and its per-era totals.
 
 Running `./subsidy_ticks_test` verifies the reference implementation against
 all of the above; running `./subsidy_ticks_test --generate` emits
 `tests/subsidy/subsidy.json` and refuses to emit if any pin fails.
+
+### Coinbase Shape Rule (BIP-34) Tests
+
+Please see:
+
+- [bip34_test.cpp](implementation-cpp/src/bip34_test.cpp)
+
+and the JSON test vectors it generates:
+
+- [tests/bip34/bip34.json](tests/bip34/bip34.json).
+
+`bip34_test` pins the rule against hand-derived vectors in two families.
+The `grid` family is exhaustive over the rule's own domain — `nVersion` in {1, 2}, `nLockTime` in {0, 1}, output sum in {25 BCH − 1 sat, 25 BCH}, height in {`H_a`, `H_a` + 1} — and nothing outside those four quantities can change a verdict, so sixteen vectors are complete coverage of the rule rather than a sample.
+The `census` family evaluates three real pre-BIP-34 coinbases at the first height at which a duplicate of each becomes possible, with field flips that must pass, which ties the rule to the dataset in [extras/bip-34/](./extras/bip-34/readme.md).
+
+Only `expected.invalid` is normative.
+A rejection reason is node-local diagnostic text: a conforming implementation may order its tests differently, and a coinbase can violate this rule and the locktime predicate at once, so no single reason is required.
+Vectors whose escape is a non-zero `nLockTime` carry `expected.locktimeEscape` to record that a second, independent predicate must also pass, and that whether their block is valid is asserted by the timelock vectors rather than here.
+
+Exhaustive coverage of the collidable census is deliberately not a vector set.
+The rule never reads the coinbase script, so one vector per census row would assert the same boolean 192,401 times while varying a field the rule ignores.
+That coverage is [census_sweep.sql](./extras/bip-34/census_sweep.sql) instead: a single pass over the audit database, which also measures the rule's deliberate over-coverage and pins the identity of the two pre-BIP-34 coinbases that fall outside the shape.
+
+Running `./bip34_test` verifies the reference implementation against all of the above; running `./bip34_test --generate` emits `tests/bip34/bip34.json` and refuses to emit if any pin fails.
 
 ## Activation Costs
 

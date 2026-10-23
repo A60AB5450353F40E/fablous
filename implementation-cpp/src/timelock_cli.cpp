@@ -153,6 +153,10 @@ std::optional<InputSpec> parseInput(const std::string& s) {
     return in;
 }
 
+// Deliberately duplicated in timelock_cli.cpp / timelock_ticks_test.cpp,
+// not hoisted into timelock_ticks.h: keeping it in each TU lets the test
+// exercise its own copy, and four lines does not justify coupling the
+// header to a formatter.
 std::string hex32(uint32_t v) {
     std::ostringstream ss;
     ss << "0x" << std::hex << std::setw(8) << std::setfill('0') << v;

@@ -562,6 +562,58 @@
         "mempool": []
       },
       "note": "strictness where 600*L (30,060,000) is exactly a block tick inside a 300-tick segment"
+    },
+    {
+      "name": "lock_coinbase_height_minus_1",
+      "schedule": "activation_1M",
+      "kind": "locktime",
+      "args": {
+        "lockTime": "1000001",
+        "inputSequence": "0xfffffffe"
+      },
+      "expected": {
+        "releaseBlock": "1000011",
+        "blocks": [
+          {
+            "block": "1000002",
+            "result": false
+          },
+          {
+            "block": "1000010",
+            "result": false
+          },
+          {
+            "block": "1000011",
+            "result": true
+          }
+        ],
+        "mempool": []
+      },
+      "note": "BIP-54 trap: a coinbase template stamping nLockTime = height-1 with a non-final input sequence. A coinbase in block H_a+1 carries the value 1,000,000, whose 600,000,000-tick boundary T(1,000,001) = 600,000,060 exceeds, so that block is valid. One block later the value is 1,000,001, whose 600,000,600-tick boundary T(1,000,002) = 600,000,120 does not exceed, so block H_a+2 is invalid. The same value only becomes final again at 1,000,011, because 60-tick blocks advance the boundary by one 600-tick chunk every ten blocks. That fixed value therefore recovers; a template that keeps stamping height-1 never does, since its value advances once per block while the boundary advances once per ten. Block 1,000,010 is the equality case, T(b) == 600 * nLockTime, and must not be final."
+    },
+    {
+      "name": "lock_coinbase_height_minus_1_ok",
+      "schedule": "activation_1M",
+      "kind": "locktime",
+      "args": {
+        "lockTime": "1000000",
+        "inputSequence": "0xfffffffe"
+      },
+      "expected": {
+        "releaseBlock": "1000001",
+        "blocks": [
+          {
+            "block": "1000000",
+            "result": false
+          },
+          {
+            "block": "1000001",
+            "result": true
+          }
+        ],
+        "mempool": []
+      },
+      "note": "the other half of the BIP-54 trap: the template landing on H_a+1 carries nLockTime = height-1 = 1,000,000, whose boundary 600 * 1,000,000 = 600,000,000 is exceeded by T(1,000,001) = 600,000,060, so H_a+1 is valid and the first break is H_a+2."
     }
   ]
 }

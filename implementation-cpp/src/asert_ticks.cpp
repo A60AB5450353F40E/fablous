@@ -91,6 +91,10 @@ arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
     assert(anchorIdealBlockTime > 0);
     assert(nextIdealBlockTime > 0);
 
+    // nHalfLife is a caller obligation, documented in the header; assert it
+    // here too since it divides the exponent below.
+    assert(nHalfLife != 0);
+
     // It will be helpful when reading what follows, to remember that
     // nextTarget is adapted from anchor block target value.
 

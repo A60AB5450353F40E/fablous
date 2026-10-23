@@ -175,6 +175,47 @@ WHERE total_sats_out >= 2500000000
 - [darosior.csv](./darosior.csv) — darosior's independent minimal-int32 scan (189,023 rows), for the reconciliation above.
 - [bip_34.sql](./bip_34.sql) — builds the local SQLite database and the views referenced here.
 - [dump.sql](./dump.sql) — reproduces `coinbase_info.csv` and `bip_34_histogram.csv` from an aggi database.
+- [census_sweep.sql](./census_sweep.sql) — verifies CHIP's coinbase shape rule
+
+## Shape-rule coverage
+
+The post-activation rule forbids the shape the collidable set shares — `nVersion == 1`, `nLockTime == 0`, outputs summing to at least 25 BCH — rather than a list of transaction IDs, so it needs no consensus table.
+It does not read the coinbase script, and the predicate therefore depends only on the census's `(version, locktime, total_sats_out)` columns and on the block height's position relative to `H_a`.
+
+`census_sweep.sql` checks that in one pass over all 192,401 collidable rows, rather than materializing 192,401 vectors that would assert the same boolean while varying a field the rule ignores:
+
+```bash
+sqlite3 bip34.db < census_sweep.sql
+```
+
+The checks are coverage (zero collidable rows escape the shape), coverage of darosior's independently-scanned subset, threshold tightness at exactly 25 BCH, the size and decomposition of the rule's deliberate over-coverage, agreement between the shipped `v_collidable_superset` view and the literal predicate in both directions, and the identity of the two pre-BIP-34 coinbases that fall outside the shape.
+Only the over-coverage count is expected to be non-zero: the rule bans a shape, so it also bans coinbases whose first push is below BIP-34 activation and which could never collide.
+
+Measured on the shipped dataset:
+
+| Bucket | Rows |
+|---|---|
+| Pre-BIP-34 coinbases | 227,836 |
+| Matching the forbidden shape | 227,834 |
+| — collidable | 192,401 |
+| — over-covered (`height_push` NULL or below activation) | 35,433 |
+| — matching neither (`nVersion != 1`, or `nLockTime != 0`, or under 25 BCH) | 2 |
+
+Over-coverage is therefore 15.5% of the shape-matching set, and 20,849 of it is coinbases with no parseable first-push height at all.
+That is a margin rather than a cost: the shape rule never reads `height_push`, so a row the census misclassified as non-collidable is still rejected by shape, and the rule cannot silently lose coverage if the census arithmetic is ever revisited.
+The 2 rows that match neither bucket are the only ones the rule leaves untouched; they are listed by the query below.
+Heights 209,920 and 226,837, both `version 2` with a first push below BIP-34 activation, so outside the collidable census.
+They are also the only historical coinbases that take the `version 2` escape, which is why that arm of the rule has real data behind it rather than only synthetic vectors.
+
+```sql
+SELECT height, version, locktime, total_sats_out, height_push
+FROM coinbase_info
+WHERE height < 227836
+  AND NOT (version = 1 AND locktime = 0 AND total_sats_out >= 2500000000);
+```
+
+The predicate itself, with hand-derived vectors for its full domain and for the locktime escape, is `bip34.h` with vectors generated from `bip34_test.cpp` into `tests/bip34/bip34.json`.
+Neither covers byte-identical TXID collisions, which additionally require the historical first push to be the minimal script-number encoding of the future height — the necessary-but-not-sufficient caveat above.
 
 ## Caveat: necessary, not sufficient
 

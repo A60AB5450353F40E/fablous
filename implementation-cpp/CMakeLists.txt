@@ -42,6 +42,8 @@ add_executable(asert_cli
 add_executable(asert_ticks_test
     src/asert_ticks.cpp
     src/asert_ticks_test.cpp)
+add_executable(bip34_test
+    src/bip34_test.cpp)
 add_executable(timelock_ticks_test
     src/block_ticks.cpp
     src/timelock_ticks_test.cpp)
@@ -67,6 +69,8 @@ target_compile_options(asert_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(asert_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(bip34_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(timelock_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(timelock_cli
@@ -88,6 +92,9 @@ target_link_libraries(abla_ticks_test
     CLI11::CLI11
     nlohmann_json::nlohmann_json)
 target_link_libraries(asert_ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+target_link_libraries(bip34_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(ticks_test

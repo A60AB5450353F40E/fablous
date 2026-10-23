@@ -88,9 +88,8 @@ uint32_t GetNextASERTWorkRequired(int64_t nPrevBlockTime,
 //   - anchorIdealBlockTime is a whole multiple of nextIdealBlockTime, making
 //     the interval-ratio step an exact integer scale rather than a general
 //     rational rescale.
-// The reference asserts the positivity in debug builds and checks the
-// divisibility at run time, aborting on a violation; nHalfLife is left to the
-// caller.
+// The reference asserts the positivity and nHalfLife's non-zero value in debug
+// builds, and checks the divisibility at run time, aborting on a violation.
 //
 // Every schedule conforming to the CHIP satisfies the divisibility
 // precondition: the anchor sits at the 600-tick base interval and every tau
