@@ -194,7 +194,10 @@ inline arith_uint256 ParkingPenalty(const arith_uint256 &tipChainWork,
 
     // Multiply first, then divide: floor(D * x^2 / 5,760,000), never
     // D * floor(x^2 / 5,760,000).
-    // D * d^2 < 2^256 is guaranteed by PoW mining physics, no need to assert.
+    // The product cannot wrap: x^2 <= 5,760,000 < 2^23, so staying below
+    // 2^256 needs only D < 2^233, and no reachable chainwork approaches that.
+    // It is a property of the domain rather than a case to handle, so there is
+    // neither a runtime branch nor a debug assert here.
     return (workSinceFork * rampTicksSquared) /
            arith_uint256(PARKING_RAMP_DENOMINATOR);
 }
