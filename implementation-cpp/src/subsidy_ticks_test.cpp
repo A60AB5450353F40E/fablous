@@ -10,23 +10,32 @@
 //       the tau = 600 value divided by 10 in integer arithmetic. Also holds in
 //       the zero tail, where both sides are 0.
 //   (c) halving boundary: for each schedule, era k begins at exactly the first
-//       block whose chunk reaches 210,000*k.
-//   (c') era tick span: era k (k>=1) spans exactly 126,000,000 ticks of
+//       block whose chunk reaches chunksPerEra*k.
+//   (c') era tick span: era k (k>=1) spans exactly ticksPerEra ticks of
 //       end-tick delta, at any cadence.
 //   (d) era contiguity, and era totals <= legacy ideal.
 //   (e) grand totals: legacy 2,099,999,997,690,000 sats; activation
 //       2,099,999,972,700,000 sats (the documented 0.2499 BCH shortfall);
 //       tau=3 (from block 123,456) 2,099,999,496,000,000 sats, matching the
 //       CHIP shortfall table's 3 s row.
+//   (f) regtest's 150-chunk era: era length, halving boundary, era totals, and
+//       tau-600 equivalence. The BCH networks all use 210,000 chunks, so this
+//       is the only place the parameter is exercised at another value.
 //
-// The chunk keying is the load-bearing part: with a raw tick/126,000,000 key
-// the activation total would be 21,000,002.5395 BCH, above the cap.
+// The chunk keying is the load-bearing part: with a raw tick/(600*chunksPerEra)
+// key the activation total would be 21,000,002.5395 BCH, above the cap.
+//
+// Every named schedule in this file belongs to a BCH network, which uses
+// 210,000 chunks per era, so the tables and totals below are all emitted under
+// HalvingSchedule::BCH(). Regtest (150 chunks) is pinned in the self-test only;
+// its vectors would need their own tables to be useful to a consumer.
 
 #include "subsidy_ticks.h"
 
 #include <CLI/CLI.hpp>
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -86,6 +95,7 @@ void reportMismatch(VerifyResult &r, const char *name, const char *what,
 
 VerifyResult verifyAll(bool verbose) {
     VerifyResult r;
+    const auto bch = HalvingSchedule::BCH();
     const auto scheds = makeSchedules();
     const BlockTicks legacyBt(findSched(scheds, "empty").entries);
     const BlockTicks actBt(findSched(scheds, "activation_1M").entries);
@@ -93,11 +103,11 @@ VerifyResult verifyAll(bool verbose) {
     // (a) tau-600 equivalence, heights 1..840,000 (four era boundaries).
     {
         bool ok = true;
-        for (uint64_t h = 1; h <= 4 * LEGACY_HALVING_INTERVAL; ++h) {
+        for (uint64_t h = 1; h <= 4 * bch.chunksPerEra; ++h) {
             const uint64_t got =
-                GetBlockSubsidyTicks(legacyBt.HeightToTick(h),
+                GetBlockSubsidyTicks(bch, legacyBt.HeightToTick(h),
                                      legacyBt.GetBlockIntervalTime(h));
-            const uint64_t exp = GetBlockSubsidyLegacy(h);
+            const uint64_t exp = GetBlockSubsidyLegacy(bch, h);
             if (got != exp) {
                 ok = false;
                 reportMismatch(r, "equivalence_600", "subsidy", u64s(exp),
@@ -115,11 +125,10 @@ VerifyResult verifyAll(bool verbose) {
     {
         bool ok = true;
         for (uint64_t k = 0; k < MAX_HALVINGS; ++k) {
-            for (uint64_t tick :
-                 {k * SUBSIDY_HALVING_INTERVAL,
-                  k * SUBSIDY_HALVING_INTERVAL + SUBSIDY_HALVING_INTERVAL / 2}) {
-                const uint64_t s600 = GetBlockSubsidyTicks(tick, 600);
-                const uint64_t s60 = GetBlockSubsidyTicks(tick, 60);
+            const uint64_t eraTick = k * bch.ticksPerEra();
+            for (uint64_t tick : {eraTick, eraTick + bch.ticksPerEra() / 2}) {
+                const uint64_t s600 = GetBlockSubsidyTicks(bch, tick, 600);
+                const uint64_t s60 = GetBlockSubsidyTicks(bch, tick, 60);
                 if (s60 != s600 / 10) {
                     ok = false;
                     reportMismatch(r, "tenth_identity", "subsidy",
@@ -140,23 +149,23 @@ VerifyResult verifyAll(bool verbose) {
 
         for (uint64_t k = 1; k <= 33; ++k) {
             uint64_t first = 0, last = 0;
-            EraBlockRange(bt, k, first, last);
+            EraBlockRange(bt, bch, k, first, last);
             if (first == 0 || last < first) {
                 continue;
             }
 
-            // (c) era k begins where the chunk count reaches 210,000*k.
-            if (HalvingsOfTick(bt.HeightToTick(first)) != k ||
-                HalvingsOfTick(bt.HeightToTick(first) -
-                               bt.GetBlockIntervalTime(first)) != k - 1) {
+            // (c) era k begins where the chunk count reaches chunksPerEra*k.
+            if (HalvingsOfTick(bch, bt.HeightToTick(first)) != k ||
+                HalvingsOfTick(bch, bt.HeightToTick(first) -
+                                        bt.GetBlockIntervalTime(first)) != k - 1) {
                 okC = false;
                 reportMismatch(r, "halving_boundary", s.name, "era " + u64s(k),
                                u64s(bt.HeightToTick(first)));
             }
 
-            // (c') era k spans exactly 126,000,000 ticks of end-tick delta.
+            // (c') era k spans exactly ticksPerEra ticks of end-tick delta.
             if (bt.HeightToTick(last) - bt.HeightToTick(first - 1) !=
-                SUBSIDY_HALVING_INTERVAL) {
+                bch.ticksPerEra()) {
                 okSpan = false;
                 reportMismatch(r, "era_tick_span", s.name, u64s(k),
                                u64s(bt.HeightToTick(last) -
@@ -165,7 +174,7 @@ VerifyResult verifyAll(bool verbose) {
 
             // (d) contiguity with the previous era.
             uint64_t fPrev = 0, lPrev = 0;
-            EraBlockRange(bt, k - 1, fPrev, lPrev);
+            EraBlockRange(bt, bch, k - 1, fPrev, lPrev);
             if (lPrev + 1 != first) {
                 okD = false;
                 reportMismatch(r, "era_contiguity", s.name, u64s(first),
@@ -173,7 +182,7 @@ VerifyResult verifyAll(bool verbose) {
             }
         }
 
-        const uint64_t total = TotalSubsidySats(bt);
+        const uint64_t total = TotalSubsidySats(bt, bch);
         if (total == 0 || total > 2'099'999'997'690'000ull) {
             reportMismatch(r, "total_bounds", s.name, "<= legacy, > 0",
                            u64s(total));
@@ -191,26 +200,10 @@ VerifyResult verifyAll(bool verbose) {
         }
     }
 
-    // (e) tau=3 grand total matches the CHIP shortfall table's 3 s row.
-    // It coincides with the whole-chain model because era 0 mints
-    // 1,050,000,000,000,000 sats under either convention.
-    {
-        const BlockTicks bt3(findSched(scheds, "tau3_123456").entries);
-        const uint64_t exp3 = 2'099'999'496'000'000ull;
-        const uint64_t got3 = TotalSubsidySats(bt3);
-        if (got3 != exp3) {
-            reportMismatch(r, "tau3_total", "sats", u64s(exp3), u64s(got3));
-        }
-        if (verbose) {
-            std::cout << (got3 == exp3 ? "PASS " : "FAIL ")
-                      << "tau3 grand total pin\n";
-        }
-    }
-
     // (e) primary grand totals and cumulative-through-last-nonzero-era.
     {
-        const uint64_t legacyTotal = TotalSubsidySats(legacyBt);
-        const uint64_t actTotal = TotalSubsidySats(actBt);
+        const uint64_t legacyTotal = TotalSubsidySats(legacyBt, bch);
+        const uint64_t actTotal = TotalSubsidySats(actBt, bch);
         const uint64_t expL = 2'099'999'997'690'000ull;
         const uint64_t expA = 2'099'999'972'700'000ull;
         if (legacyTotal != expL) {
@@ -222,9 +215,9 @@ VerifyResult verifyAll(bool verbose) {
                            u64s(actTotal));
         }
         const uint64_t cumL =
-            CumulativeSatsThroughEra(legacyBt, LAST_NONZERO_ERA_600);
+            CumulativeSatsThroughEra(legacyBt, bch, LAST_NONZERO_ERA_600);
         const uint64_t cumA =
-            CumulativeSatsThroughEra(actBt, LAST_NONZERO_ERA_60);
+            CumulativeSatsThroughEra(actBt, bch, LAST_NONZERO_ERA_60);
         if (cumL != legacyTotal) {
             reportMismatch(r, "cumulative_legacy", "sats", u64s(legacyTotal),
                            u64s(cumL));
@@ -257,9 +250,9 @@ VerifyResult verifyAll(bool verbose) {
         const uint64_t exp3 = 2'099'999'496'000'000ull; // CHIP table, 3 s row
         const uint64_t exp1 = 2'099'998'404'000'000ull + 200; // 1 s row + genesis
         const uint64_t got3 =
-            TotalSubsidySats(BlockTicks(findSched(scheds, "tau3_123456").entries));
+            TotalSubsidySats(BlockTicks(findSched(scheds, "tau3_123456").entries), bch);
         const uint64_t got1 =
-            TotalSubsidySats(BlockTicks(findSched(scheds, "tau1_0").entries));
+            TotalSubsidySats(BlockTicks(findSched(scheds, "tau1_0").entries), bch);
         if (got3 != exp3) {
             reportMismatch(r, "tau3_total", "sats", u64s(exp3), u64s(got3));
         }
@@ -271,6 +264,77 @@ VerifyResult verifyAll(bool verbose) {
                       << "tau3 grand total pin\n";
             std::cout << (got1 == exp1 ? "PASS " : "FAIL ")
                       << "tau1 grand total pin\n";
+        }
+    }
+
+    // (f) regtest: 150 chunks per era, i.e. a 90,000-tick era, versus the BCH
+    // networks' 210,000 chunks / 126,000,000 ticks. On the uniform 600-tick
+    // schedule era k is exactly the block range [150k, 150k+149], so the
+    // expected values below are hand-checkable without the module.
+    {
+        const auto reg = HalvingSchedule::Regtest();
+        bool ok = true;
+        const auto chk = [&](const char *what, uint64_t exp, uint64_t got) {
+            if (exp != got) {
+                ok = false;
+                reportMismatch(r, "regtest_era_length", what, u64s(exp),
+                               u64s(got));
+            }
+        };
+
+        // Era geometry.
+        chk("bch_chunksPerEra", 210'000u, bch.chunksPerEra);
+        chk("regtest_chunksPerEra", 150u, reg.chunksPerEra);
+        chk("bch_ticksPerEra", 126'000'000u, bch.ticksPerEra());
+        chk("regtest_ticksPerEra", 90'000u, reg.ticksPerEra());
+
+        const BlockTicks bt{}; // default: uniform 600-tick schedule
+
+        // Halving boundary at tick 89,400 / 90,000 (height 149 / 150).
+        chk("regtest_era0_last", 0u, HalvingsOfTick(reg, 89'400));
+        chk("regtest_era1_first", 1u, HalvingsOfTick(reg, 90'000));
+        // ...and the same ticks are still era 0 under the BCH schedule.
+        chk("bch_at_89400", 0u, HalvingsOfTick(bch, 89'400));
+        chk("bch_at_90000", 0u, HalvingsOfTick(bch, 90'000));
+
+        // Subsidy either side of the boundary.
+        chk("regtest_subsidy_before", 5'000'000'000u,
+            GetBlockSubsidyTicks(reg, 89'400, 600));
+        chk("regtest_subsidy_at", 2'500'000'000u,
+            GetBlockSubsidyTicks(reg, 90'000, 600));
+
+        // Era block ranges and totals: 150 blocks per era, 50 then 25 BCH each.
+        uint64_t first = 0, last = 0;
+        EraBlockRange(bt, reg, 0, first, last);
+        chk("regtest_era0_first", 0u, first);
+        chk("regtest_era0_last_height", 149u, last);
+        EraBlockRange(bt, reg, 1, first, last);
+        chk("regtest_era1_first", 150u, first);
+        chk("regtest_era1_last_height", 299u, last);
+        chk("regtest_era0_total", 750'000'000'000u, EraTotalSats(bt, reg, 0));
+        chk("regtest_era1_total", 375'000'000'000u, EraTotalSats(bt, reg, 1));
+
+        // Each regtest era spans exactly ticksPerEra end ticks, same invariant
+        // as (c') for the BCH schedules.
+        for (uint64_t k = 1; k <= 4; ++k) {
+            uint64_t f = 0, l = 0;
+            EraBlockRange(bt, reg, k, f, l);
+            chk("regtest_era_span", reg.ticksPerEra(),
+                bt.HeightToTick(l) - bt.HeightToTick(f - 1));
+        }
+
+        // tau-600 equivalence holds on the short-era schedule too, over four of
+        // its eras (600 blocks).
+        for (uint64_t h = 1; h <= 4 * reg.chunksPerEra && ok; ++h) {
+            chk("regtest_equivalence_600",
+                GetBlockSubsidyLegacy(reg, h),
+                GetBlockSubsidyTicks(reg, bt.HeightToTick(h),
+                                     bt.GetBlockIntervalTime(h)));
+        }
+
+        if (verbose) {
+            std::cout << (ok ? "PASS " : "FAIL ")
+                      << "regtest 150-chunk era (geometry, boundary, totals)\n";
         }
     }
 
@@ -295,11 +359,12 @@ json schedJson(const std::vector<IntervalChange> &s) {
     return arr;
 }
 
-json halvingEntry(const BlockTicks &bt, const char *schedName, uint64_t k) {
-    const uint64_t boundaryChunk = k * LEGACY_HALVING_INTERVAL;
+json halvingEntry(const BlockTicks &bt, const HalvingSchedule sched,
+                  const char *schedName, uint64_t k) {
+    const uint64_t boundaryChunk = k * sched.chunksPerEra;
     const uint64_t boundaryHeight = [&] {
         uint64_t f = 0, l = 0;
-        EraBlockRange(bt, k, f, l);
+        EraBlockRange(bt, sched, k, f, l);
         return f;
     }();
     const uint64_t before = boundaryHeight - 1;
@@ -312,8 +377,8 @@ json halvingEntry(const BlockTicks &bt, const char *schedName, uint64_t k) {
             {"tick", u64s(t)},
             {"chunk", u64s(ChunkOfTick(t))},
             {"tau", u64s(tau)},
-            {"subsidySats", u64s(GetBlockSubsidyTicks(t, tau))},
-            {"halvingsCount", u64s(HalvingsOfTick(t))},
+            {"subsidySats", u64s(GetBlockSubsidyTicks(sched, t, tau))},
+            {"halvingsCount", u64s(HalvingsOfTick(sched, t))},
         };
     };
 
@@ -328,11 +393,12 @@ json halvingEntry(const BlockTicks &bt, const char *schedName, uint64_t k) {
     };
 }
 
-json eraEntry(const BlockTicks &bt, const char *schedName, uint64_t k) {
+json eraEntry(const BlockTicks &bt, const HalvingSchedule sched,
+              const char *schedName, uint64_t k) {
     uint64_t first = 0, last = 0;
-    EraBlockRange(bt, k, first, last);
+    EraBlockRange(bt, sched, k, first, last);
     const uint64_t count = (last >= first) ? last - first + 1 : 0;
-    const uint64_t eraTick = k * SUBSIDY_HALVING_INTERVAL;
+    const uint64_t eraTick = k * sched.ticksPerEra();
     return json{
         {"schedule", schedName},
         {"era", u64s(k)},
@@ -340,27 +406,30 @@ json eraEntry(const BlockTicks &bt, const char *schedName, uint64_t k) {
         {"lastHeight", u64s(last)},
         {"blockCount", u64s(count)},
         {"subsidyFirstBlockSats",
-         count ? u64s(GetBlockSubsidyTicks(eraTick, bt.GetBlockIntervalTime(first)))
+         count ? u64s(GetBlockSubsidyTicks(sched, eraTick,
+                                           bt.GetBlockIntervalTime(first)))
                : "0"},
         {"subsidyLastBlockSats",
-         count ? u64s(GetBlockSubsidyTicks(eraTick, bt.GetBlockIntervalTime(last)))
+         count ? u64s(GetBlockSubsidyTicks(sched, eraTick,
+                                           bt.GetBlockIntervalTime(last)))
                : "0"},
-        {"eraTotalSats", u64s(EraTotalSats(bt, k))},
+        {"eraTotalSats", u64s(EraTotalSats(bt, sched, k))},
     };
 }
 
-json cumulativeArray(const BlockTicks &bt, const char *name, uint64_t lastEra) {
+json cumulativeArray(const BlockTicks &bt, const HalvingSchedule sched,
+                     const char *name, uint64_t lastEra) {
     json arr = json::array();
     for (uint64_t k = 0; k <= lastEra; ++k) {
         uint64_t first = 0, last = 0;
-        EraBlockRange(bt, k, first, last);
-        const uint64_t cum = CumulativeSatsThroughEra(bt, k);
+        EraBlockRange(bt, sched, k, first, last);
+        const uint64_t cum = CumulativeSatsThroughEra(bt, sched, k);
         arr.push_back({
             {"schedule", name},
             {"era", u64s(k)},
             {"throughHeight", u64s(last)},
             {"throughTick", u64s(bt.HeightToTick(last))},
-            {"eraTotalSats", u64s(EraTotalSats(bt, k))},
+            {"eraTotalSats", u64s(EraTotalSats(bt, sched, k))},
             {"cumulativeSats", u64s(cum)},
             {"cumulativeBCH", std::to_string(cum / double(COIN))},
         });
@@ -376,6 +445,7 @@ int runGenerator(const std::string &outPath) {
         return 1;
     }
 
+    const auto bch = HalvingSchedule::BCH();
     const auto scheds = makeSchedules();
     const BlockTicks legacyBt(findSched(scheds, "empty").entries);
     const BlockTicks actBt(findSched(scheds, "activation_1M").entries);
@@ -391,7 +461,8 @@ int runGenerator(const std::string &outPath) {
         "is the network's halving interval in chunks (210,000 on the BCH "
         "networks, 150 on regtest); subsidy = ((50e8 >> halvings) * tau) / 600. "
         "On the tau-600 schedule chunk(h) == "
-        "h, so this equals the legacy height/210,000 form at every height. "
+        "h, so this equals the legacy height/chunks_per_era form at every "
+        "height. "
         "Keying on the chunk (not the raw end tick) is required: under a "
         "60-tick cadence a chunk holds ten blocks, and only its last has an "
         "end tick on the chunk boundary, so a raw tick key would assign nine "
@@ -403,6 +474,10 @@ int runGenerator(const std::string &outPath) {
         "tick / 10 with integer truncation, exact for every halving. `chunk` "
         "is tick / 600. Halving ticks are schedule-independent; halving "
         "heights are not. Era tables give per-era block counts and totals. "
+        "Every schedule emitted here belongs to a BCH network and so uses "
+        "210,000 chunks per era; elapsed era length is chunks_per_era * 600 "
+        "ticks, i.e. 126,000,000 ticks on these networks. Regtest's 150-chunk "
+        "era is pinned in the self-test only. "
         "Short-interval schedules are spot-checked at the first, last nonzero, "
         "and first zero halving, with grand totals emitted but not fully "
         "tabulated: 3 s changing at block 123,456, and 1 s from block 1. The "
@@ -413,8 +488,10 @@ int runGenerator(const std::string &outPath) {
         "one-second blocks (5e9 mod (600/tau), zero for tau 3 and 60, at most "
         "200 satoshis).";
     out["constants"] = {
-        {"SUBSIDY_HALVING_INTERVAL", u64s(SUBSIDY_HALVING_INTERVAL)},
-        {"LEGACY_HALVING_INTERVAL", u64s(LEGACY_HALVING_INTERVAL)},
+        {"CHUNKS_PER_ERA_BCH", u64s(CHUNKS_PER_ERA_BCH)},
+        {"CHUNKS_PER_ERA_REGTEST", u64s(CHUNKS_PER_ERA_REGTEST)},
+        {"TICKS_PER_ERA_BCH", u64s(bch.ticksPerEra())},
+        {"TICKS_PER_ERA_REGTEST", u64s(HalvingSchedule::Regtest().ticksPerEra())},
         {"BASE_SUBSIDY_BCH", u64s(BASE_SUBSIDY)},
         {"COIN_SATS", u64s(COIN)},
         {"MAX_HALVINGS", u64s(MAX_HALVINGS)},
@@ -434,12 +511,12 @@ int runGenerator(const std::string &outPath) {
     json hl = json::array(), ha = json::array(), el = json::array(),
          ea = json::array();
     for (uint64_t k = 1; k <= LAST_HALVING; ++k) {
-        hl.push_back(halvingEntry(legacyBt, "empty", k));
-        ha.push_back(halvingEntry(actBt, "activation_1M", k));
+        hl.push_back(halvingEntry(legacyBt, bch, "empty", k));
+        ha.push_back(halvingEntry(actBt, bch, "activation_1M", k));
     }
     for (uint64_t k = 0; k <= LAST_ERA; ++k) {
-        el.push_back(eraEntry(legacyBt, "empty", k));
-        ea.push_back(eraEntry(actBt, "activation_1M", k));
+        el.push_back(eraEntry(legacyBt, bch, "empty", k));
+        ea.push_back(eraEntry(actBt, bch, "activation_1M", k));
     }
     out["halvingsLegacy"] = hl;
     out["halvingsActivation"] = ha;
@@ -456,21 +533,21 @@ int runGenerator(const std::string &outPath) {
         const uint64_t last = LastNonzeroEra(s.spotTau);
         const std::array<uint64_t, 3> ks = {1, last, last + 1};
         for (uint64_t k : ks) {
-            spot.push_back(halvingEntry(bt, s.name, k));
+            spot.push_back(halvingEntry(bt, bch, s.name, k));
         }
     }
     out["halvingSpotChecks"] = spot;
 
     // Cumulative running totals for the two primary schedules.
-    out["cumulativeLegacy"] = cumulativeArray(legacyBt, "empty", LAST_ERA);
+    out["cumulativeLegacy"] = cumulativeArray(legacyBt, bch, "empty", LAST_ERA);
     out["cumulativeActivation"] =
-        cumulativeArray(actBt, "activation_1M", LAST_ERA);
+        cumulativeArray(actBt, bch, "activation_1M", LAST_ERA);
 
     // Grand totals for every schedule.
     json totals = json::array();
     for (const auto &s : scheds) {
         const BlockTicks bt(s.entries);
-        const uint64_t t = TotalSubsidySats(bt);
+        const uint64_t t = TotalSubsidySats(bt, bch);
         totals.push_back({{"schedule", s.name},
                           {"totalSats", u64s(t)},
                           {"totalBCH", std::to_string(t / double(COIN))}});
