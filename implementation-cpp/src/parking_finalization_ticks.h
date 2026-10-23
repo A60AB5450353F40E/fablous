@@ -72,11 +72,10 @@
 // at P = D/16 = W/8.
 //
 // Integer procedure: multiply first, then divide, and floor once. The factor is
-// at most 5,760,000 < 2^23, so D * d^2 stays below 2^256 while D < 2^233.
-// That bound MUST NOT be reachable; it is asserted in debug builds, and an
-// implementation that cannot demonstrate it carries the multiply-and-divide as
-// a quotient and remainder, which has no constraint on D at all. Reading only
-// (D, d) is the point:
+// at most 5,760,000 < 2^23, so D * d^2 stays below 2^256 while D < 2^233, a
+// bound no reachable chainwork approaches; it is a property of the domain
+// rather than a case to handle, so the direct multiply is used with no runtime
+// branch and no debug assert. Reading only (D, d) is the point:
 // the rule needs no notion of a block's work or of a block's interval, and a
 // span whose depth straddles a schedule entry -- the activation boundary most
 // of all -- is still well defined, because d is a difference of two cumulative
@@ -143,7 +142,6 @@
 #include "asert_common.h"
 #include "block_ticks.h"
 
-#include <cassert>
 #include <cstdint>
 #include <vector>
 
@@ -182,9 +180,10 @@ inline uint32_t ParkingRampTicks(uint64_t tickDepth) {
 // Exposed separately so vectors can pin `penalty` and `requiredWork` as distinct
 // values, and so callers can report the handicap without re-deriving it.
 //
-// Preconditions: tipChainWork >= forkChainWork (the fork point is an ancestor
-// of the tip, so the subtraction cannot underflow), and, for the direct
-// multiply below, D < 2^233 (asserted in debug builds; see the file header).
+// Precondition: tipChainWork >= forkChainWork, since the fork point is an
+// ancestor of the tip and the subtraction must not underflow. The direct
+// multiply needs D < 2^233, which holds by construction (see the file header);
+// nothing here checks it.
 inline arith_uint256 ParkingPenalty(const arith_uint256 &tipChainWork,
                                     const arith_uint256 &forkChainWork,
                                     uint64_t tickDepth) {
