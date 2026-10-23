@@ -1684,18 +1684,30 @@ full 64-bit precision.
 `ticks.json` contains:
 
 - `constants`: the normative interval bounds (`MIN_BLOCK_INTERVAL_TIME`,
-  `BASE_BLOCK_INTERVAL_TIME`, `MAX_BLOCK_INTERVAL_TIME`) and
-  `MAX_TICK_HEIGHT`.
+  `BASE_BLOCK_INTERVAL_TIME`, `MAX_BLOCK_INTERVAL_TIME`), `MAX_HEIGHT`, and
+  `MAX_TICK`.
 - `schedules`: one entry per named schedule — `empty` (default 600-tick),
   `chip_activation` (`{1,003,670, 60}`), `height_zero_entry` (`{0, 60}`), and
   `multi_entry` (300/600/60/600). Each entry lists `queries` over the four
   accessors (`GetBlockIntervalTime`, `GetNextBlockIntervalTime`,
   `HeightToTick`, `TickToHeight`) with hand-derived expected values, plus
   `roundTrips` asserting the `TickToHeight(HeightToTick(h)) == h` identity.
-- `validation`: accept/reject cases for malformed schedules — `tau` of 0 or
-  above the 600-tick ceiling, `tau` not dividing 600, duplicate or descending
-  heights, grid misalignment, entry heights above `MAX_TICK_HEIGHT` (including
-  `UINT64_MAX`), the height-0 entry, and a valid multi-entry schedule.
+- `validation`: accept/reject cases covering malformed schedules — `tau` of 0
+  or above the 600-tick ceiling, `tau` not dividing 600, duplicate or
+  descending heights, grid misalignment, entry heights above `MAX_HEIGHT`
+  (including `UINT64_MAX`), the height-0 entry, and a valid multi-entry
+  schedule.
+  With the exception of the height-0 entry, every `accept: true` row is a
+  conforming schedule and remains meaningful for any implementation.
+  The reject rows record the checks the reference performs at construction.
+  The [schedule constraints](#schedule-constraints) bound which schedules the
+  dependent mechanisms are specified for; checking them is encouraged, because
+  the tests are cheap and fail fast, but an implementation is not required to
+  detect a violation — one that accepts such a schedule voids the guarantees of
+  the mechanisms depending on it rather than defining an invalid consensus
+  state. A consumer SHOULD NOT therefore score a conformant implementation on
+  the reject rows, although rejecting remains the expected result for this
+  reference.
 
 Running `./ticks_test` verifies the reference implementation against all of the
 above; running `./ticks_test --generate` emits `tests/ticks/ticks.json` and

@@ -98,6 +98,13 @@ struct BlockTicks {
 
     // Initialize from a schedule. Constraints are as documented at the top;
     // throws std::invalid_argument on violation.
+    //
+    // Rejecting here is a reference-implementation choice, not a consensus
+    // requirement: the CHIP's schedule constraints bound the schedules for
+    // which the dependent mechanisms are specified, and an implementation need
+    // not detect a violation. Checking anyway is encouraged -- the tests are
+    // cheap and fail fast -- because a violating schedule silently voids every
+    // guarantee this module's callers rely on.
     explicit BlockTicks(std::vector<IntervalChange> schedule)
         : intervalChangeSchedule(std::move(schedule)) {
         validate();
@@ -148,6 +155,9 @@ private:
     // constructors; the schedule is immutable afterwards.
     uint64_t tickAtMaxHeight_ = 0;
 
-    // Throws std::invalid_argument on an ill-formed schedule.
+    // Throws std::invalid_argument on an ill-formed schedule. See the
+    // constructor note: performing these checks is encouraged but not
+    // required, and other implementations may legitimately accept a
+    // violating schedule.
     void validate() const;
 };

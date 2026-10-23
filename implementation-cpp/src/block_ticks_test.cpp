@@ -40,9 +40,15 @@ struct SchedSpec {
     uint64_t bruteForceMax = 0;
 };
 
-// A validation (accept/reject) case. `accept` mirrors the try/catch CHECKs
-// of the original test: true means construction must succeed, false means it
-// must throw std::invalid_argument.
+// A validation (accept/reject) case. `accept` mirrors the try/catch CHECKs of
+// the original test: true means the reference accepts the schedule, false that
+// it throws std::invalid_argument. The accept rows other than the height-0
+// entry are conforming schedules and are meaningful for any implementation.
+// The reject rows record this reference's construction-time checks: the CHIP
+// encourages the same checks but does not require them, so an implementation
+// that accepts a violating schedule is not in error. They are a regression
+// guard for this reference rather than a conformance target, which the
+// generated JSON states in `validationNote`.
 struct ValSpec {
     const char* name;
     std::vector<IntervalChange> entries;
@@ -495,6 +501,18 @@ int runGenerator(const std::string& outPath) {
         });
     }
     out["validation"] = valArr;
+    out["validationNote"] =
+        "Apart from the height-0 entry, every accept row is a conforming "
+        "schedule and remains meaningful for any implementation. The reject "
+        "rows document the reference implementation's construction-time "
+        "checks. The CHIP's schedule constraints bound the schedules for "
+        "which the dependent mechanisms are specified; performing the checks "
+        "is encouraged, because they are cheap and fail fast, but an "
+        "implementation need not do so, and one that accepts a violating "
+        "schedule voids the guarantees of the mechanisms depending on it "
+        "rather than defining an invalid consensus state. A consumer SHOULD "
+        "NOT score a conformant implementation on the reject rows: they are "
+        "a regression guard for this reference, not a conformance test.";
 
     const std::string text = out.dump(2) + "\n";
     if (outPath.empty()) {
