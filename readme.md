@@ -1141,7 +1141,7 @@ The rule is therefore:
 This forbids the shared shape rather than a list of transaction IDs, so no consensus-critical table or lookup is needed; a miner avoiding the shape can never produce a duplicate.
 The alternative suggested [by Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#p-1996-bip30-verification-12) — enforcing `locktime == height` on coinbases — is equally simple but may interfere with existing miner templates, so this shape-based rule is preferred.
 It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH.
-A coinbase that dodges the shape rule with a non-zero locktime must still be final, which for a coinbase with a non-final input sequence requires `nLockTime < T(h) / 600` for the block `h` containing it, because the height-mode lock is normalized like any other.
+A coinbase that dodges the shape rule with a non-zero locktime must still be final, which for a coinbase with a non-final input sequence requires `600 * nLockTime < T(h)` for the block `h` containing it, because the height-mode lock is normalized like any other.
 The locktime escape is therefore only free while the input sequence stays `SEQUENCE_FINAL`, and a template that sets `nLockTime` to the raw block height minus one, as Bitcoin Core's BIP-54 convention does, becomes invalid from the second block after `H_a`.
 The activation block `H_a` itself is exempt, because it is still constructed under the pre-activation rules.
 
