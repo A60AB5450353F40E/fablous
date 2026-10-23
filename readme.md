@@ -665,27 +665,28 @@ Let:
 
 - t<sub>n</sub> stand for the target block time of block n, in seconds (e.g. 600 for 10-minute blocks, 60 for 1-minute blocks).
 - t<sub>0</sub> = 600 stand for the base target block time used as the algorithm's reference (`BASE_BLOCK_INTERVAL_TIME`).
-- s stand for `INTERNAL_SCALING_FACTOR` (1), used to expand internal-state precision.
+- &sigma; stand for `INTERNAL_SCALING_FACTOR` (1), used to expand internal-state precision.
 
 Internal state for block n consists of:
 
-- &epsilon;<sub>n</sub>: scaled control function value (units: bytes &times; s);
-- &beta;<sub>n</sub>: scaled elastic buffer value (units: bytes &times; s);
+- &epsilon;<sub>n</sub>: scaled control function value (units: bytes &times; &sigma;);
+- &beta;<sub>n</sub>: scaled elastic buffer value (units: bytes &times; &sigma;);
 - t<sub>n</sub>: target block time of block n (units: seconds).
 
 The block size limit for block n is given by:
 
-- y<sub>n</sub> = (&epsilon;<sub>n</sub> + &beta;<sub>n</sub>) &sdot; t<sub>n</sub> / (t<sub>0</sub> &sdot; s) ,
+- y<sub>n</sub> = (&epsilon;<sub>n</sub> + &beta;<sub>n</sub>) &sdot; t<sub>n</sub> / (t<sub>0</sub> &sdot; &sigma;) ,
 
 so the output scales linearly with the target block time, while internal state is expressed in base-time units.
 
 State transitions are defined as follows.
 Let x<sub>n-1</sub> be the size of mined block n-1, and let:
 
-- x'<sub>n-1</sub> = x<sub>n-1</sub> &sdot; s &sdot; t<sub>0</sub> / t<sub>n-1</sub>
+- x'<sub>n-1</sub> = x<sub>n-1</sub> &sdot; &sigma; &sdot; t<sub>0</sub> / t<sub>n-1</sub>
 
-be the input normalized to the base target block time and scaled by s.
+be the input normalized to the base target block time and scaled by &sigma;.
 This is the "throughput-equivalent" size of block n-1 at the base target block time, in scaled units.
+An implementation MAY drop the &sigma; factor, leaving x'<sub>n-1</sub> = x<sub>n-1</sub> &sdot; t<sub>0</sub> / t<sub>n-1</sub>.
 
 Then:
 
@@ -701,21 +702,21 @@ where:
 - y stands for block size limit (in bytes);
 - n stands for block height;
 - t stands for target block time (in seconds);
-- &epsilon; (epsilon) is the "control function" (scaled by s, expressed in base-time units);
-- &beta; (beta) is the "elastic buffer function" (scaled by s, expressed in base-time units);
+- &epsilon; (epsilon) is the "control function" (scaled by &sigma;, expressed in base-time units);
+- &beta; (beta) is the "elastic buffer function" (scaled by &sigma;, expressed in base-time units);
 - n<sub>0</sub>, &epsilon;<sub>0</sub>, and &beta;<sub>0</sub> are initialization values;
 - x stands for mined block size (in bytes);
-- x' is the input normalized to the base target block time and scaled by s;
+- x' is the input normalized to the base target block time and scaled by &sigma;;
 - &gamma; (gamma) is the control function's "forget factor", calibrated to the base target block time t<sub>0</sub>.
 The effective per-block forget factor at target time t<sub>n-1</sub> is &gamma; &sdot; t<sub>n-1</sub> / t<sub>0</sub>, so per-unit-time response is preserved.
 - &zeta; (zeta) is the control function's "asymmetry factor", unitless and independent of target time;
 - &theta; (theta) is the elastic buffer decay rate, calibrated to the base target block time t<sub>0</sub>.
 The effective per-block decay rate at target time t<sub>n-1</sub> is &theta; &sdot; t<sub>n-1</sub> / t<sub>0</sub>, so per-unit-time decay is preserved.
 - &delta; (delta) is the elastic buffer "gearing ratio", unitless and independent of target time;
-- s is the `INTERNAL_SCALING_FACTOR` (1), optionally used to expand internal state precision.
+- &sigma; is the `INTERNAL_SCALING_FACTOR` (1), optionally used to expand internal state precision.
 
 In summary, the only structural change is that input, output, and rate parameters are all expressed relative to the base target block time t<sub>0</sub>, so that the algorithm's per-unit-time behavior is preserved across target time changes.
-With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and s = 1, the algorithm reduces exactly to the original ABLA formulation.
+With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and &sigma; = 1, the algorithm reduces exactly to the original ABLA formulation.
 If INTERNAL_SCALING_FACTOR is maintained at default value of 1 (as proposed), then the parametrized algorithm will exactly match the non-parametrized algorithm when target block time is constant 600.
 
 At the activation height the ABLA internal state (&epsilon;, &beta;) continues unchanged; only the block‑by‑block scaling of input, output, and rate parameters changes from that point forward.
@@ -749,18 +750,20 @@ Below neutral the step is 4× finer (~25 kB, at the initial floor state), since 
 
 For reference, the minimum deviation from the neutral point (&zeta; &sdot; x' = &epsilon;) that moves the control function (&epsilon;) by one unit is (integer arithmetic lands within a byte or two of these closed forms):
 
-- shrink direction (undamped): &Delta;x<sub>min,&darr;</sub> = 1 / (s &sdot; &gamma; &sdot; &zeta;) &asymp; 25,292 B (s = 1)
-- grow direction (buffer-damped), at the floor state &beta; = &epsilon;: &Delta;x<sub>min,&uarr;</sub> = (2&zeta; &minus; 1) / (s &sdot; &gamma; &sdot; &zeta; &sdot; (&zeta; &minus; 1)) &asymp; 101,168 B (s = 1)
+- shrink direction (undamped): &Delta;x<sub>min,&darr;</sub> = 1 / (&sigma; &sdot; &gamma; &sdot; &zeta;) &asymp; 25,292 B (&sigma; = 1)
+- grow direction (buffer-damped), at the floor state &beta; = &epsilon;: &Delta;x<sub>min,&uarr;</sub> = (2&zeta; &minus; 1) / (&sigma; &sdot; &gamma; &sdot; &zeta; &sdot; (&zeta; &minus; 1)) &asymp; 101,168 B (&sigma; = 1)
 
 The grow-side figure assumes the resting floor (&beta; = &epsilon;); it decreases as the buffer drains relative to the control function and increases as the buffer charges, approaching ~278 kB at the design maximum &beta;/&epsilon; &asymp; 3.33.
 
-This is invariant of target block time because internal state is specified in its own units and we just scale inputs/outputs accordingly, and the thresholds scale as 1/s.
+This is invariant of target block time because internal state is specified in its own units and we just scale inputs/outputs accordingly, and the thresholds scale as 1/&sigma;.
 E.g. with scale factor of 1, internal state will remain at 32,000,000 even though block size limit will have changed to 3,200,000 with 60s target block time.
 The minimal ~101 kB step in a single 60s block will move internal state by 1 and block size limit by 0.1 bytes, so 10 faster blocks can still respond to a ~101 kB deviation in a way equivalent to a single 10-minute block.
 
 However, with a 10x reduction in per-block floor limit, the ~101 kB minimum detectable deviation becomes a larger fraction of the floor limit: the algorithm can now only respond to ~3% changes in block fullness at the floor limit (101 kB / 3.2 MB), whereas before it could respond to ~0.3% changes (101 kB / 32 MB).
-This is still fine enough granularity, but it may become problematic should even faster blocks be sought, which is why we preempt the issue and implement the `INTERNAL_SCALING_FACTOR` right away, even if left at 1 for now.
-
+Sufficiently short intervals would put the limit below the deviation and freeze the algorithm: on a 2 MB per 10-minute floor at a 12-second target the limit would be 40 kB and the neutral block about 13 kB, so even a maximally full block falls far short of the ~101 kB the control function needs to move above that neutral point.
+The `INTERNAL_SCALING_FACTOR` is fixed at 1 by this proposal, and a node may hardcode that value, or omit the factor entirely, rather than expose it as a configuration parameter, because the consensus rules of this proposal admit no other value.
+It is nevertheless specified here, so that a future precision requirement is an implementation and configuration change with a stated activation point rather than a re-derivation of the arithmetic: raising the factor divides the minimum detectable deviation by the same factor, and about 4 would restore motion in that example.
+The alternative remedy is a higher chain-level floor, which buys the same responsiveness by changing throughput rather than precision.
 Should a future CHIP adopt a different `INTERNAL_SCALING_FACTOR`, older blocks must still be verified with the configuration they were originally mined under: due to integer rounding, results under different scaling factors won't match to the bit, even though the algorithm's mathematical parameters and properties are unaffected.
 
 #### Configuration Constants
@@ -813,9 +816,9 @@ The [reference implementation](./implementation-cpp/src/abla_ticks.h) specifies 
 - **State clipping.** After each transition, &epsilon;<sub>n</sub> and &beta;<sub>n</sub> are clipped to configuration-specific maxima (&epsilon;<sub>max</sub>, &beta;<sub>max</sub>) chosen to guarantee that internal calculations cannot overflow uint64.
 - **Auto-configuration of maxima.** Maxima are derived from the configuration constants (&zeta;, &gamma;, &theta;, &delta;) and the uint64 range, ensuring correctness across the full uint64 range.
 - **Fixed-point arithmetic.** All multiplication-then-division operations use 128-bit intermediate values to avoid overflow, via the reference's `muldiv` helper, which computes `x * y / z` with a uint128 intermediate.
-- **Scaling factor floor.** A configuration with `INTERNAL_SCALING_FACTOR == 0` MUST be rejected at configuration time, since the block size limit computation divides by `600 * s`; the reference does this in `Config::IsValid()`.
-- **Interval floor.** The block interval at the ABLA entry points is a precondition (`blockInterval > 0`), asserted in debug builds rather than checked at runtime, and unreachable from block data since a validated schedule only produces intervals in `[1, 600]`.
-- **Intermediate range.** Implementations MUST ensure that the product of the base target block time and the scaling factor cannot overflow the intermediate width.
+- **Scaling factor floor.** An implementation that exposes the factor MUST reject `INTERNAL_SCALING_FACTOR == 0`, since the block size limit computation divides by t<sub>0</sub> &sdot; &sigma; (600 &sdot; &sigma; at the base interval); the reference does this in `Config::IsValid()`, and an implementation that hardcodes 1, or omits the factor entirely, has no such value to reject.
+- **Interval floor.** Every ABLA entry point requires a positive block interval, because the transition divides by it; a conforming schedule produces only intervals in `[1, 600]`, so the precondition holds by construction and an implementation need not check or assert it.
+- **Intermediate range.** An implementation that exposes the factor MUST ensure that the product of the base target block time and `INTERNAL_SCALING_FACTOR` cannot overflow the intermediate width; at a hardcoded 1 the product is 600 and the constraint holds trivially.
 - **State representability.** Implementations MUST ensure that &epsilon;<sub>max</sub> and &beta;<sub>max</sub> are representable in the width used to store the internal state, because a wrapped state value would trip every node's validity assertion simultaneously.
 
 #### 32-bit Implementation Limitation
