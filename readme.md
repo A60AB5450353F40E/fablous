@@ -547,7 +547,7 @@ The below example code shows how subsidy is calculated agnostic of block height 
 Note: The pseudocode assumes a type wide enough for the full tick range, e.g. 64 bits; the normative specification is in tick arithmetic, not in this sketch.
 
 The halving shift is applied before the interval scaling, matching the [reference implementation](./implementation-cpp/src/subsidy_ticks.h) and the deployed node.
-The reverse order yields the same value for every input, because `floor(floor(x/a)/b) == floor(x/(a*b))` for positive integers, but only this order reproduces the reference arithmetic literally, keeps the sketch a plain halving of the 50 BCH base, and makes the truncated-`/10` identity in [Block Subsidy Tests](#block-subsidy-tests) read as written.
+The order is normative: it keeps the sketch a plain halving of the 50 BCH base, and makes the truncated-`/10` identity in [Block Subsidy Tests](#block-subsidy-tests) read as written.
 
 On the uniform 600-tick schedule every block ends exactly on a chunk boundary, so `chunk == height` and the halving count is `height / chunksPerEra` — on the BCH networks, `height / 210'000`, identical to the legacy height-based rule at every height, including across every halving boundary.
 
@@ -2030,7 +2030,7 @@ Consensus redefines coinbase maturity as 60,000 ticks (equivalent to 1,000 block
 Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
 - **Coinbase construction.**
 Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
-In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 25 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 or locktime>0 to be sure they don't trigger the rule.
+In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 25 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 (which carries no conditions) or use the locktime escape to be sure they don't trigger the rule.
 - **Orphan handling.**
 Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
 Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.
@@ -2186,7 +2186,8 @@ Any application that gates fund release or other behavior on block finalization 
 - **Testnet operators** must coordinate activation on test networks ahead of mainnet.
 - **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed), but they inherit the activation and therefore the cadence change.
   The established practice is to pin the override: to a recent past time when a test wants the upgrade active, and to a far-future sentinel when it needs the legacy rules, which is also what a harness must do if it depends on 100-block coinbase maturity.
-  A harness that pins the override to a past time must disable the software-expiry mechanism as well, since that mechanism keys on the same time.
+  A far-future sentinel should be a concrete date comfortably inside the range that expiry arithmetic handles, such as `2100-01-01T00:00:00Z` (`4102444800`), rather than the extreme value of the integer type, because the remaining time is converted to milliseconds and the maximum value overflows that conversion.
+  The sentinel must also be at or above the ASERT anchor timestamp of the network under test (`1605451779` across the anchored BCH networks), or start-up rejects the override.
 - **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
 
 ### Coordination Costs
