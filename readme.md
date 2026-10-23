@@ -137,7 +137,7 @@ Deployment of this specification is proposed for the May 2027 upgrade.
 
 - Activation is proposed for `1794744000` MTP, (`2026-11-15T12:00:00.000Z`) on `chipnet`.
 - Activation is proposed for `1810382400` MTP, (`2027-05-15T12:00:00.000Z`) on the BCH network (`mainnet`), `testnet3`, `testnet4`, and `scalenet`.
-- `regtest` has no activation time and no default activation: the times above MUST NOT be applied to it, and a test harness that wants the upgrade supplies it explicitly at start-up.
+- `regtest` carries the same activation time as `mainnet`, following the existing convention that it inherits the network upgrade schedule rather than defining its own.
 
 There are related actions that can be done at any time, ahead or after changing consensus rules:
 
@@ -514,7 +514,7 @@ Every tick-dependent rule is evaluated within a single branch — as a distance 
 
 Chain selection itself never inspects absolute ticks: competing branches are compared on chainwork exactly as before, so a boundary reorg resolves through the same first-seen and parking mechanics as any other reorg, with each branch's tick-delta quantities computed under its own schedule.
 
-Regtest sets its activation directly for local testing, as an explicit start-up parameter rather than by inheriting a network time, and it is off by default so a regtest chain keeps the 600-tick cadence unless a test supplies it.
+Regtest sets its activation the same way the other networks do, by carrying the mainnet activation time, so a default-config regtest node moves to the shorter cadence once that time is reached like any other chain.
 
 The normative conditions and constraints are in [Activation and tick schedule](#activation-and-tick-schedule).
 
@@ -1206,7 +1206,7 @@ Any response that returns `confirmations` should additionally return:
 - `"confirmations_ticks": n      (numeric) confirmations measured in ticks, with the same sentinel and the same sign as the confirmations field in the same response`
 
 `confirmations_ticks` is the tick depth of the block containing the subject, inclusive of that block's own interval: `T(tip) - T(b) + GetBlockIntervalTime(b)`, which is `600 * confirmations` while the whole span shares the 600-tick interval and `60 * confirmations` while it shares the 60-tick interval.
-It follows `confirmations` response by response rather than imposing a convention of its own: `-1` for a block not on the main chain, and negated for a conflicted wallet transaction.
+It follows `confirmations` response by response rather than imposing a convention of its own: `-1` where that field is `-1` for a block not on the main chain, and negated where it is negative for a conflicted wallet transaction.
 For any query that aggregates over an address, label, or wallet, the field is the minimum over the subjects considered, the same direction as the `confirmations` field beside it.
 A response that omits `confirmations` omits `confirmations_ticks` as well.
 
@@ -1315,10 +1315,9 @@ For this upgrade the grid clause is therefore vacuous, and the predicate reduces
 The grid clause is load-bearing only for *subsequent* schedule changes, which do not begin from a uniform 600-tick past and must therefore be snapped up to the nearest height whose tick is a multiple of 600.
 The activation height itself is derived from the observed branch rather than read from consensus params, so `H_a` is per branch until it is solidified (see [Activation and schedule solidification](#activation-and-schedule-solidification)); only the lookup mechanism is the existing chain-walking activation check.
 
-Regtest has no activation time of its own and no default activation: the per-network times above MUST NOT be applied to it, so an untouched regtest node stays on the 600-tick schedule with every block contributing 600 ticks.
-An implementation MAY enable the upgrade on regtest only through an explicit start-up parameter, whose form is implementation-defined; this specification mandates neither a time compared against MTP nor a height.
-When enabled, the activation block is fixed by that parameter and not by the wall clock, so a given regtest chain yields the same schedule at any real-world date, and the rules above are in force for blocks above the activation block.
-An implementation MUST NOT enable the upgrade on regtest without such an explicit supply.
+Regtest carries the same activation time as `mainnet`, and activates by the same MTP predicate once that time is reached.
+Because regtest is a private test chain, an implementation MAY additionally allow the activation time to be overridden at start-up, and test harnesses use that both to force early activation and to suppress activation entirely.
+An override does not change the discovery rule: the activation block is still the first block whose own MTP reaches the effective time, so `H_a` remains per branch and the schedule above follows from it unchanged.
 
 | Network | Activation MTP |
 |---------|----------------|
@@ -1327,7 +1326,7 @@ An implementation MUST NOT enable the upgrade on regtest without such an explici
 | testnet3 | 1810382400 (2027-05-15T12:00:00Z) |
 | testnet4 | 1810382400 (2027-05-15T12:00:00Z) |
 | scalenet | 1810382400 (2027-05-15T12:00:00Z) |
-| regtest | none — off by default, supplied explicitly at start-up |
+| regtest | 1810382400 (2027-05-15T12:00:00Z), same as `mainnet`, overridable at start-up |
 
 Let `H_a` be the height of the activation block, the first block satisfying both conditions.
 It is mined at the current 600-tick interval, and the next block is the first at the new interval.
@@ -1371,7 +1370,7 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Tick schedule.**
   For the schedules defined by this proposal, entries are strictly ascending in height and every entry satisfies `1 <= tau <= 600`, `tau` divides 600, and `tick(H) % 600 == 0`.
   This is a forward commitment for the BCH networks rather than a rule the CHIP imposes on later CHIPs: a schedule that relaxes the constraint list is out of scope, its guarantees do not hold, and an implementation is not required to reject it.
-  On `regtest` the upgrade is off by default and only an explicit start-up supply can enable it; the per-network times above do not apply.
+  On `regtest` the activation time is the `mainnet` value and MAY be overridden at start-up for testing; the MTP predicate and the schedule it yields are otherwise unchanged.
   See [Blockchain Height Abstraction](#blockchain-height-abstraction).
 - **Block subsidy.**
   Writing `chunk(tick) = (tick + 599) / 600` for the 600-tick chunk containing the block's interval, the halving count is `chunk(tick) / 210,000` (halving interval 126,000,000 ticks; 210,000 ten-minute block-equivalents) and the per-block subsidy is `((50 * COIN * tau) / 600) >> halvings`, explicitly zero once `halvings >= 64` (the shift itself zeroes it earlier for every conforming tau).
@@ -2159,8 +2158,9 @@ Any application that gates fund release or other behavior on block finalization 
 ### Testing Infrastructure
 
 - **Testnet operators** must coordinate activation on test networks ahead of mainnet.
-- **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed) and see no target-time change by default, because regtest carries no activation time of its own.
-  A test that wants the 60-tick cadence must supply the activation explicitly, and only then do coinbase maturity, confirmation-count, parking-depth and finalization-depth assumptions shift.
+- **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed), but they inherit the activation and therefore the cadence change.
+  The established practice is to pin the override: to a recent past time when a test wants the upgrade active, and to a far-future sentinel when it needs the legacy rules, which is also what a harness must do if it depends on 100-block coinbase maturity.
+  A harness that pins the override to a past time must disable the software-expiry mechanism as well, since that mechanism keys on the same time.
 - **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
 
 ### Coordination Costs
