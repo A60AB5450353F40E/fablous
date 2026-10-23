@@ -887,6 +887,7 @@ Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block
 The comparison is exact and MUST NOT be floored or otherwise rounded, because the predicate is on the tick itself rather than on the tick's normalized quotient.
 As today, `nLocktime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLocktime`; the absolute locktime binds only when at least one input opts in with a non-final sequence.
 The mempool applies the same predicate to the upcoming block, using `T(tip + 1)` from the schedule rather than `T(tip) + tau(tip)`.
+For both predicates the mempool gate is this same test applied to the block being assembled, never a looser or tighter variant, so the mempool view cannot diverge from block validation at the boundary.
 
 Writing `n` for a height-mode `nSequence` value, `T(c)` for the tick of the block creating the spent coin, and `T(b)` for the validating block's tick, an input is mature in block `b` if `T(b) - T(c) >= 600 * n`.
 The comparison is exact and MUST NOT be floored or otherwise rounded.
@@ -939,9 +940,11 @@ Tick-based locks in new transaction or input fields are out of scope and would r
 #### Why Normalize Height-Mode Locktime and Sequence Rather Than Preserve Raw Height?
 
 Height-mode locktime and sequence are where this CHIP changes semantics rather than merely re-expresses them: a deliberate redefinition.
-No already-set lock releases early: value `L` names the 600·L-tick boundary, and the transaction becomes valid — and mempool-eligible — when the chain's cumulative tick first crosses it, the same idealized ten-minute instant on any schedule.
+No already-set lock releases early: value `L` names the 600·L-tick boundary, and the transaction is final in the first block whose tick exceeds it, the same idealized ten-minute instant on any schedule.
+It becomes mempool-eligible one block before that, at the tip whose upcoming block is the release block, because the mempool gate is the same test applied to the block being assembled rather than to the tip: `T(tip + 1) > 600·L`.
+
 What is dropped is the literal block-count reading of post-activation values, replaced by ten-minute (600-tick) units; every other meaning survives.
-A post-activation value releases at the boundary it names — exactly where a 600-tick continuation would place it.
+A post-activation value releases in the first block whose tick exceeds the boundary it names — exactly where a 600-tick continuation would place it.
 The trade is broken software, intact money, stated here deliberately.
 
 The alternative was to preserve raw height, whose failure mode is strictly worse:
@@ -1118,6 +1121,8 @@ The rule is therefore:
 This forbids the shared shape rather than a list of transaction IDs, so no consensus-critical table or lookup is needed; a miner avoiding the shape can never produce a duplicate.
 The alternative suggested [by Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#p-1996-bip30-verification-12) — enforcing `locktime == height` on coinbases — is equally simple but may interfere with existing miner templates, so this shape-based rule is preferred.
 It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH.
+A coinbase that dodges the shape rule with a non-zero locktime must still be final, which for a coinbase with a non-final input sequence requires `nLockTime < T(h) / 600` for the block `h` containing it, because the height-mode lock is normalized like any other.
+The locktime escape is therefore only free while the input sequence stays `SEQUENCE_FINAL`, and a template that sets `nLockTime` to the raw block height minus one, as Bitcoin Core's BIP-54 convention does, becomes invalid from the second block after `H_a`.
 The activation block `H_a` itself is exempt, because it is still constructed under the pre-activation rules.
 
 The first remaining collision opportunity is height 1,983,702 — January 2046 with 10-minute blocks, or early 2029 with 1-minute blocks — so the rule is active long before it matters.
@@ -1377,6 +1382,7 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Locktime and sequence.**
   Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLocktime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`: a transaction is final in block `b` if `T(b) > 600 * L`, and the input is mature in block `b` if `T(b) - T(c) >= 600 * n`.
   As today, `nLockTime = 0` is final at every block, and a transaction whose inputs all have `nSequence = SEQUENCE_FINAL` is final regardless of `nLockTime`; the absolute locktime binds only when at least one input has a non-final sequence.
+  Coinbase transactions are not exempt, so a coinbase with a non-final input sequence has its locktime normalized too, and one with the usual `SEQUENCE_FINAL` input has an inert locktime that can name any value.
   The mempool applies each predicate to the upcoming block, at `T(tip + 1)` obtained from the schedule. MTP-mode semantics and the `LOCKTIME_THRESHOLD` split are unchanged.
   See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
 - **Coinbase maturity.**

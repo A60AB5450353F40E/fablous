@@ -18,12 +18,19 @@
 //   nSequence (weak, relative):     T(b)-T(funding) >= 600 * nSequence
 //   coinbase maturity (weak, abs):  T(b)-T(creation) >= 60,000
 // Time-mode nLockTime and time-mode BIP 68 are unchanged.
+// Every function here answers for block `b` only.
+// A mempool caller passes `b = tip + 1`, the block being assembled, so mempool
+// acceptance is exactly validity in the next block; passing the tip instead is
+// off by one block.
 //
 // The BCHN escape clauses are preserved verbatim:
 //   - a tx is final if nLockTime == 0, regardless of inputs;
 //   - a tx is final regardless of nLockTime if every input has
 //     nSequence == SEQUENCE_FINAL (the absolute locktime is only enforced
 //     when at least one input opts into it).
+// A coinbase is not exempt from either clause: with a final input sequence its
+// locktime is inert, and otherwise it is normalized like any other tx, so a
+// height-derived coinbase locktime is final only while nLockTime < T(h) / 600.
 
 #pragma once
 
