@@ -254,6 +254,16 @@ bool evalMempool(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t tip
     return evalTicks(bt, k, tx, tip + 1);
 }
 
+// Fixed-width, 0x-prefixed hex for 32-bit sequence values. These are hex
+// quantities in the vectors ("0xffffffff", "0xfffffffe"), not decimal, so the
+// old `"0x" + u64s(v)` form emitted "0x4294967294" -- a hex prefix on decimal
+// digits, which is not the value it names and does not read as one.
+std::string hex32(uint32_t v) {
+    char buf[11]; // "0x" + 8 digits + NUL
+    std::snprintf(buf, sizeof(buf), "0x%08x", static_cast<unsigned>(v));
+    return buf;
+}
+
 struct VerifyResult {
     size_t failures = 0;
 };
@@ -377,7 +387,7 @@ json vecJson(const TimelockVec& v) {
         case VecKind::Locktime:
             j["kind"] = "locktime";
             args = {{"lockTime", u64s(v.a)},
-                    {"inputSequence", "0x" + u64s(v.inputSeq)}};
+                    {"inputSequence", hex32(v.inputSeq)}};
             break;
         case VecKind::Sequence:
             j["kind"] = "sequence";

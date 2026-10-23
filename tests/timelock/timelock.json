@@ -49,7 +49,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "0",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "0",
@@ -73,7 +73,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "1000011",
-        "inputSequence": "0x4294967295"
+        "inputSequence": "0xffffffff"
       },
       "expected": {
         "releaseBlock": "0",
@@ -101,7 +101,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "1",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "2",
@@ -125,7 +125,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "100",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "101",
@@ -243,7 +243,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "1000011",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "1000111",
@@ -276,7 +276,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "1000010",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "1000101",
@@ -300,7 +300,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "1000000",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "1000001",
@@ -324,7 +324,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "999999",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "1000000",
@@ -545,7 +545,7 @@
       "kind": "locktime",
       "args": {
         "lockTime": "50100",
-        "inputSequence": "0x4294967294"
+        "inputSequence": "0xfffffffe"
       },
       "expected": {
         "releaseBlock": "50201",
