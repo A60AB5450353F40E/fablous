@@ -5,8 +5,10 @@
 // Pins:
 //   (a) tau-600 equivalence with the legacy height formula, every height.
 //   (b) truncated /10 identity: GetBlockSubsidyTicks(tick, 60) ==
-//       GetBlockSubsidyTicks(tick, 600) / 10, every era (exact, incl. the zero
-//       tail, since 5e9>>k < 10 implies both are 0).
+//       GetBlockSubsidyTicks(tick, 600) / 10, every era. Exact by construction:
+//       the tick form is (5e9 >> k) * tau / 600, so for tau = 60 it is exactly
+//       the tau = 600 value divided by 10 in integer arithmetic. Also holds in
+//       the zero tail, where both sides are 0.
 //   (c) halving boundary: for each schedule, era k begins at exactly the first
 //       block whose chunk reaches 210,000*k.
 //   (c') era tick span: era k (k>=1) spans exactly 126,000,000 ticks of
@@ -384,9 +386,11 @@ int runGenerator(const std::string &outPath) {
     json out;
     out["description"] =
         "Tick-scaled block subsidy vectors, full schedule. halvings = "
-        "chunk(tick) / 210,000 where chunk(tick) = ceil(tick / 600) is the "
-        "600-tick chunk containing the block's interval; subsidy = "
-        "((50e8 * tau / 600)) >> halvings. On the tau-600 schedule chunk(h) == "
+        "chunk(tick) / chunks_per_era, where chunk(tick) = ceil(tick / 600) is "
+        "the 600-tick chunk containing the block's interval and chunks_per_era "
+        "is the network's halving interval in chunks (210,000 on the BCH "
+        "networks, 150 on regtest); subsidy = ((50e8 >> halvings) * tau) / 600. "
+        "On the tau-600 schedule chunk(h) == "
         "h, so this equals the legacy height/210,000 form at every height. "
         "Keying on the chunk (not the raw end tick) is required: under a "
         "60-tick cadence a chunk holds ten blocks, and only its last has an "

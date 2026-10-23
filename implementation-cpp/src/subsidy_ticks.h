@@ -57,7 +57,10 @@ inline uint64_t GetBlockSubsidyTicks(uint64_t tick, uint64_t tau) {
     if (halvings >= MAX_HALVINGS) {
         return 0;
     }
-    return ((BASE_SUBSIDY * COIN * tau) / 600) >> halvings;
+    // Halve first, then scale by the interval ratio. The reverse order gives the
+    // same value (nested floor), but this order matches the deployed node and
+    // GetBlockSubsidyLegacy() below, so the two forms differ only in the scale step.
+    return ((BASE_SUBSIDY * COIN) >> halvings) * tau / 600;
 }
 
 // Legacy BCHN form, for the tau-600 equivalence pin.

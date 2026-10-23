@@ -529,21 +529,28 @@ This matters wherever the interval changes at the height in question, which is e
 Using the tick-based system, we maintain the block subsidy schedule in alignment with Satoshi Nakamoto's original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
 The below example code shows how subsidy is calculated agnostic of block height and target block time.
 
-    // The 600-tick chunk containing the block's interval: the smallest c with
-    // tick <= 600 * c. A block's interval always lies wholly inside one chunk.
-    // Subsidy is cut in half every 210,000 chunks = 126,000,000 ticks, which
-    // will occur approximately every 4 years.
-    int GetBlockSubsidy(int tick, int targetBlockTime) {
+    // Subsidy is cut in half every chunksPerEra chunks = 600 * chunksPerEra
+    // ticks, which will occur approximately every 4 years. chunksPerEra is a
+    // network parameter: 210,000 on the BCH networks (= 126,000,000 ticks),
+    // 150 on regtest.
+    int GetBlockSubsidy(int tick, int targetBlockTime, int chunksPerEra) {
         int chunk = (tick + 599) / 600;
-        int halvings = chunk / 210'000;
+        int halvings = chunk / chunksPerEra;
+        if (halvings >= 64) {
+            return 0;
+        }
         // Base subsidy: 50 BCH = 5,000,000,000 satoshis
-        Amount subsidy = 5'000'000'000 * targetBlockTime / 600; // Scale by target block time expressed in ticks
-        return subsidy >> halvings;
+        Amount subsidy = 5'000'000'000 >> halvings;              // Halve the base subsidy
+        return subsidy * targetBlockTime / 600;                  // Scale by target block time expressed in ticks
     }
 
 Note: The pseudocode assumes a type wide enough for the full tick range, e.g. 64 bits; the normative specification is in tick arithmetic, not in this sketch.
 
-On the uniform 600-tick schedule every block ends exactly on a chunk boundary, so `chunk == height` and the halving count is `height / 210'000` — identical to the legacy height-based rule at every height, including across every halving boundary.
+The halving shift is applied before the interval scaling, matching the [reference implementation](./implementation-cpp/src/subsidy_ticks.h) and the deployed node.
+The reverse order yields the same value for every input, because `floor(floor(x/a)/b) == floor(x/(a*b))` for positive integers, but only this order reproduces the reference arithmetic literally, keeps the sketch a plain halving of the 50 BCH base, and makes the truncated-`/10` identity in [Block Subsidy Tests](#block-subsidy-tests) read as written.
+
+On the uniform 600-tick schedule every block ends exactly on a chunk boundary, so `chunk == height` and the halving count is `height / chunksPerEra` — on the BCH networks, `height / 210'000`, identical to the legacy height-based rule at every height, including across every halving boundary.
+
 This is what makes the change a pure re-expression on the pre-activation chain.
 
 Because 1 minute divides 10 minutes, and every later target time likewise divides 600, the alignment carries forward: the halving count is keyed to the 600-tick chunk, not to the raw end tick.
@@ -627,6 +634,11 @@ where:
 - `anchor_ideal_block_time` and `next_ideal_block_time` are the target block times, in seconds, of the anchor block and of the block being computed; the latter is obtained from the tick schedule at that block's height.
 - `tick_delta` is `T(current) - T(anchor)`, where `T` is the cumulative tick of a block including its own interval.
 - `halflife` is a constant parameter with a value of 172800 (seconds) on mainnet.
+
+Throughout this subsection, **`current` is the tip being extended — the parent of the block being computed — and never the block being computed itself.**
+`T(current) = HeightToTick(height(current))` is the tip's already-known tick.
+The block being computed has no tick until it is mined; if it were needed it would be `T(current) + next_ideal_block_time` (see [Candidate block ticks](#candidate-block-ticks)), but it is not an input here.
+Every input to the formula above is therefore fixed before the block is attempted: `time_delta` and `tick_delta` read the current block's header and tick, and `next_ideal_block_time` is looked up at the height of the block being computed.
 
 `tick_delta + anchor_ideal_block_time` replaces the original formula's `ideal_block_time * (height_delta + 1)` and equals it on a uniform 600-tick chain, because it measures the idealized elapsed time between the current block and the anchor's parent, with `anchor_ideal_block_time` supplying the `+ 1` offset.
 The ratio `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) rescales the anchor's target to the block's own interval, matching the 1/10th interval time, 1/10th difficulty and 1/10th subsidy of the post-activation steady state, so hash power remains stable across the transition rather than drifting until the DAA corrects it.
@@ -789,7 +801,7 @@ so that (&epsilon;<sub>0</sub> + &beta;<sub>0</sub>) / `INTERNAL_SCALING_FACTOR`
 - proportionally scaled values at any future target time.
 
 The algorithm is defined for any `INTERNAL_SCALING_FACTOR >= 1`, and the configuration proposed here uses 1.
-Because a future CHIP may raise the factor to recover precision at shorter block times, the test vectors exercise the scaling arithmetic as well as the proposed configuration: the vectors with a factor of 1 are normative for this proposal, and the vectors with a factor greater than 1 are normative for the scaling behaviour, so that a later precision change has a regression guard already in place.
+Because a future CHIP may raise the factor to recover precision at shorter block times, the test vectors exercise the scaling arithmetic as well as the proposed configuration: the vectors with a factor of 1 are normative for this proposal, and the vectors with a factor greater than 1 are normative for the [reference implementation](./implementation-cpp/src/abla_ticks.h) only and informative for a node that hardcodes or omits the factor, so that a later precision change has a regression guard already in place without obliging any node to carry the parameter now.
 
 Results are not required to agree across different factors.
 A change of factor is a deliberate one-off event, not an automated schedule: a future CHIP that raises the factor must specify the activation point and an explicit ABLA state hand-over to the new configuration, and nodes evaluating a historical block use the factor that was in force at that block's height.
@@ -836,7 +848,8 @@ The cap should be removed on or before May 2028, as previously specified.
 #### Chain-Level Floors
 
 No additional floor is introduced: the chain-level minimum block size scales with the target time exactly as every other ABLA output quantity does.
-On networks whose base floor is 2 MB per 10-minute block (testnet3, testnet4, chipnet), the post-activation floor is 200 KB, preserving those networks' designed transaction throughput rather than increasing it.
+On networks whose base floor is 2 MB per 10-minute block (testnet4, chipnet), the post-activation floor is 200 KB, preserving those networks' designed transaction throughput rather than increasing it.
+testnet3 is a 32 MB fixed-size network, so its floor scales to 3.2 MB and it keeps its total throughput; it is not subject to the 199 KB consequence below.
 
 Consequences, accepted: post-activation usable non-coinbase space on those networks is roughly 199 KB -- until ABLA grows it under sustained load, so at most one maximum-size standard (100 KB) transaction fits per block, and consensus-valid non-standard transactions larger than that — or, in principle, transactions at vm-limits' maximal structural sigcheck density — cannot be mined there.
 This mirrors the situation on Bitcoin prior to 2013, where a consensus-valid maximum-size transaction likewise could not fit a maximum-size block.
@@ -1197,16 +1210,17 @@ The new fields are additive, allowing clients to gradually adopt tick-based reas
 
 Any response that returns `height` should additionally return:
 
-- `"ticks": n                    (numeric) the returned block's height measured in ticks, or -1 if the block is not on the main chain`
+- `"ticks": n                    (numeric) the returned block's height measured in ticks`
 
-`ticks` mirrors `height`'s sentinel: where `height` is `-1` because the block is not on the main chain, `ticks` is `-1` as well.
+`ticks` is the block's own tick height, `HeightToTick(height)`, and follows `height` response by response: where `height` is the block's index — including for a block that is not on the main chain, where `height` remains the real index — `ticks` is that block's tick.
 
 Any response that returns `confirmations` should additionally return:
 
 - `"confirmations_ticks": n      (numeric) confirmations measured in ticks, with the same sentinel and the same sign as the confirmations field in the same response`
 
 `confirmations_ticks` is the tick depth of the block containing the subject, inclusive of that block's own interval: `T(tip) - T(b) + GetBlockIntervalTime(b)`, which is `600 * confirmations` while the whole span shares the 600-tick interval and `60 * confirmations` while it shares the 60-tick interval.
-It follows `confirmations` response by response rather than imposing a convention of its own: `-1` where that field is `-1` for a block not on the main chain, and negated where it is negative for a conflicted wallet transaction.
+It follows `confirmations` response by response rather than imposing a convention of its own: `0` where that field is `0`, `-1` where that field is `-1`, and the same sign and magnitude in ticks where that field is negative for a conflicted wallet transaction.
+`0` is therefore overloaded in both fields exactly as `confirmations` already overloads it — a subject in the mempool and a subject whose block is off the main chain in an RPC that reports `0` there are indistinguishable.
 For any query that aggregates over an address, label, or wallet, the field is the minimum over the subjects considered, the same direction as the `confirmations` field beside it.
 A response that omits `confirmations` omits `confirmations_ticks` as well.
 
@@ -1291,7 +1305,7 @@ This CHIP fixes the ceiling at 10 minutes and leaves the range below it open; it
 ## Specification
 
 The Technical Description defines the consensus changes in detail; this section fixes the normative bindings between them.
-Where this section and the Technical Description disagree, this section is authoritative for implementation, with the reference implementation resolving any remaining ambiguity in integer arithmetic.
+Where this section, the Technical Description, or [Implementations](#implementations) disagree, this section is authoritative for implementation, with the reference implementation resolving any remaining ambiguity in integer arithmetic.
 A rule may designate its linked subsection as carrying the normative detail; that subsection is then part of the rule.
 
 ### Activation and tick schedule
@@ -1373,7 +1387,7 @@ Each rule either states the complete rule or explicitly designates its linked su
   On `regtest` the activation time is the `mainnet` value and MAY be overridden at start-up for testing; the MTP predicate and the schedule it yields are otherwise unchanged.
   See [Blockchain Height Abstraction](#blockchain-height-abstraction).
 - **Block subsidy.**
-  Writing `chunk(tick) = (tick + 599) / 600` for the 600-tick chunk containing the block's interval, the halving count is `chunk(tick) / 210,000` (halving interval 126,000,000 ticks; 210,000 ten-minute block-equivalents) and the per-block subsidy is `((50 * COIN * tau) / 600) >> halvings`, explicitly zero once `halvings >= 64` (the shift itself zeroes it earlier for every conforming tau).
+  Writing `chunk(tick) = (tick + 599) / 600` for the 600-tick chunk containing the block's interval, the halving count is `chunk(tick) / chunks_per_era`, where `chunks_per_era` is the network's halving interval expressed in 600-tick chunks — 210,000 on the BCH networks (126,000,000 ticks), 150 on `regtest` — and the per-block subsidy is `((50 * COIN) >> halvings) * tau / 600`, with `halvings` forced to zero output once it reaches 64 (the shift itself zeroes the result earlier for every conforming tau).
   The halving count is keyed to the chunk, never to the raw end tick; halving alignment follows from the schedule constraints.
   See [Block Subsidy](#block-subsidy).
 - **Difficulty adjustment.**
