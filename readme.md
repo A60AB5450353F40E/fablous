@@ -1198,13 +1198,12 @@ Any response that returns `height` should additionally return:
 
 Any response that returns `confirmations` should additionally return:
 
-- `"confirmations_ticks": n      (numeric) confirmations measured in ticks, or -1 if the block or transaction is not on the main chain`
+- `"confirmations_ticks": n      (numeric) confirmations measured in ticks, with the same sentinel and the same sign as the confirmations field in the same response`
 
-`confirmations_ticks` is the tick depth of the block containing the transaction, inclusive of that block's own interval: `T(tip) - T(b) + GetBlockIntervalTime(b)`, which equals `600 * confirmations` on a 600-tick chain and `60 * confirmations` on a 60-tick chain.
-It uses the same `-1` sentinel as `confirmations`, and it must: `0` is already meaningful in the field, because a transaction in the mempool has no blockchain burial and reports `0`, so `0` cannot also mean "not on the main chain" without collapsing two different states into one value.
-For a block the value is never `0`: the genesis block as its own tip yields its own interval (600), not `0` — it contributes no cumulative ticks but still carries the default interval.
-The only `0` in the field is an unconfirmed (mempool) transaction.
-For any query that aggregates over an address, label, or wallet, the field is the maximum over the transactions considered, using the same sentinel as `confirmations`, so the aggregate reports the best state among them rather than the first one encountered.
+`confirmations_ticks` is the tick depth of the block containing the subject, inclusive of that block's own interval: `T(tip) - T(b) + GetBlockIntervalTime(b)`, which is `600 * confirmations` while the whole span shares the 600-tick interval and `60 * confirmations` while it shares the 60-tick interval.
+It follows `confirmations` response by response rather than imposing a convention of its own: `-1` for a block not on the main chain, and negated for a conflicted wallet transaction.
+For any query that aggregates over an address, label, or wallet, the field is the minimum over the subjects considered, the same direction as the `confirmations` field beside it.
+A response that omits `confirmations` omits `confirmations_ticks` as well.
 
 Any response that returns `difficulty` should additionally return:
 
