@@ -704,7 +704,7 @@ where:
 - t stands for target block time (in seconds);
 - &epsilon; (epsilon) is the "control function" (scaled by &sigma;, expressed in base-time units);
 - &beta; (beta) is the "elastic buffer function" (scaled by &sigma;, expressed in base-time units);
-- n<sub>0</sub>, &epsilon;<sub>0</sub>, and &beta;<sub>0</sub> are initialization values;
+- n<sub>0</sub>, &epsilon;<sub>0</sub>, and &beta;<sub>0</sub> are initialization values, where n<sub>0</sub> is a block height and not a tick quantity, fixed like any other upgrade's activation height: block n<sub>0</sub> is the last block carrying the flat limit;
 - x stands for mined block size (in bytes);
 - x' is the input normalized to the base target block time and scaled by &sigma;;
 - &gamma; (gamma) is the control function's "forget factor", calibrated to the base target block time t<sub>0</sub>.
@@ -720,6 +720,8 @@ With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and &sigma; = 1, the algori
 If INTERNAL_SCALING_FACTOR is maintained at default value of 1 (as proposed), then the parametrized algorithm will exactly match the non-parametrized algorithm when target block time is constant 600.
 
 At the activation height the ABLA internal state (&epsilon;, &beta;) continues unchanged; only the block‑by‑block scaling of input, output, and rate parameters changes from that point forward.
+The first block whose state is produced by a transition is therefore block n<sub>0</sub> + 1, and that transition reads the interval of block n<sub>0</sub> itself, exactly as the equations' t<sub>n-1</sub> term reads the interval of the block being responded to for every later transition.
+The value is `GetBlockIntervalTime(n<sub>0</sub>)` from the schedule, which is 600 on every deployed network because ABLA activated long before any interval change, and an implementation MUST NOT assume 600 where that does not hold.
 
 #### Per-Unit-Time Invariance
 
