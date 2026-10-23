@@ -980,7 +980,7 @@ With every interval equal to 600 this reduces to `b - c >= 100`, the current rul
 Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it.
 It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later.
 Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP upgrade activation (branch-local until the upgrade solidifies).
-This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on branches that contain post-activation blocks, rather than a simple re-scaling of the rule.
+This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on a defending branch once its tip has connected `H_a + 1` (`height(def) >= H_a + 1`), rather than a simple re-scaling of the rule.
 This approach is justified in [Rationale: Block Unparking Penalty](./parking.md).
 
 Throughout, `def` is the active (defending) tip, `comp` is the tip of the competing branch under evaluation, `fork` their most recent common ancestor, and `T(x)` the cumulative tick of `x` on the defending branch.
@@ -1605,7 +1605,7 @@ The penalty is exposed separately as `ParkingPenalty`, and the clamped ramp argu
 
 The deep-reorg parking trigger (`AcceptBlock`'s `pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based.
 
-Activation is branch-local, and the handover is the caller's business: the ramp applies once the defending branch's tip is at or past `H_a` (`height(def) >= H_a`), and the legacy count-keyed penalty applies below it.
+Activation is branch-local, and the handover is the caller's business: the ramp applies once `H_a + 1` is part of the defending branch (`height(def) >= H_a + 1`), and the legacy count-keyed penalty applies while the tip is at or below `H_a` (`height(def) <= H_a`).
 
 Exactly one case is out of scope for the module: a defending branch that is still pre-activation.
 Its tiers key on the work of the first block(s) after the fork point rather than on the span's total, so they need ancestry work the ramp's `(D, d)` signature cannot express — and they are deployed BCHN code, where upstream's own tests are more authoritative than a re-derivation.
