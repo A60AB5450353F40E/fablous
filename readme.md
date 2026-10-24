@@ -2405,7 +2405,7 @@ Any application that gates fund release or other behavior on block finalization 
   The following details are properties of BCHN's start-up override, not of this CHIP:
     - In BCHN the remaining time is converted to milliseconds, so the sentinel must sit inside the range that conversion handles rather than at the integer maximum.
     - In BCHN, on networks with a fixed ASERT anchor, the override must also be at or above that network's anchor *parent* timestamp or start-up rejects it; regtest has no anchor, so no such floor applies there, which is why the sentinel is only constrained by the conversion on the network this bullet is about.
-    - On the anchored networks the figure is a per-network `chainparams` value (mainnet `1605447844`, testnet4 and chipnet `1605451779`, testnet3 again different), so a harness should read it from the chainparams of the network it targets rather than restate it here.
+    - On the anchored networks the figure is a per-network `chainparams` value, so a harness should read it from the chainparams of the network it targets rather than restate it here.
 - **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
 
 ### Coordination Costs
