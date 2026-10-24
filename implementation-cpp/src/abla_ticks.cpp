@@ -221,18 +221,86 @@ State State::NextBlockState(const Config &config, const uint64_t nextBlockSize, 
     return ret;
 }
 
-uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count, bool disable2GBCap) const {
-    State lookaheadState{*this};
-    for (size_t i = 0; i < count; ++i) {
-        const uint64_t tau = lookaheadState.GetBlockIntervalTime();
-        const uint64_t maxSize = lookaheadState.GetNextBlockSizeLimit(config, tau, disable2GBCap);
-        lookaheadState = lookaheadState.NextBlockState(config, maxSize, tau);
+namespace {
+
+using u128 = __uint128_t;
+
+// Upper bound on s_k = epsilon_k + beta_k after `k` more full blocks at `tau`,
+// given the state (s0 = eps0 + beta0, eps0) that the callers reach with the one
+// exact transition they perform first. Exact for k == 0.
+//
+// A full block has x' = eps + beta, so the amplified size equals the
+// buffer-inclusive limit, bytesToAdd == bytesMax, and the offset cancels: the
+// control step is d = floor(eps * G / D) with G = tau * (zeta - B7) and
+// D = 600 * B7 * gamma. Hence
+//     eps_{n+1} <= eps_n * (1 + G/D)
+//     s_{n+1}   <= s_n + (1 + delta) * eps_n * G/D        (decay dropped)
+// Both survive the epsilonMax / betaMax clips: a clip only lowers a component,
+// and the gear term is charged from the UNCLIPPED step, which is why the sum --
+// not eps and beta separately -- is the quantity that stays bounded once eps is
+// pinned at its maximum.
+//
+// Summing the geometric series and using AM-GM over k copies of (1 + G/D) and
+// one of (1 - kG/D), i.e. (1+g)^k * (1-kg) <= 1, gives
+//     s_k <= s0 + (1 + delta) * eps0 * k * G / (D - k * G),   k*G < D
+// Every step of the drive truncates downward, so flooring the right-hand side
+// stays an upper bound on the integer s_k.
+uint64_t BoundSumAfterFull(const Config &config, uint64_t tau, uint64_t s0,
+                           uint64_t eps0, uint64_t k) {
+    if (k == 0) {
+        return s0;
     }
-    return lookaheadState.GetBlockSizeLimit(config, disable2GBCap);
+
+    const uint64_t G = tau * (config.zeta_xB7 - B7);
+    const uint64_t D = BASE_BLOCK_INTERVAL_TIME * B7 * config.gammaReciprocal;
+    const u128 sat = u128(config.epsilonMax) + u128(config.betaMax);
+
+    // Past the radius of the AM-GM form the bound is vacuous, so fall back to
+    // the trivial maximum: a clip only lowers a component, so eps + beta can
+    // never exceed epsilonMax + betaMax. This is NOT a claim that the drive has
+    // saturated -- from the floor state it takes ~1,965,530 base blocks to reach
+    // epsilonMax, far past this radius -- just the only safe answer once the
+    // division is unavailable. The guard also keeps D - k*G positive;
+    // D/G >= 9484 on any valid config.
+    if (k >= D / G) {
+        return static_cast<uint64_t>(sat);
+    }
+
+    const uint64_t kG = k * G;              // < D after the guard
+    const u128 inc =
+        u128(1 + config.delta) * u128(eps0) * u128(kG) / u128(D - kG);
+    return static_cast<uint64_t>(std::min<u128>(u128(s0) + inc, sat));
 }
 
-// Node-local download-buffer sizing bound; not consensus.
-inline constexpr uint64_t MAX_DOWNLOAD_TICK_WINDOW = 86'400; // one day of ticks
+uint64_t LimitFromSum(const Config &config, uint64_t sum, uint64_t tau,
+                      bool disable2GBCap) {
+    const uint64_t limit =
+        muldiv(sum, tau, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
+    return disable2GBCap ? limit : std::min<uint64_t>(limit, MAX_BLOCK_SIZE);
+}
+
+} // namespace
+
+uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count,
+                                            bool disable2GBCap) const {
+    if (count == 0) {
+        return GetBlockSizeLimit(config, disable2GBCap);
+    }
+
+    // The interval never changes across the drive, so the whole span is at tau.
+    const uint64_t tau = blockIntervalTime;
+
+    // The first transition, exactly: it responds to this state's stored block
+    // size, and its result is the state the remaining blocks start from.
+    const State s = NextBlockState(
+        config, GetNextBlockSizeLimit(config, tau, disable2GBCap), tau);
+
+    const uint64_t sum0 = s.GetControlBlockSize() + s.GetElasticBufferSize();
+    const uint64_t bound = BoundSumAfterFull(
+        config, tau, sum0, s.GetControlBlockSize(),
+        static_cast<uint64_t>(count) - 1);
+    return LimitFromSum(config, bound, tau, disable2GBCap);
+}
 
 uint64_t State::CalcDownloadLookahead(const Config &config, uint64_t tickWindow,
                                       bool disable2GBCap) const {
@@ -240,35 +308,22 @@ uint64_t State::CalcDownloadLookahead(const Config &config, uint64_t tickWindow,
         return GetBlockSizeLimit(config, disable2GBCap);
     }
 
-    assert(tickWindow <= MAX_DOWNLOAD_TICK_WINDOW);
-
     // Window counted in whole base-interval blocks: ceil(tickWindow / 600).
-    const uint64_t count =
-        tickWindow / BASE_BLOCK_INTERVAL_TIME +
-        (tickWindow % BASE_BLOCK_INTERVAL_TIME != 0);
+    const uint64_t count = tickWindow / BASE_BLOCK_INTERVAL_TIME +
+                           (tickWindow % BASE_BLOCK_INTERVAL_TIME != 0);
 
-    // The first transition is exact: NextBlockState reads THIS state's stored
-    // block size and interval (this->blockSize, this->blockIntervalTime) for
-    // the internal computation, so driving one step here -- regardless of the
-    // interval stored in the result -- yields the true internal state of the
-    // upcoming block. We store the base interval so the rest of the drive and
-    // the readback are in base units, and store the full base-interval limit as
-    // the assumed size of that upcoming block.
+    // The first transition is exact: it reads THIS state's stored block size and
+    // interval, giving the true internal state of the upcoming block, and stores
+    // the base interval so the rest of the span is in base units.
     const uint64_t firstFull =
         GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
-    State s = NextBlockState(config, firstFull, BASE_BLOCK_INTERVAL_TIME);
+    const State s = NextBlockState(config, firstFull, BASE_BLOCK_INTERVAL_TIME);
 
-    // Remaining window blocks: full, at the 600-tick ceiling.
-    const uint64_t remaining = count - 1;
-    uint64_t result = s.GetBlockSizeLimit(config, disable2GBCap);
-    for (uint64_t i = 0; i < remaining &&
-         s.GetControlBlockSize() < config.epsilonMax; ++i) {
-        const uint64_t full =
-            s.GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
-        s = s.NextBlockState(config, full, BASE_BLOCK_INTERVAL_TIME);
-        result = s.GetBlockSizeLimit(config, disable2GBCap);
-    }
-    return result;
+    const uint64_t sum0 = s.GetControlBlockSize() + s.GetElasticBufferSize();
+    const uint64_t bound = BoundSumAfterFull(
+        config, BASE_BLOCK_INTERVAL_TIME, sum0, s.GetControlBlockSize(),
+        count - 1);
+    return LimitFromSum(config, bound, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
 }
 
 bool State::IsValid(const Config &config, const char **err) const {

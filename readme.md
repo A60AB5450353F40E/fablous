@@ -858,11 +858,87 @@ Networks that need higher throughput for testing should adjust ABLA configuratio
 
 #### Block Download
 
-The download window is defined in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours) and counted in whole 600-tick base blocks: `(BLOCK_DOWNLOAD_TICK_WINDOW + 599) / 600` of them.
-The first is driven out of the tip at the tip's own mined size and own interval, giving the exact internal state of the upcoming block; the remainder are assumed full at the 600-tick base interval, and the drive stops once the control function saturates, so the value returned is the in-window peak rather than the end-of-window value.
-On a 600-tick chain this is the worst case exactly.
-On a shorter-interval chain the same tick window holds more, smaller blocks, and the limit is read back in the larger base unit; the returned value therefore over-estimates the in-force per-block limit by at least the base/next ratio (about 10x at a 60-tick target), and by more once the driven state has grown.
-The over-estimate is deliberate and safe: in the download pre-check it can only size the buffer too large, never falsely reject a valid block.
+The download buffer is sized from a window measured in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours). The window is counted in whole 600-tick base blocks, and the value returned is an upper bound on the per-block block size limit anywhere within the window, read back in base units.
+
+The bound is computed in constant time from a closed form. An implementation MUST NOT step the window block by block; that produces the same answer to within the slack described under [Tightness](#tightness) and costs O(window).
+
+##### Normative procedure
+
+All arithmetic is unsigned integer. `muldiv(x, y, z)` returns `floor(x * y / z)` computed with a 128-bit intermediate, as used throughout ABLA. `B7 = 128`. `count`, `k`, and `tau` are tick or block counts; `epsilon0`, `beta0` are internal scaled units.
+
+**Window → count.**
+
+- If `window == 0`, return this state's own limit, `GetBlockSizeLimit`.
+- Otherwise `count = (window + 599) / 600`, integer division.
+
+**Exact first block.** The first block of the window is the upcoming block, assumed full at the base interval and driven out of this state:
+
+- `firstFull = NextBlockState(cfg, 0, 600).GetBlockSizeLimit(cfg, capFlag)`
+- `s = NextBlockState(cfg, firstFull, 600)`, and take `epsilon0 = s.epsilon`, `beta0 = s.beta`.
+
+This transition is exact and is the only one that reads this state's stored block size and stored interval. It is not an approximation.
+
+**Bound over the remaining `k = count - 1` blocks**, all at the base interval:
+
+- `G = 600 * (zeta_xB7 - B7)`
+- `D = 600 * B7 * gammaReciprocal`
+- `sat = epsilonMax + betaMax`
+- if `k == 0`: `sum = epsilon0 + beta0`
+- else if `k * G >= D`: `sum = sat`
+- else: `sum = min(epsilon0 + beta0 + floor((1 + delta) * epsilon0 * (k * G) / (D - k * G)), sat)`
+
+In the last branch multiply before dividing, and floor once. The intermediate `(1 + delta) * epsilon0 * (k * G)` reaches at most about 2^98 at the configured maxima, so it requires a 128-bit type but cannot overflow it.
+
+**Readback.** `limit = muldiv(sum, 600, 600 * scalingFactor)`, then `min(limit, 2,000,000,000)` unless the 2 GB cap is disabled. Because 600 cancels, this is `floor(sum / scalingFactor)`.
+
+##### Constant-count form
+
+`CalcLookaheadBlockSizeLimit(config, count)` uses the same bound to cover `count` full blocks at this state's own interval:
+
+- If `count == 0`, return this state's own limit.
+- `tau` is this state's stored interval. `s = NextBlockState(cfg, GetNextBlockSizeLimit(cfg, tau, capFlag), tau)`, and take `epsilon0 = s.epsilon`, `beta0 = s.beta`.
+- Apply the same bound with `k = count - 1` and `G = tau * (zeta_xB7 - B7)`; `D` and `sat` are unchanged.
+- `limit = muldiv(sum, tau, 600 * scalingFactor)`, then the 2 GB cap.
+
+The interval appears in `G`, so the guard `k * G >= D` is reached ten times later at 60 ticks than at 600: 758,760 blocks against 75,876.
+
+##### Guarantees
+
+- **Upper bound.** The returned value is `>=` what exact per-block driving would return, for every state, both entry points, at any window. This is the property the download pre-check relies on: a buffer sized from it can be too large, never too small, so it cannot reject a valid block.
+- **Monotone in the window.** A larger `window` never returns a smaller bound, because `sum` is non-decreasing in `k`.
+- **Exact for `count == 1`.** With `k == 0` the first step's state is returned unchanged.
+- **Never above the internal maximum.** `sum <= sat = epsilonMax + betaMax` in every branch.
+- **At most 2 GB.** The output cap is applied last, as everywhere else in ABLA.
+
+##### Tightness
+
+While the state still has room to grow, the bound exceeds the exact drive only by the per-block decay it drops: about 0.015% over a two-hour window (7,200 ticks) and about 0.19% at the largest recommended window (86,400 ticks).
+
+Once `epsilon` reaches `epsilonMax` the two diverge by more, because the drive stops after that block while the bound keeps compounding from `epsilon0`. That regime is outside the range any conforming window reaches — from the floor state `epsilon` needs roughly 1,965,530 base blocks to reach `epsilonMax`, far beyond the 144 blocks of the largest recommended window — and the `sat` clamp bounds it regardless. A caller comparing against an exact drive MUST therefore use `>=`, never equality.
+
+##### Why the form is an upper bound
+
+A full block has `x' = epsilon + beta`, so the amplified size equals the buffer-inclusive limit, `bytesToAdd == bytesMax`, and the buffer-dependent offset cancels exactly. The control step then reduces to `floor(epsilon * G / D)`, so `epsilon` grows geometrically by at most the factor `(1 + G/D)` per block. Only the growth branch adds to `beta`, and it adds `delta` times that same increment; dropping the per-block decay can only enlarge the result. Writing `s = epsilon + beta` and `g = G / D`:
+
+    s_{k+1} <= s_k + (1 + delta) * g * epsilon_k ,  epsilon_{k+1} <= epsilon_k * (1 + g)
+
+Summing the geometric series and applying AM-GM over `k` copies of `(1 + g)` and one of `(1 - k*g)`, so that `(1 + g)^k * (1 - k*g) <= 1`, gives the integer form used above:
+
+    s_k <= s_0 + (1 + delta) * epsilon_0 * k * G / (D - k * G) ,  k * G < D
+
+Bounding the sum rather than `epsilon` and `beta` separately is what keeps the form valid across the clamps: once `epsilon` is pinned at `epsilonMax`, the gear term keeps charging `beta` from the unclipped control step, which a bound on `epsilon` alone cannot capture. Past `k * G >= D` the geometric form no longer applies and the bound falls back to the trivial maximum; that fallback is conservative, not a claim that the drive has saturated.
+
+Every step of the underlying drive truncates downward, so flooring the right-hand side and the final limit preserves the inequality.
+
+##### Shorter-interval chains
+
+On a chain whose blocks are shorter than 600 ticks the same tick window holds more, smaller blocks, while the bound is read back in the larger base unit. The returned value therefore over-estimates the in-force per-block limit by at least the ratio of base to next interval — about 10x at a 60-tick target — and by more once the driven state has grown. On a 600-tick chain the underlying drive is the worst case exactly.
+
+Both over-estimates are deliberate and safe: this is a download pre-check, so they can only size the buffer too large.
+
+##### Status
+
+`MAX_DOWNLOAD_TICK_WINDOW = 86,400` ticks is a recommended ceiling for node operators, not a consensus limit and not a precondition of this function. The closed form is valid for every `window > 0`; larger windows simply return the saturation fallback once `k * G >= D`.
 
 ### Median Time Past (MTP)
 
@@ -1804,9 +1880,13 @@ The vectors pin:
 - the activation boundary, where internal state is continuous and only the output limit rescales;
 - input clamping, where a 2x-limit block is identical to an at-limit block;
 - `INTERNAL_SCALING_FACTOR = 1000` arithmetic, documenting the deliberate cross-factor non-agreement;
-- the lookahead forms: a constant-count form that drives `count` full blocks at the state's own interval, and the tick-window download form — the first block driven out of the tip at its own size and interval, the rest full at the 600-tick base interval and read back in base units, ~10x conservative at a 60-tick target.
+- the lookahead forms: a constant-count form that bounds `count` full blocks at the state's own interval, and the tick-window download form — the first block driven out of the tip at its own size and interval, the rest full at the 600-tick base interval and bounded in closed form, read back in base units, ~10x conservative at a 60-tick target.
+  Both return an integer upper bound, not the exact drive, and both are `O(1)`.
+  Each vector carries the bound as `expected` (an equality pin) and the pre-change exact drive as `legacyExact` (a `>=` check), so an implementation may verify its closed form against both numbers without carrying a per-block loop.
+  Two rows pin the saturation paths: the largest recommended window from the `(epsilonMax, betaMax)` fixed point, and the first window at `k = D / G` exactly.
 
-The 600-tick, scaling-factor-1 rows additionally cross-check the verbatim BCHN algorithm ([abla_legacy.cpp](implementation-cpp/src/abla_legacy.cpp)) in lockstep, requiring bit-for-bit equal `epsilon`, `beta`, and limit at every step.
+The 600-tick, scaling-factor-1 state rows additionally cross-check the verbatim BCHN algorithm ([abla_legacy.cpp](implementation-cpp/src/abla_legacy.cpp)) in lockstep, requiring bit-for-bit equal `epsilon`, `beta`, and limit at every step.
+Lookahead rows are not flagged `differential` -- a closed-form bound cannot equal the legacy drive -- and are instead checked against the in-repo exact drive, which this repository keeps as a non-normative oracle and a node does not need.
 
 An independent pure-Python re-implementation, [abla_pins.py](implementation-cpp/src/abla_pins.py), written from the specification rather than translated from the C++ so that it fails loudly if the reference or its vectors ever drift, re-derives every vector and exits non-zero on any mismatch:
 

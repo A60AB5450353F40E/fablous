@@ -124,7 +124,9 @@ int main(int argc, char** argv) {
     // Lookahead mode
     uint64_t lookahead = 0;
     bool disableCap = false;
-    app.add_option("--lookahead", lookahead, "Run lookahead for N blocks and exit");
+    app.add_option("--lookahead", lookahead,
+                   "Print an upper bound on the block size limit N blocks "
+                   "ahead, then exit (O(1) closed form, not the exact drive)");
     app.add_flag("--disable-2gb-cap", disableCap, "Disable the 2GB block size cap");
 
     // Output options
