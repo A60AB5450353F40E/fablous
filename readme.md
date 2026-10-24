@@ -547,7 +547,10 @@ The below example code shows how subsidy is calculated agnostic of block height 
 Note: The pseudocode assumes a type wide enough for the full tick range, e.g. 64 bits; the normative specification is in tick arithmetic, not in this sketch.
 
 The halving shift is applied before the interval scaling, matching the [reference implementation](./implementation-cpp/src/subsidy_ticks.h) and the deployed node.
-The order is normative: it keeps the sketch a plain halving of the 50 BCH base, and makes the truncated-`/10` identity in [Block Subsidy Tests](#block-subsidy-tests) read as written.
+The order is normative.
+For every conforming `tau` the opposite order gives identical results, since `tau` divides 600 makes both reduce to `floor(50e8 / (k * 2^halvings))` with `k = 600 / tau`.
+Stating it anyway fixes one answer rather than leaving each implementation to establish that equivalence, and it keeps the result identical across implementations for any interval a node may be handed, including one outside the schedule constraints, where the two orders can differ by one satoshi and the guarantees above do not apply.
+It also keeps the sketch a plain halving of the 50 BCH base.
 
 On the uniform 600-tick schedule every block ends exactly on a chunk boundary, so `chunk == height` and the halving count is `height / chunksPerEra` — on the BCH networks, `height / 210'000`, identical to the legacy height-based rule at every height, including across every halving boundary.
 
@@ -2398,8 +2401,11 @@ Any application that gates fund release or other behavior on block finalization 
 - **Testnet operators** must coordinate activation on test networks ahead of mainnet.
 - **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed), but they inherit the activation and therefore the cadence change.
   The established practice is to pin the override: to a recent past time when a test wants the upgrade active, and to a far-future sentinel when it needs the legacy rules, which is also what a harness must do if it depends on 100-block coinbase maturity.
-  A far-future sentinel should be a concrete date comfortably inside the range that expiry arithmetic handles, such as `2100-01-01T00:00:00Z` (`4102444800`), rather than the extreme value of the integer type, because the remaining time is converted to milliseconds and the maximum value overflows that conversion.
-  The sentinel must also be at or above the ASERT anchor timestamp of the network under test (`1605451779` across the anchored BCH networks), or start-up rejects the override.
+  A far-future sentinel should be a concrete date comfortably inside the range the implementation's arithmetic handles, such as `2100-01-01T00:00:00Z` (`4102444800`), rather than the extreme value of the integer type, so that any conversion of the remaining time (in BCHN, to milliseconds) cannot overflow.
+  - The following two details are properties of BCHN's start-up override, not of this CHIP.
+    In BCHN the remaining time is converted to milliseconds, so the sentinel must sit inside the range that conversion handles rather than at the integer maximum.
+    In BCHN, on networks with a fixed ASERT anchor, the override must also be at or above that network's anchor *parent* timestamp or start-up rejects it; regtest has no anchor, so no such floor applies there, which is why the sentinel is only constrained by the conversion on the network this bullet is about.
+    On the anchored networks the figure is a per-network `chainparams` value (mainnet `1605447844`, testnet4 and chipnet `1605451779`, testnet3 again different), so a harness should read it from the chainparams of the network it targets rather than restate it here.
 - **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
 
 ### Coordination Costs
