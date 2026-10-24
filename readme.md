@@ -2402,10 +2402,10 @@ Any application that gates fund release or other behavior on block finalization 
 - **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed), but they inherit the activation and therefore the cadence change.
   The established practice is to pin the override: to a recent past time when a test wants the upgrade active, and to a far-future sentinel when it needs the legacy rules, which is also what a harness must do if it depends on 100-block coinbase maturity.
   A far-future sentinel should be a concrete date comfortably inside the range the implementation's arithmetic handles, such as `2100-01-01T00:00:00Z` (`4102444800`), rather than the extreme value of the integer type, so that any conversion of the remaining time (in BCHN, to milliseconds) cannot overflow.
-  - The following two details are properties of BCHN's start-up override, not of this CHIP.
-    In BCHN the remaining time is converted to milliseconds, so the sentinel must sit inside the range that conversion handles rather than at the integer maximum.
-    In BCHN, on networks with a fixed ASERT anchor, the override must also be at or above that network's anchor *parent* timestamp or start-up rejects it; regtest has no anchor, so no such floor applies there, which is why the sentinel is only constrained by the conversion on the network this bullet is about.
-    On the anchored networks the figure is a per-network `chainparams` value (mainnet `1605447844`, testnet4 and chipnet `1605451779`, testnet3 again different), so a harness should read it from the chainparams of the network it targets rather than restate it here.
+  The following details are properties of BCHN's start-up override, not of this CHIP:
+    - In BCHN the remaining time is converted to milliseconds, so the sentinel must sit inside the range that conversion handles rather than at the integer maximum.
+    - In BCHN, on networks with a fixed ASERT anchor, the override must also be at or above that network's anchor *parent* timestamp or start-up rejects it; regtest has no anchor, so no such floor applies there, which is why the sentinel is only constrained by the conversion on the network this bullet is about.
+    - On the anchored networks the figure is a per-network `chainparams` value (mainnet `1605447844`, testnet4 and chipnet `1605451779`, testnet3 again different), so a harness should read it from the chainparams of the network it targets rather than restate it here.
 - **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
 
 ### Coordination Costs
