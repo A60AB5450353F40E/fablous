@@ -858,9 +858,11 @@ Networks that need higher throughput for testing should adjust ABLA configuratio
 
 #### Block Download
 
-The download buffer is sized from a window measured in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours). The window is counted in whole 600-tick base blocks, and the value returned is an upper bound on the per-block block size limit anywhere within the window, read back in base units.
+The download buffer is sized from a window measured in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours).
+The window is counted in whole 600-tick base blocks, and the value returned is an upper bound on the per-block block size limit anywhere within the window, read back in base units.
 
-The bound is computed in constant time. An implementation MUST NOT step the window block by block: that costs `O(window)` and returns the same answer up to the slack described under [Tightness](#tightness).
+An implementation need not step the window block by block: computing it in closed form costs `O(1)` instead of `O(window)` and returns the same value up to the slack described under [Tightness](#tightness).
+This is a node-local pre-check and does not affect consensus.
 
 ##### Integer procedure
 
@@ -958,7 +960,8 @@ The two entry points differ only in the interval they use and in whether that in
 
 Multiply before dividing and divide once. Folding the floor into the multiplication gives a value below the true bound.
 
-`G` is nonzero and `D / G` is well defined because `Config::IsValid` requires `zeta_xB7 >= 129`. A hand-built config that bypasses validation can divide by zero here.
+`G` is nonzero and `D / G` is well defined because the schedule constraints give `tau >= 1` and `Config::IsValid` requires `zeta_xB7 >= 129`.
+A hand-built config that bypasses validation can divide by zero here.
 
 ##### Guarantees
 
@@ -974,7 +977,8 @@ A caller comparing against an exact drive MUST use `>=`, never equality.
 
 While the state still has room to grow, the bound exceeds the exact drive only by the per-block decay it drops: about 0.015% over a two-hour window (7,200 ticks), about 0.19% at the largest recommended window (86,400 ticks).
 
-Once `epsilon` reaches `epsilonMax` the two diverge by more, because the drive stops after that block while the bound keeps compounding from `epsilon0`. No conforming window reaches that regime: from the floor state `epsilon` needs roughly 1,965,530 base blocks to reach `epsilonMax`, against 144 blocks at the largest recommended window. The `sat` clamp bounds it regardless.
+Once `epsilon` reaches `epsilonMax` the two diverge by more, because the real value is clipped there while the bound keeps compounding the unclipped series from `epsilon0`.
+From the floor state `epsilon` needs roughly 1,965,530 base blocks to reach `epsilonMax`, far beyond the 144 blocks of the largest recommended window, so no conforming window reaches that regime; the `sat` clamp bounds it regardless.
 
 ##### Why it is an upper bound
 
