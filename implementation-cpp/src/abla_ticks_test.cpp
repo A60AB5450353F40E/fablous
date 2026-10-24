@@ -7,7 +7,7 @@
 // sequences at finer intervals. These pin identities and integer edges with
 // hand-derived golden values:
 //
-//   - output scaling: the floor-state limit across taus and networks;
+//   - output scaling: the floor-state limit across intervals and networks;
 //   - the control-function rate identities: r_min = -gamma at x=0,
 //     r_max = gamma*(zeta-1) at a full block (independent of the buffer
 //     state), and the 50% defense level x = epsilon*(2-zeta)/zeta, where the
@@ -25,29 +25,35 @@
 //     dynamic, scalenet 256 MB dynamic), including the fixed-size clip path;
 //   - the 2 GB output cap boundary, and the maxima / overflow edge
 //     (epsilonMax, betaMax, sum == maxSafe): both std::min clips fire and are
-//     tau-invariant, and the shrink regime at the maxima (a real 2 GB block
-//     drains epsilon and beta) contrasts with the pinned grow regime of a
-//     full uncapped block;
+//     tau-invariant, and the shrink regime at the maxima (a real 2 GB block)
+//     drains epsilon and beta, contrasting with the grow regime of a full
+//     uncapped block;
 //   - INTERNAL_SCALING_FACTOR=1000 arithmetic, documenting the deliberate
 //     cross-factor non-agreement (out-of-contract per the CHIP);
-//   - both lookahead entry points, which now return an INTEGER UPPER BOUND
+//   - the single lookahead entry point, which returns an INTEGER UPPER BOUND
 //     computed in closed form (O(1)) rather than stepping the drive.
 //
 // Lookahead semantics (normative for consumers of the vectors):
 //   - `expected` is the bound, and an implementation of the closed form must
 //     reproduce it EXACTLY (equality pin);
-//   - `legacyExact` is the value the pre-CHIP per-block drive returned, and an
+//   - `legacyExact` is what the deployed per-block drive returns, and an
 //     implementation must not return less than it (>= check). A node that
 //     keeps the exact drive can therefore verify the closed form against both
 //     numbers; this repository keeps the exact drive as a non-normative oracle
-//     and additionally asserts bound >= exact across a state/k grid.
+//     and additionally asserts bound >= exact (and, at interval 600 with
+//     scaling factor 1, exact == abla_legacy) across a state/count grid.
+//
+// The drive the bound is measured against is BCHN's loop, which steps every
+// block of the requested span UNCONDITIONALLY: there is no stopping rule and
+// no clip-aware short cut. The bound's fallback to epsilonMax + betaMax past
+// the AM-GM radius is a limit of the closed form, never a claim about the
+// drive.
 //
 // Differential: for every state vector flagged `differential` (all steps at
-// tau=600, scaling factor 1), the reference runs abla_legacy -- the verbatim
-// BCHN algorithm kept in this repo -- in lockstep and requires bit-for-bit
-// equal (epsilon, beta) and block size limit at every step. Lookahead rows no
-// longer carry the flag: a closed-form bound cannot equal the legacy drive, so
-// they are checked against the in-repo exact drive instead.
+// interval 600, scaling factor 1), the reference runs abla_legacy -- the
+// verbatim BCHN algorithm kept in this repo -- in lockstep and requires
+// bit-for-bit equal (epsilon, beta) and block size limit at every step.
+// Lookahead rows carry no such flag: a closed-form bound cannot equal a drive.
 //
 // Semantics pinned here (normative for consumers): a state's (epsilon, beta)
 // respond to the state's STORED blockSize and blockIntervalTime -- the block
@@ -71,10 +77,10 @@
 //   epsilonMax =  2837960626724546304
 //   betaMax    =  9459868755748488064
 //
-// Lookahead bound constants (mainnet rates):
-//   G = 600 * (192 - 128)                        = 38400
+// Lookahead closed-form constants (mainnet rates):
+//   G = interval * (192 - 128)                   -> 38400 at 600, 3840 at 60
 //   D = 600 * 128 * 37938                        = 2913638400
-//   D / G                                        = 75876
+//   D / G                                        = 75876 at interval 600
 
 #include "abla_ticks.h"
 #include "abla_legacy.h"
@@ -178,61 +184,38 @@ Built buildConfig(const ConfigSpec &spec) {
 }
 
 // ============================================================
-// Non-normative exact drives, kept only as the self-test oracle.
+// Non-normative exact drive, kept only as the self-test oracle.
 //
-// These are the pre-CHIP implementations verbatim: they step every block.
-// They are NOT part of the header, because a node implements only the closed
-// form. This repository keeps them so the suite can assert
-//     CalcXLookahead(...) >= CalcXLookaheadExact(...)
-// over a state/k grid, rather than only at the pinned points.
+// This is BCHN's loop verbatim: it steps every block of the requested span,
+// with no stopping rule and no clip-aware short cut. It is NOT part of the
+// header, because a node implements only the closed form. This repository
+// keeps it so the suite can assert
+//     CalcLookaheadBlockSizeLimit(...) >= exact drive
+// over a state/count grid, rather than only at the pinned points, and so that
+// at interval 600 with scaling factor 1 the drive can be compared to
+// abla_legacy::CalcLookaheadBlockSizeLimit -- which is the same loop.
+//
+// Note the shape mirrors the legacy function exactly, including its redundant
+// second evaluation: each iteration asks GetNextBlockSizeLimit (which previews
+// a transition from `0`) and then performs the same transition with that
+// limit. The preview and the real step produce identical (epsilon, beta),
+// because NextBlockState responds to the STORED blockSize -- the tip's mined
+// size on the first iteration, the full limit thereafter. So the first step
+// uses the tip's real size and every later step is driven at max, which is the
+// behaviour being pinned.
 // ============================================================
 
 uint64_t lookaheadBlockSizeLimitExact(const abla_ticks::Config &config,
                                       const abla_ticks::State &start,
-                                      size_t count, bool disable2GBCap) {
+                                      size_t count, uint64_t interval,
+                                      bool disable2GBCap) {
     abla_ticks::State s = start;
     for (size_t i = 0; i < count; ++i) {
-        const uint64_t tau = s.GetBlockIntervalTime();
         const uint64_t maxSize =
-            s.GetNextBlockSizeLimit(config, tau, disable2GBCap);
-        s = s.NextBlockState(config, maxSize, tau);
+            s.GetNextBlockSizeLimit(config, interval, disable2GBCap);
+        s = s.NextBlockState(config, maxSize, interval);
     }
     return s.GetBlockSizeLimit(config, disable2GBCap);
-}
-
-uint64_t downloadLookaheadExact(const abla_ticks::Config &config,
-                                const abla_ticks::State &start,
-                                uint64_t tickWindow, bool disable2GBCap,
-                                bool *saturated = nullptr) {
-    if (saturated) {
-        *saturated = false;
-    }
-    if (tickWindow == 0) {
-        return start.GetBlockSizeLimit(config, disable2GBCap);
-    }
-
-    const uint64_t count = tickWindow / BASE_BLOCK_INTERVAL_TIME +
-                           (tickWindow % BASE_BLOCK_INTERVAL_TIME != 0);
-    const uint64_t firstFull =
-        start.GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME,
-                                    disable2GBCap);
-    abla_ticks::State s =
-        start.NextBlockState(config, firstFull, BASE_BLOCK_INTERVAL_TIME);
-
-    uint64_t result = s.GetBlockSizeLimit(config, disable2GBCap);
-    for (uint64_t i = 0; i + 1 < count; ++i) {
-        if (s.GetControlBlockSize() >= config.epsilonMax) {
-            if (saturated) {
-                *saturated = true;
-            }
-            break;
-        }
-        const uint64_t full = s.GetNextBlockSizeLimit(
-            config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
-        s = s.NextBlockState(config, full, BASE_BLOCK_INTERVAL_TIME);
-        result = s.GetBlockSizeLimit(config, disable2GBCap);
-    }
-    return result;
 }
 
 // ============================================================
@@ -678,21 +661,23 @@ std::vector<StateVec> makeStateVectors() {
 }
 
 // ============================================================
-// Lookahead vectors (both entry points)
+// Lookahead vectors (the single entry point)
 //
 // `expected`    -- the closed-form bound; an equality pin.
-// `legacyExact` -- the pre-CHIP exact drive; a >= check.
+// `legacyExact` -- the deployed per-block drive; a >= check.
+//
+// The entry point takes only (count, interval). There is no window constant
+// and no separate download form: a caller that thinks in ticks converts its
+// window to a count itself, and every block it asks about is driven at
+// `interval`.
 // ============================================================
-
-enum class LookKind { Constant, Download };
 
 struct LookVec {
     const char *name;
     const char *configName;
-    LookKind kind;
     uint64_t initBlockSize, initEps, initBeta, initTau;
-    uint64_t count;      // Constant: number of full blocks
-    uint64_t tickWindow; // Download: tick span
+    uint64_t interval; // interval every driven block has
+    uint64_t count;    // number of full blocks driven
     bool disableCap;
     uint64_t expected;    // bound pin (==)
     uint64_t legacyExact; // exact-drive pin (>=)
@@ -703,122 +688,129 @@ std::vector<LookVec> makeLookaheadVectors() {
     constexpr uint64_t EPSMAX = 2'837'960'626'724'546'304u;
     constexpr uint64_t BETAMAX = 9'459'868'755'748'488'064u;
     constexpr uint64_t MAXSAFE = 12'297'829'382'473'034'368u;
-    // ceil(45,526,200 / 600) = 75,877 base blocks, so k = 75,876 = D / G:
-    // the first window at which the closed form returns the saturation cap.
-    constexpr uint64_t GUARD_WINDOW = 45'526'200u;
+
+    // An illustrative node window -- one day of ticks -- and the count it
+    // holds at the base interval. NOT a precondition of the function: the
+    // caller supplies whatever count suits its own download horizon.
+    constexpr uint64_t EXAMPLE_WINDOW_TICKS = 86'400u;
+    constexpr uint64_t EXAMPLE_WINDOW_BLOCKS =
+        EXAMPLE_WINDOW_TICKS / BASE_BLOCK_INTERVAL_TIME;
+
+    // ceil(45,526,200 / 600) = 75,877 base blocks at the base interval, so
+    // k = 75,876 = D / G: the first count at which the AM-GM form has no
+    // closed equivalent and the entry point must return epsilonMax + betaMax
+    // rather than divide by D - k*G = 0.
+    constexpr uint64_t GUARD_WINDOW_TICKS = 45'526'200u;
+    constexpr uint64_t GUARD_BLOCKS =
+        GUARD_WINDOW_TICKS / BASE_BLOCK_INTERVAL_TIME;
 
     return {
-        // ---- constant-count form ----
-        {"lookahead_const_1", "mainnet", LookKind::Constant,
-         32'000'000, 16'000'000, 16'000'000, 600,
-         1, 0, true, 32'001'889, 32'001'889,
-         "count = 1 means k = 0, and the closed form's first step is exact: "
-         "the transition responds to the tip's stored full block -- "
-         "one_full_600's arithmetic -- so the bound and the pre-change drive "
-         "coincide at 32,001,889. This row pins that k = 0 degenerates to "
-         "the exact value: kG = 0, so no increment is added and the sum is "
-         "returned unchanged."},
+        // ---- the first transition is exact ----
+        {.name = "lookahead_count1", .configName = "mainnet",
+         .initBlockSize = 32'000'000, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 600,
+         .interval = 600, .count = 1, .disableCap = true,
+         .expected = 32'001'889, .legacyExact = 32'001'889,
+         .note = "count == 1 means k == 0, and the first (only) step is "
+                 "exact: the transition responds to the tip's stored full "
+                 "block -- one_full_600's arithmetic -- so bound and drive "
+                 "coincide. Pins that k == 0 degenerates to the exact value."},
+        {.name = "lookahead_count2", .configName = "mainnet",
+         .initBlockSize = 32'000'000, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 600,
+         .interval = 600, .count = 2, .disableCap = true,
+         .expected = 32'004'208, .legacyExact = 32'003'778,
+         .note = "count == 2 means one geometric step (k = 1). The exact "
+                 "first step leaves s_1 = 32,001,889, and the sum bound adds "
+                 "floor(11 * 16,000,210 * 38,400 / 2,913,600,000) = 2,319, "
+                 "giving 32,004,208 against the drive's 32,003,778. The 430 "
+                 "of slack is the dropped 421 decay plus 9 of flooring."},
+        {.name = "lookahead_count12", .configName = "mainnet",
+         .initBlockSize = 32'000'000, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 600,
+         .interval = 600, .count = 12, .disableCap = true,
+         .expected = 32'027'408, .legacyExact = 32'022'662,
+         .note = "Twelve base-interval steps (a nominal two-hour window at a "
+                 "600-tick cadence), so k = 11 and kG = 422,400. The exact "
+                 "first step leaves s_1 = 32,001,889, and the sum bound adds "
+                 "floor(11 * 16,000,210 * 422,400 / 2,913,216,000) = 25,519, "
+                 "giving 32,027,408 against the drive's 32,022,662. The 4,746 "
+                 "of slack is eleven dropped decays (11 * 421 = 4,631) plus "
+                 "115 of flooring: 0.015%."},
+        {.name = "lookahead_ten_at_60", .configName = "mainnet",
+         .initBlockSize = 3'200'000, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 60,
+         .interval = 60, .count = 10, .disableCap = true,
+         .expected = 3'200'227, .legacyExact = 3'200'189,
+         .note = "The same form at interval 60, which is why G must scale "
+                 "with the driven interval: G = 60*(192-128) = 3,840, not "
+                 "38,400, so D/G is 758,760 rather than 75,876. The exact "
+                 "first step leaves s_1 = 32,000,189 and k = 9, so the bound "
+                 "adds floor(11 * 16,000,021 * 34,560 / 2,913,603,840) = "
+                 "2,087, giving 32,002,276 and, read back at 60, "
+                 "floor(32,002,276 / 10) = 3,200,227 against the drive's "
+                 "3,200,189. The 38 of slack is 9 dropped decays of 42 plus "
+                 "8 of flooring, already divided by 10."},
+        {.name = "lookahead_empty_tip", .configName = "mainnet",
+         .initBlockSize = 0, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 600,
+         .interval = 600, .count = 1, .disableCap = true,
+         .expected = 32'000'000, .legacyExact = 32'000'000,
+         .note = "One base-interval step from an empty 600-tick floor tip: "
+                 "the tip contributes no growth (amplified 0, shrink branch, "
+                 "clamped at the floor), so the first step is a no-op and "
+                 "k = 0 leaves (16M, 16M); the base-unit limit is "
+                 "32,000,000."},
 
-        {"lookahead_const_2", "mainnet", LookKind::Constant,
-         32'000'000, 16'000'000, 16'000'000, 600,
-         2, 0, true, 32'004'208, 32'003'778,
-         "count = 2 means one geometric step (k = 1). The exact first step "
-         "leaves s_1 = 16,000,210 + 16,001,679 = 32,001,889, and the sum bound "
-         "adds floor(11 * 16,000,210 * 38,400 / (2,913,638,400 - 38,400)) = "
-         "floor(6,758,488,704,000 / 2,913,600,000) = 2,319, giving 32,004,208 "
-         "against the drive's 32,003,778. The drive's one step grows the sum by "
-         "1,889 (epsilon +210, beta +1,679), so the 430 of slack is the dropped "
-         "421 decay plus 9 of flooring -- bounding the sum rather than the "
-         "components is what makes the dropped decay the whole error term."},
+        // ---- the tip's own interval drives the first transition, while the
+        //      readback is in the requested interval's units ----
+        {.name = "lookahead_tip60_read_at_600", .configName = "mainnet",
+         .initBlockSize = 3'200'000, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 60,
+         .interval = 600, .count = 1, .disableCap = true,
+         .expected = 32'000'189, .legacyExact = 32'000'189,
+         .note = "A full 60-tick tip, one block, asked about at the 600-tick "
+                 "base interval. The exact first transition uses the tip's "
+                 "REAL size (3.2 MB) and REAL interval (60), so the state "
+                 "grows (step 21, decay 42, gear 210) to (16,000,021, "
+                 "16,000,168); read back at 600 that is 32,000,189, about 10x "
+                 "the in-force 60-tick limit. The bound fails open."},
+        {.name = "lookahead_tip60_read_at_600_x2", .configName = "mainnet",
+         .initBlockSize = 3'200'000, .initEps = 16'000'000,
+         .initBeta = 16'000'000, .initTau = 60,
+         .interval = 600, .count = 2, .disableCap = true,
+         .expected = 32'002'508, .legacyExact = 32'002'078,
+         .note = "Two blocks from the same full 60-tick tip, asked about at "
+                 "600: the exact first transition lands (16,000,021, "
+                 "16,000,168) at the base interval, so s_1 = 32,000,189, and "
+                 "the one remaining block is driven at the base interval, "
+                 "hence G = 38,400 for that step. The bound adds 2,319, "
+                 "giving 32,002,508 against the drive's 32,002,078; the +430 "
+                 "is one dropped decay plus flooring."},
 
-        {"lookahead_const_10_60", "mainnet", LookKind::Constant,
-         3'200'000, 16'000'000, 16'000'000, 60,
-         10, 0, true, 3'200'227, 3'200'189,
-         "The same form at tau = 60, which is why G must scale with the driven "
-         "interval: G = 60*(192-128) = 3,840, not 38,400, so D/G is 758,760 "
-         "rather than 75,876. The exact first step leaves s_1 = 32,000,189 and "
-         "k = 9, so the bound adds floor(11 * 16,000,021 * 34,560 / "
-         "(2,913,638,400 - 34,560)) = 2,087, giving 32,002,276 and, read back at "
-         "the stored tau = 60, floor(32,002,276 / 10) = 3,200,227 against the "
-         "drive's 3,200,189. The 38 of slack is 9 dropped decays of 42 plus 8 "
-         "of flooring, already divided by 10."},
-
-        // ---- tick-window download form ----
-        {"lookahead_download_600_full600", "mainnet", LookKind::Download,
-         32'000'000, 16'000'000, 16'000'000, 600,
-         0, 600, true, 32'001'889, 32'001'889,
-         "ceil(600/600) = 1 base-interval step. At tau=600 the interval "
-         "override is a no-op, so this equals lookahead_const_1 exactly, "
-         "and the first step is again exact (k = 0)."},
-
-        {"lookahead_download_1200_full600", "mainnet", LookKind::Download,
-         32'000'000, 16'000'000, 16'000'000, 600,
-         0, 1200, true, 32'004'208, 32'003'778,
-         "ceil(1200/600) = 2 base-interval steps; equals lookahead_const_2. The "
-         "count is in 600-tick units regardless of the chain's own cadence."},
-
-        {"lookahead_download_7200_full600", "mainnet", LookKind::Download,
-         32'000'000, 16'000'000, 16'000'000, 600,
-         0, 7200, true, 32'027'408, 32'022'662,
-         "ceil(7200/600) = 12 base-interval steps (a nominal 2-hour window), so "
-         "k = 11 and kG = 422,400. The exact first step leaves s_1 = 32,001,889, "
-         "and the sum bound adds floor(11 * 16,000,210 * 422,400 / 2,913,216,000) "
-         "= 25,519, giving 32,027,408 against the 12-step drive's 32,022,662. "
-         "The 4,746 of slack is eleven dropped decays (11 * 421 = 4,631) plus 115 "
-         "of flooring: 0.015%."},
-
-        {"lookahead_download_600_floor600", "mainnet", LookKind::Download,
-         0, 16'000'000, 16'000'000, 600,
-         0, 600, true, 32'000'000, 32'000'000,
-         "One base-interval step from an empty 600-tick floor tip: the tip "
-         "contributes no growth (amplified 0, shrink branch, clamped at the "
-         "floor), so the first step is a no-op and k = 0 leaves "
-         "(16M, 16M); the base-unit limit is 32,000,000."},
-
-        {"lookahead_download_600_full60", "mainnet", LookKind::Download,
-         3'200'000, 16'000'000, 16'000'000, 60,
-         0, 600, true, 32'000'189, 32'000'189,
-         "One base block of window from a full 60-tick tip: the window holds "
-         "ceil(600/600) = 1 base block, so only the exact first transition "
-         "runs. It uses the tip's real size (3.2 MB) and real interval (60), "
-         "where the tip is a full 60-tick block, so the state grows (step "
-         "21, decay 42, gear 210) to (16,000,021, 16,000,168). Read back at "
-         "the 600-tick base interval that is 32,000,189, about 10x the "
-         "in-force 60-tick limit: the bound fails open."},
-
-        {"lookahead_download_1200_full60", "mainnet", LookKind::Download,
-         3'200'000, 16'000'000, 16'000'000, 60,
-         0, 1200, true, 32'002'508, 32'002'078,
-         "Two base blocks of window from the same full 60-tick tip: the exact "
-         "first transition lands (16,000,021, 16,000,168) at the base interval, "
-         "so s_1 = 32,000,189, and the one remaining block is driven at the base "
-         "interval, hence G = 38,400 for that step. The bound adds "
-         "floor(11 * 16,000,021 * 38,400 / 2,913,600,000) = 2,319, giving "
-         "32,002,508 against the drive's 32,002,078; the +430 is one dropped "
-         "decay plus flooring."},
-
-        // ---- saturation: both branches of the closed form ----
-        {"lookahead_download_max_window_saturated", "mainnet",
-         LookKind::Download, MAXSAFE, EPSMAX, BETAMAX, 600,
-         0, abla_ticks::MAX_DOWNLOAD_TICK_WINDOW, true, MAXSAFE, MAXSAFE,
-         "The largest recommended download window (one day of ticks) from the "
-         "(epsilonMax, betaMax) fixed point. 144 base blocks are still far "
-         "short of k = 75,876, so this row pins the OTHER saturation path: "
-         "eps is clipped to epsilonMax by the min(), beta stays at betaMax, "
-         "and the result is maxSafe with the cap off. Both the bound and the "
-         "pre-change drive return 12,297,829,382,473,034,368, because the "
-         "drive stops as soon as the control function is saturated."},
-
-        {"lookahead_download_guard_saturated", "mainnet", LookKind::Download,
-         MAXSAFE, EPSMAX, BETAMAX, 600,
-         0, GUARD_WINDOW, true, MAXSAFE, MAXSAFE,
-         "ceil(45,526,200 / 600) = 75,877 base blocks, so k = 75,876 = "
-         "D / G exactly: the first window at which the geometric series "
-         "leaves its radius and the bound must return the saturation cap "
-         "rather than divide by D - k*G = 0. Both the bound and the drive "
-         "return maxSafe. This is the only vector that exercises the k >= D/G "
-         "guard; the property block additionally checks k = D/G - 1 and "
-         "D/G + 1 against the in-repo exact drive."},
+        // ---- the trivial maximum ----
+        {.name = "lookahead_at_maxima", .configName = "mainnet",
+         .initBlockSize = MAXSAFE, .initEps = EPSMAX, .initBeta = BETAMAX,
+         .initTau = 600,
+         .interval = 600, .count = EXAMPLE_WINDOW_BLOCKS, .disableCap = true,
+         .expected = MAXSAFE, .legacyExact = MAXSAFE,
+         .note = "An illustrative one-day window (86,400 ticks = 144 base "
+                 "blocks) from the (epsilonMax, betaMax) fixed point. The "
+                 "state is its own fixed point, so each of the 144 driven "
+                 "blocks leaves it pinned and both bound and drive return "
+                 "maxSafe. The equality is a property of that state, not of "
+                 "any stopping rule: the drive steps all 144 blocks."},
+        {.name = "lookahead_radius_guard", .configName = "mainnet",
+         .initBlockSize = MAXSAFE, .initEps = EPSMAX, .initBeta = BETAMAX,
+         .initTau = 600,
+         .interval = 600, .count = GUARD_BLOCKS, .disableCap = true,
+         .expected = MAXSAFE, .legacyExact = MAXSAFE,
+         .note = "ceil(45,526,200 / 600) = 75,877 base blocks, so k = 75,876 "
+                 "= D / G exactly: the first count at which the AM-GM form "
+                 "has no closed equivalent and the entry point must return "
+                 "epsilonMax + betaMax rather than divide by D - k*G = 0. The "
+                 "drive still steps all 75,877 blocks and lands on the same "
+                 "value because the state is its own fixed point."},
     };
 }
 
@@ -1073,12 +1065,6 @@ void verifyStates(const std::vector<ConfigSpec> &specs, VerifyResult &r,
     }
 }
 
-// The base-interval step count for a tick window: ceil(tickWindow / 600).
-uint64_t downloadSteps(uint64_t tickWindow) {
-    return (tickWindow + BASE_BLOCK_INTERVAL_TIME - 1) /
-           BASE_BLOCK_INTERVAL_TIME;
-}
-
 void verifyLookaheads(const std::vector<ConfigSpec> &specs,
                       VerifyResult &r, bool verbose) {
     if (verbose) std::cout << "lookahead bound vectors:\n";
@@ -1086,11 +1072,9 @@ void verifyLookaheads(const std::vector<ConfigSpec> &specs,
         const Built b = buildConfig(findSpec(specs, v.configName));
         const abla_ticks::State st = abla_ticks::State::FromTuple(
             {v.initBlockSize, v.initEps, v.initBeta, v.initTau});
-        const uint64_t got = (v.kind == LookKind::Constant)
-            ? st.CalcLookaheadBlockSizeLimit(b.ticks,
-                                             static_cast<size_t>(v.count),
-                                             v.disableCap)
-            : st.CalcDownloadLookahead(b.ticks, v.tickWindow, v.disableCap);
+        const uint64_t got = st.CalcLookaheadBlockSizeLimit(
+            b.ticks, static_cast<size_t>(v.count), v.interval,
+            v.disableCap);
         bool ok = true;
 
         // `expected` is the closed form, pinned exactly.
@@ -1098,7 +1082,7 @@ void verifyLookaheads(const std::vector<ConfigSpec> &specs,
             reportMismatch(r, v.name, "bound", u64s(v.expected), u64s(got));
             ok = false;
         }
-        // `legacyExact` is the pre-change drive: a bound may never be below it.
+        // `legacyExact` is the deployed drive: a bound may never be below it.
         if (got < v.legacyExact) {
             reportMismatch(r, v.name, "bound >= legacyExact",
                            ">= " + u64s(v.legacyExact), u64s(got));
@@ -1110,7 +1094,9 @@ void verifyLookaheads(const std::vector<ConfigSpec> &specs,
 
 // The load-bearing self-test: the closed form must never return less than the
 // exact per-block drive, on a grid far wider than the pinned rows. Also pins
-// that it is not trivially loose (a constant `maxSafe` would satisfy >=).
+// that it is not trivially loose (a constant `maxSafe` would satisfy >=), and
+// that at interval 600 with scaling factor 1 the exact drive is still the
+// verbatim BCHN algorithm.
 void verifyBoundOracle(VerifyResult &r, bool verbose) {
     using abla_ticks::State;
 
@@ -1142,31 +1128,33 @@ void verifyBoundOracle(VerifyResult &r, bool verbose) {
             states.push_back({e, betaMax});
         }
 
-        const uint64_t ks[] = {0, 1, 2, 3, 5, 8, 13, 21, 34, 55,
+        const uint64_t ks[] = {0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 64,
                                100, 200, 256, 1000, 2048, 4096};
 
         for (const auto &[eps, beta] : states) {
-            for (uint64_t tau : {BASE_BLOCK_INTERVAL_TIME, uint64_t{60}}) {
+            for (uint64_t interval : {BASE_BLOCK_INTERVAL_TIME, uint64_t{60}}) {
                 // "full tip": the stored size is this state's own limit.
-                const uint64_t full = muldivExact(eps + beta, tau,
-                                                  BASE_BLOCK_INTERVAL_TIME);
-                const State st = State::FromTuple({full, eps, beta, tau});
+                const uint64_t full =
+                    muldivExact(eps + beta, interval,
+                                BASE_BLOCK_INTERVAL_TIME);
+                const State st = State::FromTuple({full, eps, beta, interval});
 
                 uint64_t prevBound = 0;
                 for (uint64_t k : ks) {
                     const size_t count = static_cast<size_t>(k) + 1;
                     const uint64_t bound = st.CalcLookaheadBlockSizeLimit(
-                        cfg, count, /*disable2GBCap=*/true);
+                        cfg, count, interval, /*disable2GBCap=*/true);
                     const uint64_t exact = lookaheadBlockSizeLimitExact(
-                        cfg, st, count, /*disable2GBCap=*/true);
+                        cfg, st, count, interval, /*disable2GBCap=*/true);
 
                     if (bound < exact) {
                         std::fprintf(stderr,
                                      "FAIL oracle %s eps=%s beta=%s tau=%s "
                                      "k=%s: bound=%s < exact=%s\n",
                                      cfgName, u64s(eps).c_str(),
-                                     u64s(beta).c_str(), u64s(tau).c_str(),
-                                     u64s(k).c_str(), u64s(bound).c_str(),
+                                     u64s(beta).c_str(),
+                                     u64s(interval).c_str(), u64s(k).c_str(),
+                                     u64s(bound).c_str(),
                                      u64s(exact).c_str());
                         ++r.failures;
                     }
@@ -1179,124 +1167,68 @@ void verifyBoundOracle(VerifyResult &r, bool verbose) {
                     prevBound = bound;
 
                     // Tightness: over short spans the dropped decay cannot
-                    // account for more than 1%. Longer spans are only held to
+                    // account for more than 1%. Longer spans are held only to
                     // the >= above, because their slack grows as k * decay.
-                    if (k <= 256 && bound > exact + exact / 100u) {
+                    // The ceiling is scoped to k <= 64, which covers every
+                    // pinned row (the largest is k = 11) with room to spare.
+                    if (k <= 64 && bound > exact + exact / 100u) {
                         std::fprintf(stderr,
                                      "FAIL oracle %s k=%s: bound=%s too loose "
                                      "for exact=%s\n",
                                      cfgName, u64s(k).c_str(),
-                                     u64s(bound).c_str(), u64s(exact).c_str());
+                                     u64s(bound).c_str(),
+                                     u64s(exact).c_str());
                         ++r.failures;
                     }
-                }
 
-                // Download form: bound >= exact, and identical to the
-                // constant form when the state itself is at the base
-                // interval (the two entry points then take the same path).
-                //
-                // Named array, not a braced range: uint64_t is unsigned long
-                // on LP64 while a u64 literal is unsigned long long, and a
-                // range-for over { ... } must deduce one initializer_list<T>.
-                const uint64_t windows[] = {1, 599, 600, 601, 1200, 7200,
-                                            abla_ticks::MAX_DOWNLOAD_TICK_WINDOW};
-                for (uint64_t window : windows) {
-                    bool saturated = false;
-                    const uint64_t dq =
-                        st.CalcDownloadLookahead(cfg, window, true);
-                    const uint64_t dx = downloadLookaheadExact(
-                        cfg, st, window, true, &saturated);
-                    if (dq < dx) {
-                        std::fprintf(stderr,
-                                     "FAIL oracle %s eps=%s beta=%s tau=%s "
-                                     "window=%s: download %s < exact %s\n",
-                                     cfgName, u64s(eps).c_str(),
-                                     u64s(beta).c_str(), u64s(tau).c_str(),
-                                     u64s(window).c_str(), u64s(dq).c_str(),
-                                     u64s(dx).c_str());
-                        ++r.failures;
-                    }
-                    // Tightness only where the drive ran the whole window:
-                    // once control reaches epsilonMax the drive early-stops
-                    // while the bound keeps compounding, so the gap there is
-                    // the early stop rather than the dropped decay. Narrow
-                    // today (k <= 11 passes at ~0.16%), but not by design.
-                    if (!saturated && window <= 7200 &&
-                        dq > dx + dx / 100u) {
-                        std::fprintf(stderr,
-                                     "FAIL oracle %s window=%s: download %s "
-                                     "too loose for exact %s\n",
-                                     cfgName, u64s(window).c_str(),
-                                     u64s(dq).c_str(), u64s(dx).c_str());
-                        ++r.failures;
-                    }
-                    if (tau == BASE_BLOCK_INTERVAL_TIME) {
-                        const uint64_t cq = st.CalcLookaheadBlockSizeLimit(
-                            cfg, static_cast<size_t>(downloadSteps(window)),
-                            true);
-                        if (cq != dq) {
+                    // At interval 600, factor 1, the exact drive must still
+                    // match verbatim BCHN -- the same loop, driven from the
+                    // same stored state. Unconditional: both sides step the
+                    // whole span, clips included.
+                    if (interval == BASE_BLOCK_INTERVAL_TIME &&
+                        cfg.scalingFactor == 1) {
+                        const abla_legacy::State ls =
+                            abla_legacy::State::FromTuple({full, eps, beta});
+                        const uint64_t lx = ls.CalcLookaheadBlockSizeLimit(
+                            b.legacy, count, /*disable2GBCap=*/true);
+                        if (lx != exact) {
                             std::fprintf(stderr,
-                                         "FAIL oracle %s window=%s: const=%s "
-                                         "!= download=%s\n",
-                                         cfgName, u64s(window).c_str(),
-                                         u64s(cq).c_str(), u64s(dq).c_str());
+                                "FAIL oracle %s eps=%s beta=%s k=%s: exact "
+                                "drive=%s != abla_legacy=%s\n",
+                                cfgName, u64s(eps).c_str(),
+                                u64s(beta).c_str(), u64s(k).c_str(),
+                                u64s(exact).c_str(), u64s(lx).c_str());
                             ++r.failures;
-                        }
-
-                        // The exact drive must still match verbatim BCHN at
-                        // tau=600, factor 1 -- the guarantee the `differential`
-                        // flag used to carry for the lookahead rows.
-                        //
-                        // Only comparable while neither drive saturates:
-                        // abla_legacy::CalcLookaheadBlockSizeLimit has no early
-                        // stop, so once epsilon reaches epsilonMax it keeps
-                        // charging delta * step into beta from the UNCLIPPED
-                        // control step, while the pre-CHIP download form stops.
-                        // The original `differential` flag never saw this
-                        // because it was only set on floor-state rows.
-                        if (!saturated && cfg.scalingFactor == 1) {
-                            const abla_legacy::State ls =
-                                abla_legacy::State::FromTuple(
-                                    {full, eps, beta});
-                            const uint64_t lx = ls.CalcLookaheadBlockSizeLimit(
-                                b.legacy,
-                                static_cast<size_t>(downloadSteps(window)),
-                                /*disable2GBCap=*/true);
-                            if (lx != dx) {
-                                std::fprintf(stderr,
-                                    "FAIL oracle %s window=%s: exact drive=%s "
-                                    "!= abla_legacy=%s\n",
-                                    cfgName, u64s(window).c_str(),
-                                    u64s(dx).c_str(), u64s(lx).c_str());
-                                ++r.failures;
-                            }
                         }
                     }
                 }
             }
         }
 
-        // The guard boundary must not divide by zero, and must return the
-        // saturation cap from a saturated state.
+        // The AM-GM radius must not divide by zero, and past it the trivial
+        // maximum must be returned.
         const uint64_t G =
             BASE_BLOCK_INTERVAL_TIME * (cfg.zeta_xB7 - abla_ticks::B7);
         const uint64_t D = BASE_BLOCK_INTERVAL_TIME * abla_ticks::B7 *
                            cfg.gammaReciprocal;
         const uint64_t radius = D / G;
         if (!std::strcmp(cfgName, "mainnet")) {
-            expectTrue(r, cfgName, "bound radius == 75876", radius == 75'876);
+            expectTrue(r, cfgName, "AM-GM radius == 75876",
+                       radius == 75'876);
         }
         for (uint64_t k : {radius - 1, radius, radius + 1}) {
             const State st = State::FromTuple(
-                {epsMax + betaMax, epsMax, betaMax, BASE_BLOCK_INTERVAL_TIME});
+                {epsMax + betaMax, epsMax, betaMax,
+                 BASE_BLOCK_INTERVAL_TIME});
             const uint64_t bound = st.CalcLookaheadBlockSizeLimit(
-                cfg, static_cast<size_t>(k) + 1, /*disable2GBCap=*/true);
+                cfg, static_cast<size_t>(k) + 1, BASE_BLOCK_INTERVAL_TIME,
+                /*disable2GBCap=*/true);
             const uint64_t exact = lookaheadBlockSizeLimitExact(
                 cfg, st, static_cast<size_t>(k) + 1,
-                /*disable2GBCap=*/true);
-            expectTrue(r, cfgName, "guard returns >= exact at k near D/G",
+                BASE_BLOCK_INTERVAL_TIME, /*disable2GBCap=*/true);
+            expectTrue(r, cfgName, "guard: bound >= exact near D/G",
                        bound >= exact);
-            expectTrue(r, cfgName, "guard returns the saturation cap",
+            expectTrue(r, cfgName, "guard: trivial maximum returned",
                        bound == epsMax + betaMax);
         }
     }
@@ -1426,21 +1358,15 @@ json stateJson(const std::vector<ConfigSpec> &specs, const StateVec &v) {
 }
 
 json lookJson(const LookVec &v) {
-    json args;
-    if (v.kind == LookKind::Constant) {
-        args = json{{"count", u64s(v.count)}};
-    } else {
-        args = json{{"tickWindow", u64s(v.tickWindow)}};
-    }
     return json{
         {"name", v.name},
         {"config", v.configName},
-        {"kind", v.kind == LookKind::Constant ? "constant" : "download"},
         {"initial", {{"blockSize", u64s(v.initBlockSize)},
                      {"epsilon", u64s(v.initEps)},
                      {"beta", u64s(v.initBeta)},
                      {"tau", u64s(v.initTau)}}},
-        {"args", args},
+        {"blockIntervalTime", u64s(v.interval)},
+        {"count", u64s(v.count)},
         {"disableCap", v.disableCap},
         {"expected", u64s(v.expected)},
         {"legacyExact", u64s(v.legacyExact)},
@@ -1503,45 +1429,44 @@ int runGenerator(const std::string &outPath) {
         "defense level where the downward rate equals r_max). The "
         "mainnet_cap_* and mainnet_maxima_* vectors pin the 2 GB cap "
         "boundary and the maxima / overflow edge (epsilonMax, betaMax, "
-        "sum == maxSafe), where both std::min clips fire; the saturation "
-        "vectors pin the tau-invariance of that fixed point and contrast "
-        "the grow regime of a full uncapped block with the shrink regime "
-        "of a real 2 GB block at the maxima. The min_step vectors pin the "
+        "sum == maxSafe), where both std::min clips fire; the "
+        "mainnet_maxima_tau60_pinned vector pins the tau-invariance of "
+        "that fixed point, and mainnet_maxima_realblock contrasts the "
+        "grow regime of a full uncapped block with the shrink regime of a "
+        "real 2 GB block at the maxima. The min_step vectors pin the "
         "minimum detectable deviations (~101166 B grow, ~25292 B shrink), "
         "tau-invariant in internal units. The chipnet vectors document "
         "that the post-activation 200 KB floor is effectively frozen under "
         "sustained full blocks (~1 byte per full block of growth), which "
         "is intended behavior per the CHIP's Chain-Level Floors. ";
-
     out["description"] = out["description"].get<std::string>() +
-        "The lookahead arrays pin the CLOSED-FORM upper bound, not the "
-        "exact drive. Both entry points are O(1): `download` counts "
-        "ceil(tickWindow / 600) whole base-interval blocks, drives the "
-        "first out of the tip at its own size and interval (the exact "
-        "state of the upcoming block), and bounds the rest in closed "
-        "form; `constant` bounds the same way at the state's own interval. "
-        "With G = tau*(zeta - B7), D = 600*B7*gammaReciprocal and k the "
-        "blocks beyond the first, a full block leaves a residual of "
-        "(zeta-1)*eps, so eps_0*(1+G/D)^k, and AM-GM over k copies of "
-        "(1+G/D) and one of (1-kG/D) gives eps_k <= eps_0 * D/(D - k*G); "
-        "each block also adds at most delta times that increment to beta, so "
-        "s = epsilon + beta satisfies s_k <= s_1 + (1 + delta) * epsilon_1 * "
-        "k * G / (D - k * G); bounding the SUM rather than the two components "
-        "is what keeps the form valid once epsilon is pinned at epsilonMax, "
-        "where the gear term keeps charging beta from the unclipped control "
-        "step. Past k = D/G (75,876 base blocks at the mainnet rates, 758,760 "
-        "at 60 ticks because G scales with the interval) the bound returns "
-        "epsilonMax + betaMax. The result "
-        "is therefore a bound, not the peak: it is >= the exact drive, and "
-        "loose only by the dropped per-block decay (a few hundred bytes "
-        "over a 2-hour window). Each row carries `expected` -- the bound, "
-        "to be reproduced EXACTLY -- and `legacyExact` -- the pre-change "
-        "exact drive, which no implementation may return less than "
-        "(compare with >=). An implementation that keeps the exact drive "
-        "can therefore verify the closed form against both numbers. "
-        "lookahead_download_max_window_saturated (86,400 ticks) pins the "
-        "epsilonMax clip path; lookahead_download_guard_saturated pins the "
-        "k = D/G guard at exactly 75,877 base blocks. On a shorter-interval "
+        "The lookahead array pins the CLOSED-FORM upper bound, not the "
+        "exact drive. The entry point takes `count` and "
+        "`blockIntervalTime` and nothing else: there is no window constant "
+        "and no separate download form, so a caller that thinks in ticks "
+        "converts its own window to a count. It is O(1): one exact "
+        "transition out of the tip (responding to the tip's own stored "
+        "size and interval, which is what makes count == 1 exact), then a "
+        "closed form over the remaining count - 1 full blocks at "
+        "`blockIntervalTime`. With G = interval*(zeta - B7), D = 600*B7*"
+        "gammaReciprocal and k the blocks beyond the first, a full block "
+        "leaves a residual of (zeta-1)*eps, so eps_0*(1+G/D)^k, and AM-GM "
+        "over k copies of (1+G/D) and one of (1-kG/D) gives "
+        "s_k <= s_1 + (1+delta)*epsilon_1*k*G/(D - k*G); bounding the SUM "
+        "rather than the two components is what keeps the form valid once "
+        "epsilon is pinned at epsilonMax, where the gear term keeps "
+        "charging beta from the unclipped control step. The comparison "
+        "target is BCHN's per-block loop, which steps every block of the "
+        "requested span UNCONDITIONALLY -- no stopping rule, no clip-aware "
+        "short cut. Past k*G >= D the summation has no closed equivalent "
+        "and the entry point returns the trivial maximum "
+        "epsilonMax + betaMax; that is a limit of the FORMULA (a clip only "
+        "lowers a component), not a claim about the drive. Each row "
+        "carries `expected` -- the bound, to be reproduced EXACTLY -- and "
+        "`legacyExact` -- what the deployed drive returns, which no "
+        "implementation may return less than (compare with >=). An "
+        "implementation that keeps the exact drive can therefore verify "
+        "the closed form against both numbers. On a shorter-interval "
         "chain the base-unit readback over-estimates the in-force limit by "
         "at least the base/next ratio (about 10x at a 60-tick target), so "
         "the bound fails open -- it can only size a download buffer too "

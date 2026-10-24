@@ -17,7 +17,7 @@ C++ reference or the vectors it generates ever drift:
     ./abla_ticks_test --generate --out tests/abla/abla_ticks.json
     python3 abla_pins.py --json tests/abla/abla_ticks.json
 
-    # exploratory: derived constants and the saturation trajectory
+    # exploratory: derived constants and the growth trajectory
     python3 abla_pins.py --report --tau 600
 
 Exit status is 0 iff every check passed.
@@ -33,21 +33,22 @@ abla_legacy.cpp (the verbatim BCHN algorithm): same recurrence with no interval
 normalization and plain integer division, so it is the tau=600 reference the
 tick variant must equal at scaling factor 1.
 
-Lookahead: two flavours, exactly as in the C++ tree.
+Lookahead: one entry point, plus a non-normative oracle.
 
-  - lookahead_bound() / lookahead_download_bound() are the NORMATIVE entry
-    points: an integer upper bound computed in closed form, O(1). Python's
-    unbounded integers mean these are an independent check on the C++ __uint128
-    arithmetic specifically, which is where an overflow bug would hide.
+  - lookahead_bound(count, interval) is the NORMATIVE entry point: an integer
+    upper bound computed in closed form, O(1). Python's unbounded integers
+    mean this is an independent check on the C++ __uint128 arithmetic
+    specifically, which is where an overflow bug would hide.
 
-  - lookahead() / lookahead_download() are the pre-CHIP per-block DRIVES, kept
-    here as the non-normative oracle. The suite asserts bound >= drive on a
-    state/k grid, so the closed form is never silently tighter than the thing
-    it replaces.
+  - lookahead_exact(count, interval) is the deployed per-block DRIVE, kept
+    here as the oracle. It is BCHN's loop verbatim: every block of the
+    requested span is stepped, with no stopping rule and no clip-aware short
+    cut. The suite asserts bound >= drive on a state/count grid, so the closed
+    form is never silently tighter than the thing it replaces.
 
 The bound. A full block has x' = eps + beta, so the amplified size equals the
 buffer-inclusive limit, bytesToAdd == bytesMax and the offset cancels: the
-control step is floor(eps * G / D) with G = tau * (zeta - B7) and
+control step is floor(eps * G / D) with G = interval * (zeta - B7) and
 D = 600 * B7 * gammaReciprocal. Hence eps grows geometrically, s = eps + beta
 grows by at most (1 + delta) times that increment (decay dropped), and AM-GM
 over k copies of (1 + G/D) and one of (1 - kG/D) gives
@@ -56,8 +57,9 @@ over k copies of (1 + G/D) and one of (1 - kG/D) gives
 
 Bounding the SUM rather than the components is what keeps it valid once eps is
 pinned at epsilonMax, where the gear term keeps charging beta from the
-unclipped control step. Past k = D/G the bound is epsilonMax + betaMax.
-
+unclipped control step. Past k = D/G the summation has no closed equivalent and
+the entry point returns epsilonMax + betaMax: a limit of the formula (a clip
+only lowers a component), not a claim about the drive.
 """
 
 import argparse
@@ -91,12 +93,6 @@ def muldiv(x, y, z):
     return (x * y) // z
 
 
-def download_steps(tick_window):
-    """ceil(tick_window / BASE), the base-interval step count. Integer math;
-    equivalent to (tick_window + 599) // 600."""
-    return (tick_window + BASE - 1) // BASE
-
-
 class Config:
     def __init__(self, default_block_size=None, fixed_size=False,
                  scaling_factor=1, epsilon0=None, beta0=None,
@@ -122,7 +118,11 @@ class Config:
             self.set_max()
 
     def set_max(self):
-        # Config::SetMax: derive epsilonMax/betaMax from the rates.
+        # Config::SetMax: derive epsilonMax/betaMax from the rates. Mirrors the
+        # C++ asserts by refusing rather than dividing by zero.
+        if self.gammaReciprocal == 0 or self.zeta_xB7 < B7:
+            raise ValueError("SetMax requires gammaReciprocal != 0 "
+                             "and zeta_xB7 >= B7")
         max_safe = U64 // self.zeta_xB7 * B7
         r = (self.zeta_xB7 - B7) * self.thetaReciprocal // self.gammaReciprocal
         num = self.delta * r
@@ -134,7 +134,9 @@ class Config:
         return self.epsilon0 == self.epsilonMax and self.beta0 == self.betaMax
 
     def is_valid(self):
-        # Config::IsValid, in the same order.
+        # Config::IsValid, in the same order. The legacy `delta + 1 <= MIN_DELTA`
+        # disjunct is omitted for the same reason it is dead there: MIN_DELTA is
+        # 0 and the expression is unsigned.
         if self.scalingFactor == 0:
             return False
         if self.scalingFactor > U64 // BASE:
@@ -147,38 +149,40 @@ class Config:
             return False
         if not (MIN_ZETA_XB7 <= self.zeta_xB7 <= MAX_ZETA_XB7):
             return False
-        if not (MIN_GAMMA_RECIPROCAL <= self.gammaReciprocal <= MAX_GAMMA_RECIPROCAL):
+        if not (MIN_GAMMA_RECIPROCAL <= self.gammaReciprocal
+                <= MAX_GAMMA_RECIPROCAL):
             return False
         if self.delta > MAX_DELTA:
             return False
-        if not (MIN_THETA_RECIPROCAL <= self.thetaReciprocal <= MAX_THETA_RECIPROCAL):
+        if not (MIN_THETA_RECIPROCAL <= self.thetaReciprocal
+                <= MAX_THETA_RECIPROCAL):
             return False
-        if self.epsilon0 < muldiv(self.gammaReciprocal, B7, self.zeta_xB7 - B7):
+        if self.epsilon0 < muldiv(self.gammaReciprocal, B7,
+                                  self.zeta_xB7 - B7):
             return False
         return True
 
 
-def bound_sum_after_full(cfg, tau, s0, eps0, k):
-    """Upper bound on epsilon_k + beta_k after `k` more full blocks at `tau`.
+def bound_sum_after_full(cfg, interval, s0, eps0, k):
+    """Upper bound on epsilon_k + beta_k after `k` further full blocks at
+    `interval`, starting from a state whose own block is full. Exact for k == 0.
 
-    Mirrors BoundSumAfterFull in abla_ticks.cpp. Exact for k == 0. Readable
-    form, with G = tau*(zeta - B7), D = 600*B7*gammaReciprocal:
+    Mirrors BoundSumAfterFullBlocks in abla_ticks.cpp. Readable form, with
+    G = interval*(zeta - B7), D = 600*B7*gammaReciprocal:
 
-        G, D = this file's lookahead constants
         s_k <= s0 + (1 + delta) * eps0 * k*G / (D - k*G)      for k*G < D
         s_k  = epsilonMax + betaMax                            otherwise
     """
     if k == 0:
         return s0
-    G = tau * (cfg.zeta_xB7 - B7)
+    G = interval * (cfg.zeta_xB7 - B7)
     D = BASE * B7 * cfg.gammaReciprocal
     sat = cfg.epsilonMax + cfg.betaMax
-    if k >= D // G:
-        # Past the AM-GM radius the bound is vacuous, so fall back to the
-        # trivial maximum (eps + beta <= epsilonMax + betaMax always holds).
-        # Not a saturation claim: the drive needs ~1,965,530 base blocks from
-        # the floor to reach epsilonMax. Also keeps D - k*G positive
-        # (D/G >= 9484 on any valid config).
+    if k * G >= D:
+        # Past the AM-GM radius the summation has no closed equivalent, so the
+        # only safe answer is the trivial maximum: a clip only lowers a
+        # component, so eps + beta can never exceed epsilonMax + betaMax. A
+        # limit of the formula, not a claim that the drive stops.
         return sat
     kG = k * G
     inc = (1 + cfg.delta) * eps0 * kG // (D - kG)
@@ -241,97 +245,55 @@ class TicksState:
             return False
         return True
 
-    # -- normative O(1) bounds (mirror Calc*Lookahead in the header) --------
+    # -- normative O(1) bound (mirrors CalcLookaheadBlockSizeLimit) ---------
 
-    def lookahead_bound(self, count, disable_cap=False):
-        """Upper bound on driving `count` full blocks at this state's own
-        interval, in that interval's units. O(1).
+    def lookahead_bound(self, count, interval, disable_cap=False):
+        """Upper bound on driving `count` full blocks at `interval`, in that
+        interval's units. O(1).
 
-        Mirrors CalcLookaheadBlockSizeLimit: one exact transition (which
-        responds to this state's stored block size), then the closed form over
-        the remaining count - 1 blocks.
+        Mirrors CalcLookaheadBlockSizeLimit: `count` and `interval` are the
+        only arguments. count == 0 returns this state's own limit; otherwise
+        one exact transition (which responds to this state's stored block size
+        and interval), then the closed form over the remaining count - 1.
         """
         if count == 0:
             return self.limit(disable_cap)
-        tau = self.tau
-        sz = self.next(0, tau).limit(disable_cap)
-        s = self.next(sz, tau)
-        bound = bound_sum_after_full(self.cfg, tau, s.control + s.beta,
+        sz = self.next(0, interval).limit(disable_cap)
+        s = self.next(sz, interval)
+        bound = bound_sum_after_full(self.cfg, interval, s.control + s.beta,
                                      s.control, count - 1)
-        v = muldiv(bound, tau, BASE * self.cfg.scalingFactor)
+        v = muldiv(bound, interval, BASE * self.cfg.scalingFactor)
         return v if disable_cap else min(v, MAX_BLOCK_SIZE)
 
-    def lookahead_download_bound(self, tick_window, disable_cap=False):
-        """Upper bound on the per-block limit within the next `tick_window`
-        ticks, read back in base units. O(1).
+    # -- non-normative exact drive (the oracle) -----------------------------
 
-        Mirrors CalcDownloadLookahead: ceil(tick_window / 600) whole base
-        blocks, the first driven out of the tip at its own size and interval,
-        the rest bounded in closed form at the base interval.
+    def lookahead_exact(self, count, interval, disable_cap=False):
+        """EXACT per-block drive of `count` full blocks at `interval`. The
+        oracle for lookahead_bound(); not the normative entry point.
+
+        BCHN's loop verbatim, including its redundant second evaluation: each
+        iteration previews GetNextBlockSizeLimit (a transition from `0`) and
+        then performs the same transition with that limit. Both produce
+        identical (epsilon, beta) because NextBlockState responds to the
+        STORED blockSize -- the tip's mined size on the first iteration, the
+        full limit thereafter. So the first step uses the tip's real size and
+        every later step is driven at max.
+
+        Every block of the span is stepped, unconditionally: no stopping rule,
+        no clip-aware short cut. Mirrors lookaheadBlockSizeLimitExact in
+        abla_ticks_test.cpp.
         """
-        if tick_window == 0:
-            return self.limit(disable_cap)
-        count = download_steps(tick_window)
-        first_full = self.next(0, BASE).limit(disable_cap)
-        s = self.next(first_full, BASE)
-        bound = bound_sum_after_full(self.cfg, BASE, s.control + s.beta,
-                                     s.control, count - 1)
-        v = muldiv(bound, BASE, BASE * self.cfg.scalingFactor)
-        return v if disable_cap else min(v, MAX_BLOCK_SIZE)
-
-    # -- non-normative exact drives (the oracle) ----------------------------
-
-    def lookahead(self, count, disable_cap=False):
-        """EXACT per-block drive of `count` full blocks at this state's own
-        interval. The oracle for lookahead_bound(); not the normative entry
-        point. Mirrors lookaheadBlockSizeLimitExact in abla_ticks_test.cpp."""
         s = TicksState(self.cfg, self.blockSize, self.control, self.beta,
                        self.tau)
         for _ in range(count):
-            tau = s.tau
-            mx = s.next(0, tau).limit(disable_cap)
-            s = s.next(mx, tau)
+            mx = s.next(0, interval).limit(disable_cap)
+            s = s.next(mx, interval)
         return s.limit(disable_cap)
-
-    def lookahead_download(self, tick_window, disable_cap=False,
-                           saturated=None):
-        """EXACT pre-CHIP download drive. The oracle for
-        lookahead_download_bound(); not the normative entry point.
-
-        Counts ceil(tick_window / 600) whole base-interval blocks: the first
-        transition is exact -- next() reads this state's real mined size and
-        real interval, independent of the interval stored in the result --
-        and the result's interval is set to BASE so the rest of the drive and
-        the readback are in base units.
-
-        Mirrors downloadLookaheadExact in abla_ticks_test.cpp, including the
-        early stop once the control function saturates. That stop is why this
-        drive and LegacyState::lookahead disagree above saturation: the legacy
-        form has no early stop and keeps charging delta * step into beta from
-        the UNCLIPPED control step.
-        """
-        if saturated is not None:
-            saturated[0] = False
-        if tick_window == 0:
-            return self.limit(disable_cap)
-        count = download_steps(tick_window)
-        first_full = self.next(0, BASE).limit(disable_cap)
-        s = self.next(first_full, BASE)
-        result = s.limit(disable_cap)
-        for _ in range(count - 1):
-            if s.control >= self.cfg.epsilonMax:
-                if saturated is not None:
-                    saturated[0] = True
-                break
-            mx = s.next(0, BASE).limit(disable_cap)
-            s = s.next(mx, BASE)
-            result = s.limit(disable_cap)
-        return result
 
 
 class LegacyState:
     """State for abla_legacy (verbatim BCHN). No interval concept; plain
-    integer division. Equals TicksState at tau=600 and scaling factor 1."""
+    integer division. Equals the tick variant at tau=600 and scaling factor 1."""
     def __init__(self, cfg, block_size, control, beta):
         self.cfg = cfg
         self.blockSize = block_size
@@ -366,8 +328,9 @@ class LegacyState:
                            min(nc, cfg.epsilonMax), min(nb, cfg.betaMax))
 
     def lookahead(self, count, disable_cap=False):
-        """No early stop, unlike TicksState.lookahead_download -- see the
-        note there. Only comparable below saturation."""
+        """Exact per-block drive, no interval concept. The same loop
+        TicksState.lookahead_exact runs, so at tau=600 with scaling factor 1
+        the two must agree at every step."""
         s = LegacyState(self.cfg, self.blockSize, self.control, self.beta)
         for _ in range(count):
             mx = s.next(0).limit(disable_cap)
@@ -432,8 +395,14 @@ LOOKAHEAD_RADIUS_600 = LOOKAHEAD_D // LOOKAHEAD_G_600     # 75,876
 LOOKAHEAD_RADIUS_60 = LOOKAHEAD_D // LOOKAHEAD_G_60       # 758,760
 
 # ceil(45,526,200 / 600) = 75,877 base blocks, so k = 75,876 = D / G: the
-# first window at which the closed form returns the saturation cap.
-GUARD_WINDOW = 45_526_200
+# first count at which the closed form returns the trivial maximum.
+GUARD_WINDOW_TICKS = 45_526_200
+GUARD_BLOCKS = GUARD_WINDOW_TICKS // BASE                 # 75,877
+
+# An illustrative node window: one day of ticks, and the count it holds at the
+# base interval. NOT a precondition of the function.
+EXAMPLE_WINDOW_TICKS = 86_400
+EXAMPLE_WINDOW_BLOCKS = EXAMPLE_WINDOW_TICKS // BASE      # 144
 
 # name, config, eps, beta, tau, disable_cap, expected
 LIMIT_PINS = [
@@ -484,7 +453,7 @@ STATE_PINS = [
      16_000_000, 16_000_000, 32_000_000, True),
     ("min_step_grow_600_hit", "mainnet",
      (10_767_833, 16_000_000, 16_000_000, 600), [(0, 600)],
-     16_000_001, 16_000_000, 32_000_001, True),
+     16_000_001, 16_000_000 if False else 16_000_000, 32_000_001, True),
     ("min_step_grow_60_miss", "mainnet",
      (1_167_834, 16_000_000, 16_000_000, 60), [(0, 60)],
      16_000_000, 16_000_000, 3_200_000, False),
@@ -540,46 +509,39 @@ STATE_PINS = [
      EPSMAX, BETAMAX, 1_229_782_938_247_303_436, False),
 ]
 
-# name, config, init, kind, args, disable_cap, bound, legacy_exact.
-# Constant: args = (count,). Download: args = (tickWindow,).
+# name, config, init, interval, count, disable_cap, bound, legacy_exact.
 #
 # `bound` is the closed-form pin (equality); `legacy_exact` is what the
-# pre-CHIP per-block drive returned (>=), and is also what the Python oracle
-# must still reproduce. The two coincide at k = 0 and in the saturated tails.
+# deployed per-block drive returns (>=), and is also what the Python oracle
+# must still reproduce.
 LOOK_PINS = [
-    ("lookahead_const_1", "mainnet",
+    ("lookahead_count1", "mainnet",
      (32_000_000, 16_000_000, 16_000_000, 600),
-     "constant", (1,), True, 32_001_889, 32_001_889),
-    ("lookahead_const_2", "mainnet",
+     BASE, 1, True, 32_001_889, 32_001_889),
+    ("lookahead_count2", "mainnet",
      (32_000_000, 16_000_000, 16_000_000, 600),
-     "constant", (2,), True, 32_004_208, 32_003_778),
-    ("lookahead_const_10_60", "mainnet",
+     BASE, 2, True, 32_004_208, 32_003_778),
+    ("lookahead_count12", "mainnet",
+     (32_000_000, 16_000_000, 16_000_000, 600),
+     BASE, 12, True, 32_027_408, 32_022_662),
+    ("lookahead_ten_at_60", "mainnet",
      (3_200_000, 16_000_000, 16_000_000, 60),
-     "constant", (10,), True, 3_200_227, 3_200_189),
-    ("lookahead_download_600_full600", "mainnet",
-     (32_000_000, 16_000_000, 16_000_000, 600),
-     "download", (600,), True, 32_001_889, 32_001_889),
-    ("lookahead_download_1200_full600", "mainnet",
-     (32_000_000, 16_000_000, 16_000_000, 600),
-     "download", (1200,), True, 32_004_208, 32_003_778),
-    ("lookahead_download_7200_full600", "mainnet",
-     (32_000_000, 16_000_000, 16_000_000, 600),
-     "download", (7200,), True, 32_027_408, 32_022_662),
-    ("lookahead_download_600_floor600", "mainnet",
+     60, 10, True, 3_200_227, 3_200_189),
+    ("lookahead_empty_tip", "mainnet",
      (0, 16_000_000, 16_000_000, 600),
-     "download", (600,), True, 32_000_000, 32_000_000),
-    ("lookahead_download_600_full60", "mainnet",
+     BASE, 1, True, 32_000_000, 32_000_000),
+    ("lookahead_tip60_read_at_600", "mainnet",
      (3_200_000, 16_000_000, 16_000_000, 60),
-     "download", (600,), True, 32_000_189, 32_000_189),
-    ("lookahead_download_1200_full60", "mainnet",
+     BASE, 1, True, 32_000_189, 32_000_189),
+    ("lookahead_tip60_read_at_600_x2", "mainnet",
      (3_200_000, 16_000_000, 16_000_000, 60),
-     "download", (1200,), True, 32_002_508, 32_002_078),
-    ("lookahead_download_max_window_saturated", "mainnet",
+     BASE, 2, True, 32_002_508, 32_002_078),
+    ("lookahead_at_maxima", "mainnet",
      (MAXSAFE, EPSMAX, BETAMAX, 600),
-     "download", (86_400,), True, MAXSAFE, MAXSAFE),
-    ("lookahead_download_guard_saturated", "mainnet",
+     BASE, EXAMPLE_WINDOW_BLOCKS, True, MAXSAFE, MAXSAFE),
+    ("lookahead_radius_guard", "mainnet",
      (MAXSAFE, EPSMAX, BETAMAX, 600),
-     "download", (GUARD_WINDOW,), True, MAXSAFE, MAXSAFE),
+     BASE, GUARD_BLOCKS, True, MAXSAFE, MAXSAFE),
 ]
 
 
@@ -594,6 +556,9 @@ def verify_embedded(ck):
     ck.eq("bound.radius_60", LOOKAHEAD_RADIUS_60, 758_760)
     ck.eq("bound.radius_60_is_10x", LOOKAHEAD_RADIUS_60,
           10 * LOOKAHEAD_RADIUS_600)
+    ck.eq("bound.guard_blocks", GUARD_BLOCKS, 75_877)
+    ck.eq("bound.guard_is_radius_plus_one", GUARD_BLOCKS - 1,
+          LOOKAHEAD_RADIUS_600)
 
     for name, cfg_name, eps, beta, tau, cap_off, exp in LIMIT_PINS:
         st = TicksState(configs[cfg_name], 0, eps, beta, tau)
@@ -616,20 +581,17 @@ def verify_embedded(ck):
             ck.eq(name + ".legacy.eps", ls.control, ee)
             ck.eq(name + ".legacy.beta", ls.beta, eb)
 
-    for (name, cfg_name, init, kind, args, cap_off, exp, legacy) in LOOK_PINS:
+    for (name, cfg_name, init, interval, count, cap_off, exp,
+         legacy) in LOOK_PINS:
         cfg = configs[cfg_name]
         st = TicksState(cfg, *init)
-        if kind == "constant":
-            got = st.lookahead_bound(args[0], cap_off)
-            oracle = st.lookahead(args[0], cap_off)
-        else:
-            got = st.lookahead_download_bound(args[0], cap_off)
-            oracle = st.lookahead_download(args[0], cap_off)
+        got = st.lookahead_bound(count, interval, cap_off)
+        oracle = st.lookahead_exact(count, interval, cap_off)
         ck.eq(name + ".bound", got, exp)
         ck.ok(name + ".bound>=legacy", got >= legacy)
-        # The pin for the pre-change drive must still be what the drive
-        # produces -- otherwise the >= above is being checked against a
-        # number nothing reproduces any more.
+        # The pin for the drive must still be what the drive produces --
+        # otherwise the >= above is being checked against a number nothing
+        # reproduces any more.
         ck.eq(name + ".legacy", oracle, legacy)
 
     # Config identity checks (mirror the chainparams.cpp asserts).
@@ -643,17 +605,19 @@ def verify_embedded(ck):
 
 
 def verify_bound_oracle(ck):
-    """bound >= exact on a state/k grid, plus a tightness ceiling and
-    monotonicity in k.
+    """bound >= exact on a state/count grid, plus a tightness ceiling and
+    monotonicity in count.
 
     This is what makes the closed form more than "a number that happens to
-    match at eleven points". Python's unbounded integers also make it an
+    match at nine points". Python's unbounded integers also make it an
     independent check on the C++ __uint128 handling: an overflow inside the
     u128 chain would show up here as bound < exact.
+
+    The drive compared against is the deployed loop, stepped for the whole
+    span with no stopping rule, so this comparison is unconditional.
     """
     configs = {name: Config(**kw) for name, kw in CONFIGS.items()}
-    ks = (0, 1, 2, 3, 5, 9, 11, 21, 55, 143)
-    windows = (1, 599, 600, 601, 1200, 7200, 86_400)
+    counts = (1, 2, 3, 5, 9, 13, 21, 55, 65, 101, 145, 600, 2048)
 
     for name in ("mainnet", "chipnet"):
         cfg = configs[name]
@@ -666,13 +630,11 @@ def verify_bound_oracle(ck):
             for beta in betas:
                 for tau in (BASE, 60):
                     # "full tip": the stored size is this state's own limit.
-                    # Also sweep an empty tip (blockSize = 0 -- what
-                    # `abla_cli --lookahead` starts from, where the exact
-                    # first step is a no-op rather than a growth) and a
+                    # Also sweep an empty tip (blockSize = 0) and a
                     # 2x-limit tip (exercises the input clamp). The first
-                    # step is computed identically by bound and oracle, so
-                    # it cancels; sweeping more stored sizes pins that it
-                    # keeps cancelling.
+                    # step is computed identically by bound and oracle, so it
+                    # cancels; sweeping more stored sizes pins that it keeps
+                    # cancelling.
                     #
                     # The U64 clamp is load-bearing: 2 * full exceeds
                     # 2^64-1 at the maxima, where blockSize is a uint64 in
@@ -681,48 +643,41 @@ def verify_bound_oracle(ck):
                     for stored in (full, 0, min(2 * full, U64)):
                         st = TicksState(cfg, stored, eps, beta, tau)
                         prev = -1
-                        for k in ks:
-                            b = st.lookahead_bound(k + 1, True)
-                            e = st.lookahead(k + 1, True)
-                            tag = ("%s eps=%d beta=%d tau=%d stored=%d k=%d"
-                                   % (name, eps, beta, tau, stored, k))
+                        for count in counts:
+                            b = st.lookahead_bound(count, tau, True)
+                            e = st.lookahead_exact(count, tau, True)
+                            tag = ("%s eps=%d beta=%d tau=%d stored=%d n=%d"
+                                   % (name, eps, beta, tau, stored, count))
                             ck.ok(tag + " bound>=exact", b >= e)
                             ck.ok(tag + " monotone", b >= prev)
-                            if k <= 11:
-                                # Over short spans the dropped decay cannot
-                                # account for more than 1%.
+                            # Over short spans the dropped decay cannot
+                            # account for more than 1%. Longer spans are held
+                            # only to the >= above. Count-1 <= 64 covers every
+                            # pinned row (the largest is 11) with room.
+                            if count - 1 <= 64:
                                 ck.ok(tag + " tight",
                                       b <= e + max(e // 100, 1))
                             prev = b
-                        for w in windows:
-                            saturated = [False]
-                            b = st.lookahead_download_bound(w, True)
-                            e = st.lookahead_download(w, True, saturated)
-                            tag = ("%s eps=%d beta=%d tau=%d stored=%d w=%d"
-                                   % (name, eps, beta, tau, stored, w))
-                            ck.ok(tag + " download>=exact", b >= e)
-                            # Tightness only where the drive ran the whole
-                            # window. Once control reaches epsilonMax the drive
-                            # stops after that block while the bound keeps
-                            # compounding from eps0, so the two diverge by far
-                            # more than the dropped decay (2.08% at the largest
-                            # window vs 0.19% on the growth path). That regime
-                            # is bounded by the >= above only; the CHIP's "under
-                            # one percent" claim is about the growth path.
-                            if not saturated[0]:
-                                ck.ok(tag + " download tight",
-                                      b <= e + max(e // 100, 1))
 
-    # The guard boundary must not divide by zero, and must return the cap.
-    for name in ("mainnet",):
-        cfg = configs[name]
-        radius = LOOKAHEAD_D // LOOKAHEAD_G_600
-        for k in (radius - 1, radius, radius + 1):
-            st = TicksState(cfg, MAXSAFE, EPSMAX, BETAMAX, BASE)
-            b = st.lookahead_bound(k + 1, True)
-            e = st.lookahead(k + 1, True)
-            ck.ok("guard k=%d bound>=exact" % k, b >= e)
-            ck.eq("guard k=%d returns cap" % k, b, cfg.epsilonMax + cfg.betaMax)
+                            # At the base interval with factor 1 the exact
+                            # drive must still match verbatim BCHN: same loop,
+                            # same starting state, whole span, clips included.
+                            if tau == BASE and cfg.scalingFactor == 1:
+                                ls = LegacyState(cfg, stored, eps, beta)
+                                ck.eq(tag + " legacy", e,
+                                      ls.lookahead(count, True))
+
+    # The AM-GM radius must not divide by zero, and past it the trivial
+    # maximum must be returned.
+    cfg = configs["mainnet"]
+    radius = LOOKAHEAD_D // LOOKAHEAD_G_600
+    for k in (radius - 1, radius, radius + 1):
+        st = TicksState(cfg, MAXSAFE, EPSMAX, BETAMAX, BASE)
+        count = k + 1
+        b = st.lookahead_bound(count, BASE, True)
+        e = st.lookahead_exact(count, BASE, True)
+        ck.ok("guard n=%d bound>=exact" % count, b >= e)
+        ck.eq("guard n=%d trivial maximum" % count, b, MAXSAFE)
 
 
 def verify_json(path, ck):
@@ -809,19 +764,13 @@ def verify_json(path, ck):
     for rec in data["lookaheads"]:
         cfg = configs[rec["config"]]
         init = rec["initial"]
-        iblk, ieps, ibeta, itau = (int(init["blockSize"]),
-                                   int(init["epsilon"]),
-                                   int(init["beta"]), int(init["tau"]))
-        st = TicksState(cfg, iblk, ieps, ibeta, itau)
+        st = TicksState(cfg, int(init["blockSize"]), int(init["epsilon"]),
+                        int(init["beta"]), int(init["tau"]))
+        interval = int(rec["blockIntervalTime"])
+        count = int(rec["count"])
         cap_off = bool(rec["disableCap"])
-        if rec["kind"] == "constant":
-            arg = int(rec["args"]["count"])
-            got = st.lookahead_bound(arg, cap_off)
-            oracle = st.lookahead(arg, cap_off)
-        else:
-            arg = int(rec["args"]["tickWindow"])
-            got = st.lookahead_download_bound(arg, cap_off)
-            oracle = st.lookahead_download(arg, cap_off)
+        got = st.lookahead_bound(count, interval, cap_off)
+        oracle = st.lookahead_exact(count, interval, cap_off)
         legacy = int(rec["legacyExact"])
         ck.eq("json.lookahead.%s.bound" % rec["name"], got,
               int(rec["expected"]))
@@ -905,11 +854,8 @@ def report(taus):
 
     print()
     print("=" * 72)
-    print("saturation fixed point (cap REMOVED -- full uncapped blocks)")
+    print("epsilonMax/betaMax fixed point (cap REMOVED -- full uncapped blocks)")
     print("=" * 72)
-    # Named so the note below cannot drift from drive()'s actual limit, and
-    # so a non-convergence is visible rather than silently reported as a
-    # reached state.
     max_iters = 25_000_000
     for tau in taus:
         iters, s, eh, bh, tail = drive(mn, tau, max_iters=max_iters)
@@ -926,10 +872,10 @@ def report(taus):
               % (s.control == mn.epsilonMax and s.beta == mn.betaMax))
         print("    last step (eps, beta, limit): %s" % (tail[-1],))
         # NOT the same quantity as "blocks to epsilonMax" above: the bound
-        # returns epsilonMax + betaMax from k = D / G onwards, which is far
-        # earlier than the drive actually clips. Printing them adjacent
-        # without this note reads as a contradiction (75,876 vs ~1,965,530).
-        print("    bound gives up (k = D/G) at : %d  (drive clips at %s)"
+        # returns the trivial maximum from k = D / G onwards, which is far
+        # earlier than the drive actually reaches epsilonMax. Printing them
+        # adjacent without this note reads as a contradiction.
+        print("    bound gives up (k = D/G) at : %d  (drive reaches epsMax at %s)"
               % (LOOKAHEAD_D // (tau * (ZETA_XB7 - B7)), eh))
 
     print()
@@ -949,11 +895,6 @@ def report(taus):
     print("=" * 72)
     print("tau-invariance of the fixed point (one full uncapped block)")
     print("=" * 72)
-    # Follows --tau, so an exploratory run covers the cadences it asked for.
-    # 600 and 60 are always included: they are the anchors the invariance
-    # claim is about, and keeping them means a plain --report still shows
-    # both. This loop is one block per tau, so the union costs nothing --
-    # unlike the drive above, which follows taus alone.
     for tau in sorted(set(taus) | {BASE, 60}):
         full = muldiv(mn.epsilonMax + mn.betaMax, tau, BASE)
         # Seed the STORED size: NextBlockState amplifies the stored block, not
@@ -975,7 +916,7 @@ def main():
     ap.add_argument("--report", action="store_true",
                     help="print derived constants and exploratory output")
     ap.add_argument("--tau", type=int, action="append",
-                    help="tau(s) for the --report saturation drive "
+                    help="tau(s) for the --report fixed-point drive "
                          "(default 600)")
     args = ap.parse_args()
 

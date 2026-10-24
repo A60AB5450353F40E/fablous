@@ -75,6 +75,8 @@ bool Config::IsValid(const char **err) const {
         if (err) *err = "Error, gammaReciprocal sanity check failed";
         return false;
     }
+    // Carried over verbatim from abla_legacy. The first disjunct is dead (MIN_DELTA == 0 and the
+    // expression is unsigned), and is kept only so the two validators stay diffable.
     if (delta + 1u <= MIN_DELTA || delta > MAX_DELTA) {
         if (err) *err = "Error, delta sanity check failed";
         return false;
@@ -225,43 +227,38 @@ namespace {
 
 using u128 = __uint128_t;
 
-// Upper bound on s_k = epsilon_k + beta_k after `k` more full blocks at `tau`,
-// given the state (s0 = eps0 + beta0, eps0) that the callers reach with the one
-// exact transition they perform first. Exact for k == 0.
+// Upper bound on s_k = epsilon_k + beta_k after `k` further transitions, starting from a state whose own block is
+// full (blockSize == its limit) at interval `interval`, where every following block is also full and also has that
+// interval. Exact for k == 0.
 //
-// A full block has x' = eps + beta, so the amplified size equals the
-// buffer-inclusive limit, bytesToAdd == bytesMax, and the offset cancels: the
-// control step is d = floor(eps * G / D) with G = tau * (zeta - B7) and
+// A full block has x' = eps + beta, so the amplified size equals the buffer-inclusive limit, bytesToAdd == bytesMax,
+// and the offset cancels: the control step is d = floor(eps * G / D) with G = interval * (zeta - B7) and
 // D = 600 * B7 * gamma. Hence
 //     eps_{n+1} <= eps_n * (1 + G/D)
-//     s_{n+1}   <= s_n + (1 + delta) * eps_n * G/D        (decay dropped)
-// Both survive the epsilonMax / betaMax clips: a clip only lowers a component,
-// and the gear term is charged from the UNCLIPPED step, which is why the sum --
-// not eps and beta separately -- is the quantity that stays bounded once eps is
-// pinned at its maximum.
+//     s_{n+1}   <= s_n + (1 + delta) * (G/D) * eps_n       (elastic buffer decay dropped)
+// Both survive the epsilonMax / betaMax clips: a clip only lowers a component, and the gear term is charged from the
+// UNCLIPPED step, which is why the sum -- not eps and beta separately -- is the quantity that stays bounded once eps
+// is pinned at its maximum.
 //
-// Summing the geometric series and using AM-GM over k copies of (1 + G/D) and
-// one of (1 - kG/D), i.e. (1+g)^k * (1-kg) <= 1, gives
-//     s_k <= s0 + (1 + delta) * eps0 * k * G / (D - k * G),   k*G < D
-// Every step of the drive truncates downward, so flooring the right-hand side
-// stays an upper bound on the integer s_k.
-uint64_t BoundSumAfterFull(const Config &config, uint64_t tau, uint64_t s0,
-                           uint64_t eps0, uint64_t k) {
+// Summing the geometric series and using AM-GM over k copies of (1 + G/D) and one of (1 - k*G/D), i.e.
+// (1 + g)^k * (1 - k*g) <= 1, gives
+//     s_k <= s_0 + (1 + delta) * eps_0 * k*G / (D - k*G),    k*G < D
+// Every step of the drive truncates downward, so flooring the right-hand side stays an upper bound on the integer s_k.
+uint64_t BoundSumAfterFullBlocks(const Config &config, uint64_t interval,
+                                 uint64_t s0, uint64_t eps0, uint64_t k) {
     if (k == 0) {
         return s0;
     }
 
-    const uint64_t G = tau * (config.zeta_xB7 - B7);
+    // G >= 1 always: zeta_xB7 >= MIN_ZETA_XB7 > B7, and interval >= MIN_BLOCK_INTERVAL_TIME == 1.
+    const uint64_t G = interval * (config.zeta_xB7 - B7);
     const uint64_t D = BASE_BLOCK_INTERVAL_TIME * B7 * config.gammaReciprocal;
     const u128 sat = u128(config.epsilonMax) + u128(config.betaMax);
 
-    // Past the radius of the AM-GM form the bound is vacuous, so fall back to
-    // the trivial maximum: a clip only lowers a component, so eps + beta can
-    // never exceed epsilonMax + betaMax. This is NOT a claim that the drive has
-    // saturated -- from the floor state it takes ~1,965,530 base blocks to reach
-    // epsilonMax, far past this radius -- just the only safe answer once the
-    // division is unavailable. The guard also keeps D - k*G positive;
-    // D/G >= 9484 on any valid config.
+    // Past the radius of the AM-GM form the summation has no closed equivalent, so fall back to the trivial maximum:
+    // a clip only lowers a component, so eps + beta can never exceed epsilonMax + betaMax. This is a limit of the
+    // FORMULA, not a claim that the drive stops -- the exact loop keeps stepping and clipping across the whole span.
+    // The guard also keeps D - k*G positive. For the mainnet rates at interval 600, D / G = 75,876.
     if (k >= D / G) {
         return static_cast<uint64_t>(sat);
     }
@@ -272,58 +269,38 @@ uint64_t BoundSumAfterFull(const Config &config, uint64_t tau, uint64_t s0,
     return static_cast<uint64_t>(std::min<u128>(u128(s0) + inc, sat));
 }
 
-uint64_t LimitFromSum(const Config &config, uint64_t sum, uint64_t tau,
+// Read the internal sum back as a block size limit, mirroring GetBlockSizeLimit: scale by the interval, then apply
+// the 2GB cap unless disabled.
+uint64_t LimitFromSum(const Config &config, uint64_t sum, uint64_t interval,
                       bool disable2GBCap) {
     const uint64_t limit =
-        muldiv(sum, tau, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
+        muldiv(sum, interval, BASE_BLOCK_INTERVAL_TIME * config.scalingFactor);
     return disable2GBCap ? limit : std::min<uint64_t>(limit, MAX_BLOCK_SIZE);
 }
 
 } // namespace
 
 uint64_t State::CalcLookaheadBlockSizeLimit(const Config &config, size_t count,
+                                            uint64_t interval,
                                             bool disable2GBCap) const {
     if (count == 0) {
         return GetBlockSizeLimit(config, disable2GBCap);
     }
 
-    // The interval never changes across the drive, so the whole span is at tau.
-    const uint64_t tau = blockIntervalTime;
+    assert(interval >= MIN_BLOCK_INTERVAL_TIME &&
+           interval <= MAX_BLOCK_INTERVAL_TIME);
 
-    // The first transition, exactly: it responds to this state's stored block
-    // size, and its result is the state the remaining blocks start from.
+    // The first transition, exactly: it responds to this state's stored block size and stored interval, and its
+    // result -- a full block at `interval` -- is the state the remaining count - 1 blocks start from. Using
+    // GetNextBlockSizeLimit to supply the size keeps this identical to the per-block loop's first iteration.
     const State s = NextBlockState(
-        config, GetNextBlockSizeLimit(config, tau, disable2GBCap), tau);
+        config, GetNextBlockSizeLimit(config, interval, disable2GBCap),
+        interval);
 
-    const uint64_t sum0 = s.GetControlBlockSize() + s.GetElasticBufferSize();
-    const uint64_t bound = BoundSumAfterFull(
-        config, tau, sum0, s.GetControlBlockSize(),
-        static_cast<uint64_t>(count) - 1);
-    return LimitFromSum(config, bound, tau, disable2GBCap);
-}
-
-uint64_t State::CalcDownloadLookahead(const Config &config, uint64_t tickWindow,
-                                      bool disable2GBCap) const {
-    if (tickWindow == 0) {
-        return GetBlockSizeLimit(config, disable2GBCap);
-    }
-
-    // Window counted in whole base-interval blocks: ceil(tickWindow / 600).
-    const uint64_t count = tickWindow / BASE_BLOCK_INTERVAL_TIME +
-                           (tickWindow % BASE_BLOCK_INTERVAL_TIME != 0);
-
-    // The first transition is exact: it reads THIS state's stored block size and
-    // interval, giving the true internal state of the upcoming block, and stores
-    // the base interval so the rest of the span is in base units.
-    const uint64_t firstFull =
-        GetNextBlockSizeLimit(config, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
-    const State s = NextBlockState(config, firstFull, BASE_BLOCK_INTERVAL_TIME);
-
-    const uint64_t sum0 = s.GetControlBlockSize() + s.GetElasticBufferSize();
-    const uint64_t bound = BoundSumAfterFull(
-        config, BASE_BLOCK_INTERVAL_TIME, sum0, s.GetControlBlockSize(),
-        count - 1);
-    return LimitFromSum(config, bound, BASE_BLOCK_INTERVAL_TIME, disable2GBCap);
+    const uint64_t bound = BoundSumAfterFullBlocks(
+        config, interval, s.GetControlBlockSize() + s.GetElasticBufferSize(),
+        s.GetControlBlockSize(), static_cast<uint64_t>(count) - 1);
+    return LimitFromSum(config, bound, interval, disable2GBCap);
 }
 
 bool State::IsValid(const Config &config, const char **err) const {

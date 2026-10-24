@@ -1,5 +1,5 @@
 {
-  "description": "ABLA (ticks variant) identity and edge-case vectors. These complement the abla_equiv-derived vectors in tests/abla/ (which pin statistical equivalence against 600s bases over long random sequences): every expected value here is a hand-derived golden pin, and the generator refuses to emit unless the reference reproduces every pin. Semantics: a state's (epsilon, beta) respond to the state's STORED blockSize and blockIntervalTime -- the block being responded to; NextBlockState(cfg, x, tau) stores (x, tau) in the returned state and drives the following transition, matching consensus where the limit for block N+1 reflects block N. The block size limit is (epsilon+beta) * tau / (600 * scalingFactor), a single muldiv truncation. Configs mirror BCHN chainparams.cpp: mainnet/regtest 32 MB dynamic, testnet3 32 MB fixed, testnet4 2 MB fixed, chipnet 2 MB dynamic, scalenet 256 MB dynamic, plus mainnet rates at INTERNAL_SCALING_FACTOR = 1000 (normative for the scaling behaviour only; results are NOT expected to agree across factors -- the s1000 vector documents a +1 byte output difference vs factor 1). Vectors flagged differential run the verbatim BCHN algorithm (abla_legacy) in lockstep at tau=600, factor 1, requiring bit-for-bit equal (epsilon, beta) and limit at every step -- the in-repo enforcement of the CHIP's requirement that the 600-tick, factor-1 case match the existing BCHN implementation; consumers MAY additionally cross-check those vectors against BCHN's published abla_test_vectors. The one_full_600/ten_full_60 pair pins the per-unit-time invariance claim as exact integers: identical epsilon, beta differing by exactly +1 internal unit (per-block decay truncation 10x42 vs one 421). The r_min / r_max / r_max_invariance / defense_50pct vectors pin the control function's rate identities (r_min = -gamma, r_max = gamma*(zeta-1) independent of the buffer state, and the 50% defense level where the downward rate equals r_max). The mainnet_cap_* and mainnet_maxima_* vectors pin the 2 GB cap boundary and the maxima / overflow edge (epsilonMax, betaMax, sum == maxSafe), where both std::min clips fire; the saturation vectors pin the tau-invariance of that fixed point and contrast the grow regime of a full uncapped block with the shrink regime of a real 2 GB block at the maxima. The min_step vectors pin the minimum detectable deviations (~101166 B grow, ~25292 B shrink), tau-invariant in internal units. The chipnet vectors document that the post-activation 200 KB floor is effectively frozen under sustained full blocks (~1 byte per full block of growth), which is intended behavior per the CHIP's Chain-Level Floors. The lookahead arrays pin the CLOSED-FORM upper bound, not the exact drive. Both entry points are O(1): `download` counts ceil(tickWindow / 600) whole base-interval blocks, drives the first out of the tip at its own size and interval (the exact state of the upcoming block), and bounds the rest in closed form; `constant` bounds the same way at the state's own interval. With G = tau*(zeta - B7), D = 600*B7*gammaReciprocal and k the blocks beyond the first, a full block leaves a residual of (zeta-1)*eps, so eps_0*(1+G/D)^k, and AM-GM over k copies of (1+G/D) and one of (1-kG/D) gives eps_k <= eps_0 * D/(D - k*G); each block also adds at most delta times that increment to beta, so s = epsilon + beta satisfies s_k <= s_1 + (1 + delta) * epsilon_1 * k * G / (D - k * G); bounding the SUM rather than the two components is what keeps the form valid once epsilon is pinned at epsilonMax, where the gear term keeps charging beta from the unclipped control step. Past k = D/G (75,876 base blocks at the mainnet rates, 758,760 at 60 ticks because G scales with the interval) the bound returns epsilonMax + betaMax. The result is therefore a bound, not the peak: it is >= the exact drive, and loose only by the dropped per-block decay (a few hundred bytes over a 2-hour window). Each row carries `expected` -- the bound, to be reproduced EXACTLY -- and `legacyExact` -- the pre-change exact drive, which no implementation may return less than (compare with >=). An implementation that keeps the exact drive can therefore verify the closed form against both numbers. lookahead_download_max_window_saturated (86,400 ticks) pins the epsilonMax clip path; lookahead_download_guard_saturated pins the k = D/G guard at exactly 75,877 base blocks. On a shorter-interval chain the base-unit readback over-estimates the in-force limit by at least the base/next ratio (about 10x at a 60-tick target), so the bound fails open -- it can only size a download buffer too large. epsilonMax/betaMax per config and per-step after-states are reference-computed conveniences, not pins. All integer values are decimal strings.",
+  "description": "ABLA (ticks variant) identity and edge-case vectors. These complement the abla_equiv-derived vectors in tests/abla/ (which pin statistical equivalence against 600s bases over long random sequences): every expected value here is a hand-derived golden pin, and the generator refuses to emit unless the reference reproduces every pin. Semantics: a state's (epsilon, beta) respond to the state's STORED blockSize and blockIntervalTime -- the block being responded to; NextBlockState(cfg, x, tau) stores (x, tau) in the returned state and drives the following transition, matching consensus where the limit for block N+1 reflects block N. The block size limit is (epsilon+beta) * tau / (600 * scalingFactor), a single muldiv truncation. Configs mirror BCHN chainparams.cpp: mainnet/regtest 32 MB dynamic, testnet3 32 MB fixed, testnet4 2 MB fixed, chipnet 2 MB dynamic, scalenet 256 MB dynamic, plus mainnet rates at INTERNAL_SCALING_FACTOR = 1000 (normative for the scaling behaviour only; results are NOT expected to agree across factors -- the s1000 vector documents a +1 byte output difference vs factor 1). Vectors flagged differential run the verbatim BCHN algorithm (abla_legacy) in lockstep at tau=600, factor 1, requiring bit-for-bit equal (epsilon, beta) and limit at every step -- the in-repo enforcement of the CHIP's requirement that the 600-tick, factor-1 case match the existing BCHN implementation; consumers MAY additionally cross-check those vectors against BCHN's published abla_test_vectors. The one_full_600/ten_full_60 pair pins the per-unit-time invariance claim as exact integers: identical epsilon, beta differing by exactly +1 internal unit (per-block decay truncation 10x42 vs one 421). The r_min / r_max / r_max_invariance / defense_50pct vectors pin the control function's rate identities (r_min = -gamma, r_max = gamma*(zeta-1) independent of the buffer state, and the 50% defense level where the downward rate equals r_max). The mainnet_cap_* and mainnet_maxima_* vectors pin the 2 GB cap boundary and the maxima / overflow edge (epsilonMax, betaMax, sum == maxSafe), where both std::min clips fire; the mainnet_maxima_tau60_pinned vector pins the tau-invariance of that fixed point, and mainnet_maxima_realblock contrasts the grow regime of a full uncapped block with the shrink regime of a real 2 GB block at the maxima. The min_step vectors pin the minimum detectable deviations (~101166 B grow, ~25292 B shrink), tau-invariant in internal units. The chipnet vectors document that the post-activation 200 KB floor is effectively frozen under sustained full blocks (~1 byte per full block of growth), which is intended behavior per the CHIP's Chain-Level Floors. The lookahead array pins the CLOSED-FORM upper bound, not the exact drive. The entry point takes `count` and `blockIntervalTime` and nothing else: there is no window constant and no separate download form, so a caller that thinks in ticks converts its own window to a count. It is O(1): one exact transition out of the tip (responding to the tip's own stored size and interval, which is what makes count == 1 exact), then a closed form over the remaining count - 1 full blocks at `blockIntervalTime`. With G = interval*(zeta - B7), D = 600*B7*gammaReciprocal and k the blocks beyond the first, a full block leaves a residual of (zeta-1)*eps, so eps_0*(1+G/D)^k, and AM-GM over k copies of (1+G/D) and one of (1-kG/D) gives s_k <= s_1 + (1+delta)*epsilon_1*k*G/(D - k*G); bounding the SUM rather than the two components is what keeps the form valid once epsilon is pinned at epsilonMax, where the gear term keeps charging beta from the unclipped control step. The comparison target is BCHN's per-block loop, which steps every block of the requested span UNCONDITIONALLY -- no stopping rule, no clip-aware short cut. Past k*G >= D the summation has no closed equivalent and the entry point returns the trivial maximum epsilonMax + betaMax; that is a limit of the FORMULA (a clip only lowers a component), not a claim about the drive. Each row carries `expected` -- the bound, to be reproduced EXACTLY -- and `legacyExact` -- what the deployed drive returns, which no implementation may return less than (compare with >=). An implementation that keeps the exact drive can therefore verify the closed form against both numbers. On a shorter-interval chain the base-unit readback over-estimates the in-force limit by at least the base/next ratio (about 10x at a 60-tick target), so the bound fails open -- it can only size a download buffer too large. epsilonMax/betaMax per config and per-step after-states are reference-computed conveniences, not pins. All integer values are decimal strings.",
   "constants": {
     "BASE_BLOCK_INTERVAL_TIME": "600",
     "MIN_BLOCK_INTERVAL_TIME": "1",
@@ -1261,202 +1261,148 @@
   ],
   "lookaheads": [
     {
-      "name": "lookahead_const_1",
+      "name": "lookahead_count1",
       "config": "mainnet",
-      "kind": "constant",
       "initial": {
         "blockSize": "32000000",
         "epsilon": "16000000",
         "beta": "16000000",
         "tau": "600"
       },
-      "args": {
-        "count": "1"
-      },
+      "blockIntervalTime": "600",
+      "count": "1",
       "disableCap": true,
       "expected": "32001889",
       "legacyExact": "32001889",
-      "note": "count = 1 means k = 0, and the closed form's first step is exact: the transition responds to the tip's stored full block -- one_full_600's arithmetic -- so the bound and the pre-change drive coincide at 32,001,889. This row pins that k = 0 degenerates to the exact value: kG = 0, so no increment is added and the sum is returned unchanged."
+      "note": "count == 1 means k == 0, and the first (only) step is exact: the transition responds to the tip's stored full block -- one_full_600's arithmetic -- so bound and drive coincide. Pins that k == 0 degenerates to the exact value."
     },
     {
-      "name": "lookahead_const_2",
+      "name": "lookahead_count2",
       "config": "mainnet",
-      "kind": "constant",
       "initial": {
         "blockSize": "32000000",
         "epsilon": "16000000",
         "beta": "16000000",
         "tau": "600"
       },
-      "args": {
-        "count": "2"
-      },
+      "blockIntervalTime": "600",
+      "count": "2",
       "disableCap": true,
       "expected": "32004208",
       "legacyExact": "32003778",
-      "note": "count = 2 means one geometric step (k = 1). The exact first step leaves s_1 = 16,000,210 + 16,001,679 = 32,001,889, and the sum bound adds floor(11 * 16,000,210 * 38,400 / (2,913,638,400 - 38,400)) = floor(6,758,488,704,000 / 2,913,600,000) = 2,319, giving 32,004,208 against the drive's 32,003,778. The drive's one step grows the sum by 1,889 (epsilon +210, beta +1,679), so the 430 of slack is the dropped 421 decay plus 9 of flooring -- bounding the sum rather than the components is what makes the dropped decay the whole error term."
+      "note": "count == 2 means one geometric step (k = 1). The exact first step leaves s_1 = 32,001,889, and the sum bound adds floor(11 * 16,000,210 * 38,400 / 2,913,600,000) = 2,319, giving 32,004,208 against the drive's 32,003,778. The 430 of slack is the dropped 421 decay plus 9 of flooring."
     },
     {
-      "name": "lookahead_const_10_60",
+      "name": "lookahead_count12",
       "config": "mainnet",
-      "kind": "constant",
+      "initial": {
+        "blockSize": "32000000",
+        "epsilon": "16000000",
+        "beta": "16000000",
+        "tau": "600"
+      },
+      "blockIntervalTime": "600",
+      "count": "12",
+      "disableCap": true,
+      "expected": "32027408",
+      "legacyExact": "32022662",
+      "note": "Twelve base-interval steps (a nominal two-hour window at a 600-tick cadence), so k = 11 and kG = 422,400. The exact first step leaves s_1 = 32,001,889, and the sum bound adds floor(11 * 16,000,210 * 422,400 / 2,913,216,000) = 25,519, giving 32,027,408 against the drive's 32,022,662. The 4,746 of slack is eleven dropped decays (11 * 421 = 4,631) plus 115 of flooring: 0.015%."
+    },
+    {
+      "name": "lookahead_ten_at_60",
+      "config": "mainnet",
       "initial": {
         "blockSize": "3200000",
         "epsilon": "16000000",
         "beta": "16000000",
         "tau": "60"
       },
-      "args": {
-        "count": "10"
-      },
+      "blockIntervalTime": "60",
+      "count": "10",
       "disableCap": true,
       "expected": "3200227",
       "legacyExact": "3200189",
-      "note": "The same form at tau = 60, which is why G must scale with the driven interval: G = 60*(192-128) = 3,840, not 38,400, so D/G is 758,760 rather than 75,876. The exact first step leaves s_1 = 32,000,189 and k = 9, so the bound adds floor(11 * 16,000,021 * 34,560 / (2,913,638,400 - 34,560)) = 2,087, giving 32,002,276 and, read back at the stored tau = 60, floor(32,002,276 / 10) = 3,200,227 against the drive's 3,200,189. The 38 of slack is 9 dropped decays of 42 plus 8 of flooring, already divided by 10."
+      "note": "The same form at interval 60, which is why G must scale with the driven interval: G = 60*(192-128) = 3,840, not 38,400, so D/G is 758,760 rather than 75,876. The exact first step leaves s_1 = 32,000,189 and k = 9, so the bound adds floor(11 * 16,000,021 * 34,560 / 2,913,603,840) = 2,087, giving 32,002,276 and, read back at 60, floor(32,002,276 / 10) = 3,200,227 against the drive's 3,200,189. The 38 of slack is 9 dropped decays of 42 plus 8 of flooring, already divided by 10."
     },
     {
-      "name": "lookahead_download_600_full600",
+      "name": "lookahead_empty_tip",
       "config": "mainnet",
-      "kind": "download",
-      "initial": {
-        "blockSize": "32000000",
-        "epsilon": "16000000",
-        "beta": "16000000",
-        "tau": "600"
-      },
-      "args": {
-        "tickWindow": "600"
-      },
-      "disableCap": true,
-      "expected": "32001889",
-      "legacyExact": "32001889",
-      "note": "ceil(600/600) = 1 base-interval step. At tau=600 the interval override is a no-op, so this equals lookahead_const_1 exactly, and the first step is again exact (k = 0)."
-    },
-    {
-      "name": "lookahead_download_1200_full600",
-      "config": "mainnet",
-      "kind": "download",
-      "initial": {
-        "blockSize": "32000000",
-        "epsilon": "16000000",
-        "beta": "16000000",
-        "tau": "600"
-      },
-      "args": {
-        "tickWindow": "1200"
-      },
-      "disableCap": true,
-      "expected": "32004208",
-      "legacyExact": "32003778",
-      "note": "ceil(1200/600) = 2 base-interval steps; equals lookahead_const_2. The count is in 600-tick units regardless of the chain's own cadence."
-    },
-    {
-      "name": "lookahead_download_7200_full600",
-      "config": "mainnet",
-      "kind": "download",
-      "initial": {
-        "blockSize": "32000000",
-        "epsilon": "16000000",
-        "beta": "16000000",
-        "tau": "600"
-      },
-      "args": {
-        "tickWindow": "7200"
-      },
-      "disableCap": true,
-      "expected": "32027408",
-      "legacyExact": "32022662",
-      "note": "ceil(7200/600) = 12 base-interval steps (a nominal 2-hour window), so k = 11 and kG = 422,400. The exact first step leaves s_1 = 32,001,889, and the sum bound adds floor(11 * 16,000,210 * 422,400 / 2,913,216,000) = 25,519, giving 32,027,408 against the 12-step drive's 32,022,662. The 4,746 of slack is eleven dropped decays (11 * 421 = 4,631) plus 115 of flooring: 0.015%."
-    },
-    {
-      "name": "lookahead_download_600_floor600",
-      "config": "mainnet",
-      "kind": "download",
       "initial": {
         "blockSize": "0",
         "epsilon": "16000000",
         "beta": "16000000",
         "tau": "600"
       },
-      "args": {
-        "tickWindow": "600"
-      },
+      "blockIntervalTime": "600",
+      "count": "1",
       "disableCap": true,
       "expected": "32000000",
       "legacyExact": "32000000",
       "note": "One base-interval step from an empty 600-tick floor tip: the tip contributes no growth (amplified 0, shrink branch, clamped at the floor), so the first step is a no-op and k = 0 leaves (16M, 16M); the base-unit limit is 32,000,000."
     },
     {
-      "name": "lookahead_download_600_full60",
+      "name": "lookahead_tip60_read_at_600",
       "config": "mainnet",
-      "kind": "download",
       "initial": {
         "blockSize": "3200000",
         "epsilon": "16000000",
         "beta": "16000000",
         "tau": "60"
       },
-      "args": {
-        "tickWindow": "600"
-      },
+      "blockIntervalTime": "600",
+      "count": "1",
       "disableCap": true,
       "expected": "32000189",
       "legacyExact": "32000189",
-      "note": "One base block of window from a full 60-tick tip: the window holds ceil(600/600) = 1 base block, so only the exact first transition runs. It uses the tip's real size (3.2 MB) and real interval (60), where the tip is a full 60-tick block, so the state grows (step 21, decay 42, gear 210) to (16,000,021, 16,000,168). Read back at the 600-tick base interval that is 32,000,189, about 10x the in-force 60-tick limit: the bound fails open."
+      "note": "A full 60-tick tip, one block, asked about at the 600-tick base interval. The exact first transition uses the tip's REAL size (3.2 MB) and REAL interval (60), so the state grows (step 21, decay 42, gear 210) to (16,000,021, 16,000,168); read back at 600 that is 32,000,189, about 10x the in-force 60-tick limit. The bound fails open."
     },
     {
-      "name": "lookahead_download_1200_full60",
+      "name": "lookahead_tip60_read_at_600_x2",
       "config": "mainnet",
-      "kind": "download",
       "initial": {
         "blockSize": "3200000",
         "epsilon": "16000000",
         "beta": "16000000",
         "tau": "60"
       },
-      "args": {
-        "tickWindow": "1200"
-      },
+      "blockIntervalTime": "600",
+      "count": "2",
       "disableCap": true,
       "expected": "32002508",
       "legacyExact": "32002078",
-      "note": "Two base blocks of window from the same full 60-tick tip: the exact first transition lands (16,000,021, 16,000,168) at the base interval, so s_1 = 32,000,189, and the one remaining block is driven at the base interval, hence G = 38,400 for that step. The bound adds floor(11 * 16,000,021 * 38,400 / 2,913,600,000) = 2,319, giving 32,002,508 against the drive's 32,002,078; the +430 is one dropped decay plus flooring."
+      "note": "Two blocks from the same full 60-tick tip, asked about at 600: the exact first transition lands (16,000,021, 16,000,168) at the base interval, so s_1 = 32,000,189, and the one remaining block is driven at the base interval, hence G = 38,400 for that step. The bound adds 2,319, giving 32,002,508 against the drive's 32,002,078; the +430 is one dropped decay plus flooring."
     },
     {
-      "name": "lookahead_download_max_window_saturated",
+      "name": "lookahead_at_maxima",
       "config": "mainnet",
-      "kind": "download",
       "initial": {
         "blockSize": "12297829382473034368",
         "epsilon": "2837960626724546304",
         "beta": "9459868755748488064",
         "tau": "600"
       },
-      "args": {
-        "tickWindow": "86400"
-      },
+      "blockIntervalTime": "600",
+      "count": "144",
       "disableCap": true,
       "expected": "12297829382473034368",
       "legacyExact": "12297829382473034368",
-      "note": "The largest recommended download window (one day of ticks) from the (epsilonMax, betaMax) fixed point. 144 base blocks are still far short of k = 75,876, so this row pins the OTHER saturation path: eps is clipped to epsilonMax by the min(), beta stays at betaMax, and the result is maxSafe with the cap off. Both the bound and the pre-change drive return 12,297,829,382,473,034,368, because the drive stops as soon as the control function is saturated."
+      "note": "An illustrative one-day window (86,400 ticks = 144 base blocks) from the (epsilonMax, betaMax) fixed point. The state is its own fixed point, so each of the 144 driven blocks leaves it pinned and both bound and drive return maxSafe. The equality is a property of that state, not of any stopping rule: the drive steps all 144 blocks."
     },
     {
-      "name": "lookahead_download_guard_saturated",
+      "name": "lookahead_radius_guard",
       "config": "mainnet",
-      "kind": "download",
       "initial": {
         "blockSize": "12297829382473034368",
         "epsilon": "2837960626724546304",
         "beta": "9459868755748488064",
         "tau": "600"
       },
-      "args": {
-        "tickWindow": "45526200"
-      },
+      "blockIntervalTime": "600",
+      "count": "75877",
       "disableCap": true,
       "expected": "12297829382473034368",
       "legacyExact": "12297829382473034368",
-      "note": "ceil(45,526,200 / 600) = 75,877 base blocks, so k = 75,876 = D / G exactly: the first window at which the geometric series leaves its radius and the bound must return the saturation cap rather than divide by D - k*G = 0. Both the bound and the drive return maxSafe. This is the only vector that exercises the k >= D/G guard; the property block additionally checks k = D/G - 1 and D/G + 1 against the in-repo exact drive."
+      "note": "ceil(45,526,200 / 600) = 75,877 base blocks, so k = 75,876 = D / G exactly: the first count at which the AM-GM form has no closed equivalent and the entry point must return epsilonMax + betaMax rather than divide by D - k*G = 0. The drive still steps all 75,877 blocks and lands on the same value because the state is its own fixed point."
     }
   ],
   "validation": {

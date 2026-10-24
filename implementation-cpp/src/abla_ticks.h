@@ -23,14 +23,6 @@ inline constexpr uint64_t DEFAULT_BLOCK_SIZE = 32'000'000u;
 // Max block size (2 GB) - was MAX_CONSENSUS_BLOCK_SIZE
 inline constexpr uint64_t MAX_BLOCK_SIZE = 2'000'000'000u;
 
-// Recommended ceiling on BLOCK_DOWNLOAD_TICK_WINDOW; node policy, not consensus.
-// NOT enforced by CalcDownloadLookahead: its closed form stays valid past this
-// because beyond k = D / G base blocks it falls back to the trivial maximum
-// (epsilonMax + betaMax), so only the buffer sizing is affected, never block
-// validity.
-inline constexpr uint64_t MAX_DOWNLOAD_TICK_WINDOW = 86'400; // one day of ticks
-static_assert(MAX_DOWNLOAD_TICK_WINDOW % BASE_BLOCK_INTERVAL_TIME == 0);
-
 /// Algorithm configuration -- this should be a part of a chain's consensus params.
 struct Config {
     /// Initial control block size value, also used as floor value
@@ -113,44 +105,36 @@ public:
     /// nextBlockIntervalTime must be > 0.
     State NextBlockState(const Config &config, uint64_t nextBlockSize, uint64_t nextBlockIntervalTime) const;
 
-    /// Returns an integer upper bound on the block size limit reached by driving `count` full blocks at THIS
-    /// state's own interval, expressed in that interval's units.
+    /// Returns an integer upper bound on the block size limit reached by driving `count` full blocks at interval
+    /// `interval`, expressed in that interval's units.
     ///
     /// O(1). Under a full block the buffer-dependent offset cancels and the control step reduces to
-    /// floor(eps * G / D), with G = tau * (zeta - B7) and D = 600 * B7 * gammaReciprocal, so epsilon grows
+    /// floor(eps * G / D), with G = interval * (zeta - B7) and D = 600 * B7 * gammaReciprocal, so epsilon grows
     /// geometrically while every block also adds at most delta times that increment to beta. Bounding epsilon
-    /// and beta as one sum is what keeps the form valid after either clip -- notably once epsilon is pinned at
+    /// and beta as one sum is what keeps the form valid across the clips -- notably once epsilon is pinned at
     /// epsilonMax, where the gear term keeps charging beta from the unclipped control step and a bound on
-    /// epsilon alone cannot capture it. See BoundSumAfterFull in abla_ticks.cpp for the derivation.
+    /// epsilon alone cannot capture it. See BoundSumAfterFullBlocks in abla_ticks.cpp for the derivation.
     ///
-    /// The result is guaranteed to be >= what the exact per-block drive returns, and is within the dropped
-    /// per-block decay of it (a few hundred bytes over a 2-hour window). Callers MUST NOT assume it equals the
-    /// exact drive; a node implementing the exact drive may compare its answer with this one using >=.
-    uint64_t CalcLookaheadBlockSizeLimit(const Config &config, size_t count, bool disable2GBCap = false) const;
-
-    /// Upper bound on the per-block block size limit anywhere within the next
-    /// `tickWindow` ticks, for download-buffer sizing. Schedule-agnostic: derived
-    /// from the base interval alone.
+    /// The comparison target is the deployed per-block loop, which steps every block of the span with no stopping
+    /// rule, so the result is guaranteed to be >= what that loop returns, unconditionally. Callers MUST NOT assume
+    /// it equals the exact drive; a node implementing the exact drive may compare its answer with this one using
+    /// >=.
     ///
-    /// Counts ceil(tickWindow / 600) whole base-interval blocks. The first is driven
-    /// out of this state at its own mined size and interval (the exact state of the
-    /// upcoming block); the rest are assumed full at the base interval and are
-    /// bounded in closed form rather than stepped. O(1), and valid for every
-    /// tickWindow > 0 -- the closed form does not need the window capped, because
-    /// past k = D / G base blocks it falls back to the trivial maximum
-    /// (epsilonMax + betaMax), which is conservative rather than a saturation claim.
+    /// The closed form exists only while k * G < D, where k = count - 1 is the number of blocks driven beyond the
+    /// first. Past that radius the summation has no closed equivalent and the trivial maximum
+    /// epsilonMax + betaMax is returned -- a property of the formula (a clip only lowers a component, so eps + beta
+    /// never exceeds that sum), not of the drive, which keeps stepping and clipping.
     ///
-    /// The bound is an upper bound, not the in-window peak: it drops the buffer's
-    /// per-block decay, which can only make it larger. Exact on a 600-tick chain
-    /// modulo that slack; on a shorter-interval chain the limit is read back in the
-    /// larger base unit, so the value over-estimates the in-force limit by at least
-    /// the base/next ratio (~10x at a 60-tick target). It fails open: it can only
-    /// over-size the download buffer, never reject a valid block.
+    /// The first transition is exact: it responds to this state's stored block size and stored interval, and is
+    /// read back at `interval`. Passing an `interval` shorter than the state's stored interval therefore
+    /// over-estimates the in-force limit by at least the ratio of the two; that is deliberate and fails open, so
+    /// it can only size a buffer too large.
     ///
-    /// Note:
-    ///   - tickWindow == 0 returns this state's own limit (the window holds no
-    ///     block); every tickWindow >= 1 drives at least one block.
-    uint64_t CalcDownloadLookahead(const Config &config, uint64_t tickWindow, bool disable2GBCap = false) const;
+    /// `count == 0` returns this state's own limit, read at the state's stored interval; count >= 1 drives at
+    /// least one block. `interval` must be in [MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME].
+    uint64_t CalcLookaheadBlockSizeLimit(const Config &config, size_t count,
+                                         uint64_t interval,
+                                         bool disable2GBCap = false) const;
 
     /// Query this block's size
     uint64_t GetBlockSize() const { return blockSize; }

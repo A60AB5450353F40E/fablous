@@ -67,6 +67,15 @@ std::optional<ParsedInput> parseLine(const std::string& line) {
     return result;
 }
 
+// The schedule constraints of the CHIP: 1 <= tau <= 600 and tau divides 600.
+// BlockTicks::validate() enforces the same pair for the whole tree, so a
+// tester that skipped the divisor rule could drive the algorithm under a
+// schedule every other component would reject.
+bool isValidInterval(uint64_t tau) {
+    return tau >= MIN_BLOCK_INTERVAL_TIME && tau <= MAX_BLOCK_INTERVAL_TIME &&
+           BASE_BLOCK_INTERVAL_TIME % tau == 0;
+}
+
 int main(int argc, char** argv) {
     CLI::App app{"ABLA Interactive Tester"};
 
@@ -118,15 +127,24 @@ int main(int argc, char** argv) {
     stateGroup->add_option("--block-size", blockSizeOpt, "Initial block size");
     stateGroup->add_option("--epsilon", epsilonOpt, "Initial control block size state");
     stateGroup->add_option("--beta", betaOpt, "Initial elastic buffer size state");
-    stateGroup->add_option("--interval-time", intervalTimeOpt, "Initial block interval time")
+    stateGroup->add_option("--interval-time", intervalTimeOpt,
+                           "Initial block interval time, i.e. the interval of the block this state responds to")
         ->check(CLI::Range(MIN_BLOCK_INTERVAL_TIME, MAX_BLOCK_INTERVAL_TIME));
 
-    // Lookahead mode
-    uint64_t lookahead = 0;
+    // Lookahead mode. `count` is the only required quantity; the interval the
+    // bounded blocks will have defaults to the next block's interval, and can
+    // be set separately to model a boundary (e.g. a 600-tick tip whose
+    // successors are 60-tick blocks).
+    std::optional<uint64_t> lookaheadOpt;
+    std::optional<uint64_t> lookaheadIntervalOpt;
     bool disableCap = false;
-    app.add_option("--lookahead", lookahead,
+    app.add_option("--lookahead", lookaheadOpt,
                    "Print an upper bound on the block size limit N blocks "
-                   "ahead, then exit (O(1) closed form, not the exact drive)");
+                   "ahead, then exit (O(1) closed form, not the exact drive)")
+        ->check(CLI::Range(uint64_t{1}, std::numeric_limits<uint64_t>::max()));
+    app.add_option("--lookahead-interval", lookaheadIntervalOpt,
+                   "Interval of the blocks being bounded (default: the next "
+                   "block's interval). Must divide 600");
     app.add_flag("--disable-2gb-cap", disableCap, "Disable the 2GB block size cap");
 
     // Output options
@@ -134,6 +152,23 @@ int main(int argc, char** argv) {
     app.add_flag("--no-header", noHeader, "Don't print CSV header");
 
     CLI11_PARSE(app, argc, argv);
+
+    // Validate the intervals up front. t0 must divide 600, matching the
+    // schedule constraints the rest of the tree enforces.
+    if (intervalTimeOpt && !isValidInterval(*intervalTimeOpt)) {
+        std::cerr << "Invalid interval time: " << *intervalTimeOpt
+                  << " (must be in [" << MIN_BLOCK_INTERVAL_TIME << ", "
+                  << MAX_BLOCK_INTERVAL_TIME
+                  << "] and divide " << BASE_BLOCK_INTERVAL_TIME << ")\n";
+        return 1;
+    }
+    if (lookaheadIntervalOpt && !isValidInterval(*lookaheadIntervalOpt)) {
+        std::cerr << "Invalid lookahead interval: " << *lookaheadIntervalOpt
+                  << " (must be in [" << MIN_BLOCK_INTERVAL_TIME << ", "
+                  << MAX_BLOCK_INTERVAL_TIME
+                  << "] and divide " << BASE_BLOCK_INTERVAL_TIME << ")\n";
+        return 1;
+    }
 
     // Build config: start from a sane base, override only what was provided.
     Config config = Config::MakeDefault(defaultBlockSize, fixedSize);
@@ -201,12 +236,25 @@ int main(int argc, char** argv) {
     }
 
     // Lookahead mode
-    if (lookahead > 0) {
+    if (lookaheadOpt) {
+        // The bound is expressed in the units of the interval the blocks ahead
+        // will have, which is the next block's interval unless overridden.
+        const uint64_t lookaheadInterval =
+            lookaheadIntervalOpt.value_or(currentNextIntervalTime);
+
+        if (*lookaheadOpt > std::numeric_limits<size_t>::max()) {
+            std::cerr << "Invalid lookahead: " << *lookaheadOpt
+                      << " exceeds this platform's size_t\n";
+            return 1;
+        }
+
         if (!noHeader) {
             std::cout << "lookahead_blocks,blocksizelimit\n";
         }
-        uint64_t limit = currentState.CalcLookaheadBlockSizeLimit(config, lookahead, disableCap);
-        std::cout << lookahead << "," << limit << "\n";
+        const uint64_t limit = currentState.CalcLookaheadBlockSizeLimit(
+            config, static_cast<size_t>(*lookaheadOpt), lookaheadInterval,
+            disableCap);
+        std::cout << *lookaheadOpt << "," << limit << "\n";
         return 0;
     }
 
@@ -241,12 +289,13 @@ int main(int argc, char** argv) {
         // Use provided interval time or keep the previous one
         uint64_t nextBlockIntervalTime = parsed->nextBlockIntervalTime.value_or(currentNextIntervalTime);
 
-        // Validate nextBlockIntervalTime
-        if (nextBlockIntervalTime < MIN_BLOCK_INTERVAL_TIME ||
-            nextBlockIntervalTime > BASE_BLOCK_INTERVAL_TIME) {
+        // Validate nextBlockIntervalTime: range and the divisor rule, matching
+        // BlockTicks::validate().
+        if (!isValidInterval(nextBlockIntervalTime)) {
             std::cerr << "Invalid interval time: " << nextBlockIntervalTime
                       << " (must be in range [" << MIN_BLOCK_INTERVAL_TIME
-                      << ", " << BASE_BLOCK_INTERVAL_TIME << "])\n";
+                      << ", " << MAX_BLOCK_INTERVAL_TIME
+                      << "] and divide " << BASE_BLOCK_INTERVAL_TIME << ")\n";
             continue;
         }
 
