@@ -860,85 +860,142 @@ Networks that need higher throughput for testing should adjust ABLA configuratio
 
 The download buffer is sized from a window measured in ticks (`BLOCK_DOWNLOAD_TICK_WINDOW`, e.g. 7,200 for 2 hours). The window is counted in whole 600-tick base blocks, and the value returned is an upper bound on the per-block block size limit anywhere within the window, read back in base units.
 
-The bound is computed in constant time from a closed form. An implementation MUST NOT step the window block by block; that produces the same answer to within the slack described under [Tightness](#tightness) and costs O(window).
+The bound is computed in constant time. An implementation MUST NOT step the window block by block: that costs `O(window)` and returns the same answer up to the slack described under [Tightness](#tightness).
 
-##### Normative procedure
+##### Integer procedure
 
-All arithmetic is unsigned integer. `muldiv(x, y, z)` returns `floor(x * y / z)` computed with a 128-bit intermediate, as used throughout ABLA. `B7 = 128`. `count`, `k`, and `tau` are tick or block counts; `epsilon0`, `beta0` are internal scaled units.
+All arithmetic below is unsigned integer. All `/` is truncating integer division. `min` clamps to the smaller operand. `B7 = 128`.
 
-**Window → count.**
+The reference uses `muldiv(x, y, z)` for every multiply-then-divide; the pseudocode calls out where a 128-bit intermediate is required, and nowhere else is needed.
 
-- If `window == 0`, return this state's own limit, `GetBlockSizeLimit`.
-- Otherwise `count = (window + 599) / 600`, integer division.
+```cpp
+// Upper bound on epsilon + beta after `k` more full blocks at interval `tau`.
+// Callers pass eps0/beta0 from the one exact first transition they perform.
+uint64_t BoundSum(const Config& cfg, uint64_t tau,
+                  uint64_t eps0, uint64_t beta0, uint64_t k)
+{
+    if (k == 0)
+        return eps0 + beta0;
 
-**Exact first block.** The first block of the window is the upcoming block, assumed full at the base interval and driven out of this state:
+    const uint64_t G   = tau * (cfg.zeta_xB7 - 128);        // >= tau, see below
+    const uint64_t D   = 600 * 128 * cfg.gammaReciprocal;
+    const uint64_t sat = cfg.epsilonMax + cfg.betaMax;       // fits uint64
 
-- `firstFull = NextBlockState(cfg, 0, 600).GetBlockSizeLimit(cfg, capFlag)`
-- `s = NextBlockState(cfg, firstFull, 600)`, and take `epsilon0 = s.epsilon`, `beta0 = s.beta`.
+    // Integer-division form, so k * G is never computed here. Triggers at or
+    // slightly before k*G >= D when D/G is not exact; both are safe because
+    // `sat` is a valid upper bound either way.
+    if (k >= D / G)
+        return sat;
 
-This transition is exact and is the only one that reads this state's stored block size and stored interval. It is not an approximation.
+    const uint64_t kG = k * G;                              // < D here
 
-**Bound over the remaining `k = count - 1` blocks**, all at the base interval:
+    // 128-bit: (1+delta) * eps0 * kG can reach ~2^98 at the configured maxima.
+    const __uint128_t inc =
+        (__uint128_t)(1 + cfg.delta) * eps0 * kG / (D - kG);
 
-- `G = 600 * (zeta_xB7 - B7)`
-- `D = 600 * B7 * gammaReciprocal`
-- `sat = epsilonMax + betaMax`
-- if `k == 0`: `sum = epsilon0 + beta0`
-- else if `k * G >= D`: `sum = sat`
-- else: `sum = min(epsilon0 + beta0 + floor((1 + delta) * epsilon0 * (k * G) / (D - k * G)), sat)`
+    // 128-bit addition, clamp, then narrow. sat < 2^64 so the cast is safe.
+    const __uint128_t sum = (__uint128_t)eps0 + beta0 + inc;
+    return (uint64_t)(sum < sat ? sum : sat);
+}
 
-In the last branch multiply before dividing, and floor once. The intermediate `(1 + delta) * epsilon0 * (k * G)` reaches at most about 2^98 at the configured maxima, so it requires a 128-bit type but cannot overflow it.
+uint64_t CalcDownloadLookahead(const State& s, const Config& cfg,
+                               uint64_t window, bool disable2GBCap)
+{
+    if (window == 0)
+        return s.GetBlockSizeLimit(cfg, disable2GBCap);
 
-**Readback.** `limit = muldiv(sum, 600, 600 * scalingFactor)`, then `min(limit, 2,000,000,000)` unless the 2 GB cap is disabled. Because 600 cancels, this is `floor(sum / scalingFactor)`.
+    const uint64_t count = (window + 599) / 600;            // >= 1 here
 
-##### Constant-count form
+    // Exact first block: the upcoming one, assumed full at the BASE interval.
+    // The only transition that reads s's own stored block size and interval.
+    const uint64_t firstFull =
+        s.NextBlockState(cfg, 0, 600).GetBlockSizeLimit(cfg, disable2GBCap);
+    const State t = s.NextBlockState(cfg, firstFull, 600);
 
-`CalcLookaheadBlockSizeLimit(config, count)` uses the same bound to cover `count` full blocks at this state's own interval:
+    const uint64_t sum = BoundSum(cfg, 600, t.epsilon, t.beta, count - 1);
 
-- If `count == 0`, return this state's own limit.
-- `tau` is this state's stored interval. `s = NextBlockState(cfg, GetNextBlockSizeLimit(cfg, tau, capFlag), tau)`, and take `epsilon0 = s.epsilon`, `beta0 = s.beta`.
-- Apply the same bound with `k = count - 1` and `G = tau * (zeta_xB7 - B7)`; `D` and `sat` are unchanged.
-- `limit = muldiv(sum, tau, 600 * scalingFactor)`, then the 2 GB cap.
+    // 600 cancels: (sum * 600) / (600 * sigma) == sum / sigma.
+    const uint64_t limit = sum / cfg.scalingFactor;
+    return disable2GBCap ? limit : min(limit, 2'000'000'000);
+}
+```
 
-The interval appears in `G`, so the guard `k * G >= D` is reached ten times later at 60 ticks than at 600: 758,760 blocks against 75,876.
+```cpp
+uint64_t CalcLookaheadBlockSizeLimit(const State& s, const Config& cfg,
+                                     uint64_t count, bool disable2GBCap)
+{
+    if (count == 0)
+        return s.GetBlockSizeLimit(cfg, disable2GBCap);
+
+    const uint64_t tau = s.blockIntervalTime;               // this state's own
+
+    const uint64_t firstFull =
+        s.NextBlockState(cfg, 0, tau).GetBlockSizeLimit(cfg, disable2GBCap);
+    const State t = s.NextBlockState(cfg, firstFull, tau);
+
+    const uint64_t sum = BoundSum(cfg, tau, t.epsilon, t.beta, count - 1);
+
+    // tau does not cancel; 128-bit intermediate (sum * tau reaches ~2^74).
+    const uint64_t limit =
+        (uint64_t)((__uint128_t)sum * tau / (600 * cfg.scalingFactor));
+    return disable2GBCap ? limit : min(limit, 2'000'000'000);
+}
+```
+
+The two entry points differ only in the interval they use and in whether that interval cancels in the readback. Everything else is shared.
+
+##### Arithmetic bounds
+
+| quantity | maximum | type |
+|---|---|---|
+| `G` | 38,400 | uint64_t |
+| `D` | 2,913,638,400 | uint64_t |
+| `sat` | 12,297,829,382,473,034,368 | uint64_t |
+| `eps0 + beta0` | at most `sat` | uint64_t |
+| `kG` | below `D` | uint64_t |
+| `(1 + delta) * eps0 * kG` | about 2^98 | 128-bit |
+| `sum * tau` | about 2^74 | 128-bit |
+
+Multiply before dividing and divide once. Folding the floor into the multiplication gives a value below the true bound.
+
+`G` is nonzero and `D / G` is well defined because `Config::IsValid` requires `zeta_xB7 >= 129`. A hand-built config that bypasses validation can divide by zero here.
 
 ##### Guarantees
 
-- **Upper bound.** The returned value is `>=` what exact per-block driving would return, for every state, both entry points, at any window. This is the property the download pre-check relies on: a buffer sized from it can be too large, never too small, so it cannot reject a valid block.
-- **Monotone in the window.** A larger `window` never returns a smaller bound, because `sum` is non-decreasing in `k`.
-- **Exact for `count == 1`.** With `k == 0` the first step's state is returned unchanged.
-- **Never above the internal maximum.** `sum <= sat = epsilonMax + betaMax` in every branch.
+- **Upper bound.** The returned value is `>=` what exact per-block driving returns, for every state, at both entry points, for any window. The download pre-check depends on this: a buffer sized from it can be too large, never too small, so it cannot reject a valid block.
+- **Monotone in the window.** A larger `window` never returns a smaller value, because `sum` is non-decreasing in `k`.
+- **Exact for `count == 1`.** With `k == 0` the bound returns the first step's `epsilon + beta` unchanged.
+- **Never above the internal maximum.** Every branch returns at most `sat = epsilonMax + betaMax`.
 - **At most 2 GB.** The output cap is applied last, as everywhere else in ABLA.
+
+A caller comparing against an exact drive MUST use `>=`, never equality.
 
 ##### Tightness
 
-While the state still has room to grow, the bound exceeds the exact drive only by the per-block decay it drops: about 0.015% over a two-hour window (7,200 ticks) and about 0.19% at the largest recommended window (86,400 ticks).
+While the state still has room to grow, the bound exceeds the exact drive only by the per-block decay it drops: about 0.015% over a two-hour window (7,200 ticks), about 0.19% at the largest recommended window (86,400 ticks).
 
-Once `epsilon` reaches `epsilonMax` the two diverge by more, because the drive stops after that block while the bound keeps compounding from `epsilon0`. That regime is outside the range any conforming window reaches — from the floor state `epsilon` needs roughly 1,965,530 base blocks to reach `epsilonMax`, far beyond the 144 blocks of the largest recommended window — and the `sat` clamp bounds it regardless. A caller comparing against an exact drive MUST therefore use `>=`, never equality.
+Once `epsilon` reaches `epsilonMax` the two diverge by more, because the drive stops after that block while the bound keeps compounding from `epsilon0`. No conforming window reaches that regime: from the floor state `epsilon` needs roughly 1,965,530 base blocks to reach `epsilonMax`, against 144 blocks at the largest recommended window. The `sat` clamp bounds it regardless.
 
-##### Why the form is an upper bound
+##### Why it is an upper bound
 
-A full block has `x' = epsilon + beta`, so the amplified size equals the buffer-inclusive limit, `bytesToAdd == bytesMax`, and the buffer-dependent offset cancels exactly. The control step then reduces to `floor(epsilon * G / D)`, so `epsilon` grows geometrically by at most the factor `(1 + G/D)` per block. Only the growth branch adds to `beta`, and it adds `delta` times that same increment; dropping the per-block decay can only enlarge the result. Writing `s = epsilon + beta` and `g = G / D`:
+A full block has `x' = epsilon + beta`, so the amplified size equals the buffer-inclusive limit, `bytesToAdd == bytesMax`, and the buffer-dependent offset cancels. The control step reduces to `epsilon * G / D`, so `epsilon` grows geometrically by at most `(1 + G/D)` per block. Only the growth branch touches `beta`, adding `delta` times that same increment; dropping the per-block decay can only enlarge the result. With `s = epsilon + beta`, the two recurrences are
 
-    s_{k+1} <= s_k + (1 + delta) * g * epsilon_k ,  epsilon_{k+1} <= epsilon_k * (1 + g)
+    s_{k+1} <= s_k + (1 + delta) * (G/D) * epsilon_k
+    epsilon_{k+1} <= epsilon_k * (1 + G/D)
 
-Summing the geometric series and applying AM-GM over `k` copies of `(1 + g)` and one of `(1 - k*g)`, so that `(1 + g)^k * (1 - k*g) <= 1`, gives the integer form used above:
+Summing the geometric series gives `s_k <= s_0 + (1 + delta) * epsilon_0 * k*G / (D - k*G)` whenever `k*G < D`, which is the expression in `BoundSum`. Bounding the sum rather than `epsilon` and `beta` separately is what keeps it valid across the clamps: once `epsilon` is pinned at `epsilonMax`, the gear term charges `beta` from the unclipped control step, which a bound on `epsilon` alone cannot capture.
 
-    s_k <= s_0 + (1 + delta) * epsilon_0 * k * G / (D - k * G) ,  k * G < D
-
-Bounding the sum rather than `epsilon` and `beta` separately is what keeps the form valid across the clamps: once `epsilon` is pinned at `epsilonMax`, the gear term keeps charging `beta` from the unclipped control step, which a bound on `epsilon` alone cannot capture. Past `k * G >= D` the geometric form no longer applies and the bound falls back to the trivial maximum; that fallback is conservative, not a claim that the drive has saturated.
-
-Every step of the underlying drive truncates downward, so flooring the right-hand side and the final limit preserves the inequality.
+Every step of the drive truncates downward, so truncating the closed form and the final limit preserves the inequality.
 
 ##### Shorter-interval chains
 
-On a chain whose blocks are shorter than 600 ticks the same tick window holds more, smaller blocks, while the bound is read back in the larger base unit. The returned value therefore over-estimates the in-force per-block limit by at least the ratio of base to next interval — about 10x at a 60-tick target — and by more once the driven state has grown. On a 600-tick chain the underlying drive is the worst case exactly.
+On a chain whose blocks are shorter than 600 ticks the same tick window holds more, smaller blocks, while the bound is read back in the larger base unit. The returned value therefore over-estimates the in-force per-block limit by at least the ratio of base to next interval, about 10x at a 60-tick target, and by more once the driven state has grown. On a 600-tick chain the underlying drive is the worst case exactly.
 
 Both over-estimates are deliberate and safe: this is a download pre-check, so they can only size the buffer too large.
 
 ##### Status
 
-`MAX_DOWNLOAD_TICK_WINDOW = 86,400` ticks is a recommended ceiling for node operators, not a consensus limit and not a precondition of this function. The closed form is valid for every `window > 0`; larger windows simply return the saturation fallback once `k * G >= D`.
+`MAX_DOWNLOAD_TICK_WINDOW = 86,400` ticks is a recommended ceiling for node operators, not a consensus limit and not a precondition of these functions. The closed form is valid for every `window > 0`; larger windows return the `sat` fallback once `k >= D / G`.
 
 ### Median Time Past (MTP)
 
