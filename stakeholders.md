@@ -20,7 +20,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 
 | Stakeholder | As of Version | Approve | Disapprove | Neutral | Not yet contacted | Previously asked |
 | --- | --- | :---: | :---: | :---: | :---: | --- |
-| [AlbaDsl](https://github.com/albaDsl/alba-dsl) | | | | | ✔ | 2026 |
+| [AlbaDsl](https://github.com/albaDsl/alba-dsl) | | | ✔ (1) | | | 2026 |
 | [BCHD](https://bchd.cash/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Node](https://bitcoincashnode.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin Unlimited](https://www.bitcoinunlimited.info/) | | | | | ✔ | 2023, 2024, 2025 |
@@ -183,7 +183,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcartCC](https://bitcartcc.com/) | | | | | ✔ | 2023, 2024 |
 | [Bitcash](https://github.com/pybitcash/bitcash) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | | | | | ✔ | 2025, 2026 |
-| [Bitcoin Cash Arequipa](https://t.me/bcharequipa) | | | ✔ (1) | | | 2026 |
+| [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | | ✔ | | | | 2026 |
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | | | | | ✔ | 2024, 2025, 2026 |
 | [Bitcoin Cash City](https://bchcity.com) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | ✔ | 2025, 2026 |
@@ -503,7 +503,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Panmoni](https://panmoni.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Pantera Crypto](https://www.youtube.com/@PanteraCrypto) | | | | | ✔ | 2025, 2026 |
 | [Paribu](https://www.paribu.com/) | | | | | ✔ | 2025, 2026 |
-| [ParyonUSD](https://paryonusd.com/) | | | | | ✔ | 2025, 2026 |
+| [ParyonUSD](https://paryonusd.com/) | | ✔ | | | | 2025, 2026 |
 | [PassimPay](https://passimpay.io/) | | | | | ✔ | 2025, 2026 |
 | [Paxos](https://paxos.com/) | | | | | ✔ | 2025, 2026 |
 | [Paybis](https://paybis.com) | | | | | ✔ | 2025, 2026 |
@@ -989,6 +989,82 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <a href="https://bitcoincashresearch.org/u/fpelliccioni">Fernando Pelliccioni</a>,
 <a href="https://kth.cash/">kth.cash</a>.
 
+---
+>
+>Changing my stance on the CHIP.
+>
+>I support this CHIP.
+>
+>I just made a transaction and got hit with a massive time spike; waiting over an hour for a single confirmation is just too much.
+>
+>BCH isn’t working well, and it’s frustrating. I usually operate with 0-conf transactions and haven’t really felt the impact before, but this time I did.
+>
+>There’s another issue: a large miner is intentionally fluctuating their hashrate to cause these delays—I suspect ViaBTC and AntPool.
+>
+>I also see another problem: some miners are charging exorbitant fees of 75 sat/B, which prevents transactions from getting into the current block and forces them to wait for the next one.
+>
+>![image](https://bitcoincashresearch.org/uploads/default/original/2X/5/53df449acf9bef415f4301279793429b59eebd97.png)
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/Bigplayermaster">Bigplayermaster</a>,
+<a href="https://t.me/bcharequipa">Bitcoin Cash Arequipa Educational Portal</a>.
+<a href="https://bitcoincashresearch.org/t/2095/102">(source)</a>
+Note: flipped from a previous "disapprove" statement: https://bitcoincashresearch.org/t/2095/53
+</p>
+
+---
+
+>Hi,
+>This is my first post, I don’t know how to reply properly.
+>
+>I support faster blocks, I have been struggling a lot with 1h30’ waitings for gettin 1 single conf,… it its frustrating.
+>I know there is a lot of fear with this one but I trust the devs and OGs that also supported this inititative.
+>We need it. Newcomers who come from blockchains that gets 1 conf with 1-3 secs can’t come to bch make a cross chain swap and wait 2 hours, that’s lame, that’s horrible, feels like a scam. It causes real pain. This issue must be addressed. “hey, but 0-conf blablabla” yeah, nothing works with 0-conf and 0-conf can still be a thing, we are not eliminating that, thank you for your useless opinion.
+>Even bch defi needs 1 conf to solve some conflicts. Cauldron uses 1 conf to solve when 2 swaps happen at the same time. ParyonUSD uses 12 conf to blabla… people who think that can ignore conf time make me think that they are not actively using bch… well I am, and I can’t stand 1h’30m waits for 1 conf. let’s go with it. I SUPPORT faster blocks.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/LetitBit">LetitBit</a>.
+<a href="https://bitcoincashresearch.org/t/2095/115">(source)</a>
+</p>
+
+---
+
+>For ParyonUSD we’ve written [a new blogpost ](https://paryonusd.com/blog/faster-blocks): **Why We Support 1-Minute Blocks**
+>
+>ParyonUSD supports the CHIP by @bitcoincashautist to activate 1-Minute Blocks on Bitcoin Cash. We’ve called faster blocks likely the biggest win for DeFi on Bitcoin Cash, and we still think so.
+>
+>> ### Faster confirmations[#](https://paryonusd.com/blog/faster-blocks#faster-confirmations)
+>>
+>>
+>>
+>> The main reason we think 1-minute blocks are the biggest win for DeFi is race conditions. When several users act on the same contract at the same time, only one of their transactions can go through, and until the next block nobody knows for sure which one it was. With 1-minute blocks, that uncertainty clears in about a minute instead of ten.
+>>
+>>
+>>
+>> With 10-minute blocks, waiting more than half an hour for a confirmation is not uncommon: 5% of waits take that long. After the upgrade, the same 5% take more than 3 minutes, and a half-hour wait practically never happens.
+>
+>We also included a specific section on how our smart contracts with timelocks are impacted
+>
+>> ### What it means for redemptions[#](https://paryonusd.com/blog/faster-blocks#what-it-means-for-redemptions)
+>>
+>>
+>>
+>> Every ParyonUSD redemption waits 12 blocks before it can be finalized. Assuming steady hashrate, 90% of redemptions today take between about 1 and 3 hours. After the upgrade, those 12 blocks become 120 one-minute blocks (more on that below), and 90% land within about 20 minutes of the 2-hour mark.
+>>
+>>
+>>
+>> The bigger gain is what happens during that wait. Redemptions go to the loan with the lowest interest rate, and the wait gives a borrower who pays a proper rate the time to have a wrongly targeted redemption moved to the right loan. That only works if their transaction gets mined, so what protects borrowers is how many different miners find a block in that time. With 120 blocks instead of 12, nearly every sizable mining pool gets a turn, which makes it much harder to keep a transaction out.
+>
+>Read our full reasoning and support statement here:
+>
+>https://paryonusd.com/blog/faster-blocks
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/mathieug">MathieuG</a>,
+<a href="https://paryonusd.com/">ParyonUSD.</a>.
+<a href="https://bitcoincashresearch.org/t/2095/119">(source)</a>
+</p>
+
 ### Neutral
 
 >Stance: **NEUTRAL**
@@ -1078,6 +1154,145 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/ABLA">ABLA</a>.
+
+---
+
+>## Faster blocks and covenant-settled applications: evidence from DeFi, ZK, and privacy
+>
+>I work on CashNotes (formerly BCH Cloak), a private note transfer protocol for Bitcoin Cash. Comparing its settlement model with Zcash highlighted where block time matters for covenant applications.
+>
+>This is not an argument about payment UX generally. It is specifically about applications whose state transitions depend on confirmed covenant spends.
+>
+>## 1. Covenant spends don’t get the usual zero-conf protections
+>
+>BCH payments can often be accepted quickly because nodes relay [double-spend proofs](https://gitlab.com/bitcoin-cash-node/bchn-sw/bitcoincash-upgrade-specifications/-/blob/master/spec/dsproof.md) when conflicting spends appear. Bitgree, for example, [waits four seconds for a proof before accepting](https://read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec).
+>
+>But DSProof only covers transactions whose inputs are [P2PKH with SIGHASH_ALL](https://gitlab.com/bitcoin-cash-node/bchn-sw/bitcoincash-upgrade-specifications/-/blob/master/spec/dsproof.md#limitation-and-risks). The proposed [ZCE](https://github.com/bitjson/bch-zce#wallet-utxo-selection) has the same P2PKH-only constraint.
+>
+>Covenant spends therefore sit outside that protection: AMM swaps, contracts that verify proofs, private note transfers, and other contract state transitions. For those cases, the DSProof specification’s guidance is to [“wait for confirmation”](https://gitlab.com/bitcoin-cash-node/bchn-sw/bitcoincash-upgrade-specifications/-/blob/master/spec/dsproof.md#using-double-spend-alerts-merchant-considerations).
+>
+>The issue compounds when applications chain transactions, where each stage spends the output of the previous stage. If an earlier transaction is replaced, later stages disappear with it.
+>
+>|Block interval|1 confirmation: typical|1 in 20 waits longer than|3 chained confirmations: typical|1 in 20 waits longer than|
+>| --- | --- | --- | --- | --- |
+>|BCH today, 10 min|6.9 min|30 min|27 min|63 min|
+>|BCH at 1 min|42 s|3.0 min|2.7 min|6.3 min|
+>|Zcash today, 75 s|52 s|3.7 min|one transaction|one transaction|
+>|Zcash NU7, 25 s|17 s|75 s|one transaction|one transaction|
+>
+>For covenant applications, the practical rule is roughly:
+>
+>**settlement latency ≈ number of sequential confirmed stages × block interval**
+>
+>There is an important distinction between confirmation count and accumulated work. The CHIP’s [security analysis](https://gitlab.com/0353F40E/fablous/-/blob/master/security.md) specifies one tenth the chainwork per block while preserving approximately the same chainwork accumulation per unit time. Ten one-minute blocks therefore accumulate approximately the work of one current ten-minute block.
+>
+>That means one-minute blocks provide earlier, smaller increments of confirmation rather than making ten minutes of accumulated proof of work arrive sooner.
+>
+>**Effect of 1-minute blocks:** strongly helpful when an application benefits from earlier confirmations; neutral where it requires the same accumulated chainwork as today.
+>
+>## 2. Zero-knowledge applications
+>
+>ZK applications can require multiple covenant transactions because verification and subsequent state transitions must fit BCH transaction and unlocking script limits.
+>
+>There are two ways to reduce that latency:
+>
+>* reduce the number of required transactions;
+>* reduce the time between confirmations.
+>
+>New opcodes could eventually reduce transaction count, but [CHIP-2025-05](https://github.com/lightswarm124/bch-ec-arithmetic) covers secp256k1 arithmetic and [leaves pairing and STARK verification to separate proposals](https://github.com/lightswarm124/bch-ec-arithmetic#separate-proof-projects).
+>
+>Until then, block interval directly limits sequential covenant state transitions. A state machine that requires each parent to confirm can advance about six times per hour at ten-minute blocks versus about sixty times per hour at one-minute blocks.
+>
+>The main concern is orphan rate. The CHIP estimates [0.41–1.94% at one-minute blocks](https://gitlab.com/0353F40E/fablous#increased-orphan-rate).
+>
+>Zcash offers a useful comparison. Zakura reported roughly 30% orphan rates during testing with 25-second blocks because proofs were being verified twice. After reusing mempool verification results, the rate fell to about 3.6% ([Zakura 1.2.0](https://zakura.com/announcements/zakura-1-2-0-orphan-rate)).
+>
+>BCH Node already caches script validation results from mempool admission and [reuses cached results during block validation](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp).
+>
+>The remaining case I would like to see tested is blocks containing expensive transactions that verify proofs and that nodes have not already validated through their mempools. The CHIP considers this attack surface and argues that BCH’s VM limits and signature check limits bound worst case validation cost. It also scales maximum block size from 32 MB to 3.2 MB along with the shorter interval.
+>
+>Those are useful analytical arguments, but Chipnet could provide empirical evidence that validation and propagation behave as expected when blocks contain significant amounts of proof verification.
+>
+>**Effect of 1-minute blocks:** helpful for ZK applications because they reduce sequential settlement latency. Whether transactions requiring expensive proof verification impose a meaningful validation penalty at the shorter interval is a specific question that can be tested.
+>
+>## 3. Proving time
+>
+>Faster blocks do not make zero-knowledge proofs faster. They only reduce the confirmation delay after proving.
+>
+>Zcash wallet developers [report shielded proving times of roughly 142–550 ms on phones](https://zakura.com/announcements/zakura-1-4-0).
+>
+>That distinction matters:
+>
+>* if proving completes well within a minute, block time dominates user visible settlement latency;
+>* if proving or batching takes several minutes, reducing block time has less impact.
+>
+>For a BCH application that proves quickly, a typical one confirmation wait falls from about 6.9 minutes to 42 seconds.
+>
+>**Effect of 1-minute blocks:** helpful when proving is already fast; increasingly neutral as proving or batching becomes the dominant source of latency.
+>
+>## 4. Competitive position versus Zcash
+>
+>Zcash currently uses [75-second blocks](https://zips.z.cash/zip-0208), giving a typical one block wait of about 52 seconds.
+>
+>NU7 moves to 25-second blocks and has been [live on public testnet since 5 October 2026, with mainnet targeted for 5 November](https://www.coindesk.com/tech/2026/10/05/zcash-s-25-second-blocks-go-live-on-public-testnet-ahead-of-schedule).
+>
+>Its proposed [Project Tachyon](https://tachyon.z.cash/overview/) would allow block producers to aggregate shielded transactions without user coordination.
+>
+>CashNotes uses a related model without a consensus change: users prove locally, then permissionless aggregators batch proofs and settle them through covenants. The difference is where aggregation occurs:
+>
+>* Zcash aggregation can settle within block production;
+>* BCH aggregation may require multiple sequential covenant transactions.
+>
+>For a three-stage BCH settlement:
+>
+>* 10-minute blocks: ~27 minutes typical;
+>* 1-minute blocks: ~2.7 minutes typical.
+>
+>That does not match a one block Zcash settlement, but it moves BCH from an order of magnitude disadvantage toward a difference of minutes.
+>
+>**Effect of 1-minute blocks:** clearly helpful competitively. They do not erase Zcash’s latency advantage, especially at 25-second blocks, but they substantially narrow it for covenant privacy and proof applications.
+>
+>## Conclusion
+>
+>For conventional BCH payments, faster blocks are less important because zero confirmation mechanisms already provide useful payment UX.
+>
+>For covenant applications, the situation is different. DSProof and proposed ZCE protections do not cover covenant spends, and many applications require sequential confirmed state transitions. In those systems, block interval becomes application latency.
+>
+>Moving from ten-minute to one-minute blocks would:
+>
+>* reduce a typical confirmation from about 6.9 minutes to 42 seconds;
+>* reduce three sequential confirmations from about 27 minutes to 2.7 minutes;
+>* increase confirmation dependent state update capacity from roughly 6 to 60 updates per hour;
+>* substantially narrow BCH’s latency disadvantage for covenant privacy, DeFi, and ZK applications.
+>
+>The security tradeoff is narrower than simply saying that faster blocks provide less security. The CHIP preserves approximately the same chainwork accumulation per unit time while dividing it into ten smaller increments: one tenth the chainwork per block and one tenth the maximum block size.
+>
+>Its security analysis argues that most relevant properties scale with those changes. It also identifies effects that do not scale perfectly, particularly fixed network latency and the resulting propagation races.
+>
+>That is the part I would like to see examined adversarially and tested on Chipnet. The question is not whether ten one-minute blocks contain roughly the same accumulated work as one ten-minute block; they do. The question is whether dividing block production into smaller, more frequent increments introduces practically significant behavior that the current analysis or assumptions do not capture.
+>
+>### Position: neutral, but strongly interested in being convinced
+>
+>My incentives as an application developer point strongly toward one-minute blocks.
+>
+>My goal with CashNotes is to make private payments and applications using cryptographic proofs on BCH competitive with what can be built on any chain. From that perspective, reducing settlement that depends on confirmations from tens of minutes to minutes or seconds would be a significant improvement.
+>
+>What keeps me neutral today is narrower: I want stronger evidence that the change in block cadence and chainwork per block does not introduce a meaningful security disadvantage that outweighs those benefits.
+>
+>The CHIP provides a [substantial analytical case that security per unit time is preserved and it bounds several specific attack vectors](https://gitlab.com/0353F40E/fablous/-/blob/master/security.md). I would like to see that analysis subjected to adversarial review and, where possible, empirical testing, particularly around propagation, orphan behavior, and blocks containing transactions that require expensive proof verification.
+>
+>If that evidence supports the CHIP’s security analysis, my position would move from neutral to **strongly in favor** . The application benefits are already clear to me; the remaining question is whether the security assumptions continue to hold under adversarial conditions and workloads involving substantial proof verification.
+>
+>Sources are linked inline. The waiting times are closed form calculations from exponential and Erlang distributions, and I’m happy to share the script.
+>
+>*Disclosure: I drafted this with AI assistance, then reviewed, edited, and verified the arguments and figures against the sources linked above.*
+
+<p align="right">&mdash;
+<a href="https://github.com/bastiancarmy">Bastian</a>.
+<a href="https://bitcoincashresearch.org/t/2095/113">(source)</a>
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/2095/114
 
 ### Disapprove
 
@@ -1193,30 +1408,39 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 ---
 
->**I do not approve of this CHIP in its current form.**
+>I disapprove mainly because the implementation is not ready, but I’m also wondering if we are giving up too much of our safety margin with 1-min blocks.
 >
->I agree that we need to improve Bitcoin Cash confirmation times, especially for users interacting with exchanges, custodians, and other services that do not use 0-conf.
->However, I am not convinced that reducing the target from 10 minutes to 1 minute is the right solution. It seems to me that 1 minute is too fast.
->Rather than a speed issue, I believe we have a problem with hashrate variability, which causes block times to fluctuate significantly.
+>1. **Benefits** The user experience benefits of a lower block time, such as reduced confirmation time variance when interacting with centralized exchanges, are easy to understand. The trade-offs/downsides on the other hand are technical & economic and harder to understand and quantify.
+>2. **Readiness of the implementation** I believe the BCHN implementation of this CHIP got started a bit late considering its complexity. It touches many different parts of the codebase including things that may require system level testing. Since Calin is voting against lock-in it is a no-go for me.
+>3. **Rigidity of the system / safety margin** It seems to me that as the block time is lowered the rigidity of the system increases (in some respects). This makes it more sensitive to catastrophic events. Similar to how, in the old allegory, the oak falls in a storm while the flexible reeds stand. Since we want Bitcoin Cash to last hundreds of years and beyond it will face many “storms”. If a storm results in large block propagation times (relative the configured block time) for an extended period, the economic pressure on miners may lead to Bitcoin Cash splitting into two or more coins permanently.The block propagation time has a fixed latency term and a term dependent on the block size. The fixed term is the one that matters when comparing the safety margin of 1-min blocks vs 10-min blocks, since a fixed term that is a detrimental share of one minute is a 10x smaller share of 10 minutes. In case of a catastrophic failure of for example key transoceanic cables, rerouting of packets and router queuing can lead to an increase in the network latency term (increasing the RTT). If remaining network links get overloaded with the additional traffic, packet loss will increase and in turn add TCP slow-start and retransmission latency. In addition, I think that *getblocktxn/blocktx* can be seen as a node level latency term for block propagation, since the size of this request, and thus its processing time, depends on the transaction delay and the overall transaction rate, not the configured block time. As network/protocol latency increases and effective bandwidth degrades, the processing time for this request increases. This term also grows as Bitcoin Cash scales to handle larger traffic volumes.I believe we are giving up margin for catastrophic events by lowering the block time and the question is how much of it we are willing to give up and how to position ourselves relative other chains. Just because we can operate flawlessly with a given block time for an extended period of time does not mean it is the right choice for long term success. Staying relevant compared to other chains in the shorter term is an important factor to consider too, as there is a bit of a (chicken) race between chains to lower block times. One should keep in mind though that similar to Poisson-distributed blocks, disasters can arrive at any time.(Jason discusses existential risks here: [https://x.com/bitjson/status/2000944904394920082 ](https://x.com/bitjson/status/2000944904394920082))
+>4. **Reversibility of the change** From a technical point of view this CHIP is reversible but socially it will be difficult and costly to later raise the block time as users/businesses may have come to depend on it.
 >
->I see two possible solutions:
->
->**1. Status Quo**
->Maintain the current 10-minute target.
->If BCH manages to significantly increase its value—and consequently its hashrate and economic security—we could expect greater stability in block times, similar to Bitcoin’s.
->Furthermore, a network with a higher hashrate would be more secure against certain attacks; this could help boost the confidence of exchanges and other services in Bitcoin Cash, potentially leading them to accept 0-conf transactions.
->
->**2. Increase speed conservatively**
->Reducing the target to 5 minutes per block seems reasonable to me.
->This would be a significant reduction from the current 10 minutes without going to the extreme of 1 minute, while still allowing for faster confirmations.
->It should be understood that users, exchanges, and other services interacting with Bitcoin Cash will sooner or later have to adopt 0-conf, since waiting for confirmations always takes time and Bitcoin Cash lacks a second layer for instant payments.
->
->Bitcoin Cash Arequipa Educational Portal on Telegram (in Spanish)
->BCH donations and donations via CashTokens (BCA, SDO, and SAT)
+>Thanks to bitcoincashautist and Calin for their excellent work!
 
 <p align="right">&mdash;
-<a href="https://bitcoincashresearch.org/u/Bigplayermaster">Bigplayermaster</a>,
-<a href="https://t.me/bcharequipa">Bitcoin Cash Arequipa Educational Portal</a>
+<a href="https://bitcoincashresearch.org/u/albaDsl">albaDsl</a>,
+<a href="https://github.com/albaDsl/alba-dsl">AlbaDsl & AlbaVm</a> -- Experimental Haskell based tooling for Bitcoin Cash (BCH) contract development and testing.
+<a href="https://bitcoincashresearch.org/t/2095/99">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/54
+Maintainer response: https://bitcoincashresearch.org/t/2095/100
+
+Follow-up discussion, considering adaptive algorithm to address the risks #3 and #4, which resulted in revised "Evaluation of Alternatives" CHIP section: https://bitcoincashresearch.org/t/1513/202
+CHIP's claim is that algorithm mitigation is not needed for 1-minute target time since CHIP sees those risks as very low; however, a further future change pushing the limits would probably require such a safety valve.
+
+---
+
+>One-minute blocks? Not yet.
+>
+>CHIP-2025-03 proposes lowering Bitcoin Cash’s block interval from ten minutes to one. The problems it cites are real, but the change doesn’t eliminate them; it rescales them. In exchange, it modifies a foundational constant, adds a permanent abstraction, and shifts costs nobody has quantified yet.
+>
+>What I’m asking for is concrete: that it not lock in on November 15 and that it be discussed again for a future upgrade. It is not a “never”: it is a “not yet.”
+
+Full post: https://notyet.leobeltran.com/
+
+<p align="right">&mdash;
+<a href="https://x.com/Leo_Bitcoin">Leo ₿</a>,
+"Bitcoiner since 2013 • #BitcoinCash es efectivo digital • Parte de @BCHArgentina • Pódcast 👉 @LaEconomiaP2P"
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/2095/123
