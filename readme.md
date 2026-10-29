@@ -2828,7 +2828,7 @@ The whitepaper further defines Bitcoin's mission:
 
 Did Bitcoin promise to be slow forever?
 How would that serve its mission?
-As [shown earlier](#Introduction), Satoshi considered block time a practical matter, focused on header chain size and orphan rates, not a fundamental property.
+As [shown earlier](#introduction), Satoshi considered block time a practical matter, focused on header chain size and orphan rates, not a fundamental property.
 Interestingly, his 2008 pre-release code used 15 minutes as the target time ([source](https://x.com/raw_avocado/status/1916909449563811906), [source](https://github.com/0xMagnuz/Bitcoin-v0.1/blob/2c7a4c9bbb793c5029fc9363d504944b62f1ec4d/nov08/main.cpp#L663)).
 We've also shown that the existence of a minority fork contradicts his "one global chain" vision, yet Bitcoin Cash persists and thrives.
 Perhaps one day it could dominate, but it would still not be "one."
