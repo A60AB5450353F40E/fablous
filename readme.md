@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-10-29
+        Last Edit Date: 2026-10-30
 
 ## Contents
 
@@ -2199,6 +2199,93 @@ The rule never reads the coinbase script, so one vector per census row would ass
 That coverage is [census_sweep.sql](./extras/bip-34/census_sweep.sql) instead: a single pass over the audit database, which also measures the rule's deliberate over-coverage and pins the identity of the two pre-BIP-34 coinbases that fall outside the shape.
 
 Running `./bip34_test` verifies the reference implementation against all of the above; running `./bip34_test --generate` emits `tests/bip34/bip34.json` and refuses to emit if any pin fails.
+
+### Full-Chain Replay Verification
+
+Please see:
+
+- [blockchain_test.cpp](implementation-cpp/src/blockchain_test.cpp)
+- [dump_chain.py](implementation-cpp/src/dump_chain.py)
+
+The suites above pin each module against hand-derived vectors. That establishes that the arithmetic is right in isolation, but not that the modules compose correctly: a vector suite only exercises the paths someone thought to write a vector for, and it cannot reproduce the interaction between a schedule change and a state transition that happened to fall on the same block.
+
+`blockchain_test` closes that gap differently. It replays a real chain block by block against the reference headers, and fails if any block disagrees with what the reference computes. It is the only test here driven by chain data rather than by hand-derived expectation, and the only one that exercises the 600-tick to 60-tick boundary on a chain a miner actually produced.
+
+It uses only the reference headers — `block_ticks`, `asert_ticks`, `abla_ticks`, `subsidy_ticks`, `bip34`, `timelock_ticks` — plus `sha256.h`, a standalone SHA-256 so the harness needs nothing beyond CLI11.
+
+`blockchain_test` starts from a checkpoint rather than from genesis, because replaying the full chain would be dominated by pre-upgrade blocks that the suites above already cover. The checkpoint supplies three things the raw block stream cannot: the tip's ABLA state, the 11-block MTP window, and the prevouts of every coin funded before the checkpoint but spent inside the replayed range. `dump_chain.py` collects all of it, along with per-block header and ABLA sidecars, and writes a ready-to-source env file plus the corresponding command line.
+
+#### What is verified
+
+| Check | Established by |
+|---|---|
+| Framing | Every concatenated wire-format block parses exactly, with no trailing bytes |
+| Linkage | Each header's `hashPrevBlock` equals the preceding block's hash |
+| Header hash | Double-SHA256 of the 80-byte header |
+| Merkle root | Recomputed over the block's txids; duplicate txids (mutated tree) rejected |
+| Proof of work | Header hash at or below the target from `nBits`, and target within `powLimit` |
+| Tick continuity | `T(h) = T(h-1) + τ(h)` under the seeded schedule, every block |
+| Activation | At `H_a`: `MTP >= activation MTP` and `T(H_a) % 600 == 0` |
+| ASERT | `nBits` reproduced by `asert_ticks::GetNextASERTWorkRequired` |
+| ABLA | `epsilon`, `beta`, stored block size, block interval, size limit, and next size limit, per block |
+| Block size | At or below `max(floor, ABLA limit)` |
+| Subsidy | `subsidy_ticks::GetBlockSubsidyTicks` for the block's tick and interval |
+| Coinbase amount | At or below subsidy plus fees, with fees resolved by UTXO replay |
+| Coinbase shape | `bip34::IsCbShapeInvalid` on every post-activation coinbase |
+| Timelocks | Height-mode `nLockTime`, both `nSequence` modes, and coinbase maturity |
+| Node agreement | `ticks`, `target_time`, `next_target_time`, `mediantime`, and size against the node's own values |
+
+The ABLA comparison is the sharpest of these, because it is not a bound but an equality: the reference transition must reproduce the node's stored state at every block, including the reset row at ABLA activation and the block immediately following it. A discrepancy in the interval scaling of any single term — input normalization, output scaling, or the rate parameters — surfaces as a mismatch at the first block where the interval differs, rather than as a size violation that may or may not occur.
+
+#### What is not verified
+
+Script and VM execution, and sigchecks: the reference implements neither. Parking and finalization: the replay is linear, so there is no competing tip to park. The future-time limit, which depends on node-local network-adjusted time. Orphaned blocks, since only the active chain is dumped.
+
+#### Reproducing
+
+Against a node on the [tempnet](https://bitcoincashresearch.org/t/tempnet-2027-chipnet-upgrade-pre-upgrade-testing/2173), which is `chipnet` with the 2027 activation MTP overridden to `1792065600` (`2026-10-15T12:00:00Z`):
+
+```bash
+python3 dump_chain.py --start 327900 --network chipnet --activation-mtp 1792065600
+```
+
+The starting height is any pre-activation height on that chain; the dumper treats `--start - 1` as the checkpoint. It writes `chain_327900.raw`, three TSV sidecars, and `checkpoint_327900.env`, then prints the matching command line:
+
+```bash
+set -a; . ./checkpoint_327900.env; set +a
+./blockchain_test --network=$NETWORK --chain=$RAW \
+  --prev-height=$PREV_HEIGHT --prev-hash=$PREV_HASH --prev-time=$PREV_TIME \
+  --prev-mtp=$PREV_MTP --prev-tick=$PREV_TICK --prev-tau=$PREV_TAU \
+  --prev-next-tau=$PREV_NEXT_TAU --mtp-window=$MTP_WINDOW \
+  --headers=$HEADERS --abla-state=$ABLA_STATE --prevouts=$PREVOUTS \
+  --abla-epsilon=$ABLA_EPSILON --abla-beta=$ABLA_BETA \
+  --abla-prev-blocksize=$ABLA_PREV_BLOCKSIZE \
+  --abla-prev-interval=$ABLA_PREV_INTERVAL \
+  --activation-height=$ACTIVATION_HEIGHT --activation-mtp=$ACTIVATION_MTP \
+  --report-every=20 --check-timelocks
+```
+
+`--headers` enables the node-agreement comparison; without it that check silently covers zero blocks, which is why the dumper passes it by default.
+
+#### Measured on the tempnet
+
+| Quantity | Value |
+|---|---|
+| Blocks verified | 21,583 |
+| Height range | 327,900..349,482 |
+| 2027 activation | Height 327,988, tick 196,792,800 |
+| Interval change | 327,989, tick 196,792,860 |
+| Tip tick | 198,082,440 |
+| ABLA rows compared | 21,583, from a checkpoint seed at 327,899 |
+| Header rows compared | 21,583 |
+| Subsidy total | 5,596,000,000,000 sats |
+| Fees | 489,305,902 sats over all 21,583 blocks, no unresolved inputs |
+| Timelock checks | 314,784, none skipped |
+| Failures | 0 |
+
+The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain. The subsidy total is checkable independently of the run: with no halving boundary crossed, it is exactly `89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation would fail this figure by 222,500,000,000 sats rather than passing on a coincidence.
+
+The fee total being resolvable for every block is what makes the coinbase-amount check meaningful: it requires a complete UTXO view, which in turn requires the dumper's prevout sidecar plus a two-pass replay of each block, since CTOR allows a transaction to spend an output created later in the same block.
 
 ## Activation Costs
 

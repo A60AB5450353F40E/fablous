@@ -56,6 +56,11 @@ add_executable(parking_finalization_ticks_test
 add_executable(subsidy_ticks_test
     src/block_ticks.cpp
     src/subsidy_ticks_test.cpp)
+add_executable(blockchain_test
+    src/blockchain_test.cpp
+    src/block_ticks.cpp
+    src/abla_ticks.cpp
+    src/asert_ticks.cpp)
 
 # Compile options
 target_compile_options(ticks_test
@@ -79,6 +84,7 @@ target_compile_options(parking_finalization_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(subsidy_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(blockchain_test PRIVATE -Wall -Wextra -pedantic)
 
 # Link libraries
 target_link_libraries(abla_cli
@@ -112,3 +118,4 @@ target_link_libraries(parking_finalization_ticks_test
 target_link_libraries(subsidy_ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
+target_link_libraries(blockchain_test CLI11::CLI11)
