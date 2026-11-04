@@ -1653,6 +1653,39 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 
 ## Implementations
 
+Implementations appear in order of deployment weight, then independent implementation, then specification authority:
+BCHN carries essentially all of the network's hash, Knuth is an independent check, and the C++ reference below is what
+[the specification](#specification) defers to on integer arithmetic.
+
+### BCHN
+
+Bitcoin Cash Node implements the CHIP in
+[MR !2184](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/merge_requests/2184) — 175 commits across 191
+files (as of `344220cf`), `cculianu/bitcoin-cash-node:blocktime/proposed1` into `master`, opened 2026-11-04, suite green.
+
+The milestone is provenance as much as code. The work began on a branch (`blocktime/wip2`) that was not intended as a
+merge candidate, and [tempnet](#tempnet) is what that state was tested on. Moving it into the main repository with CI
+passing is the point at which it became a reviewable change rather than an experiment. It stays in draft while unit
+tests are added, which costs nothing: the signed release for May 2027 typically ships after chipnet activation (often in
+December), so there is more than a month available for final polish.
+
+### Knuth
+
+Knuth implements the CHIP in [PR #752](https://github.com/k-nuth/kth/pull/752), a single commit (`7d72f99d`, 97
+files) written against CHIP revision `bf058dfa`. It draws the division of labour this specification asks for: height stays
+the block index, and ticks govern only the timing-dependent rules — ASERT, subsidy, maturity, height-mode locks,
+parking, finalization — while BIP-34 keeps committing the raw height, per
+[Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
+Interval-aware ABLA state is carried through validation, persistence, branch recovery and mining limits, which is the
+part a single-interval implementation never has to face and the mechanism this specification deliberately leaves to
+the node.
+
+It also adds the operational surface a 10× cadence needs: a `tempnet` identity, the `ticks` and `target_time` fields
+from [Recommended API Changes](#recommended-api-changes), and template refresh that does not block on validation.
+Activation reuses the existing upgrade-time setting, matching
+[Activation and tick schedule](#activation-and-tick-schedule). Five pre-existing defects found during review are fixed
+separately and kept out of the PR, which states plainly that its green result is conditional on integrating them.
+
 ### Reference Implementation (C++)
 
 #### Blockchain Height Abstraction (Ticks Mapper) Implementation
@@ -1862,6 +1895,48 @@ The self-test and vector generator are in:
 - [bip34_test.cpp](implementation-cpp/src/bip34_test.cpp).
 
 ## Test Cases
+
+### Tempnet
+
+A running test network rather than a vector set. `tempnet` is a copy of `chipnet` whose only change is an earlier
+activation — MTP `1792065600` (2026-10-15 12:00 UTC) against chipnet's `1794744000` — forked from the BCHN work while
+that branch was still an experiment, and scheduled to run until 2026-11-15, when the remaining infrastructure is
+redirected to `chipnet`. It is not one of the networks in [Deployment](#deployment), carries no consensus
+significance, and an implementation need not support it.
+
+It is the only place these rules have run against real mining over tens of thousands of blocks. The transition was
+observed at height 327,989. Independent measurement over the first weeks put the stale-block rate at 0.38%, against
+the 0.41% this CHIP predicts for the zero-missing-transaction case — the one empirical check available of the
+orphan-rate argument. The same measurement put a block's timestamp a median ~5.6 minutes ahead of the MTP before it,
+and ~13 minutes at the 99th percentile, which is the working figure for anyone writing MTP-gated logic against a
+60-tick chain.
+
+Both figures come from a network with a minimum-difficulty rule that drops difficulty to 1 after two target
+intervals, so they are indicative rather than a mainnet forecast. The same chain was also replayed block by block
+against the [reference implementation](#reference-implementation-c) — see
+[Full-Chain Replay Verification](#full-chain-replay-verification) — which is the stronger evidence of the two.
+
+### BCHN Node Tests
+
+The MR's suite passes at the head it names and is still growing; those figures belong to that head, so the MR
+pipeline is where to read them.
+
+### Knuth Node Tests
+
+**Version gates.** Regtest activates BIP66 and BIP65 at heights 1,251 and 1,351; after the change those heights land
+at different ticks, so the check reads raw heights and branch ticks independently. Obsolete versions are rejected
+without moving the tip, minimum valid versions are accepted, and two mutations removing the respective gates fail at
+the intended boundaries — 4,800 assertions across 16 cases. The mutation half is what separates a test that
+exercises a gate from one that runs past it.
+
+**Reorg cycle.** A retained A-to-B-to-A cycle at depths 200, 300 and 1,088: chained signed spends, real parking and
+work selection, exact UTXOs, per-row ABLA metadata, a restart after each switch. It surfaced a pre-existing
+undo-record defect that reproduces with Faster Blocks disabled; integrating that one scanner fix, the cycle passes
+171,740 assertions and the full file 172,376 across seven cases.
+
+Earlier head `b0f67588` was validated separately: fresh GCC 16 / C++23 Release build, 3,057 source files matching the
+committed tree, four CTests, 873 template assertions, and a cancellation race control RED before the fix and GREEN
+after.
 
 ### Blockchain Height Abstraction (Ticks Mapper) Tests
 
@@ -2232,14 +2307,21 @@ It uses only the reference headers — `block_ticks`, `asert_ticks`, `abla_ticks
 | Subsidy | `subsidy_ticks::GetBlockSubsidyTicks` for the block's tick and interval |
 | Coinbase amount | At or below subsidy plus fees, with fees resolved by UTXO replay |
 | Coinbase shape | `bip34::IsCbShapeInvalid` on every post-activation coinbase |
-| Timelocks | Height-mode `nLockTime`, both `nSequence` modes, and coinbase maturity |
-| Node agreement | `ticks`, `target_time`, `next_target_time`, `mediantime`, and size against the node's own values |
+| Block size | At or below the ABLA state limit; the chain-level floor never exceeds it, so this is the on-chain limit |
+| Timelocks | Height- and time-mode `nLockTime`, both `nSequence` modes, and coinbase maturity |
+| Node agreement | `hash`, `ticks`, `target_time`, `next_target_time`, `mediantime`, and size against the node's own values |
 
 The ABLA comparison is the sharpest of these, because it is not a bound but an equality: the reference transition must reproduce the node's stored state at every block, including the reset row at ABLA activation and the block immediately following it. A discrepancy in the interval scaling of any single term — input normalization, output scaling, or the rate parameters — surfaces as a mismatch at the first block where the interval differs, rather than as a size violation that may or may not occur.
 
 #### What is not verified
 
 Script and VM execution, and sigchecks: the reference implements neither. Parking and finalization: the replay is linear, so there is no competing tip to park. The future-time limit, which depends on node-local network-adjusted time. Orphaned blocks, since only the active chain is dumped.
+
+Also unchecked, and all node-side rules rather than properties of this CHIP: duplicate inputs within a transaction,
+since inputs are resolved in one pass and retired afterwards; output-value range, since values are summed as unsigned
+and neither the 21M cap nor a negative encoding is rejected; and BIP-34's own height push in the coinbase
+`scriptSig`, because the harness discards scripts entirely — it checks this CHIP's shape rule, not the classic
+commitment.
 
 #### Reproducing
 
@@ -2283,7 +2365,10 @@ set -a; . ./checkpoint_327900.env; set +a
 | Timelock checks | 314,784, none skipped |
 | Failures | 0 |
 
-The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain. The subsidy total is checkable independently of the run: with no halving boundary crossed, it is exactly `89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation would fail this figure by 222,500,000,000 sats rather than passing on a coincidence.
+The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain. The subsidy
+total is checkable independently of the run: with no halving boundary crossed, it is exactly
+`89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation fails it by
+2,250,000,000 sats — one block's interval misclassified, at roughly 22 BCH — rather than passing on a coincidence.
 
 The fee total being resolvable for every block is what makes the coinbase-amount check meaningful: it requires a complete UTXO view, which in turn requires the dumper's prevout sidecar plus a two-pass replay of each block, since CTOR allows a transaction to spend an output created later in the same block.
 
