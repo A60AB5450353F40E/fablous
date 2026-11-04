@@ -351,6 +351,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Digital Surge](https://digitalsurge.com.au/) | | | | | ✔ | 2025, 2026 |
 | [Discover.cash](https://discover.cash/) | | | | | ✔ | 2025, 2026 |
 | [Documentation.cash](https://documentation.cash/) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
+| [dropship.cash](https://dropship.cash) | | ✔ | | | | 2026 |
 | [Easier Flipstarter](https://gitlab.com/uak/easier-flipstarter) | | | | | ✔ | 2025, 2026 |
 | [EasyBit](https://easybit.com/) | | | | | ✔ | 2025, 2026 |
 | [eatBCH](https://eatbch.org/) | | | | | ✔ | 2023 |
@@ -398,6 +399,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [GoUrl.io](https://gourl.io/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Grayscale Investments](https://grayscale.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Guardarian](https://guardarian.com/) | | | | | ✔ | 2025, 2026 |
+| [Guanaco.fi](https://www.guanaco.fi/) | | ✔ | | | | 2026 |
 | [Haskoin](https://github.com/haskoin/haskoin-core) | | | | | ✔ | 2025, 2026 |
 | [Haveno](https://haveno-reto.com/) | | | | | ✔ | 2025, 2026 |
 | [HelpMe.Cash](https://helpme.cash/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -426,7 +428,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Karsha Exchange](https://karsha.biz/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Keys4Coins](https://www.keys4coins.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [KickEx](https://kickex.com/) | | | | | ✔ | 2026 |
-| [Knuth Libraries](https://github.com/k-nuth) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
+| [Knuth Libraries](https://github.com/k-nuth) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Koinly](https://koinly.io/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Konk](https://konk.market/) | | | | | ✔ | 2026 |
 | [Korbit](https://www.korbit.co.kr/) | | | | | ✔ | 2023, 2025, 2026 |
@@ -463,7 +465,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Mercuryo](https://mercuryo.io/) | | | | | ✔ | 2023, 2025, 2026 |
 | [MEXC](https://www.mexc.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Mining-Dutch](https://www.mining-dutch.nl/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [minisatoshi.cash](https://minisatoshi.cash/) | | | | | ✔ | 2025, 2026 |
+| [minisatoshi.cash](https://minisatoshi.cash/) | | ✔ | | | | 2025, 2026 |
 | [MistSwap](https://mistswap.fi/) | | | | | ✔ | 2023, 2025, 2026 |
 | [MoonPay](https://www.moonpay.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Moria Protocol](https://www.moria.money/) | | | | | ✔ | 2025, 2026 |
@@ -628,6 +630,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [WebMoney](https://bitcoincash.wmtransfer.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [WEEX](https://www.weex.com/) | | | | | ✔ | 2025, 2026 |
 | [WhalesHeaven](https://www.whalesheaven.com/) | | | | | ✔ | 2023, 2025, 2026 |
+| [whatisbitcoin.cash](https://whatisbitcoin.cash) | | ✔ | | | | 2026 |
 | [Where2.cash](https://www.where2.cash/) | | | | | ✔ | 2023, 2024, 2025 |
 | [WhiteBIT](https://whitebit.com/) | | | | | ✔ | 2023, 2025, 2026 |
 | [Wirex](https://wirexapp.com/) | | | | | ✔ | 2025, 2026 |
