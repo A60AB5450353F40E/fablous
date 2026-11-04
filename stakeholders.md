@@ -26,7 +26,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | [Bitcoin Unlimited](https://www.bitcoinunlimited.info/) | | | | | ✔ | 2023, 2024, 2025 |
 | [Bitcoin Verde](https://bitcoinverde.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | | ✔ | | | 2023, 2024, 2025, 2026 |
-| [Knuth](https://kth.cash/) | | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
+| [Knuth](https://kth.cash/) | | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Libauth](https://libauth.org/) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 
 ### Wallets
@@ -184,7 +184,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcash](https://github.com/pybitcash/bitcash) | | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | | ✔ | | | | 2026 |
-| [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | | | | | ✔ | 2024, 2025, 2026 |
+| [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | | ✔ | | | | 2024, 2025, 2026 |
 | [Bitcoin Cash City](https://bchcity.com) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Foundation](https://bitcoincashfoundation.org/) | | | | | ✔ | 2024, 2025, 2026 |
@@ -755,13 +755,14 @@ SAFAs, etc.
 
 ---
 
->Hi,
+>Been stirring this pot at 10 minutes a block for years. Ready to stir faster.
 >
->I support this CHIP conceptually. On the other hand, I don’t think it is necessary to push it for the next upgrade cycle if the implementation is not ready, ref: [CHIP-2025-03 Faster Blocks: gathering statements of support (and dissent) - #4 by cculianu](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/4)
+>I support CHIP-2025-03: lock-in this November, activation May 2027.
 
 <p align="right">&mdash;
-<a href="https://bitcoincashresearch.org/u/sw9">Shadow Wizard #9 (SW9)</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/28">(source)</a>
+<a href="https://x.com/ShadowWizardNo9">Shadow Wizard #9 (SW9)</a>,
+Principal Engineer at CauldronSWAP, MoriaMoney, and RiftenLabs.
+<a href="https://bitcoincashresearch.org/t/2095/135">(source)</a>
 </p>
 
 ---
@@ -975,15 +976,19 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 ---
 
->As a Bitcoin Cash user, I support one-minute blocks: I don’t just want them; I need them.
+>Approve / Neutral / Disapprove: **Approve** (one-minute blocks and November 2026 lock-in)
 >
->I understand the idea behind *“If it ain’t broke, don’t fix it,”* but in this case, it depends on what we consider broken and from whose perspective we evaluate it. When I can use zero-conf, the experience is excellent. However, there are situations and services where zero-conf is unavailable or not accepted, and the experience can become deeply frustrating. From that perspective, there is a real problem worth solving.
+>Name or project: Fernando Pelliccioni - **Knuth**
 >
->One-minute blocks do not compete with zero-conf or seek to replace it. They complement it and significantly improve the experience when we must rely on confirmations.
+>Statement:
 >
->My support reflects a clear need as a user, not an independent technical validation of the implementation. I have not yet reviewed the BCHN implementation or begun implementing the change in Knuth, so I cannot assess its current state. If Calin says it is not ready yet, we should take that seriously. With the lock-in so close, the time available to complete, review, and adequately test the change appears very limited.
+>This is an update to my earlier statement: [CHIP-2025-03 Faster Blocks: gathering statements of support (and dissent) - #89 by fpelliccioni](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/89)
 >
->I strongly support the move to one-minute blocks, but I remain neutral on the November 2026 lock-in until the implementation is complete and adequately tested.
+>I have completed the Faster Blocks implementation in Knuth, and my node has been synchronizing and validating blocks successfully on tempnet for several days. I have also reviewed the specification and found it solid.
+>
+>Testing and review continue, but based on this work and experience, I now support the November 2026 lock-in as well.
+>
+>Thank you to BitcoinCashAutist for carrying this proposal forward, to Jeremy for giving it momentum, and to everyone contributing to the specification, implementations, testing, review, and discussion.
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/fpelliccioni">Fernando Pelliccioni</a>,
@@ -1063,6 +1068,63 @@ Note: flipped from a previous "disapprove" statement: https://bitcoincashresearc
 <a href="https://bitcoincashresearch.org/u/mathieug">MathieuG</a>,
 <a href="https://paryonusd.com/">ParyonUSD.</a>.
 <a href="https://bitcoincashresearch.org/t/2095/119">(source)</a>
+</p>
+
+---
+
+>At BCH Argentina, we support CHIP-2025-03 (Faster Blocks)!
+>
+>Bitcoin Cash was built to be fast, affordable, and accessible to everyone. Moving from 10-minute to 1-minute blocks is another step toward that vision.
+>
+>Faster confirmations mean a better user experience, more opportunities for DeFi, and new possibilities for the entire BCH ecosystem.
+>
+>November 2026 is the proposed lock-in, with activation scheduled for May 2027. There's still time to keep testing, refining, and improving the implementation.
+>
+>Bitcoin Cash must keep evolving to become the world's peer-to-peer electronic cash system.
+>
+>Let's move BCH forward! 💚
+>
+>consensus.cash
+>@ConsensusCash
+
+<p align="right">&mdash;
+<a href="https://www.bcharg.com/">BCH Argentina</a>.
+<a href="https://bitcoincashresearch.org/t/2095/125">(source)</a>
+</p>
+
+---
+
+> As an ecosystem supporter, a Fulcrum server operator, a founder of dropship.cash, and creator of whatiabitcoin.cash, I wholly endorse CHIP 2025-03 Faster Blocks for Bitcoin Cash.
+> After reading through the incredibly thorough discussions, having one-on-one talks with other service providers and developers, and through my own evaluations, I have no concerns with the activation of this CHIP nor with the infrastructure's ability to continue operating effectively. Moreover, I believe this will be a massive improvement to our network, to average block times/difficulty adjustments, keep us further decentralized, further distribute mining, and greatly benefit end-user experience and app/contract performance.
+>
+> I fully expect, as devs have also mentioned, that projects I funded or contributed to will benefit greatly from this upgrade.
+>
+> The substantial work put in by Calin Culianu and bchautist, and many others, is inspiring and demonstrates one of BCH's many advantages over the competition: our collaboration and commitment. I can never truly express my gratitude.
+>
+> Once locked-in, this upgrade will be added to https://whatisbitcoin.cash/upgrade-history!
+>
+> -minisatoshi (whatisbitcoin.cash)
+
+<p align="right">&mdash;
+<a href="https://x.com/_minisatoshi/status/2117425381456126176">minisatoshi</a>,
+<a href="https://dropship.cash">dropship.cash</a>,
+<a href="https://whatisbitcoin.cash">whatisbitcoin.cash</a>.
+<a href="https://bitcoincashresearch.org/t/2095/137">(source)</a>
+</p>
+
+---
+
+>Guanaco supports CHIP-2025-03: Faster Blocks. 🦙
+>
+>BCH must keep evolving. Reducing the target block time from 10 minutes to 1 minute would improve the experience of waiting for confirmations and open new possibilities for Bitcoin Cash DeFi.
+>
+>We support lock-in this November, targeting activation in May 2027.
+>
+>Let’s keep building on Bitcoin Cash. 💛
+
+<p align="right">&mdash;
+<a href="https://www.guanaco.fi/">Guanaco.fi</a>.
+<a href="https://bitcoincashresearch.org/t/2095/136">(source)</a>
 </p>
 
 ### Neutral
