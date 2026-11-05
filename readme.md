@@ -2303,11 +2303,10 @@ It uses only the reference headers — `block_ticks`, `asert_ticks`, `abla_ticks
 | Activation | At `H_a`: `MTP >= activation MTP` and `T(H_a) % 600 == 0` |
 | ASERT | `nBits` reproduced by `asert_ticks::GetNextASERTWorkRequired` |
 | ABLA | `epsilon`, `beta`, stored block size, block interval, size limit, and next size limit, per block |
-| Block size | At or below `max(floor, ABLA limit)` |
+| Block size | At or below the ABLA state limit; the chain-level floor never exceeds it, so this is the on-chain limit |
 | Subsidy | `subsidy_ticks::GetBlockSubsidyTicks` for the block's tick and interval |
 | Coinbase amount | At or below subsidy plus fees, with fees resolved by UTXO replay |
 | Coinbase shape | `bip34::IsCbShapeInvalid` on every post-activation coinbase |
-| Block size | At or below the ABLA state limit; the chain-level floor never exceeds it, so this is the on-chain limit |
 | Timelocks | Height- and time-mode `nLockTime`, both `nSequence` modes, and coinbase maturity |
 | Node agreement | `hash`, `ticks`, `target_time`, `next_target_time`, `mediantime`, and size against the node's own values |
 
