@@ -62,22 +62,26 @@ These fields are additive: every existing height- and confirmation-based field k
 
 Please reply by **12:00 UTC on November 14, 2026** with the block below filled in. Non-responses will be treated as neutral and recorded as "did not respond".
 
----------- REPLY ----------
+    ---------- REPLY ----------
 
-Organization / name: {{Organization}}
+    Organization / name:
+    {{Organization}}
 
-Decision (delete the two that don't apply):
-Approve
-Disapprove
-Abstain
+    Decision (delete the two that don't apply):
+    Approve
+    Disapprove
+    Abstain
 
-Public statement (required for Disapprove, optional otherwise):
+    Public statement (required for Disapprove, optional otherwise):
+    [I support 1 minute blocks because...]
 
-Name / handle and links for attribution:
+    Name / handle and links for attribution:
+    [Jane Doe, https://www.mysite.com]
 
-Date:
+    Date:
+    [2026-11-10]
 
----------- END REPLY ----------
+    ---------- END REPLY ----------
 
 Thank you,
 
