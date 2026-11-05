@@ -46,15 +46,8 @@ A temporary testnet (`tempnet`, a fork of chipnet with an earlier activation) ha
 Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in and runs for about six months before mainnet activation.
 
 The CHIP contributors believe {{Organization}} is an important stakeholder in the Bitcoin Cash ecosystem.
-**Please respond to the following question by 12:00 UTC on November 14, 2026. Non-responses will be treated as neutral and recorded as "did not respond".**
 
 > Does {{Organization}} approve of activating CHIP-2025-03 Faster Blocks for Bitcoin Cash in the May 2027 Upgrade to Bitcoin Cash (BCH)?
->
-> - Yes (Approve)
-> - No (Disapprove), or
-> - Abstain (Neutral)
->
-> To make a public statement explaining this decision, please provide it here (required for disapproval):
 
 For reference:
 
@@ -67,7 +60,24 @@ Note that RPC APIs will be extended with `ticks` -- a uniform measure of chain p
 
 These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under 60-second blocks -- the same wall-clock and chainwork budget either way.
 
-Please let me know if you have any questions.
+Please reply by **12:00 UTC on November 14, 2026** with the block below filled in. Non-responses will be treated as neutral and recorded as "did not respond".
+
+---------- REPLY ----------
+
+Organization / name: {{Organization}}
+
+Decision (delete the two that don't apply):
+Approve
+Disapprove
+Abstain
+
+Public statement (required for Disapprove, optional otherwise):
+
+Name / handle and links for attribution:
+
+Date:
+
+---------- END REPLY ----------
 
 Thank you,
 
