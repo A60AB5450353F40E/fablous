@@ -61,27 +61,6 @@ October 15th, instructions can be found here:
 Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in
 and runs for about six months before mainnet activation.
 
-Note that RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time
-changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and
-`next_target_time`.
-
-These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service
-that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this
-upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead
-require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under
-60-second blocks -- the same wall-clock and chainwork budget either way.
-
-For reference:
-
-- CHIP-2025-03 Faster Blocks for Bitcoin Cash:
-  https://gitlab.com/0353F40E/fablous
-- Reader's Guide (the change in one page, with the questions people most often ask and where each claim is supported):
-  https://gitlab.com/0353F40E/fablous#readers-guide
-- Full security analysis:
-  https://gitlab.com/0353F40E/fablous/-/blob/master/security.md
-- Stakeholders & Responses:
-  https://gitlab.com/0353F40E/fablous/-/blob/master/stakeholders.md
-
     ---------- REPLY ----------
 
     Organization / name:
@@ -102,6 +81,27 @@ For reference:
     [2026-11-10]
 
     ---------- END REPLY ----------
+
+For reference:
+
+- CHIP-2025-03 Faster Blocks for Bitcoin Cash:
+  https://gitlab.com/0353F40E/fablous
+- Reader's Guide (the change in one page, with the questions people most often ask and where each claim is supported):
+  https://gitlab.com/0353F40E/fablous#readers-guide
+- Full security analysis:
+  https://gitlab.com/0353F40E/fablous/-/blob/master/security.md
+- Stakeholders & Responses:
+  https://gitlab.com/0353F40E/fablous/-/blob/master/stakeholders.md
+
+Note that node RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time
+changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and
+`next_target_time`.
+
+These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service
+that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this
+upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead
+require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under
+60-second blocks -- the same wall-clock and chainwork budget either way.
 
 Thank you,
 
