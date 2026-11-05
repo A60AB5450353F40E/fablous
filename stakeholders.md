@@ -16,7 +16,8 @@ Statements from individuals acting in their own capacity are listed under Statem
 
 ## Request For Approval Responses
 
-The CHIP maintainer has contacted the following stakeholders for approval of this specification, using the following request template:
+The CHIP maintainer has contacted the following stakeholders for approval of this specification, using the following
+request template:
 
 <details>
 
@@ -30,37 +31,52 @@ Hello,
 
 This is a formal request for approval from {{Organization}} regarding the May 2027 upgrade of Bitcoin Cash (BCH).
 
-CHIP-2025-03 Faster Blocks for Bitcoin Cash has achieved the Cash Improvement Proposal (CHIP) milestones required to be locked in on November 15, 2026 and activated on May 15, 2027.
+CHIP-2025-03 Faster Blocks for Bitcoin Cash has achieved the Cash Improvement Proposal (CHIP) milestones required to be
+locked in on November 15, 2026 and activated on May 15, 2027.
 
-This is a change to block frequency and little else. Per-block reward, difficulty, and block-size limit each scale to one tenth, so coin issuance, transaction throughput, chainwork accumulation, and the security budget are all unchanged per unit of time: the chain does the same work in the same time, delivered in ten smaller steps. The 21M supply and the halving schedule keep their original dates. Locktimes are normalized to 10-min-block units, so existing smart contracts continue to work as deployed.
+This is a change to block frequency and little else. Per-block reward, difficulty, and block-size limit each scale to
+one tenth, so coin issuance, transaction throughput, chainwork accumulation, and the security budget are all unchanged
+per unit of time: the chain does the same work in the same time, delivered in ten smaller steps. The 21M supply and the
+halving schedule keep their original dates. Locktimes are normalized to 10-min-block units, so existing smart contracts
+continue to work as deployed.
+
+The CHIP contributors believe {{Organization}} is an important stakeholder in the Bitcoin Cash ecosystem. Please reply
+by **12:00 UTC on November 14, 2026** with the reply template below filled in. Non-responses will be treated as neutral
+and recorded as "did not respond".
 
 Support for the upgrade is currently available in the following open-source node software:
 
 - Bitcoin Cash Node (BCHN): https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/merge_requests/2184
 - Knuth: https://github.com/k-nuth/kth/pull/752
 
-A temporary testnet (`tempnet`, a fork of chipnet with an earlier activation) has been running the new rules since October 15th, instructions can be found here:
+A temporary testnet (`tempnet`, a fork of chipnet with an earlier activation) has been running the new rules since
+October 15th, instructions can be found here:
 
 - https://bitcoincashresearch.org/t/tempnet-2027-chipnet-upgrade-pre-upgrade-testing/2173
 
-Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in and runs for about six months before mainnet activation.
-
-The CHIP contributors believe {{Organization}} is an important stakeholder in the Bitcoin Cash ecosystem.
-
-> Does {{Organization}} approve of activating CHIP-2025-03 Faster Blocks for Bitcoin Cash in the May 2027 Upgrade to Bitcoin Cash (BCH)?
+Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in
+and runs for about six months before mainnet activation.
 
 For reference:
 
-- CHIP-2025-03 Faster Blocks for Bitcoin Cash: https://gitlab.com/0353F40E/fablous
-- Reader's Guide (the change in one page, with the questions people most often ask and where each claim is supported): https://gitlab.com/0353F40E/fablous#readers-guide
-- Full security analysis: https://gitlab.com/0353F40E/fablous/-/blob/master/security.md
-- Stakeholders & Responses: https://gitlab.com/0353F40E/fablous/-/blob/master/stakeholders.md
+- CHIP-2025-03 Faster Blocks for Bitcoin Cash:
+  https://gitlab.com/0353F40E/fablous
+- Reader's Guide (the change in one page, with the questions people most often ask and where each claim is supported):
+  https://gitlab.com/0353F40E/fablous#readers-guide
+- Full security analysis:
+  https://gitlab.com/0353F40E/fablous/-/blob/master/security.md
+- Stakeholders & Responses:
+  https://gitlab.com/0353F40E/fablous/-/blob/master/stakeholders.md
 
-Note that RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and `next_target_time`.
+Note that RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time
+changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and
+`next_target_time`.
 
-These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under 60-second blocks -- the same wall-clock and chainwork budget either way.
-
-Please reply by **12:00 UTC on November 14, 2026** with the block below filled in. Non-responses will be treated as neutral and recorded as "did not respond".
+These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service
+that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this
+upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead
+require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under
+60-second blocks -- the same wall-clock and chainwork budget either way.
 
     ---------- REPLY ----------
 
