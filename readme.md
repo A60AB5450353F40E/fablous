@@ -2040,10 +2040,11 @@ The vectors pin:
 - the activation boundary, where internal state is continuous and only the output limit rescales;
 - input clamping, where a 2x-limit block is identical to an at-limit block;
 - `INTERNAL_SCALING_FACTOR = 1000` arithmetic, documenting the deliberate cross-factor non-agreement;
-- the lookahead forms: a constant-count form that bounds `count` full blocks at the state's own interval, and the tick-window download form — the first block driven out of the tip at its own size and interval, the rest full at the 600-tick base interval and bounded in closed form, read back in base units, ~10x conservative at a 60-tick target.
-  Both return an integer upper bound, not the exact drive, and both are `O(1)`.
-  Each vector carries the bound as `expected` (an equality pin) and the pre-change exact drive as `legacyExact` (a `>=` check), so an implementation may verify its closed form against both numbers without carrying a per-block loop.
-  Two rows pin the saturation paths: the largest recommended window from the `(epsilonMax, betaMax)` fixed point, and the first window at `k = D / G` exactly.
+- the lookahead entry point: `CalcLookaheadBlockSizeLimit(config, count, interval, disable2GBCap)` takes a count of full blocks and the interval those blocks will have, makes one exact transition out of the tip, and bounds the remaining `count - 1` blocks in closed form.
+  The first transition responds to the tip's own stored size and interval, which is why `count == 1` is exact and `count == 0` degenerates to the state's own limit.
+  It returns an integer upper bound, not the exact drive, in `O(1)`.
+  Each vector carries the bound as `expected` (an equality pin) and the deployed per-block drive as `legacyExact` (a `>=` check), so an implementation may verify its closed form against both numbers without carrying a per-block loop.
+  Two rows pin the saturation paths: an illustrative one-day window from the `(epsilonMax, betaMax)` fixed point, and the first count at `k = D / G` exactly.
 
 The 600-tick, scaling-factor-1 state rows additionally cross-check the verbatim BCHN algorithm ([abla_legacy.cpp](implementation-cpp/src/abla_legacy.cpp)) in lockstep, requiring bit-for-bit equal `epsilon`, `beta`, and limit at every step.
 Lookahead rows are not flagged `differential` -- a closed-form bound cannot equal the legacy drive -- and are instead checked against the in-repo exact drive, which this repository keeps as a non-normative oracle and a node does not need.
