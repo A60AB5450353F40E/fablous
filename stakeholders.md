@@ -93,16 +93,6 @@ For reference:
 - Stakeholders & Responses:
   https://gitlab.com/0353F40E/fablous/-/blob/master/stakeholders.md
 
-Note that node RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time
-changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and
-`next_target_time`.
-
-These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service
-that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this
-upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead
-require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under
-60-second blocks -- the same wall-clock and chainwork budget either way.
-
 Thank you,
 
 bitcoincashautist  
