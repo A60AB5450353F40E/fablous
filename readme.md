@@ -1065,13 +1065,13 @@ It also supplies the funding coin's tick, which the height-mode `nSequence` pred
 
 Height-mode `nLocktime` and `nSequence` are normalized to the 10-minute scale: values are compared against ticks, not raw height.
 
-Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a transaction is final in block `b` if `T(b) > 600 * L`.
+Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a non-coinbase transaction is final in block `b` if `T(b) > 600 * L`.
 The comparison is exact and MUST NOT be floored or otherwise rounded, because the predicate is on the tick itself rather than on the tick's normalized quotient.
 As today, `nLocktime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLocktime`; the absolute locktime binds only when at least one input opts in with a non-final sequence.
 The mempool applies the same predicate to the upcoming block, using `T(tip + 1)` from the schedule rather than `T(tip) + tau(tip)`.
 For both predicates the mempool gate is this same test applied to the block being assembled, never a looser or tighter variant, so the mempool view cannot diverge from block validation at the boundary.
 
-Writing `n` for a height-mode `nSequence` value, `T(c)` for the tick of the block creating the spent coin, and `T(b)` for the validating block's tick, an input is mature in block `b` if `T(b) - T(c) >= 600 * n`.
+Writing `n` for a height-mode `nSequence` value, `T(c)` for the tick of the block creating the spent coin, and `T(b)` for the validating block's tick, an input in a non-coinbase transaction is mature in block `b` if `T(b) - T(c) >= 600 * n`.
 The comparison is exact and MUST NOT be floored or otherwise rounded.
 The mempool applies the same predicate to the upcoming block; an input spending an unconfirmed parent is treated as if the parent were mined in the upcoming block, so its `T(c)` is `T(tip + 1)`.
 
@@ -1118,6 +1118,16 @@ The anti-fee-sniping rationale for that default was never analyzed against BCH's
 
 A contract that works purely in field units keeps its meaning: a +1 offset is still one normalized 10-minute interval, enforced against the same scale, though the field gains no finer granularity.
 Tick-based locks in new transaction or input fields are out of scope and would reopen fine-grained height-mode later.
+
+#### Coinbase Exemption
+
+A coinbase transaction is always final under both predicates: neither constrains it, whatever its `nLockTime` and whatever the `nSequence` of its single input. This is a scope restriction on the two predicates rather than a condition inside either of them, and an implementation satisfies it by returning "final" without reading the fields. The effect is a relaxation of consensus rules currently enforced on coinbase transactions. Coinbase maturity is a separate rule and is unaffected, because it reads the height of a spent output and a coinbase transaction spends none. The exemption is part of the tick-normalized rule and applies to blocks after `H_a`; blocks at or before `H_a` are validated under the pre-activation rules, under which every historical coinbase already passes. The mempool never holds a coinbase, so the mempool forms of both predicates are unchanged.
+
+The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own validation applies its finality test to coinbases too, and passes only because BIP-54 stamps `nLockTime = height - 1`, below the raw height the test compares against. Under tick normalization that stamp fails from the second block after `H_a`: a coinbase in block `H_a + 2` carrying `nLockTime = H_a + 1` names the boundary `600 * (H_a + 1) = T(H_a) + 600`, while the block's own tick is `T(H_a) + 120`, so the lock is not cleared. BIP-54 requires the stamp, paired with a non-final input sequence so the lock actually binds, and BTC-side mining software now emits both — ckpool's's [`stratisfier`](https://github.com/ckolivas/ckpool/commit/f720ea3016d18344fa88828aa1cb93e6751ab1aa) started setting it in June 2026, and 849 BCH coinbases between heights 954,246 and 975,997 already carry `nLockTime = height - 1` with non-final `nSequence` — so without this exemption those templates would begin producing invalid blocks at activation.
+
+The exemption carries no security cost. `nLockTime` and the coinbase input's `nSequence` are miner-chosen fields on a transaction with no counterparty and no funding coin. A coinbase is valid at exactly one block height (BIP-34), so no locktime value can name a release condition that means anything: a lock in the past is already inert, and a lock in the future would, under the pre-exemption rule, make the coinbase non-final in the single block where it could ever appear. The field carries no protection to give up.
+
+Relaxing the rule has a small benefit as a side-effect: it gives miners unconditional control of the whole 8 bytes — 4 in `nLockTime`, 4 in the coinbase input's `nSequence` — that were previously coupled: a template could leave `nLockTime` free only by fixing the sequence to `SEQUENCE_FINAL`, or leave the sequence free only by holding `nLockTime` inside the range the normalized lock permits. That is a modest but free gain in extra-nonce space: both fields sit outside the coinbase `scriptSig`'s 100-byte budget, so these bytes are additive to whatever extra nonce a template already carries. It also makes a BIP-54 template automatically compliant with the [BIP-34 shape rule](#coinbase-transaction-block-height-commitment-bip-34).
 
 #### Why Normalize Height-Mode Locktime and Sequence Rather Than Preserve Raw Height?
 
@@ -1304,10 +1314,7 @@ That shape covers 227,834 of the 227,836 pre-BIP-34 coinbases; 192,401 of those 
 They are rejected by shape regardless, so the rule's reach is also a margin against census error: it never consults the committed height, and a coinbase misjudged non-collidable is still rejected by shape.
 Coverage of the census, and the size of that margin, are measured by [extras/bip-34/census_sweep.sql](./extras/bip-34/census_sweep.sql).
 The alternative suggested [by Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#p-1996-bip30-verification-12) — enforcing `locktime == height` on coinbases — is equally simple but may interfere with existing miner templates, so this shape-based rule is preferred.
-It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH.
-A coinbase that dodges the shape rule with a non-zero locktime must still be final, which for a coinbase with a non-final input sequence requires `600 * nLockTime < T(h)` for the block `h` containing it, because the height-mode lock is normalized like any other.
-The locktime escape is therefore only free while the input sequence stays `SEQUENCE_FINAL`, and a template that sets `nLockTime` to the raw block height minus one, as Bitcoin Core's BIP-54 convention does, becomes invalid from the second block after `H_a`.
-The activation block `H_a` itself is exempt, because it is still constructed under the pre-activation rules.
+It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH. All three escapes are unconditional. The locktime escape carries no sequence requirement, because a coinbase is always final whatever its `nLockTime` and whatever the `nSequence` of its single input ([Coinbase Exemption](#coinbase-exemption)); without that exemption a template stamping `nLockTime = height - 1` — BTC's BIP-54 convention, implemented by ckpool's `stratisfier` and already present in 849 BCH coinbases between heights 954,246 and 975,997 — would become invalid from the second block after `H_a`. The activation block `H_a` itself is exempt, because it is still constructed under the pre-activation rules.
 
 The first remaining collision opportunity is height 1,983,702 — January 2046 with 10-minute blocks, or early 2029 with 1-minute blocks — so the rule is active long before it matters.
 One lower encoded height, 490,897, was already mined in 2017 without being exploited.
@@ -1563,11 +1570,12 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Adaptive blocksize limit.**
   The normative rule is the algorithm specified in [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla) — the state-transition equations, input/output/rate scaling, configuration constants, and Implementation Notes — applied with `INTERNAL_SCALING_FACTOR = 1`; integer arithmetic per [Arithmetic](#arithmetic).
 - **Locktime and sequence.**
-  Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLocktime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`: a transaction is final in block `b` if `T(b) > 600 * L`, and the input is mature in block `b` if `T(b) - T(c) >= 600 * n`.
+  Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLocktime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`: a non-coinbase transaction is final in block `b` if `T(b) > 600 * L`, and an input in a non-coinbase transaction is mature in block `b` if `T(b) - T(c) >= 600 * n`.
   As today, `nLockTime = 0` is final at every block, and a transaction whose inputs all have `nSequence = SEQUENCE_FINAL` is final regardless of `nLockTime`; the absolute locktime binds only when at least one input has a non-final sequence.
-  Coinbase transactions are not exempt, so a coinbase with a non-final input sequence has its locktime normalized too, and one with the usual `SEQUENCE_FINAL` input has an inert locktime that can name any value.
-  The mempool applies each predicate to the upcoming block, at `T(tip + 1)` obtained from the schedule. MTP-mode semantics and the `LOCKTIME_THRESHOLD` split are unchanged.
-  See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
+  A coinbase transaction is exempt from both predicates: it is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input, and a validator MUST treat it as final regardless of those fields. Coinbase maturity is a separate rule and is unaffected.
+  The exemption applies to blocks after `H_a`; blocks at or before `H_a` are validated under the pre-activation rules.
+  The mempool applies each predicate to the upcoming block, at `T(tip + 1)` obtained from the schedule; it never holds a coinbase. For non-coinbase transactions, time-mode semantics and the `LOCKTIME_THRESHOLD` split are unchanged.
+  See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence) and [Coinbase Exemption](#coinbase-exemption).
 - **Coinbase maturity.**
   A coinbase output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000` ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks).
   See [Coinbase Maturity](#coinbase-maturity).
@@ -2267,8 +2275,7 @@ The `grid` family is exhaustive over the rule's own domain — `nVersion` in {1,
 The `census` family evaluates three real pre-BIP-34 coinbases at the first height at which a duplicate of each becomes possible, with field flips that must pass, which ties the rule to the dataset in [extras/bip-34/](./extras/bip-34/readme.md).
 
 Only `expected.invalid` is normative.
-A rejection reason is node-local diagnostic text: a conforming implementation may order its tests differently, and a coinbase can violate this rule and the locktime predicate at once, so no single reason is required.
-Vectors whose escape is a non-zero `nLockTime` carry `expected.locktimeEscape` to record that a second, independent predicate must also pass, and that whether their block is valid is asserted by the timelock vectors rather than here.
+A rejection reason is node-local diagnostic text: a conforming implementation may order its tests differently, so no single reason is required. Vectors whose escape is a non-zero `nLockTime` carry `expected.locktimeEscape` to record that the escape is unconditional: a coinbase is always final, so no second predicate gates it and the block is valid on this count ([Coinbase Exemption](#coinbase-exemption)).
 
 Exhaustive coverage of the collidable census is deliberately not a vector set.
 The rule never reads the coinbase script, so one vector per census row would assert the same boolean 192,401 times while varying a field the rule ignores.
@@ -2417,7 +2424,7 @@ Consensus redefines coinbase maturity as 60,000 ticks (equivalent to 1,000 block
 Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
 - **Coinbase construction.**
 Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
-In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 25 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set version=2 (which carries no conditions) or use the locktime escape to be sure they don't trigger the rule.
+In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 25 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set coinbase transaction version to 2 or locktime to any non-zero value to be sure they don't trigger the rule.
 - **Orphan handling.**
 Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
 Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.
