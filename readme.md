@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-11-04
+        Last Edit Date: 2026-11-05
 
 ## Contents
 
@@ -2367,8 +2367,8 @@ set -a; . ./checkpoint_327900.env; set +a
 
 The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain. The subsidy
 total is checkable independently of the run: with no halving boundary crossed, it is exactly
-`89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation fails it by
-2,250,000,000 sats — one block's interval misclassified, at roughly 22 BCH — rather than passing on a coincidence.
+`89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation misclassifies
+exactly one block and fails this figure by 2,250,000,000 sats — 22.5 BCH — rather than passing on a coincidence.
 
 The fee total being resolvable for every block is what makes the coinbase-amount check meaningful: it requires a complete UTXO view, which in turn requires the dumper's prevout sidecar plus a two-pass replay of each block, since CTOR allows a transaction to spend an output created later in the same block.
 
