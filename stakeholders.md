@@ -34,15 +34,19 @@ This is a formal request for approval from {{Organization}} regarding the May 20
 CHIP-2025-03 Faster Blocks for Bitcoin Cash has achieved the Cash Improvement Proposal (CHIP) milestones required to be
 locked in on November 15, 2026 and activated on May 15, 2027.
 
-This is a change to block frequency and little else. Per-block reward, difficulty, and block-size limit each scale to
-one tenth, so coin issuance, transaction throughput, chainwork accumulation, and the security budget are all unchanged
-per unit of time: the chain does the same work in the same time, delivered in ten smaller steps. The 21M supply and the
-halving schedule keep their original dates. Locktimes are normalized to 10-min-block units, so existing smart contracts
-continue to work as deployed.
+The CHIP contributors believe {{Organization}} is an important stakeholder in the Bitcoin Cash ecosystem.
 
-The CHIP contributors believe {{Organization}} is an important stakeholder in the Bitcoin Cash ecosystem. Please reply
-by **12:00 UTC on November 14, 2026** with the reply template below filled in. Non-responses will be treated as neutral
-and recorded as "did not respond".
+Would {{Organization}} approve of activating CHIP-2025-03 Faster Blocks for Bitcoin Cash in the May 2027 Upgrade to
+Bitcoin Cash (BCH)?
+
+Please reply by **12:00 UTC on November 14, 2026** using the reply template below. Non-responses will be treated as
+neutral and recorded as "did not respond".
+
+For context: this is a change to block frequency and little else. Per-block reward, difficulty, and block-size limit
+each scale to one tenth, so coin issuance, transaction throughput, chainwork accumulation, and the security budget are
+all unchanged per unit of time: the chain does the same work in the same time, delivered in ten smaller steps. The 21M
+supply and the halving schedule keep their original dates. Locktimes are normalized to 10-min-block units, so existing
+smart contracts continue to work as deployed.
 
 Support for the upgrade is currently available in the following open-source node software:
 
@@ -57,6 +61,16 @@ October 15th, instructions can be found here:
 Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in
 and runs for about six months before mainnet activation.
 
+Note that RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time
+changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and
+`next_target_time`.
+
+These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service
+that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this
+upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead
+require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under
+60-second blocks -- the same wall-clock and chainwork budget either way.
+
 For reference:
 
 - CHIP-2025-03 Faster Blocks for Bitcoin Cash:
@@ -67,16 +81,6 @@ For reference:
   https://gitlab.com/0353F40E/fablous/-/blob/master/security.md
 - Stakeholders & Responses:
   https://gitlab.com/0353F40E/fablous/-/blob/master/stakeholders.md
-
-Note that RPC APIs will be extended with `ticks` -- a uniform measure of chain progression, agnostic of block time
-changes (the cumulative sum of block target times) -- together with `confirmations_ticks`, `target_time`, and
-`next_target_time`.
-
-These fields are additive: every existing height- and confirmation-based field keeps its current meaning, so a service
-that changes nothing continues to operate. What they buy is a way to state a policy that stays correct across this
-upgrade and any future block time change. A service that today requires 12 confirmations (about two hours) could instead
-require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 600-second blocks and by 120 under
-60-second blocks -- the same wall-clock and chainwork budget either way.
 
     ---------- REPLY ----------
 
@@ -101,8 +105,8 @@ require `confirmations_ticks >= 7200`, which is met by 12 confirmations under 60
 
 Thank you,
 
-bitcoincashautist
-Faster Blocks CHIP maintainer
+bitcoincashautist  
+Faster Blocks CHIP maintainer  
 Independent contributor (https://gitlab.com/A60AB5450353F40E)
 
 </blockquote>
