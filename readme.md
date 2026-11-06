@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-11-05
+        Last Edit Date: 2026-11-06
 
 ## Contents
 
@@ -1290,36 +1290,46 @@ See also [Security Analysis: Block Finalization](./security.md#block-finalizatio
 
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
-[BIP-34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki) added a mandatory height commitment to coinbase transactions, starting at block #227,836, to prevent miners from recreating a historical coinbase transaction ID.
-It fails to close the gap completely, because many pre-BIP-34 coinbases already encode a future height as their first push, and BIP-30's no-duplicate rule does not apply: those outputs are long spent.
-That commitment is unchanged by this proposal: a coinbase continues to commit the block's raw index (its height), not its tick or its normalized height, so the BIP-34 rule and the collision census below remain keyed to the same quantity as before.
+BIP-34 requires a coinbase to commit its block height in the scriptSig from block 227,836 onward, so a miner cannot recreate an earlier coinbase byte-for-byte.
+This proposal keeps that commitment exactly as it is: the coinbase continues to commit the raw block index, not its tick and not its normalized height.
+What follows closes a gap BIP-34 left open; it does not change BIP-34.
 
-height | coinbase_script | height_push | total_sats_out | version | locktime
--- | -- | -- | -- | -- | --
-164384 | 03d6441e014b0136 | 1983702 | 17001300000 | 1 | 0
-169895 | 031395380280070136 | 3708179 | 5002000010 | 1 | 0
-171896 | 03dea73802180e0107 | 3712990 | 5005370306 | 1 | 0
-... | ... | ... | ... | ... | ...
+**The gap.** Many pre-BIP-34 coinbases already push a height at or above the activation height as their first stack element. Once the chain reaches that height a miner can reproduce one byte-for-byte. There are 192,401 such coinbases under the loosest reading of the scriptSig, and 189,023 under today's minimal signed-int32 rules, the latter matching an independent scan. The earliest opportunities:
 
-A miner could, once the chain reaches such a height, intentionally craft a coinbase that collides with one of them.
-There are 192,401 collidable coinbases under the loosest plausible reading, with 189,023 independently confirmed by [darosior](https://gist.githubusercontent.com/darosior/3a5ac0a8d935fa9d3e90310590ca6699/raw/69b87217e9053807d4b1365743ccb5efbb075dcb/cb_dup.md) ([forum post](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710/4)); the full audit is in [extras/bip-34/](./extras/bip-34/readme.md), with the data extracted by [aggi](https://gitlab.com/0353F40E/aggi).
+| block | height committed | outputs (BCH) | version | locktime | sequence |
+|---|---|---|---|---|---|
+| 164384 | 1,983,702 | 170.013 | 1 | 0 | `ffffffff` |
+| 169895 | 3,708,179 | 50.020 | 1 | 0 | `ffffffff` |
+| 170307 | 3,709,183 | 50.001 | 1 | 0 | `ffffffff` |
+| 171896 | 3,712,990 | 50.054 | 1 | 0 | `ffffffff` |
+| 172069 | 3,713,413 | 50.011 | 1 | 0 | `ffffffff` |
+| ... | ... | >= 25.000 | 1 | 0 | `ffffffff` |
 
-Every collidable coinbase is version 1, locktime 0, and carries at least 25 BCH of outputs.
-The rule is therefore:
+They all share the same four field values: transaction version 1, locktime 0, at least 25 BCH of outputs, and an input sequence of `0xffffffff`.
+That is the whole collidable set. The first output script, by contrast, takes 189,543 distinct values, so it cannot be covered by anything cheaper than a list.
+Full census, per-field measurements, and coverage checks: [extras/bip-34/](./extras/bip-34/readme.md).
 
-- From the block built on the activation block `H_a`, a coinbase transaction is invalid if its version is 1 AND its locktime is 0 AND the sum of its outputs is at least 25 BCH.
+#### Coinbase Transaction Future Collision Prevention
 
-This forbids the shared shape rather than a list of transaction IDs, so no consensus-critical table or lookup is needed; a miner avoiding the shape can never produce a duplicate.
-That shape covers 227,834 of the 227,836 pre-BIP-34 coinbases; 192,401 of those 227,834 could collide, and the remaining 35,433 either commit no height or commit one below activation.
-They are rejected by shape regardless, so the rule's reach is also a margin against census error: it never consults the committed height, and a coinbase misjudged non-collidable is still rejected by shape.
-Coverage of the census, and the size of that margin, are measured by [extras/bip-34/census_sweep.sql](./extras/bip-34/census_sweep.sql).
-The alternative suggested [by Bitcoin developers](https://delvingbitcoin.org/t/great-consensus-cleanup-revival/710#p-1996-bip30-verification-12) — enforcing `locktime == height` on coinbases — is equally simple but may interfere with existing miner templates, so this shape-based rule is preferred.
-It is harmless in practice: no coinbase has carried 25 BCH since block 470,189, and a miner who does need one can set version 2, a non-zero locktime, or outputs below 25 BCH. All three escapes are unconditional. The locktime escape carries no sequence requirement, because a coinbase is always final whatever its `nLockTime` and whatever the `nSequence` of its single input ([Coinbase Exemption](#coinbase-exemption)); without that exemption a template stamping `nLockTime = height - 1` — BTC's BIP-54 convention, implemented by ckpool's `stratisfier` and already present in 849 BCH coinbases between heights 954,246 and 975,997 — would become invalid from the second block after `H_a`. The activation block `H_a` itself is exempt, because it is still constructed under the pre-activation rules.
+Two mechanisms.
 
-The first remaining collision opportunity is height 1,983,702 — January 2046 with 10-minute blocks, or early 2029 with 1-minute blocks — so the rule is active long before it matters.
-One lower encoded height, 490,897, was already mined in 2017 without being exploited.
+At height **1,983,702** the coinbase with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid. It is the coinbase of block 164,384, and the only reachable collidable height before the shape rule takes over.
 
-This rule can be retired in a future upgrade if a later change makes colliding coinbases structurally impossible — for example, a UTXO commitment that forces every coinbase into a shape historical transactions cannot reproduce — at which point the shape restriction can be dropped.
+From height **3,708,179** onward a coinbase is invalid if its version is 1 AND its locktime is 0 AND its outputs sum to at least 25 BCH AND its input sequence is `0xffffffff`. Blocks at or below 3,708,178 are exempt. The shape rule is used because banning the whole collidable set by TXID would need a ~190k lookup table.
+
+No collidable height falls between 1,983,702 and 3,708,179, so the two mechanisms leave no window uncovered.
+
+A miner escapes by changing any one of the four: version 2, a non-zero locktime, outputs below 25 BCH, or any other sequence. The locktime and sequence escapes are free, because a coinbase is always final whatever its `nLockTime` and whatever the `nSequence` of its single input ([Coinbase Exemption](#coinbase-exemption)).
+
+On the public test networks the shape rule applies from the first block after CHIP activation. BIP-34 activated there early — height 2 on testnet4, chipnet and scalenet, 21,111 on testnet3 — so their coinbases already commit their own heights and there is nothing to collide with. Regtest carries the rule too, so harnesses can exercise both the rejecting and the escaping shapes. On all of them the purpose is template testing, where a mistake costs nothing.
+
+**Why the one height is banned by TXID.** The shape rule pairs a condition on the miner's template with a condition on the block's value, and the second is attacker-controlled unless the template already escapes the shape: anyone can offer enough fee to trick an unprepared miner into mining a block the rule rejects. The exposure does not shrink with time — 53.7% of blocks in the 300,000s match the shape, and 70.4% of the last 76,258. The escaped-by-default ~30% is a real deterrent, since the attacker's ~22 BCH then lands in a valid block and is paid, but it is not a guarantee. Pushing the shape rule out to 3,708,179 keeps it clear of every collidable height for as long as possible; a TXID ban has no such weakness, since the transaction would have to match the old one exactly, including output scripts the miner controls.
+
+**Retirement.** Two paths, either of which lets the shape rule be dropped before it ever fires.
+
+BIP-54 requires coinbases to stamp `nLockTime = height - 1` with a non-final sequence, which escapes the shape rule on two of its four conditions. ckpool adopted it in June 2026, and 849 BCH coinbases already carry it (heights 954,246 – 976,199). If BTC starts enforcing it, BCH miners running the same pool software inherit the convention and BCH could start enforcing it as well — and the [Coinbase Exemption](#coinbase-exemption) is what makes that free, since it keeps those templates valid on BCH.
+
+A UTXO commitment in the coinbase, or any change that forces coinbases into a shape historical transactions cannot reproduce, would make collisions structurally impossible and retire both mechanisms while leaving locktime and sequence free.
 
 ### Signature Check Limits
 
@@ -1589,7 +1599,11 @@ Each rule either states the complete rule or explicitly designates its linked su
   The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
   See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 - **Coinbase duplicate prevention (BIP-34).**
-  From the block built on the activation block `H_a` onward, a coinbase transaction is invalid if its version is 1 and its locktime is 0 and the sum of its outputs is greater than or equal to 25 BCH.
+  Two mechanisms on separate schedules, both independent of the tick schedule:
+    - At mainnet height `1,983,702`, the coinbase transaction with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid.
+    - From mainnet height `3,708,179` onward, a coinbase transaction is invalid if its version is 1 and its locktime is 0 and the sum of its outputs is greater than or equal to 25 BCH and the `nSequence` of its single input is `0xffffffff`.
+      Blocks at or below height `3,708,178` are exempt.
+  On every other network the shape rule alone applies, from the first block built on the activation block `H_a`.
   See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 
 Non-consensus normative parameter: the NODE_NETWORK_LIMITED serving window is re-expressed as 172,800 ticks — see [Technical Description: Peer-to-peer Layer Changes](#peer-to-peer-layer-changes).
