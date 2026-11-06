@@ -1290,7 +1290,7 @@ See also [Security Analysis: Block Finalization](./security.md#block-finalizatio
 
 ### Coinbase Transaction Block Height Commitment (BIP-34)
 
-BIP-34 requires a coinbase to commit its block height in the scriptSig from block 227,836 onward, so a miner cannot recreate an earlier coinbase byte-for-byte.
+BIP-34 requires a coinbase to commit its block height in the scriptSig from block 227,931 onward, so a miner cannot recreate an earlier coinbase byte-for-byte.
 This proposal keeps that commitment exactly as it is: the coinbase continues to commit the raw block index, not its tick and not its normalized height.
 What follows closes a gap BIP-34 left open; it does not change BIP-34.
 
