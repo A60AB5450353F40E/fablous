@@ -5,7 +5,7 @@ proposed for the November 2026 lock-in (May 2027 activation).
 
 This outreach list combines every organisation formally asked about a Bitcoin Cash upgrade
 since 2023 ([CashTokens](https://github.com/cashtokens/cashtokens/blob/master/stakeholders.md), [ABLA (adaptive block size)](https://gitlab.com/0353F40E/ebaa/-/blob/main/stakeholders.md), [VM Limits](https://github.com/bitjson/bch-vm-limits/blob/master/stakeholders.md), [BigInt](https://github.com/bitjson/bch-bigint/blob/master/stakeholders.md), [Loops](https://github.com/bitjson/bch-loops/blob/master/stakeholders.md), [Functions](https://github.com/bitjson/bch-functions/blob/master/stakeholders.md), [Bitwise](https://github.com/bitjson/bch-bitwise/blob/master/stakeholders.md), [Pay-to-Script](https://github.com/bitjson/bch-p2s/blob/master/stakeholders.md)).
-Every stakeholder is first marked **Asked / no response** (✔ in that column). As outreach proceeds,
+Every stakeholder is first marked **Asked / no response** (✔ in that column, x if unreachable). As outreach proceeds,
 the tick either moves to Approve/Disapprove/Neutral or remains logged as "no response"; a row with no tick means not yet asked;
 the last column records which earlier upgrades they were asked about.
 
@@ -25,41 +25,32 @@ request template:
 
 <blockquote>
 
-**Subject:** Nov 14 deadline: Faster Blocks (1-minute target) in 2027 BCH upgrade
+Nov 14 deadline: Faster Blocks (1-minute target) in 2027 BCH upgrade
 
 Hello,
 
 This is a formal request for approval from {{Organization}} regarding the May 2027 upgrade of Bitcoin Cash (BCH).
 
-CHIP-2025-03 Faster Blocks for Bitcoin Cash has achieved the Cash Improvement Proposal (CHIP) milestones required to be
-locked in on November 15, 2026 and activated on May 15, 2027.
+CHIP-2025-03 Faster Blocks for Bitcoin Cash has achieved the Cash Improvement Proposal (CHIP) milestones required to be locked in on November 15, 2026 and activated on May 15, 2027.
 
 The CHIP contributors believe {{Organization}} is an important stakeholder in the Bitcoin Cash ecosystem.
 
-Would {{Organization}} approve of activating CHIP-2025-03 Faster Blocks for Bitcoin Cash in the May 2027 Upgrade to
-Bitcoin Cash (BCH)?
+Would {{Organization}} approve of activating CHIP-2025-03 Faster Blocks for Bitcoin Cash in the May 2027 Upgrade to Bitcoin Cash (BCH)?
 
-Please reply by **12:00 UTC on November 14, 2026** using the reply template below. Non-responses will be treated as
-neutral and recorded as "did not respond".
+Please reply by **12:00 UTC on November 14, 2026** using the reply template below. Non-responses will be treated as neutral and recorded as "did not respond".
 
-For context: this is a change to block frequency and little else. Per-block reward, difficulty, and block-size limit
-each scale to one tenth, so coin issuance, transaction throughput, chainwork accumulation, and the security budget are
-all unchanged per unit of time: the chain does the same work in the same time, delivered in ten smaller steps. The 21M
-supply and the halving schedule keep their original dates. Locktimes are normalized to 10-min-block units, so existing
-smart contracts continue to work as deployed.
+For context: this is a change to block frequency and little else. Per-block reward, difficulty, and block-size limit each scale to one tenth, so coin issuance, transaction throughput, chainwork accumulation, and the security budget are all unchanged per unit of time: the chain does the same work in the same time, delivered in ten smaller steps. The 21M supply and the halving schedule keep their original dates. Locktimes are normalized to 10-min-block units, so existing smart contracts continue to work as deployed. The proposal also includes an optional full-node API designed to support time-based policies without relying directly on a fixed number of blocks.
 
 Support for the upgrade is currently available in the following open-source node software:
 
 - Bitcoin Cash Node (BCHN): https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/merge_requests/2184
 - Knuth: https://github.com/k-nuth/kth/pull/752
 
-A temporary testnet (`tempnet`, a fork of chipnet with an earlier activation) has been running the new rules since
-October 15th, instructions can be found here:
+A temporary testnet (`tempnet`, a fork of chipnet with an earlier activation) has been running the new rules since October 15th, instructions for joining can be found here:
 
 - https://bitcoincashresearch.org/t/tempnet-2027-chipnet-upgrade-pre-upgrade-testing/2173
 
-Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in
-and runs for about six months before mainnet activation.
+Chipnet itself activates the same rules at MTP `2026-11-15T12:00Z`, so ecosystem testing on chipnet begins at lock-in and runs for about six months before mainnet activation.
 
     ---------- REPLY ----------
 
@@ -121,7 +112,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | [Bitcoin Verde](https://bitcoinverde.org/) | | | | | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [Knuth](https://kth.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [Libauth](https://libauth.org/) | | | | | 2023, 2024, 2025, 2026 |
+| [Libauth](https://libauth.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 
 ### Wallets
 
@@ -131,37 +122,37 @@ Responses from wallets that support Bitcoin Cash.
 | --- | :---: | :---: | :---: | :---: | --- |
 | [Atomic Wallet](https://atomicwallet.io/) | | | | | 2023, 2025, 2026 |
 | [bchwallet](https://github.com/gcash/bchwallet) | | | | | 2023, 2025, 2026 |
-| [Bitcoin.com Wallet](https://wallet.bitcoin.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Bitcoin.com Wallet](https://wallet.bitcoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitPay Wallet](https://bitpay.com/wallet) | | | | | 2023, 2024, 2025, 2026 |
 | [Bitpie](https://bitpie.com/) | | | | | 2023, 2025, 2026 |
-| [BlockParty Wallet](https://blockparty.sh/) | | | | | 2023, 2025, 2026 |
+| [BlockParty Wallet](https://blockparty.sh/) | | | | x | 2023, 2025, 2026 |
 | [BRD](https://brd.com/) | | | | | 2023 |
-| [Cake Wallet](https://cakewallet.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Cake Wallet](https://cakewallet.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashAddress.org](https://cashaddress.org/) | | | | | 2023, 2025, 2026 |
 | [Cashonize](https://cashonize.com/) | | | | | 2024, 2025, 2026 |
 | [Cashual Wallet](https://gitlab.com/monsterbitar/cashual-wallet) | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
-| [Coin Wallet](https://coin.space/) | | | | | 2023, 2024, 2025, 2026 |
+| [Coin Wallet](https://coin.space/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Coinbase Wallet](https://www.coinbase.com/wallet) | | | | | 2023, 2024 |
 | [CoinEx Wallet](https://wallet.coinex.com/) | | | | | 2025, 2026 |
 | [Coinomi](https://www.coinomi.com/) | | | | | 2023, 2025, 2026 |
 | [CoolWallet](https://www.coolwallet.io/) | | | | | 2026 |
 | [Crypto.com DeFi Wallet](https://crypto.com/defi-wallet) | | | | | 2025, 2026 |
 | [Cwallet](https://cwallet.com/) | | | | | 2023, 2025, 2026 |
-| [Edge](https://edge.app/) | | | | | 2023, 2024, 2025, 2026 |
+| [Edge](https://edge.app/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Electron Cash](https://electroncash.org/) | | | | | 2023, 2024, 2025, 2026 |
 | [Ellipal Wallet](https://www.ellipal.com/) | | | | | 2025, 2026 |
 | [Exodus](https://www.exodus.com/) | | | | | 2023, 2025, 2026 |
 | [Flowee Pay](https://flowee.org/products/pay/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [FullStack.Cash](https://fullstack.cash/) | | | | | 2023, 2024, 2025, 2026 |
-| [Guarda](https://guarda.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Guarda](https://guarda.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [imToken](https://token.im/) | | | | | 2023, 2025, 2026 |
 | [Jaxx Liberty](https://jaxx.io/) | | | | | 2023 |
-| [KeepKey](https://shapeshift.com/keepkey) | | | | | 2023, 2025, 2026 |
+| [KeepKey](https://shapeshift.com/keepkey) | | | | x | 2023, 2025, 2026 |
 | [Keevo Wallet](https://www.keevowallet.com/) | | | | | 2026 |
 | [Komodo Wallet](https://komodoplatform.com/) | | | | | 2025, 2026 |
-| [Ledger](https://www.ledger.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Ledger](https://www.ledger.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Lumi](https://lumiwallet.com/) | | | | | 2023 |
-| [Melis](https://www.melis.io/) | | | | | 2023, 2024, 2025, 2026 |
+| [Melis](https://www.melis.io/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [MentaFresca](https://mentafresca.space/) | | | | | 2026 |
 | [MetaMask](https://metamask.io/) | | | | | 2023, 2025, 2026 |
 | [Mobi](https://www.mobi.me/) | | | | | 2023 |
@@ -173,14 +164,14 @@ Responses from wallets that support Bitcoin Cash.
 | [Paytaca](https://www.paytaca.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [PurelyPeer](https://purelypeer.cash/) | ✔ | | | | 2026 |
 | [SafePal](https://safepal.com/) | | | | | 2025, 2026 |
-| [Satochip](https://satochip.io/) | | | | | 2023, 2024, 2025, 2026 |
+| [Satochip](https://satochip.io/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Selene Wallet](https://selene.cash/) | ✔ (1) | | | | 2024, 2025, 2026 |
 | [SimpleHold](https://simplehold.io/) | | | | | 2023 |
 | [Stack Wallet](https://stackwallet.com/) | | | | | 2023, 2024, 2025, 2026 |
 | [StrongCoin](https://strongcoin.com/) | | | | | 2023 |
 | [Tangem](https://tangem.com/) | | | | | 2025, 2026 |
 | [TotalSig](https://www.totalsig.com/) | | | | | 2025, 2026 |
-| [Trezor](https://trezor.io/) | | | | | 2023, 2024, 2025, 2026 |
+| [Trezor](https://trezor.io/) | | | | x | 2023, 2024, 2025, 2026 |
 | [Trust Wallet](https://trustwallet.com/) | | | | | 2023, 2025, 2026 |
 | [Trustee Plus](https://trusteeglobal.com/) | | | | | 2023, 2025, 2026 |
 | [Unstoppable Wallet](https://unstoppable.money/) | | | | | 2023, 2025, 2026 |
@@ -202,7 +193,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [1KBCH](https://1kbch.com/) | | | ✔ (1) | | 2026 |
 | [2Miners](https://2miners.com/) | | | | | 2026 |
 | [365 Cash](https://365cash.co/) | | | | | 2023 |
-| [3xpl](https://3xpl.com/) | | | | | 2024, 2025, 2026 |
+| [3xpl](https://3xpl.com/) | | | | ✔ | 2024, 2025, 2026 |
 | [58 Opals](https://58opals.com) | | | | | 2025, 2026 |
 | [A Fifth of Gaming](https://afifthofgaming.com/) | | | | | 2025, 2026 |
 | [Accept Bitcoin Cash Initiative](https://acceptbitcoin.cash/) | | | | | 2023, 2025, 2026 |
@@ -213,13 +204,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [All IN APE](https://ph.all-in-ape.com/shop/) | | | ✔ (1) | | 2026 |
 | [Allodium](https://allodium.is/) | | | | | 2023, 2024 |
 | [Amagi Finance](https://amagi.finance/) | | | | | 2025, 2026 |
-| [Antpool](https://www.antpool.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Antpool](https://www.antpool.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Anycoin Direct](https://anycoindirect.eu/) | | | | | 2025, 2026 |
 | [AnyHedge](https://anyhedge.com/) | | | | | 2023, 2024, 2025, 2026 |
 | [Anyonecanpay.me](https://anyonecanpay.me) | | | | | 2023 |
 | [Anypay](https://anypayx.com/) | | | | | 2023 |
 | [APMEX](https://www.apmex.com/) | | | | | 2025, 2026 |
-| [Aptissio](https://www.aptissio.com/) | | | | | 2024, 2025, 2026 |
+| [Aptissio](https://www.aptissio.com/) | | | | ✔ | 2024, 2025, 2026 |
 | [ArzPaya](https://arzpaya.com/) | | | | | 2023, 2025, 2026 |
 | [AscendEX](https://ascendex.com/) | | | | | 2023, 2025, 2026 |
 | [Atani](https://atani.com/) | | | | | 2025 |
@@ -242,7 +233,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH Guru](https://bch.guru/) | | | | | 2024, 2025, 2026 |
 | [BCH Latam](https://www.instagram.com/bchlatam/) | | | | | 2025, 2026 |
 | [BCH PUMP](https://bchpump.cash/) | ✔ (1) | | | | 2026 |
-| [BCH Works](https://bitcoincashsite.com/) | | | | | 2023, 2024, 2025, 2026 |
 | [BCH-1](https://bch-1.org/) | ✔ | | | | 2026 |
 | [BCH-Cockpit](https://github.com/hosseinzoda/bchcockpit) | | | | | 2026 |
 | [bch-rpc-explorer](https://github.com/sickpig/bch-rpc-explorer) | | | | | 2023, 2024, 2025, 2026 |
@@ -262,12 +252,12 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BestRate](https://bestrate.org/) | | | | | 2023 |
 | [Bibox](https://www.bibox.com) | | | | | 2025, 2026 |
 | [Biconomy](https://www.biconomy.com/) | | | | | 2025, 2026 |
-| [BiggestLab](https://biggestlab.io) | | | | | 2023, 2024, 2025, 2026 |
+| [BiggestLab](https://biggestlab.io) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BigONE](https://bigone.com/) | | | | | 2026 |
-| [Binance](https://www.binance.com/) | | | | | 2023, 2025, 2026 |
+| [Binance](https://www.binance.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [BingX](https://bingx.com/) | | | | | 2025, 2026 |
 | [BISON](https://bisonapp.com/) | | | | | 2025, 2026 |
-| [Bit.com](https://www.bit.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Bit.com](https://www.bit.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitauth IDE](https://ide.bitauth.com) | | | | | 2023, 2024, 2025, 2026 |
 | [Bitauth.com](https://bitauth.com) | | | | | 2023, 2024, 2025, 2026 |
 | [Bitbank](https://bitbank.cc/) | | | | | 2025, 2026 |
@@ -287,8 +277,8 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | | 2025, 2026 |
 | [Bitcoin Group SE](https://bitcoingroup.com/) | | | | | 2025, 2026 |
 | [Bitcoin India](https://bitcoin-india.org/) | | | | | 2025, 2026 |
-| [Bitcoin Jason](https://jasonbch.com/) | | | | | 2024 |
-| [Bitcoin.com](https://bitcoin.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Bitcoin Jason](https://jasonbch.com/) | | | | x | 2024 |
+| [Bitcoin.com](https://bitcoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin.de](https://www.bitcoin.de/) | | | | | 2023, 2025, 2026 |
 | [Bitcoin.TM](https://bitcoin.tm/) | | | | | 2026 |
 | [BitcoinBCH.com](https://bitcoinbch.com/) | | | | | 2025 |
@@ -303,13 +293,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcore](https://github.com/bitpay/bitcore) | | | | | 2023, 2025, 2026 |
 | [Bitdeer](https://www.bitdeer.com/) | | | | | 2023, 2025, 2026 |
 | [Bitexen](https://www.bitexen.com/) | | | | | 2023, 2025, 2026 |
-| [Bitfinex](https://www.bitfinex.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Bitfinex](https://www.bitfinex.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitFlyer](https://bitflyer.com/) | | | | | 2023, 2025, 2026 |
 | [BitGet](https://www.bitget.com/) | | | | | 2025, 2026 |
 | [BitGlobal](https://www.bitglobal.com/) | | | | | 2023, 2025, 2026 |
 | [BitGo](https://www.bitgo.com/) | | | | | 2025, 2026 |
 | [Bitgree](https://www.bitgree.com/) | | | | | 2025, 2026 |
-| [Bithumb](https://www.bithumb.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Bithumb](https://www.bithumb.com/) | | | | x | 2023, 2024, 2025, 2026 |
 | [BitIRA](https://www.bitira.com/) | | | | | 2025, 2026 |
 | [Bitjson.com](https://bitjson.com/) | | | | | 2025, 2026 |
 | [Bitkub](https://www.bitkub.com/) | | | | | 2025, 2026 |
@@ -322,14 +312,14 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitrequest](https://www.bitrequest.io/) | | | | | 2025, 2026 |
 | [Bitrue](https://www.bitrue.com/) | | | | | 2025, 2026 |
 | [Bitso](https://bitso.com/) | | | | | 2023, 2025, 2026 |
-| [Bitstamp](https://www.bitstamp.net/) | | | | | 2023, 2024, 2025, 2026 |
-| [Bittrex](https://bittrex.com/) | | | | | 2023, 2024 |
+| [Bitspay](https://www.bitspay.io/) | | | | ✔ | 2023 |
+| [Bitstamp](https://www.bitstamp.net/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitvavo](https://bitvavo.com/) | | | | | 2023, 2025, 2026 |
 | [BitYard](https://www.bityard.com/) | | | | | 2023, 2024 |
 | [BKEX](https://www.bkex.com/) | | | | | 2023 |
 | [Blockchain Poker](https://blockchain.poker/) | | | | | 2023, 2025, 2026 |
 | [Blockchain.com](https://blockchain.com/) | | | | | 2023, 2025, 2026 |
-| [Blockchair](https://blockchair.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Blockchair](https://blockchair.com/) | | | | x | 2023, 2024, 2025, 2026 |
 | [BlockExplorer.one](https://blockexplorer.one/) | | | | | 2026 |
 | [BlockNG](https://blockng.money/) | | | | | 2023, 2025, 2026 |
 | [Blockonomics](https://www.blockonomics.co/) | | | | | 2023, 2025, 2026 |
@@ -385,7 +375,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Coin ATM Radar](https://coinatmradar.com/) | | | | | 2023, 2025, 2026 |
 | [Coin Center](https://www.coincenter.org/) | | | | | 2023, 2025, 2026 |
 | [Coin Dance](https://cash.coin.dance/) | | | | | 2023, 2025, 2026 |
-| [Coinbase](https://www.coinbase.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Coinbase](https://www.coinbase.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbooth](https://coinbooth.io/) | | ✔ | | | 2023, 2025, 2026 |
 | [CoinCarp](https://www.coincarp.com/) | | | | | 2023, 2025, 2026 |
 | [CoinChange](https://coinchange.to/) | | | | | 2023 |
@@ -469,8 +459,8 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Flowee Products](https://flowee.org/products/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [FMFW.io](https://fmfw.io/) | | | | | 2025, 2026 |
 | [Forward Financial](https://forwardfi.com/) | | | | | 2025, 2026 |
-| [Foundry](https://foundrydigital.com/) | | | | | 2023, 2024, 2025, 2026 |
-| [Fountainhead Cash](https://fountainhead.cash/) | | | | | 2023, 2024, 2025, 2026 |
+| [Foundry](https://foundrydigital.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Fountainhead Cash](https://fountainhead.cash/) | | | | x | 2023, 2024, 2025, 2026 |
 | [Foxbit](https://foxbit.com.br/) | | | | | 2025, 2026 |
 | [FTX](https://ftx.us/) | | | | | 2023 |
 | [Fulcrum](https://github.com/cculianu/Fulcrum) | | | | | 2023, 2024, 2025, 2026 |
@@ -480,7 +470,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Gate.com](https://gate.com/) | | | | | 2026 |
 | [Gate.io](https://gate.io/) | | | | | 2023, 2025 |
 | [GateHub](https://gatehub.net/) | | | | | 2025, 2026 |
-| [Gemini](https://www.gemini.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Gemini](https://www.gemini.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [General Protocols](https://generalprotocols.com) | | | ✔ (1) | | 2023, 2024, 2025, 2026 |
 | [Genesis Block](https://genesisblockhk.com/) | | | | | 2023 |
 | [Genesis Trading](https://genesistrading.com/) | | | | | 2023 |
@@ -514,7 +504,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [InstaCrypto](https://instacrypto.in/) | | | | | 2025, 2026 |
 | [IPFS-BCH](https://ipfs-bch.pat.mn/) | | | | | 2025, 2026 |
 | [Jedex](https://github.com/bitjson/jedex) | | | | | 2023, 2024, 2025, 2026 |
-| [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | | 2023, 2024, 2025, 2026 |
+| [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Joystick.club](https://smart.joystick.club/) | | | | | 2023 |
 | [Juungle](https://www.juungle.net/) | | | | | 2023 |
 | [Kallisti.cash](https://kallisti.cash/) | ✔ (1) | | | | 2025, 2026 |
@@ -526,9 +516,9 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Koinly](https://koinly.io/) | | | | | 2023, 2025, 2026 |
 | [Konk](https://konk.market/) | | | | | 2026 |
 | [Korbit](https://www.korbit.co.kr/) | | | | | 2023, 2025, 2026 |
-| [Kraken](https://kraken.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Kraken](https://kraken.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Kryptex Pool](https://pool.kryptex.com/) | | | | | 2026 |
-| [KuCoin](https://www.kucoin.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [KuCoin](https://www.kucoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Lamassu](http://lamassu.is) | | | | | 2025, 2026 |
 | [LATOKEN](https://latoken.com/) | | | | | 2026 |
 | [Launchpad IP](https://launchpadip.com/) | | | | | 2023, 2025, 2026 |
@@ -558,7 +548,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [MERCATOX](https://mercatox.com/) | | | | | 2025, 2026 |
 | [Mercuryo](https://mercuryo.io/) | | | | | 2023, 2025, 2026 |
 | [MEXC](https://www.mexc.com/) | | | | | 2023, 2025, 2026 |
-| [Mining-Dutch](https://www.mining-dutch.nl/) | | | | | 2023, 2024, 2025, 2026 |
+| [Mining-Dutch](https://www.mining-dutch.nl/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [minisatoshi.cash](https://minisatoshi.cash/) | ✔ | | | | 2025, 2026 |
 | [MistSwap](https://mistswap.fi/) | | | | | 2023, 2025, 2026 |
 | [MoonPay](https://www.moonpay.com/) | | | | | 2023, 2025, 2026 |
@@ -585,7 +575,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Oasis](https://oasis.cash/) | | | | | 2023 |
 | [OceanEx](https://oceanex.pro/) | | | | | 2026 |
 | [OKLink](https://oklink.com/) | | | | | 2026 |
-| [OKX](https://www.okx.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [OKX](https://www.okx.com/) | | | | x | 2023, 2024, 2025, 2026 |
 | [One.Surgery](https://one.surgery/) | | | | | 2023, 2025, 2026 |
 | [ONUS](https://goonus.io/) | | | | | 2025, 2026 |
 | [Opal Base](https://github.com/58opals/OpalBase) | | | | | 2025, 2026 |
@@ -620,7 +610,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Pos.cash](https://github.com/softwareverde/pos-cash) | | | | | 2023, 2025, 2026 |
 | [PrimeXBT](https://primexbt.com/) | | | | | 2023, 2025, 2026 |
 | [ProBit](https://www.probit.com/) | | | | | 2023, 2025, 2026 |
-| [PROHASHING](https://prohashing.com/) | | | | | 2023, 2024, 2025, 2026 |
 | [Prompt.cash](https://prompt.cash/) | | | | | 2023, 2025, 2026 |
 | [Publish0x](https://www.publish0x.com/) | | | | | 2023, 2025, 2026 |
 | [Purse](https://purse.io/) | | | | | 2023, 2025, 2026 |
@@ -645,7 +634,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [SatoshiDice](https://satoshidice.com/) | | | | | 2023, 2025, 2026 |
 | [SBICrypto Pool](https://sbicrypto.com/) | | | | | 2023, 2024, 2025, 2026 |
 | [ScanToPay.cash](https://scantopay.cash/) | | | | | 2023, 2024, 2025, 2026 |
-| [ShapeShift](https://shapeshift.com/) | | | | | 2023, 2025, 2026 |
+| [ShapeShift](https://shapeshift.com/) | | | | x | 2023, 2025, 2026 |
 | [Shinobi Art Engine](https://github.com/cashninjas/shinobi-art-engine) | | | | | 2025, 2026 |
 | [SideShift.ai](https://sideshift.ai/) | | | | | 2023, 2024, 2025, 2026 |
 | [SIGMAPOOL](https://sigmapool.com/) | | | | | 2023, 2025, 2026 |
@@ -693,7 +682,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Tidex](https://tidex.com/) | | | | | 2025, 2026 |
 | [Tipb.ch](https://tipb.ch) | | | | | 2025, 2026 |
 | [Tokenaut](https://www.tokenaut.cash/) | | | | | 2025, 2026 |
-| [TokenStork](https://tokenstork.com/) | | | | | 2025, 2026 |
+| [TokenStork](https://tokenstork.com/) | | | | ✔ | 2025, 2026 |
 | [Tokocrypto](https://www.tokocrypto.com) | | | | | 2025, 2026 |
 | [Toomim Bros Bitcoin Mining Concern Ltd.](https://toom.im/) | | | | | 2024 |
 | [TRASTRA](https://trastra.com/) | | | | | 2023, 2025, 2026 |
@@ -705,7 +694,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Unbanked](https://unbanked.com/) | | | | | 2023 |
 | [Unspent Phi](https://unspent.app/) | | | | | 2024, 2025, 2026 |
 | [Unspent.cash](https://unspent.cash/) | ✔ (1) | | | | 2025, 2026 |
-| [Upbit](https://www.upbit.com) | | | | | 2024, 2025, 2026 |
+| [Upbit](https://www.upbit.com) | | | | x | 2024, 2025, 2026 |
 | [Uphold](https://uphold.com/) | | | | | 2023, 2025, 2026 |
 | [Uptick](https://uptick.co/) | | | | | 2023, 2025, 2026 |
 | [Valour](https://valour.com/) | | | | | 2026 |
