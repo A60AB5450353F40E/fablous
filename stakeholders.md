@@ -605,7 +605,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Plus500](https://www.plus500.com/) | | | | | 2025, 2026 |
 | [Poloniex](https://poloniex.com/) | | | | | 2023, 2025, 2026 |
 | [Pompler](https://pompler.com/) | | | | | 2023 |
-| [Poolin](https://www.poolin.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [Poolin](https://www.poolin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Poolside Puffers](https://puffers.cash/) | | | | | 2025, 2026 |
 | [Pos.cash](https://github.com/softwareverde/pos-cash) | | | | | 2023, 2025, 2026 |
 | [PrimeXBT](https://primexbt.com/) | | | | | 2023, 2025, 2026 |
