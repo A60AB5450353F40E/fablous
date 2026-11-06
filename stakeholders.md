@@ -448,7 +448,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Enter the Sphere](https://enter-the-sphere.com/) | | | | | 2023 |
 | [eToro](https://www.etoro.com/) | | | | | 2023, 2025, 2026 |
 | [EXMO](https://exmo.com/) | | | | | 2023, 2025, 2026 |
-| [F2Pool](https://www.f2pool.com/) | | | | | 2023, 2024, 2025, 2026 |
+| [F2Pool](https://www.f2pool.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Fastex](https://fastex.com/) | | | | | 2025, 2026 |
 | [Fex Cash](https://fex.cash/) | | | | | 2024, 2025 |
 | [Flexa](https://flexa.co/) | | | | | 2025, 2026 |
