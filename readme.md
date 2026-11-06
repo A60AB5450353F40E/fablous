@@ -1600,16 +1600,18 @@ Each rule either states the complete rule or explicitly designates its linked su
   See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 - **Coinbase duplicate prevention (BIP-34).**
   Two mechanisms on separate schedules, both independent of the tick schedule. The first names a single transaction ID; the second forbids a shape, defined here once and referenced below.
-  A coinbase transaction has the **forbidden shape** if all four hold:
-      - its version is 1;
-      - its locktime is 0;
-      - the sum of its outputs is greater than or equal to 25 BCH;
-      - the `nSequence` of its single input is `0xffffffff`.
-  The two mechanisms:
-      - **Banned transaction ID, mainnet only.** At height `1,983,702`, the coinbase transaction with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid.
-      - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `3,708,179` onward; blocks at or below `3,708,178` are exempt. On every other network it is invalid from the first block built on the activation block `H_a`.
-  See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 
+  A coinbase transaction has the **forbidden shape** if all four hold:
+    - its version is 1;
+    - its locktime is 0;
+    - the sum of its outputs is greater than or equal to 25 BCH;
+    - the `nSequence` of its single input is `0xffffffff`.
+
+  The two mechanisms:
+    - **Banned transaction ID, mainnet only.** At height `1,983,702`, the coinbase transaction with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid.
+    - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `3,708,179` onward; blocks at or below `3,708,178` are exempt. On every other network it is invalid from the first block built on the activation block `H_a`.
+
+  See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 
 Non-consensus normative parameter: the NODE_NETWORK_LIMITED serving window is re-expressed as 172,800 ticks — see [Technical Description: Peer-to-peer Layer Changes](#peer-to-peer-layer-changes).
 
