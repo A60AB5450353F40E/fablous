@@ -1329,7 +1329,7 @@ On the public test networks the shape rule applies from the first block after CH
 
 BIP-54 requires coinbases to stamp `nLockTime = height - 1` with a non-final sequence, which escapes the shape rule on two of its four conditions. ckpool adopted it in June 2026, and 849 BCH coinbases already carry it (heights 954,246 – 976,199). If BTC starts enforcing it, BCH miners running the same pool software inherit the convention and BCH could start enforcing it as well — and the [Coinbase Exemption](#coinbase-exemption) is what makes that free, since it keeps those templates valid on BCH.
 
-A UTXO commitment in the coinbase, or any change that forces coinbases into a shape historical transactions cannot reproduce, would make collisions structurally impossible and retire both mechanisms while leaving locktime and sequence free.
+A UTXO commitment in the coinbase, or any change that forces coinbases into a shape historical transactions cannot reproduce, would make collisions structurally impossible and would allow for a future CHIP to specify that we retire both mechanisms (while leaving locktime and sequence unenforced for coinbase txns).
 
 ### Signature Check Limits
 
