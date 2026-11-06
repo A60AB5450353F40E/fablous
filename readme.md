@@ -1559,7 +1559,8 @@ Subsequent entries are derived the same way as the activation entry: the first b
 ### Normative consensus rules
 
 The following rules are normative.
-Throughout this list, `T(x)` denotes the tick of block `x`, inclusive of its own contribution (e.g. `T(0) == 0`, `T(1) == 600`).
+Throughout this list, `T(x)` denotes the tick of block `x`, inclusive of its own contribution (e.g. `T(0) == 0`, `T(1) == 600`). `H_a` denotes the MTP activation block, the last block to which old rules apply. Once `H_a` is mined, new rules apply to mempool, block `H_a + 1`, and all following blocks.
+
 Each rule either states the complete rule or explicitly designates its linked subsection as carrying the normative detail; a subsection so designated is normative for that rule:
 
 - **Tick schedule.**
@@ -1609,7 +1610,7 @@ Each rule either states the complete rule or explicitly designates its linked su
 
   The two mechanisms:
     - **Banned transaction ID, mainnet only.** At height `1,983,702`, the coinbase transaction with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid.
-    - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `3,708,179` onward; blocks at or below `3,708,178` are exempt. On every other network it is invalid from the first block built on the activation block `H_a`.
+    - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `3,708,179` onward; blocks at or below `3,708,178` are exempt. On every other network it is invalid from the first block mined under the new rules (block with height `H_a + 1`).
 
   See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 
