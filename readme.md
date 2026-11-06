@@ -1127,7 +1127,7 @@ The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own vali
 
 The exemption carries no security cost. `nLockTime` and the coinbase input's `nSequence` are miner-chosen fields on a transaction with no counterparty and no funding coin. A coinbase is valid at exactly one block height (BIP-34), so no locktime value can name a release condition that means anything: a lock in the past is already inert, and a lock in the future would, under the pre-exemption rule, make the coinbase non-final in the single block where it could ever appear. The field carries no protection to give up.
 
-Relaxing the rule has a small benefit as a side-effect: it gives miners unconditional control of the whole 8 bytes — 4 in `nLockTime`, 4 in the coinbase input's `nSequence` — that were previously coupled: a template could leave `nLockTime` free only by fixing the sequence to `SEQUENCE_FINAL`, or leave the sequence free only by holding `nLockTime` inside the range the normalized lock permits. That is a modest but free gain in extra-nonce space: both fields sit outside the coinbase `scriptSig`'s 100-byte budget, so these bytes are additive to whatever extra nonce a template already carries. It also makes a BIP-54 template automatically compliant with the [BIP-34 shape rule](#coinbase-transaction-block-height-commitment-bip-34).
+Relaxing the rule has a small benefit as a side-effect: it gives miners unconditional control of the whole 8 bytes — 4 in `nLockTime`, 4 in the coinbase input's `nSequence` — that were previously coupled: a template could leave `nLockTime` free only by fixing the sequence to `SEQUENCE_FINAL`, or leave the sequence free only by holding `nLockTime` inside the range the normalized lock permits. That is a modest but free gain in extra-nonce space: both fields sit outside the coinbase `scriptSig`'s 100-byte budget, so these bytes are additive to whatever extra nonce a template already carries. It also makes a BIP-54 template automatically compliant with the [forbidden shape](#coinbase-transaction-block-height-commitment-bip-34).
 
 #### Why Normalize Height-Mode Locktime and Sequence Rather Than Preserve Raw Height?
 
@@ -1315,13 +1315,13 @@ Two mechanisms.
 
 At height **1,983,702** the coinbase with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid. It is the coinbase of block 164,384, and the only reachable collidable height before the shape rule takes over.
 
-From height **3,708,179** onward a coinbase is invalid if its version is 1 AND its locktime is 0 AND its outputs sum to at least 25 BCH AND its input sequence is `0xffffffff`. Blocks at or below 3,708,178 are exempt. The shape rule is used because banning the whole collidable set by TXID would need a ~190k lookup table.
+From height **3,708,179** onward a coinbase with the **forbidden shape** is invalid: version 1 AND locktime 0 AND at least 25 BCH of outputs AND an input sequence of `0xffffffff`. Blocks at or below 3,708,178 are exempt. The shape rule is used because banning the whole collidable set by TXID would need a ~190k lookup table.
 
 No collidable height falls between 1,983,702 and 3,708,179, so the two mechanisms leave no window uncovered.
 
 A miner escapes by changing any one of the four: version 2, a non-zero locktime, outputs below 25 BCH, or any other sequence. The locktime and sequence escapes are free, because a coinbase is always final whatever its `nLockTime` and whatever the `nSequence` of its single input ([Coinbase Exemption](#coinbase-exemption)).
 
-On the public test networks the shape rule applies from the first block after CHIP activation. BIP-34 activated there early — height 2 on testnet4, chipnet and scalenet, 21,111 on testnet3 — so their coinbases already commit their own heights and there is nothing to collide with. Regtest carries the rule too, so harnesses can exercise both the rejecting and the escaping shapes. On all of them the purpose is template testing, where a mistake costs nothing.
+On every other network the forbidden shape is invalid from height `H_a + 1`, with no TXID ban. BIP-34 activated on the public test networks early — height 2 on testnet4, chipnet and scalenet, 21,111 on testnet3 — so their coinbases already commit their own heights and there is nothing to collide with. Regtest carries the rule too, so harnesses can exercise both the rejecting and the escaping shapes. On all of them the purpose is template testing, where a mistake costs nothing.
 
 **Why the one height is banned by TXID.** The shape rule pairs a condition on the miner's template with a condition on the block's value, and the second is attacker-controlled unless the template already escapes the shape: anyone can offer enough fee to trick an unprepared miner into mining a block the rule rejects. The exposure does not shrink with time — 53.7% of blocks in the 300,000s match the shape, and 70.4% of the last 76,258. The escaped-by-default ~30% is a real deterrent, since the attacker's ~22 BCH then lands in a valid block and is paid, but it is not a guarantee. Pushing the shape rule out to 3,708,179 keeps it clear of every collidable height for as long as possible; a TXID ban has no such weakness, since the transaction would have to match the old one exactly, including output scripts the miner controls.
 
@@ -1912,13 +1912,15 @@ Please see:
 
 - [bip34.h](implementation-cpp/src/bip34.h)
 
-for the reference implementation of the coinbase shape rule.
-It reads four quantities and nothing else — the coinbase *transaction* `nVersion`, its `nLockTime`, the sum of its output values, and the block height's position relative to `H_a` — so it consults no coinbase script, no ticks, and no timestamps, and the header includes no other module.
-The rule is therefore independent of the target block time and of the tick schedule.
+for the reference implementation of coinbase collision prevention.
+It exposes two predicates.
+`IsCbShapeInvalid` reads four scalars and nothing else — the coinbase *transaction* `nVersion`, its `nLockTime`, the sum of its output values, and its input's `nSequence` — plus the height to compare against a caller-supplied gate, so it consults no coinbase script, no ticks, and no timestamps.
+`IsCbTxidInvalid` takes an already-computed 32-byte txid and a height, so the header still includes no other module and needs no hashing code of its own.
+The shape rule is therefore independent of the target block time and of the tick schedule; the gate is `3,708,178` on mainnet and `H_a` elsewhere, and only the caller knows which.
 Note that `version` here is the coinbase transaction version, not the block version: BIP-34 itself concerns block version 2, which is unrelated.
 
 Only the invalid/valid verdict is consensus.
-The reasons the header can report — `valid_exempt`, `valid_version`, `valid_locktime`, `valid_too_low` — exist for diagnostics and readable test output; a conforming implementation may test the conditions in a different order, or test the gate last as a short circuit, and reach the same verdict with a different reason.
+The reasons the header can report — `valid_exempt`, `valid_version`, `valid_locktime`, `valid_too_low`, `valid_sequence` — exist for diagnostics and readable test output; a conforming implementation may test the conditions in a different order, or test the gate last as a short circuit, and reach the same verdict with a different reason.
 
 The self-test and vector generator are in:
 
@@ -2292,8 +2294,9 @@ and the JSON test vectors it generates:
 
 - [tests/bip34/bip34.json](tests/bip34/bip34.json).
 
-`bip34_test` pins the rule against hand-derived vectors in two families.
-The `grid` family is exhaustive over the rule's own domain — `nVersion` in {1, 2}, `nLockTime` in {0, 1}, output sum in {25 BCH − 1 sat, 25 BCH}, height in {`H_a`, `H_a` + 1} — and nothing outside those four quantities can change a verdict, so sixteen vectors are complete coverage of the rule rather than a sample.
+`bip34_test` pins the rule against hand-derived vectors in three families.
+The `grid` family is exhaustive over the shape predicate's own domain — `nVersion` in {1, 2}, `nLockTime` in {0, 1}, output sum in {25 BCH − 1 sat, 25 BCH}, and input `nSequence` in {`0xffffffff`, `0xfffffffe`, `0x00000000`} — so 24 vectors are complete coverage of the predicate rather than a sample; each is emitted twice, once gated at `3,708,178` / `3,708,179` and once at `H_a` / `H_a + 1`, for 48 rows total.
+The `txid` family pins the mainnet-only ban: the named txid rejected at `1,983,702`, untouched one block either side, and a one-bit flip accepted at the same height.
 The `census` family evaluates three real pre-BIP-34 coinbases at the first height at which a duplicate of each becomes possible, with field flips that must pass, which ties the rule to the dataset in [extras/bip-34/](./extras/bip-34/readme.md).
 
 Only `expected.invalid` is normative.
@@ -2445,8 +2448,11 @@ Many pools settle on block boundaries, so 10x more frequent settlement events ma
 Consensus redefines coinbase maturity as 60,000 ticks (equivalent to 1,000 blocks at the new target time).
 Pool software tracking maturity by block count must update its threshold from 100 to 1,000 blocks, or adopt tick-based tracking for forward compatibility with any future target time changes.
 - **Coinbase construction.**
-Coinbase templates must respect the new collision mitigation rule (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
-In practice no action is required, since pools already satisfy it by default and current coinbase fees are far below the 25 BCH threshold; miners only need to be aware of the rule if fees ever approach that level, in which case they can set coinbase transaction version to 2 or locktime to any non-zero value to be sure they don't trigger the rule.
+Coinbase templates must respect the new collision mitigation rules (see [Coinbase Transaction Block Height Commitment](#coinbase-transaction-block-height-commitment-bip-34)).
+One banned txid at mainnet height 1,983,702 cannot be produced by accident, so it needs no attention.
+The forbidden shape — version 1, locktime 0, outputs of at least 25 BCH, input sequence `0xffffffff` — applies from height 3,708,179 on mainnet and from height `H_a + 1` on the test networks.
+On mainnet nothing is required before 3,708,179. After that the exposure appears only when a block's fees approach 25 BCH, since the subsidy is dust by then, and it is triggered by whoever pays those fees rather than by the miner. Should it ever happen, any one of the free escapes suffices: version 2, a non-zero locktime, or an `nSequence` other than `0xffffffff` — free because a coinbase is final regardless of those fields ([Coinbase Exemption](#coinbase-exemption)). Outputs below 25 BCH is the fourth escape, at the cost of forgoing fees.
+On the test networks the rule is live from activation, deliberately: that is where template conformance gets tested, and a mistake there costs nothing.
 - **Orphan handling.**
 Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
 Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.
