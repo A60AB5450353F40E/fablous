@@ -506,6 +506,7 @@ struct Verifier {
         uint64_t feesUnknownTxs = 0;
         uint64_t timelockChecked = 0;
         uint64_t timelockSkipped = 0;
+        uint64_t timelockExempt = 0;
         uint64_t ablaCompared = 0;
         uint64_t hdrCompared = 0;
         u128 subsidySats = 0;
@@ -551,6 +552,15 @@ struct Verifier {
     void checkTxTimelocks(uint64_t height, const Tx &tx,
                           const std::vector<std::optional<Utxo>> &funding,
                           int64_t mtpPrev, bool isCoinbase) {
+        // A coinbase is exempt from both finality predicates: it is always
+        // final, whatever its nLockTime and whatever the nSequence of its single
+        // input (CHIP: Coinbase Exemption). The exemption is a scope restriction
+        // on the predicates, so the bypass lives here in the caller and the
+        // evaluators stay coinbase-agnostic.
+        if (isCoinbase) {
+            ++stats.timelockExempt;
+            return;
+        }
         const BlockTicks bt = schedule.value_or(BlockTicks{});
         timelock_ticks::TxSpec spec;
         spec.nVersion = int32_t(tx.version);
@@ -576,23 +586,20 @@ struct Verifier {
         // (LOCKTIME_MEDIAN_TIME_PAST), so the cutoff is mtpPrev, not the
         // block's own header time.
         if (!timelock_ticks::IsFinalTxTicks(bt, spec, height, mtpPrev)) {
-            fail(height, std::string(isCoinbase ? "coinbase" : "tx ") +
-                         " is not final at this block");
+            fail(height, "tx is not final at this block");
         }
 
-        if (!isCoinbase) {
-            // SequenceMatureTicks branches per input, so one call covers both
-            // height- and time-mode inputs.
-            if (spec.nVersion >= 2
-                && !timelock_ticks::SequenceMatureTicks(bt, spec, height, mtpPrev)) {
-                if (unresolved == 0) fail(height, "nSequence not mature");
-                else ++stats.timelockSkipped;
-            }
-            bool anyCoinbase = false;
-            for (const auto &in : spec.inputs) anyCoinbase |= in.isCoinbase;
-            if (anyCoinbase && !timelock_ticks::CoinbaseMatureTicks(bt, spec, height)) {
-                fail(height, "immature coinbase spend");
-            }
+        // SequenceMatureTicks branches per input, so one call covers both
+        // height- and time-mode inputs.
+        if (spec.nVersion >= 2
+            && !timelock_ticks::SequenceMatureTicks(bt, spec, height, mtpPrev)) {
+            if (unresolved == 0) fail(height, "nSequence not mature");
+            else ++stats.timelockSkipped;
+        }
+        bool anyCoinbase = false;
+        for (const auto &in : spec.inputs) anyCoinbase |= in.isCoinbase;
+        if (anyCoinbase && !timelock_ticks::CoinbaseMatureTicks(bt, spec, height)) {
+            fail(height, "immature coinbase spend");
         }
         ++stats.timelockChecked;
     }
@@ -1038,9 +1045,11 @@ void Verifier::run(const std::vector<uint8_t> &raw) {
                 (unsigned long long)stats.feesUnknownTxs);
     std::printf("work since start:   %s\n", workSinceStart.GetHex().c_str());
     if (checkTimelocks) {
-        std::printf("timelock checks:    %llu ok, %llu skipped (utxo gap)\n",
+        std::printf("timelock checks:    %llu ok, %llu skipped (utxo gap), "
+                    "%llu coinbase-exempt\n",
                     (unsigned long long)stats.timelockChecked,
-                    (unsigned long long)stats.timelockSkipped);
+                    (unsigned long long)stats.timelockSkipped,
+                    (unsigned long long)stats.timelockExempt);
     }
     std::printf("warnings:           %llu\n", (unsigned long long)stats.warnings);
     std::printf("failures:           %llu\n", (unsigned long long)stats.failures);

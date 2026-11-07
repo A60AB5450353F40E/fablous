@@ -549,8 +549,9 @@ std::vector<ShapeVec> makeCensusVectors() {
                 CbShape{1, 1, row.valueOut, FORBIDDEN_SEQUENCE}, height,
                 MAINNET_SHAPE_LAST_EXEMPT, false, true,
                 provenance +
-                    " nLockTime 1 leaves this rule; the block must still be "
-                    "final, which is a separate predicate."});
+                    " nLockTime 1 leaves this rule, and the coinbase "
+                    "exemption makes the block final regardless, so this "
+                    "escape is free to take."});
 
             out.push_back(ShapeVec{
                 p + "_val_min-1", Family::Census,
@@ -993,11 +994,13 @@ int RunGenerator(const std::string &outPath) {
         "height decoded from the first push of its scriptSig, and the shape "
         "arms. These are derivations, not pins, so a transcription error in "
         "the literal fails the self-test rather than passing silently. "
-        "Locktime finality is NOT asserted: a coinbase that leaves the shape "
-        "via nLockTime != 0 must still be final, but that belongs to the "
-        "timelock vectors and is marked here only via "
-        "`expected.locktimeEscape`, so a consumer does not read `invalid: "
-        "false` as 'this block is valid'. "
+        "Locktime finality is not decided here, and no longer needs to be: a "
+        "coinbase is always final, whatever its nLockTime and whatever the "
+        "nSequence of its single input (CHIP: Coinbase Exemption), so a shape "
+        "escaped via nLockTime != 0 is valid on that count as well. "
+        "`expected.locktimeEscape` records which arm was taken rather than a "
+        "contingent verdict; the exemption itself is pinned by "
+        "timelock_ticks_test's lock_coinbase_* vectors. "
         "Both mechanisms are necessary conditions, not sufficient: a "
         "byte-identical TXID collision additionally requires the historical "
         "first push to be the minimal script-number encoding of the future "

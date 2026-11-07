@@ -1123,7 +1123,7 @@ Tick-based locks in new transaction or input fields are out of scope and would r
 
 A coinbase transaction is always final under both predicates: neither constrains it, whatever its `nLockTime` and whatever the `nSequence` of its single input. This is a scope restriction on the two predicates rather than a condition inside either of them, and an implementation satisfies it by returning "final" without reading the fields. The effect is a relaxation of consensus rules currently enforced on coinbase transactions. Coinbase maturity is a separate rule and is unaffected, because it reads the height of a spent output and a coinbase transaction spends none. The exemption is part of the tick-normalized rule and applies to blocks after `H_a`; blocks at or before `H_a` are validated under the pre-activation rules, under which every historical coinbase already passes. The mempool never holds a coinbase, so the mempool forms of both predicates are unchanged.
 
-The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own validation applies its finality test to coinbases too, and passes only because BIP-54 stamps `nLockTime = height - 1`, below the raw height the test compares against. Under tick normalization that stamp fails from the second block after `H_a`: a coinbase in block `H_a + 2` carrying `nLockTime = H_a + 1` names the boundary `600 * (H_a + 1) = T(H_a) + 600`, while the block's own tick is `T(H_a) + 120`, so the lock is not cleared. BIP-54 requires the stamp, paired with a non-final input sequence so the lock actually binds, and BTC-side mining software now emits both — ckpool's's [`stratisfier`](https://github.com/ckolivas/ckpool/commit/f720ea3016d18344fa88828aa1cb93e6751ab1aa) started setting it in June 2026, and 849 BCH coinbases between heights 954,246 and 975,997 already carry `nLockTime = height - 1` with non-final `nSequence` — so without this exemption those templates would begin producing invalid blocks at activation.
+The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own validation applies its finality test to coinbases too, and passes only because BIP-54 stamps `nLockTime = height - 1`, below the raw height the test compares against. Under tick normalization that stamp fails from the second block after `H_a`: a coinbase in block `H_a + 2` carrying `nLockTime = H_a + 1` names the boundary `600 * (H_a + 1) = T(H_a) + 600`, while the block's own tick is `T(H_a) + 120`, so the lock is not cleared. BIP-54 requires the stamp, paired with a non-final input sequence so the lock actually binds, and BTC-side mining software now emits both — ckpool's [`stratisfier`](https://github.com/ckolivas/ckpool/commit/f720ea3016d18344fa88828aa1cb93e6751ab1aa) started setting it in June 2026, and 849 BCH coinbases between heights 954,246 and 976,199 already carry `nLockTime = height - 1` with non-final `nSequence` — so without this exemption those templates would begin producing invalid blocks at activation.
 
 The exemption carries no security cost. `nLockTime` and the coinbase input's `nSequence` are miner-chosen fields on a transaction with no counterparty and no funding coin. A coinbase is valid at exactly one block height (BIP-34), so no locktime value can name a release condition that means anything: a lock in the past is already inert, and a lock in the future would, under the pre-exemption rule, make the coinbase non-final in the single block where it could ever appear. The field carries no protection to give up.
 
@@ -2381,7 +2381,7 @@ and neither the 21M cap nor a negative encoding is rejected; and BIP-34's own he
 commitment.
 
 `tempnet` was mined under the earlier three-arm shape rule and under a locktime-enforcing coinbase predicate. Both current rules are strictly looser: the fourth arm is one more conjunct, so the four-armed shape forbids a subset of what three arms forbid, and the coinbase exemption only relaxes finality. A coinbase that satisfied the tighter rule therefore cannot violate the looser one, so this run passing is forced by monotonicity rather than by anything about the
-blocks in range. It is still real evidence in the direction it can cover — no false rejection across 21,583 blocks — while the loosened conditions themselves are unexercised by construction and are pinned by `bip34_test` instead.
+blocks in range. It is still real evidence in the direction it can cover — no false rejection across 21,583 blocks — while the loosened conditions themselves are unexercised by construction and are pinned instead: the fourth arm by `bip34_test`, and the coinbase exemption by `timelock_ticks_test`'s `lock_coinbase_*` vectors, which short-circuit at the call site exactly as a validator must.
 
 #### Reproducing
 
@@ -2422,7 +2422,7 @@ set -a; . ./checkpoint_327900.env; set +a
 | Header rows compared | 21,583 |
 | Subsidy total | 5,596,000,000,000 sats |
 | Fees | 489,305,902 sats over all 21,583 blocks, no unresolved inputs |
-| Timelock checks | 314,784, none skipped |
+| Timelock checks | 293,201 ok, 21,583 coinbase-exempt, none skipped |
 | Failures | 0 |
 
 The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain. The subsidy

@@ -28,9 +28,15 @@
 //   - a tx is final regardless of nLockTime if every input has
 //     nSequence == SEQUENCE_FINAL (the absolute locktime is only enforced
 //     when at least one input opts into it).
-// A coinbase is not exempt from either clause: with a final input sequence its
-// locktime is inert, and otherwise it is normalized like any other tx, so a
-// height-derived coinbase locktime is final only while nLockTime < T(h) / 600.
+//
+// A coinbase transaction is exempt from BOTH predicates: it is always final,
+// whatever its nLockTime and whatever the nSequence of its single input (CHIP:
+// Coinbase Exemption). The exemption is a scope restriction on the predicates
+// rather than a condition inside either of them, so it is deliberately NOT
+// expressed here: these functions evaluate the transaction they are handed, and
+// a caller validating a coinbase must return "final" without calling them.
+// TxSpec carries no coinbase flag for that reason -- adding one would invite an
+// evaluator to read it and reintroduce the predicate inside the predicate.
 
 #pragma once
 
@@ -58,7 +64,10 @@ inline constexpr uint64_t LOCK_UNIT_TICKS = 600;            // one normalized un
 struct InputSpec {
     uint64_t fundingHeight = 0;         // coin height (height-mode seq/maturity)
     uint32_t sequence = SEQUENCE_FINAL; // input nSequence
-    bool isCoinbase = false;            // spendable only after maturity
+    // The FUNDED coin was a coinbase output: spendable only after maturity.
+    // Unrelated to the coinbase exemption, which is about the transaction being
+    // validated and lives at the call site (see the header note).
+    bool isCoinbase = false;
     // Time-mode sequence locks are measured from the median-time-past of the
     // funding block's parent; the caller supplies it (a full chain model is
     // out of scope for these functions).
