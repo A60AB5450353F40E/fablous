@@ -44,6 +44,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
 - Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
+- Coinbase timelock finality is the one rule that widens rather than rescales: a coinbase transaction is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input. Without it, tick normalization would start rejecting BIP-54-stamped templates — which BTC pool software now emits — from the second block after `H_a`. See [Coinbase Exemption](#coinbase-exemption).
 
 **What does not change**
 
@@ -2372,7 +2373,7 @@ The ABLA comparison is the sharpest of these, because it is not a bound but an e
 
 #### What is not verified
 
-Script and VM execution, and sigchecks: the reference implements neither. Parking and finalization: the replay is linear, so there is no competing tip to park. The future-time limit, which depends on node-local network-adjusted time. Orphaned blocks, since only the active chain is dumped.
+Script and VM execution, and sigchecks: the reference implements neither. Parking and finalization: the replay is linear, so there is no competing tip to park. The future-time limit, which depends on node-local network-adjusted time. Orphaned blocks, since only the active chain is dumped. Coinbase finality: the exemption's bypass returns before the transaction is described, so a coinbase's `nLockTime` and `nSequence` are never examined. The exemption is pinned by `timelock_ticks_test`'s `lock_coinbase_*` vectors instead.
 
 Also unchecked, and all node-side rules rather than properties of this CHIP: duplicate inputs within a transaction,
 since inputs are resolved in one pass and retired afterwards; output-value range, since values are summed as unsigned
