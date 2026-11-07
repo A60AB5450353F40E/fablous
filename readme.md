@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-11-06
+        Last Edit Date: 2026-11-07
 
 ## Contents
 
@@ -2364,7 +2364,7 @@ It uses only the reference headers — `block_ticks`, `asert_ticks`, `abla_ticks
 | Block size | At or below the ABLA state limit; the chain-level floor never exceeds it, so this is the on-chain limit |
 | Subsidy | `subsidy_ticks::GetBlockSubsidyTicks` for the block's tick and interval |
 | Coinbase amount | At or below subsidy plus fees, with fees resolved by UTXO replay |
-| Coinbase shape | `bip34::IsCbShapeInvalid` on every post-activation coinbase |
+| Coinbase duplicate prevention | `bip34::IsCbShapeInvalid` and `bip34::IsCbTxidInvalid`, each under its own gate (mainnet's fixed `3,708,178`; `H_a` elsewhere) |
 | Timelocks | Height- and time-mode `nLockTime`, both `nSequence` modes, and coinbase maturity |
 | Node agreement | `hash`, `ticks`, `target_time`, `next_target_time`, `mediantime`, and size against the node's own values |
 
@@ -2379,6 +2379,9 @@ since inputs are resolved in one pass and retired afterwards; output-value range
 and neither the 21M cap nor a negative encoding is rejected; and BIP-34's own height push in the coinbase
 `scriptSig`, because the harness discards scripts entirely — it checks this CHIP's shape rule, not the classic
 commitment.
+
+`tempnet` was mined under the earlier three-arm shape rule and under a locktime-enforcing coinbase predicate. Both current rules are strictly looser: the fourth arm is one more conjunct, so the four-armed shape forbids a subset of what three arms forbid, and the coinbase exemption only relaxes finality. A coinbase that satisfied the tighter rule therefore cannot violate the looser one, so this run passing is forced by monotonicity rather than by anything about the
+blocks in range. It is still real evidence in the direction it can cover — no false rejection across 21,583 blocks — while the loosened conditions themselves are unexercised by construction and are pinned by `bip34_test` instead.
 
 #### Reproducing
 

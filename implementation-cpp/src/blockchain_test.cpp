@@ -10,9 +10,9 @@
 // Checked: framing, prev-hash linkage, header hash, merkle root and duplicate
 // txids, PoW, nTime > MTP(prev), tick continuity, activation predicate, ASERT
 // nBits, ABLA state (epsilon/beta/blocksize/interval/limit/next-limit) block by
-// block, block size vs ABLA limit, subsidy, coinbase shape rule, and (optional)
-// height- and time-mode locktime/sequence and coinbase maturity, plus coinbase
-// <= subsidy+fees when the UTXO set covers every input.
+// block, block size vs ABLA limit, subsidy, coinbase shape rule and named-txid
+// ban, and (optional) height- and time-mode locktime/sequence and coinbase
+// maturity, plus coinbase <= subsidy+fees when the UTXO set covers every input.
 //
 // Not checked: script/VM execution, sigchecks, parking/finalization policy
 // (linear replay has one tip), future-time limit (node-local).
@@ -606,6 +606,15 @@ void Verifier::run(const std::vector<uint8_t> &raw) {
     uint8_t runningPrev[32] = {};
     std::memcpy(runningPrev, prevHash, 32);
 
+    // Mainnet's shape gate is a fixed height of its own; every other network
+    // inherits the branch's H_a, which may not be known yet. Either way the
+    // named-txid table is mainnet-only.
+    const std::optional<uint64_t> fixedShapeGate =
+        net.name == "mainnet"
+            ? std::optional<uint64_t>(bip34::MAINNET_SHAPE_LAST_EXEMPT)
+            : std::nullopt;
+    const bool namedTxidApplies = (net.name == "mainnet");
+
     while (off < raw.size()) {
         Block b;
         try {
@@ -858,17 +867,34 @@ void Verifier::run(const std::vector<uint8_t> &raw) {
             subsidy_ticks::GetBlockSubsidyTicks(subsidySched, tick, tau);
         stats.subsidySats += u128(subsidy);
 
-        // ---- coinbase shape ----
+        // ---- coinbase duplicate prevention (BIP-34) ----
         const Tx *cb = b.txs.empty() ? nullptr : &b.txs[0];
-        if (cb && activationHeight) {
-            const u128 cbOut = cb->valueOut();
-            if (cbOut > u128(std::numeric_limits<uint64_t>::max())) {
-                fail(height, "coinbase output sum overflows uint64");
-            } else if (bip34::IsCbShapeInvalid(
-                           bip34::CbShape{int32_t(cb->version), cb->locktime,
-                                          uint64_t(cbOut)},
-                           height, *activationHeight)) {
-                fail(height, "coinbase violates post-activation shape rule");
+        if (cb) {
+            const std::optional<uint64_t> lastExempt =
+                fixedShapeGate ? fixedShapeGate : activationHeight;
+
+            // The shape reads the single input's nSequence; a malformed
+            // coinbase has already been reported by the structural checks.
+            if (lastExempt && cb->isCoinbase() && cb->vin.size() == 1) {
+                const u128 cbOut = cb->valueOut();
+                if (cbOut > u128(std::numeric_limits<uint64_t>::max())) {
+                    fail(height, "coinbase output sum overflows uint64");
+                } else if (bip34::IsCbShapeInvalid(
+                               bip34::CbShape{int32_t(cb->version),
+                                              cb->locktime,
+                                              uint64_t(cbOut),
+                                              cb->vin[0].seq},
+                               height, *lastExempt)) {
+                    fail(height, "coinbase violates the forbidden shape");
+                }
+            }
+
+            if (namedTxidApplies) {
+                bip34::Txid txid{};
+                std::memcpy(txid.data(), cb->txid, sizeof(cb->txid));
+                if (bip34::IsCbTxidInvalid(txid, height)) {
+                    fail(height, "coinbase is the named banned transaction");
+                }
             }
         }
 
