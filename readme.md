@@ -909,7 +909,10 @@ uint64_t BoundSumAfterFullBlocks(const Config& cfg, uint64_t interval,
 
     // 128-bit: (1+delta) * eps0 * kG can reach ~2^98 at the configured maxima.
     const __uint128_t inc =
-        (__uint128_t)(1 + cfg.delta) * eps0 * kG / (D - kG);
+        (__uint128_t)(1 + cfg.delta) * eps0 * kG / (D - kG)
+        // The scaling offset is floored and then subtracted, so a step can exceed
+        // eps*G/D by up to one internal unit; carry (1 + delta) per step for that.
+        + (__uint128_t)k * (1 + cfg.delta);
 
     // 128-bit addition, clamp, then narrow. sat < 2^64 so the cast is safe.
     const __uint128_t sum = (__uint128_t)s0 + inc;
@@ -955,6 +958,7 @@ That is deliberate and fails open.
 | `eps0 + beta0` | at most `sat` | at most `sat` | uint64_t |
 | `kG` | below `D`, by the guard | below `D`, by the guard | uint64_t |
 | `(1 + delta) * eps0 * kG` | about 2^98 | about 2^98 | 128-bit |
+| `k * (1 + delta)` | 834,625 (8,346,349 at interval 60) | about 2^26 | 128-bit |
 | `sum * interval` | about 2^74 | about 2^74 | 128-bit |
 
 Multiply before dividing and divide once.
@@ -965,7 +969,7 @@ A hand-built config that bypasses validation can divide by zero here.
 
 ##### Guarantees
 
-- **Upper bound, unconditionally.** The returned value is `>=` what the exact per-block drive returns, for every state, every `count`, and every conforming config.
+- **Upper bound, unconditionally.** The returned value is `>=` what the exact per-block drive returns, for every state, every `count`, and every conforming config. The `k * (1 + delta)` round-up is what makes this hold: the buffer-dependent offset floors a subtracted quantity, so without it a step can come up fractionally high.
 The comparison target is the deployed loop, which steps every block of the span with no stopping rule and no clip-aware short cut.
 The download pre-check depends on this: a buffer sized from it can be too large, never too small, so it cannot reject a valid block.
 - **Monotone in `count`.** A larger `count` never returns a smaller value, because the sum bound is non-decreasing in `k`.
@@ -978,9 +982,9 @@ A caller comparing against an exact drive MUST use `>=`, never equality.
 
 ##### Tightness
 
-While the closed form is available, it exceeds the exact drive only by the per-block decay it drops.
-Over a two-hour window at the base interval (twelve blocks) the slack is 4,746 bytes on a 32 MB limit, about 0.015%.
-At a one-day window (144 base blocks) it is under 0.2%.
+While the closed form is available, it exceeds the exact drive only by the per-block decay it drops, plus the `k * (1 + delta)` round-up.
+Over a two-hour window at the base interval (twelve blocks) the slack is 4,867 bytes on a 32 MB limit, about 0.0152%.
+At a one-day window (144 base blocks) it is just under 0.2%.
 Both figures are for the base interval; over the same tick span at a shorter interval the relative slack is the same, which is the per-unit-time invariance showing up in the bound rather than in the state.
 
 Past the AM-GM radius the summation has no closed equivalent and the trivial maximum is returned.
@@ -997,12 +1001,12 @@ With `s = epsilon + beta`, the two recurrences are
     s_{k+1} <= s_k + (1 + delta) * (G/D) * epsilon_k
     epsilon_{k+1} <= epsilon_k * (1 + G/D)
 
-Summing the geometric series gives `s_k <= s_0 + (1 + delta) * epsilon_0 * k*G / (D - k*G)` whenever `k*G < D`, which is the expression in `BoundSumAfterFullBlocks`.
+Summing the geometric series gives `s_k <= s_0 + (1 + delta) * epsilon_0 * k*G / (D - k*G) + k * (1 + delta)` whenever `k*G < D`, which is the expression in `BoundSumAfterFullBlocks`.
 
 The `epsilonMax` and `betaMax` clips only lower a component, so neither recurrence is broken by them.
 Bounding the sum rather than `epsilon` and `beta` separately is what keeps it valid once `epsilon` is pinned at `epsilonMax`, because the gear term charges `beta` from the unclipped control step and a bound on `epsilon` alone cannot capture that.
 
-Every step of the drive truncates downward, so truncating the closed form and the final limit preserves the inequality.
+Every other operation truncates downward, but the control step does not: the buffer-dependent offset is floored and then subtracted, so a step can exceed `epsilon * G / D` by up to one internal unit, and `(1 + delta)` times that reaches `s`. The `k * (1 + delta)` term carries it. Those units also drive later steps, which the AM-GM form's own slack absorbs — near the radius it is far looser than the true sum. With that term the bound holds, so flooring the closed form and the final limit preserves the inequality.
 
 ##### Choosing the interval
 

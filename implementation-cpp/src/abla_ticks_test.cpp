@@ -719,38 +719,41 @@ std::vector<LookVec> makeLookaheadVectors() {
          .initBlockSize = 32'000'000, .initEps = 16'000'000,
          .initBeta = 16'000'000, .initTau = 600,
          .interval = 600, .count = 2, .disableCap = true,
-         .expected = 32'004'208, .legacyExact = 32'003'778,
+         .expected = 32'004'219, .legacyExact = 32'003'778,
          .note = "count == 2 means one geometric step (k = 1). The exact "
                  "first step leaves s_1 = 32,001,889, and the sum bound adds "
                  "floor(11 * 16,000,210 * 38,400 / 2,913,600,000) = 2,319, "
-                 "giving 32,004,208 against the drive's 32,003,778. The 430 "
-                 "of slack is the dropped 421 decay plus 9 of flooring."},
+                 "plus k*(1+delta) = 11 of round-up, giving 32,004,219 "
+                 "against the drive's 32,003,778. The 441 of slack is the "
+                 "dropped 421 decay, 9 of flooring, and the 11 round-up."},
         {.name = "lookahead_count12", .configName = "mainnet",
          .initBlockSize = 32'000'000, .initEps = 16'000'000,
          .initBeta = 16'000'000, .initTau = 600,
          .interval = 600, .count = 12, .disableCap = true,
-         .expected = 32'027'408, .legacyExact = 32'022'662,
+         .expected = 32'027'529, .legacyExact = 32'022'662,
          .note = "Twelve base-interval steps (a nominal two-hour window at a "
                  "600-tick cadence), so k = 11 and kG = 422,400. The exact "
                  "first step leaves s_1 = 32,001,889, and the sum bound adds "
                  "floor(11 * 16,000,210 * 422,400 / 2,913,216,000) = 25,519, "
-                 "giving 32,027,408 against the drive's 32,022,662. The 4,746 "
-                 "of slack is eleven dropped decays (11 * 421 = 4,631) plus "
-                 "115 of flooring: 0.015%."},
+                 "plus k*(1+delta) = 121 of round-up, giving 32,027,529 "
+                 "against the drive's 32,022,662. The 4,867 of slack is "
+                 "eleven dropped decays (11 * 421 = 4,631), 115 of flooring, "
+                 "and the 121 round-up: 0.0152%."},
         {.name = "lookahead_ten_at_60", .configName = "mainnet",
          .initBlockSize = 3'200'000, .initEps = 16'000'000,
          .initBeta = 16'000'000, .initTau = 60,
          .interval = 60, .count = 10, .disableCap = true,
-         .expected = 3'200'227, .legacyExact = 3'200'189,
+         .expected = 3'200'237, .legacyExact = 3'200'189,
          .note = "The same form at interval 60, which is why G must scale "
                  "with the driven interval: G = 60*(192-128) = 3,840, not "
                  "38,400, so D/G is 758,760 rather than 75,876. The exact "
                  "first step leaves s_1 = 32,000,189 and k = 9, so the bound "
                  "adds floor(11 * 16,000,021 * 34,560 / 2,913,603,840) = "
-                 "2,087, giving 32,002,276 and, read back at 60, "
-                 "floor(32,002,276 / 10) = 3,200,227 against the drive's "
-                 "3,200,189. The 38 of slack is 9 dropped decays of 42 plus "
-                 "8 of flooring, already divided by 10."},
+                 "2,087 plus k*(1+delta) = 99 of round-up, giving 32,002,375 "
+                 "and, read back at 60, floor(32,002,375 / 10) = 3,200,237 "
+                 "against the drive's 3,200,189. The 48 of slack is 9 "
+                 "dropped decays of 42, 8 of flooring and the 99 round-up, "
+                 "already divided by 10."},
         {.name = "lookahead_empty_tip", .configName = "mainnet",
          .initBlockSize = 0, .initEps = 16'000'000,
          .initBeta = 16'000'000, .initTau = 600,
@@ -779,14 +782,15 @@ std::vector<LookVec> makeLookaheadVectors() {
          .initBlockSize = 3'200'000, .initEps = 16'000'000,
          .initBeta = 16'000'000, .initTau = 60,
          .interval = 600, .count = 2, .disableCap = true,
-         .expected = 32'002'508, .legacyExact = 32'002'078,
+         .expected = 32'002'519, .legacyExact = 32'002'078,
          .note = "Two blocks from the same full 60-tick tip, asked about at "
                  "600: the exact first transition lands (16,000,021, "
                  "16,000,168) at the base interval, so s_1 = 32,000,189, and "
                  "the one remaining block is driven at the base interval, "
-                 "hence G = 38,400 for that step. The bound adds 2,319, "
-                 "giving 32,002,508 against the drive's 32,002,078; the +430 "
-                 "is one dropped decay plus flooring."},
+                 "hence G = 38,400 for that step. The bound adds 2,319 plus "
+                 "11 of round-up, giving 32,002,519 against the drive's "
+                 "32,002,078; the +441 is one dropped decay, 9 of flooring "
+                 "and the 11 round-up."},
 
         // ---- the trivial maximum ----
         {.name = "lookahead_at_maxima", .configName = "mainnet",
@@ -1452,7 +1456,15 @@ int runGenerator(const std::string &outPath) {
         "gammaReciprocal and k the blocks beyond the first, a full block "
         "leaves a residual of (zeta-1)*eps, so eps_0*(1+G/D)^k, and AM-GM "
         "over k copies of (1+G/D) and one of (1-kG/D) gives "
-        "s_k <= s_1 + (1+delta)*epsilon_1*k*G/(D - k*G); bounding the SUM "
+        "s_k <= s_1 + (1+delta)*epsilon_1*k*G/(D - k*G) + k*(1+delta). The "
+        "additive term is the per-step round-up: the buffer-dependent offset "
+        "is floored and then subtracted, so a step can exceed eps*G/D by up "
+        "to one internal unit, and (1+delta) times that reaches the sum. It "
+        "would otherwise come up one byte low per k in corner-case configs; "
+        "no deployed network reaches such a config (at zeta = 192 the "
+        "offset's fractional part is at most 1/2), so the term costs a few "
+        "tens of bytes of tightness and buys an unconditional bound. "
+        "Bounding the SUM "
         "rather than the two components is what keeps the form valid once "
         "epsilon is pinned at epsilonMax, where the gear term keeps "
         "charging beta from the unclipped control step. The comparison "

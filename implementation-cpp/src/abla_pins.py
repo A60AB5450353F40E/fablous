@@ -51,9 +51,11 @@ buffer-inclusive limit, bytesToAdd == bytesMax and the offset cancels: the
 control step is floor(eps * G / D) with G = interval * (zeta - B7) and
 D = 600 * B7 * gammaReciprocal. Hence eps grows geometrically, s = eps + beta
 grows by at most (1 + delta) times that increment (decay dropped), and AM-GM
-over k copies of (1 + G/D) and one of (1 - kG/D) gives
+over k copies of (1 + G/D) and one of (1 - kG/D) gives, with a k*(1 + delta)
+round-up for the offset that is floored and then subtracted,
 
-    s_k <= s_0 + (1 + delta) * eps_0 * k * G / (D - k * G),   k*G < D
+    s_k <= s_0 + (1 + delta) * eps_0 * k * G / (D - k * G)
+                + k * (1 + delta),                            k*G < D
 
 Bounding the SUM rather than the components is what keeps it valid once eps is
 pinned at epsilonMax, where the gear term keeps charging beta from the
@@ -170,8 +172,13 @@ def bound_sum_after_full(cfg, interval, s0, eps0, k):
     Mirrors BoundSumAfterFullBlocks in abla_ticks.cpp. Readable form, with
     G = interval*(zeta - B7), D = 600*B7*gammaReciprocal:
 
-        s_k <= s0 + (1 + delta) * eps0 * k*G / (D - k*G)      for k*G < D
+        s_k <= s0 + (1 + delta) * eps0 * k*G / (D - k*G)
+                    + k * (1 + delta)                          for k*G < D
         s_k  = epsilonMax + betaMax                            otherwise
+
+    The additive k*(1 + delta) is the per-step round-up: in the full-block
+    step the buffer-dependent offset is floored and then SUBTRACTED, so a step
+    can exceed eps*G/D by up to one internal unit and the sum by (1+delta).
     """
     if k == 0:
         return s0
@@ -185,7 +192,7 @@ def bound_sum_after_full(cfg, interval, s0, eps0, k):
         # limit of the formula, not a claim that the drive stops.
         return sat
     kG = k * G
-    inc = (1 + cfg.delta) * eps0 * kG // (D - kG)
+    inc = (1 + cfg.delta) * eps0 * kG // (D - kG) + k * (1 + cfg.delta)
     return min(s0 + inc, sat)
 
 
@@ -520,13 +527,13 @@ LOOK_PINS = [
      BASE, 1, True, 32_001_889, 32_001_889),
     ("lookahead_count2", "mainnet",
      (32_000_000, 16_000_000, 16_000_000, 600),
-     BASE, 2, True, 32_004_208, 32_003_778),
+     BASE, 2, True, 32_004_219, 32_003_778),
     ("lookahead_count12", "mainnet",
      (32_000_000, 16_000_000, 16_000_000, 600),
-     BASE, 12, True, 32_027_408, 32_022_662),
+     BASE, 12, True, 32_027_529, 32_022_662),
     ("lookahead_ten_at_60", "mainnet",
      (3_200_000, 16_000_000, 16_000_000, 60),
-     60, 10, True, 3_200_227, 3_200_189),
+     60, 10, True, 3_200_237, 3_200_189),
     ("lookahead_empty_tip", "mainnet",
      (0, 16_000_000, 16_000_000, 600),
      BASE, 1, True, 32_000_000, 32_000_000),
@@ -535,7 +542,7 @@ LOOK_PINS = [
      BASE, 1, True, 32_000_189, 32_000_189),
     ("lookahead_tip60_read_at_600_x2", "mainnet",
      (3_200_000, 16_000_000, 16_000_000, 60),
-     BASE, 2, True, 32_002_508, 32_002_078),
+     BASE, 2, True, 32_002_519, 32_002_078),
     ("lookahead_at_maxima", "mainnet",
      (MAXSAFE, EPSMAX, BETAMAX, 600),
      BASE, EXAMPLE_WINDOW_BLOCKS, True, MAXSAFE, MAXSAFE),

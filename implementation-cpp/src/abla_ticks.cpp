@@ -265,7 +265,11 @@ uint64_t BoundSumAfterFullBlocks(const Config &config, uint64_t interval,
 
     const uint64_t kG = k * G;              // < D after the guard
     const u128 inc =
-        u128(1 + config.delta) * u128(eps0) * u128(kG) / u128(D - kG);
+        u128(1 + config.delta) * u128(eps0) * u128(kG) / u128(D - kG)
+        // Per-step rounding: the offset above floors a subtracted term, so a
+        // step can come up 1 internal unit high. Matches BCHN's
+        // BoundSumAfterFullBlocks.
+        + u128(k) * u128(1 + config.delta);
     return static_cast<uint64_t>(std::min<u128>(u128(s0) + inc, sat));
 }
 
