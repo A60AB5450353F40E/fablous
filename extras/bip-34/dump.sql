@@ -9,17 +9,30 @@
 .mode csv
 .bail on
 
--- coinbase_info.csv: the full pre-BIP-34 table, chronological order.
+-- The enforcement height, defined once. Both statements below read it.
+-- To move the boundary, change this one line and re-derive every pinned total.
 .output coinbase_info.csv
-SELECT height,
-       coinbase_script,
-       height_push,
-       total_sats_out,
-       version,
-       locktime,
-       output_count,
-       tx_size
-FROM coinbase_info
-WHERE height < 227836
+WITH boundary(bip34_enforced) AS (VALUES (227931))
+SELECT height,              -- int64
+       coinbase_script,     -- variable-length hex, can be '' (empty script)
+       height_push,         -- int64 or NULL if coinbase_script doesn't start with a valid push
+       total_sats_out,      -- int64
+       version,             -- fixed-width 4-byte field decoded as int64
+       locktime,            -- fixed-width 4-byte field decoded as uint64
+       output_count,        -- int64
+       tx_size,             -- int64
+       sequence,            -- fixed-width 4-byte field as hex: '00000000', ..., 'ffffffff'
+       output_0_spk         -- variable-length hex, can be '' (empty script)
+FROM coinbase_info, boundary
+WHERE height < boundary.bip34_enforced
 ORDER BY height ASC;
 .output stdout
+
+WITH boundary(bip34_enforced) AS (VALUES (227931))
+SELECT COUNT(*) AS rows_, MIN(height) AS min_height, MAX(height) AS max_height,
+       SUM(height_push IS NULL) AS null_push,
+       SUM(height >= 227836 AND height_push IS NOT NULL AND height_push >= 227836) AS in_window,
+       SUM(height >= 227836 AND height_push IS NOT NULL AND height_push >  height) AS in_window_future
+FROM coinbase_info, boundary
+WHERE height < boundary.bip34_enforced;
+-- expected: 227931,0,227930,20849,95,0
