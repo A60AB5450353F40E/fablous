@@ -1912,19 +1912,27 @@ Please see:
 
 - [bip34.h](implementation-cpp/src/bip34.h)
 
-for the reference implementation of coinbase collision prevention.
-It exposes two predicates.
-`IsCbShapeInvalid` reads four scalars and nothing else — the coinbase *transaction* `nVersion`, its `nLockTime`, the sum of its output values, and its input's `nSequence` — plus the height to compare against a caller-supplied gate, so it consults no coinbase script, no ticks, and no timestamps.
+for the reference implementation of coinbase duplicate prevention.
+It exposes two predicates, one per mechanism.
+
+`IsCbShapeInvalid` reads four scalars and nothing else — the coinbase *transaction* `nVersion`, its `nLockTime`, the sum of its output values, and its single input's `nSequence` — plus the last height the rule does not govern. It therefore consults no coinbase script, no ticks, and no timestamps.
+That last argument is `MAINNET_SHAPE_LAST_EXEMPT` (`3,708,178`) on mainnet and `H_a` elsewhere, and only the caller knows which.
+`CbShape` deliberately has no default member initialisers, so a call site that supplies only the three historical arms does not compile clean: it warns, rather than silently defaulting `nSequence` to zero and calling every coinbase valid.
+
 `IsCbTxidInvalid` takes an already-computed 32-byte txid and a height, so the header still includes no other module and needs no hashing code of its own.
-The shape rule is therefore independent of the target block time and of the tick schedule; the gate is `3,708,178` on mainnet and `H_a` elsewhere, and only the caller knows which.
+The ban set is a parameter: the span form takes the table, and a two-argument overload checks the shipped mainnet one.
+`MAINNET_TXID_BANS` is exposed and enumerable, so a caller on another network passes an empty set and a test can substitute its own.
+The table is written in display order and reversed at compile time, with the reversal pinned by `static_assert`, so the literal stays checkable against any block explorer instead of being hand-transcribed as 32 little-endian bytes.
+
+Both rules are independent of the target block time and of the tick schedule.
 Note that `version` here is the coinbase transaction version, not the block version: BIP-34 itself concerns block version 2, which is unrelated.
 
 Only the invalid/valid verdict is consensus.
-The reasons the header can report — `valid_exempt`, `valid_version`, `valid_locktime`, `valid_too_low`, `valid_sequence` — exist for diagnostics and readable test output; a conforming implementation may test the conditions in a different order, or test the gate last as a short circuit, and reach the same verdict with a different reason.
+`invalid_shape` is that verdict; the reasons the header can report instead — `valid_exempt`, `valid_version`, `valid_locktime`, `valid_too_low`, `valid_sequence` — exist for diagnostics and readable test output, and a conforming implementation may test the conditions in a different order, or test the gate last as a short circuit, and reach the same verdict with a different reason.
 
 The self-test and vector generator are in:
 
-- [bip34_test.cpp](implementation-cpp/src/bip34_test.cpp).
+- [bip34_test.cpp](implementation-cpp/src/bip34_test.cpp)
 
 ## Test Cases
 
@@ -2294,10 +2302,27 @@ and the JSON test vectors it generates:
 
 - [tests/bip34/bip34.json](tests/bip34/bip34.json).
 
-`bip34_test` pins the rule against hand-derived vectors in three families.
-The `grid` family is exhaustive over the shape predicate's own domain — `nVersion` in {1, 2}, `nLockTime` in {0, 1}, output sum in {25 BCH − 1 sat, 25 BCH}, and input `nSequence` in {`0xffffffff`, `0xfffffffe`, `0x00000000`} — so 24 vectors are complete coverage of the predicate rather than a sample; each is emitted twice, once gated at `3,708,178` / `3,708,179` and once at `H_a` / `H_a + 1`, for 48 rows total.
-The `txid` family pins the mainnet-only ban: the named txid rejected at `1,983,702`, untouched one block either side, and a one-bit flip accepted at the same height.
-The `census` family evaluates three real pre-BIP-34 coinbases at the first height at which a duplicate of each becomes possible, with field flips that must pass, which ties the rule to the dataset in [extras/bip-34/](./extras/bip-34/readme.md).
+`bip34_test` pins both mechanisms against hand-derived vectors in four families:
+
+| family | rows | what it pins |
+|---|---|---|
+| `grid` | 48 | the shape predicate's own domain, exhaustively |
+| `gate` | 2 | the forbidden shape at each gate's last exempt height |
+| `census` | 11 | real pre-BIP-34 shapes, plus field flips that must pass |
+| `txid` | 6 | the mainnet named-transaction ban |
+
+The `grid` family is exhaustive over the shape predicate's own domain — `nVersion` in {1, 2}, `nLockTime` in {0, 1}, output sum in {25 BCH − 1 sat, 25 BCH}, and input `nSequence` in {`0xffffffff`, `0xfffffffe`, `0x00000000`} — so 24 combinations are complete coverage of the predicate rather than a sample. Each is evaluated once against the mainnet gate (`3,708,179`) and once against an illustrative `H_a = 1,003,670` (`H_a + 1`), for 48 rows; nothing outside those four quantities can change a verdict.
+The exempt side of each gate cannot vary a verdict either, because the gate short-circuits every shape, so it is pinned once per gate by the `gate` family rather than 24 more times inside the grid.
+
+The `txid` family pins the mainnet-only ban as a point rather than a range: the named txid is rejected at `1,983,702`, accepted one block either side, and a one-bit flip is accepted at the banned height.
+Two more rows separate the ban set from the predicate — an empty set accepts the named txid, which is the answer on every other network, and a caller-substituted table rejects a different txid at a different height — so a ban set that turned out empty, or a predicate that ignored the height, fails a row instead of passing silently.
+
+The `census` family evaluates three real pre-BIP-34 coinbases at the later of their own first push and the mainnet gate, with field flips that must pass, which ties the rule to the dataset in [extras/bip-34/](./extras/bip-34/readme.md).
+Block 164,384 is the interesting row: its first push names `1,983,702`, below the gate, so it carries both a governed row and a `_pre_gate` row recording that at its own first-push height the shape rule does not yet apply and only the named-txid ban reaches it. Its flips cover all four arms, including `nSequence = 0xfffffffe`, the escape 3,819 historical coinbases actually took.
+
+`rawCoinbase` is not a vector family but a self-check on the data the `txid` family rests on.
+The block 164,384 coinbase is embedded verbatim as a hex literal, and the test derives everything else from it: the txid by double-SHA256 through the repository's [sha256.h](implementation-cpp/src/sha256.h), the four shape arms by parsing the transaction, and the height by decoding the first push of its scriptSig as a minimal script number.
+All of them are then required to agree with the ban table, `MIN_FORBIDDEN_VALUE` and the census row, so a transcription error in the literal fails loudly rather than quietly changing a verdict.
 
 Only `expected.invalid` is normative.
 A rejection reason is node-local diagnostic text: a conforming implementation may order its tests differently, so no single reason is required. Vectors whose escape is a non-zero `nLockTime` carry `expected.locktimeEscape` to record that the escape is unconditional: a coinbase is always final, so no second predicate gates it and the block is valid on this count ([Coinbase Exemption](#coinbase-exemption)).

@@ -1,121 +1,158 @@
 // implementation-cpp/src/bip34.h
 //
-// Coinbase shape rule (CHIP-2025-03, "Coinbase Transaction Block Height
-// Commitment (BIP-34)"), reference implementation.
+// Coinbase duplicate prevention (CHIP-2025-03, BIP-34), reference
+// implementation. Two mechanisms, both independent of the tick schedule:
 //
-// BIP-34 commits the block's height in the coinbase from block 227,836, but
-// many earlier coinbases already encode a height at or above that, so a miner
-// reaching such a height could reproduce one byte-for-byte. BIP-30's
-// no-duplicate rule does not help: those outputs are long spent.
+//   1. Named transaction: at height 1,983,702 on mainnet, one txid is invalid.
+//   2. Forbidden shape: from a per-network gate onward, a coinbase is invalid
+//      if version == 1, locktime == 0, sum(vout) >= 25 BCH, and its single
+//      input's nSequence == 0xffffffff.
 //
-// Rather than enumerate the collidable transaction IDs, the rule forbids the
-// shape they all share:
+// Mainnet: shape invalid from 3,708,179, exempt at or below 3,708,178.
+// Other networks: shape invalid from H_a + 1, exempt at or below H_a.
 //
-//   From the block built on the activation block H_a, a coinbase transaction
-//   is invalid if its version is 1 AND its locktime is 0 AND the sum of its
-//   outputs is at least 25 BCH.
+// `version` is the coinbase *transaction* version, not the block version.
+// Only invalid/valid is consensus; the result enums are diagnostics. Both
+// rules are necessary conditions, not sufficient for avoiding a collision.
 //
-// The rule reads exactly four quantities: nVersion, nLockTime, the summed
-// output value, and whether the block is past H_a. It does not read the
-// coinbase script, the inputs, the output count, the block's tick, or the
-// block's timestamp. That is deliberate -- the audit in extras/bip-34/
-// establishes that the shared shape is the whole of the collidable set, so
-// banning the shape needs no consensus table and a miner avoiding the shape can
-// never collide.
-//
-// Note that `version` throughout this module is the coinbase *transaction*
-// version, not the block version. BIP-34 itself is about block version 2; this
-// rule has nothing to do with it.
-//
-// Because the gate is a height comparison against H_a, this rule is
-// independent of the tick schedule. It is also independent of locktime
-// finality: a coinbase that leaves the shape via nLockTime != 0 must still be
-// final, but that is a separate predicate, specified in Transaction Locktime
-// and Input Sequence and evaluated by timelock_ticks. Nothing here consults
-// either, and no tick machinery is needed or included.
-//
-// H_a itself is exempt: it is still constructed under pre-activation rules.
-// The rule is a necessary condition for avoiding a collision, not sufficient:
-// a byte-identical TXID additionally requires the historical first push to be
-// the minimal script-number encoding of the future height.
-//
-// ON ERROR CODES: only invalid/valid is consensus. `CbShapeResult` exists so a
-// caller can name which condition took a coinbase out of scope, for
-// diagnostics and readable test output, and the order in which those
-// conditions are tested is a property of this implementation, not of the
-// specification. Another conforming implementation may test them in a different
-// order, or test the gate last as a short circuit, and reach the same verdict
-// with a different reason. Consumers must not depend on the reason, and the
-// test vectors pin only the boolean.
+// The fourth arm is load-bearing: 3,819 pre-BIP-34 coinbases sit outside the
+// three-arm shape, so omitting it is a consensus split.
 
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace bip34 {
 
-//! Satoshis per BCH. Duplicated rather than included so this header stays
-//! dependency-free: the rule is a pure function of four integers and should not
-//! pull in the subsidy or tick machinery to be usable.
+//! Satoshis per BCH. Duplicated so this header stays dependency-free.
 inline constexpr uint64_t COIN = 100'000'000;
-//! Minimum output sum that puts a coinbase in the forbidden shape.
-inline constexpr uint64_t MIN_FORBIDDEN_VALUE = 25 * COIN;
-//! Coinbase transaction nVersion value that puts it in the forbidden shape.
-inline constexpr int32_t FORBIDDEN_VERSION = 1;
-//! Coinbase transaction nLockTime value that puts it in the forbidden shape.
-inline constexpr uint32_t FORBIDDEN_LOCKTIME = 0;
 
-//! Diagnostic verdict. Only `InvalidShape` is consensus-relevant; the others
-//! name which condition took the coinbase out of scope, for output and
-//! debugging. See the file header: the reason is not part of the contract, and
-//! two conforming implementations may report different reasons for the same
-//! valid coinbase.
-enum class CbShapeResult {
-    InvalidShape,  //!< matches the forbidden shape, in a governed block
-    ValidExempt,   //!< block is H_a or earlier
-    ValidTooLow,   //!< sum of outputs < 25 BCH
-    ValidVersion,  //!< nVersion != 1
-    ValidLocktime, //!< nLockTime != 0
+// ---------------------------------------------------------------------------
+// Forbidden shape: arms and gate
+// ---------------------------------------------------------------------------
+
+inline constexpr uint64_t MIN_FORBIDDEN_VALUE = 25 * COIN;
+inline constexpr int32_t FORBIDDEN_VERSION = 1;
+inline constexpr uint32_t FORBIDDEN_LOCKTIME = 0;
+//! Any other value is a free escape: a coinbase is always final regardless.
+inline constexpr uint32_t FORBIDDEN_SEQUENCE = 0xffffffffu;
+
+//! Last mainnet height exempt from the shape rule. Every other network passes
+//! its own H_a instead.
+inline constexpr uint64_t MAINNET_SHAPE_LAST_EXEMPT = 3'708'178;
+
+// ---------------------------------------------------------------------------
+// Named transaction: one (height, txid) pair on mainnet
+// ---------------------------------------------------------------------------
+
+//! Wire (little-endian) byte order; display order is the reverse.
+using Txid = std::array<uint8_t, 32>;
+
+//! Display order to wire order, at compile time. The tables below are written
+//! in display order because that is what an RPC or explorer prints.
+constexpr Txid InternalOrderFromDisplay(const Txid &display) {
+    Txid out{};
+    for (size_t i = 0; i < out.size(); ++i) {
+        out[i] = display[out.size() - 1 - i];
+    }
+    return out;
+}
+
+//! 3aa03753...13ca1462, the coinbase of block 164,384, whose first push names
+//! 1,983,702 -- the only reachable collidable height before the shape rule.
+inline constexpr Txid MAINNET_NAMED_TXID = InternalOrderFromDisplay({
+    0x3a, 0xa0, 0x37, 0x53, 0xfc, 0x23, 0x8b, 0x38,
+    0xf4, 0xdb, 0x9e, 0x58, 0x89, 0x36, 0x2f, 0x3a,
+    0x6f, 0x09, 0x00, 0xd6, 0x02, 0xba, 0xa8, 0xc9,
+    0xa7, 0xe7, 0x89, 0xcb, 0x13, 0xca, 0x14, 0x62,
+});
+
+// Pin the reversal direction against the hex above.
+static_assert(MAINNET_NAMED_TXID.front() == 0x62);
+static_assert(MAINNET_NAMED_TXID.back() == 0x3a);
+
+//! The only height at which the named transaction is invalid. A coinbase is
+//! valid at exactly one height, so one row, no range.
+inline constexpr uint64_t MAINNET_NAMED_TXID_HEIGHT = 1'983'702;
+
+struct NamedTxidBan {
+    uint64_t height;
+    Txid txid;
 };
 
-//! String form, for diagnostics and test output only. Not a wire format.
+//! Empty on every other network: their coinbases already commit their own
+//! heights from activation, and the shape rule covers them from H_a + 1.
+inline constexpr std::array<NamedTxidBan, 1> MAINNET_TXID_BANS = {{
+    {MAINNET_NAMED_TXID_HEIGHT, MAINNET_NAMED_TXID},
+}};
+
+//! True iff `txid` is banned at `height` by `bans`. Takes a computed txid, so
+//! this header includes no hashing code; takes the set as a parameter so a
+//! test can iterate the shipped table, substitute one, or pass none.
+inline bool IsCbTxidInvalid(const Txid &txid, uint64_t height,
+                            std::span<const NamedTxidBan> bans) noexcept {
+    for (const NamedTxidBan &ban : bans) {
+        if (ban.height == height && ban.txid == txid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+//! Mainnet convenience overload against the shipped table.
+inline bool IsCbTxidInvalid(const Txid &txid, uint64_t height) noexcept {
+    return IsCbTxidInvalid(txid, height, MAINNET_TXID_BANS);
+}
+
+// ---------------------------------------------------------------------------
+// Forbidden shape: predicate
+// ---------------------------------------------------------------------------
+
+//! Diagnostic verdict. Only InvalidShape is consensus; the rest name which
+//! condition took the coinbase out of scope, in this implementation's test
+//! order, which is local and unspecified.
+enum class CbShapeResult {
+    ValidExempt,   //!< at or below the gate
+    ValidVersion,  //!< nVersion != 1
+    ValidLocktime, //!< nLockTime != 0
+    ValidTooLow,   //!< sum of outputs < 25 BCH
+    ValidSequence, //!< input nSequence != 0xffffffff
+    InvalidShape,  //!< all four arms, in a governed block
+};
+
+//! Diagnostics only; not a wire format.
 inline const char *CbShapeResultName(CbShapeResult r) {
     switch (r) {
-        case CbShapeResult::InvalidShape:  return "invalid_shape";
         case CbShapeResult::ValidExempt:   return "valid_exempt";
-        case CbShapeResult::ValidTooLow:   return "valid_too_low";
         case CbShapeResult::ValidVersion:  return "valid_version";
         case CbShapeResult::ValidLocktime: return "valid_locktime";
+        case CbShapeResult::ValidTooLow:   return "valid_too_low";
+        case CbShapeResult::ValidSequence: return "valid_sequence";
+        case CbShapeResult::InvalidShape:  return "invalid_shape";
     }
     return "?";
 }
 
-//! The only quantities this rule reads. Everything else about a coinbase is
-//! irrelevant to it.
+//! The four quantities the shape rule reads. Deliberately no default member
+//! initialisers: a three-armed construction site would otherwise compile clean
+//! and silently mean sequence 0 (always valid). Without defaults, -Wextra warns
+//! at every under-specified site.
 struct CbShape {
-    int32_t version{};   //!< coinbase transaction nVersion (not block version)
-    uint32_t locktime{}; //!< coinbase transaction nLockTime
-    uint64_t valueOut{}; //!< sum of all output values, in satoshis
+    int32_t version;   //!< coinbase transaction nVersion, not block version
+    uint32_t locktime; //!< coinbase transaction nLockTime
+    uint64_t valueOut; //!< sum of all output values, in satoshis
+    uint32_t sequence; //!< nSequence of the coinbase's single input
 };
 
-//! Evaluate the shape rule for a coinbase in the block at `height`, where
-//! `activationHeight` is H_a, the last block built under pre-activation rules.
-//!
-//! The rule governs blocks at height >= activationHeight + 1.
-//!
-//! Precondition: `height` is the real height of the block containing the
-//! coinbase. The gate is a comparison against H_a, so a sentinel height is not
-//! meaningful and the caller either has a real block or does not.
-//!
-//! This implementation tests the gate first (nothing is forbidden at or before
-//! H_a, whatever the shape), then version, locktime and value, so the returned
-//! reason names the first condition that took the coinbase out of scope. That
-//! ordering is local and unspecified; only the invalid/valid distinction is
-//! consensus. Use IsCbShapeInvalid() when only the verdict is wanted.
+//! Evaluate the shape rule at `height`, where `lastExemptHeight` is the last
+//! block the rule does not govern: MAINNET_SHAPE_LAST_EXEMPT on mainnet, H_a
+//! elsewhere. `cb` must describe a coinbase (exactly one input).
 inline CbShapeResult EvaluateCbShape(const CbShape &cb, uint64_t height,
-                                     uint64_t activationHeight) {
-    // Gate first: at or before H_a nothing is forbidden, whatever the shape.
-    if (height <= activationHeight) {
+                                     uint64_t lastExemptHeight) {
+    if (height <= lastExemptHeight) {
         return CbShapeResult::ValidExempt;
     }
     if (cb.version != FORBIDDEN_VERSION) {
@@ -127,14 +164,16 @@ inline CbShapeResult EvaluateCbShape(const CbShape &cb, uint64_t height,
     if (cb.valueOut < MIN_FORBIDDEN_VALUE) {
         return CbShapeResult::ValidTooLow;
     }
+    if (cb.sequence != FORBIDDEN_SEQUENCE) {
+        return CbShapeResult::ValidSequence;
+    }
     return CbShapeResult::InvalidShape;
 }
 
 //! The normative predicate: true iff this coinbase is invalid under the rule.
-//! This is the only function whose result is consensus.
 inline bool IsCbShapeInvalid(const CbShape &cb, uint64_t height,
-                             uint64_t activationHeight) {
-    return EvaluateCbShape(cb, height, activationHeight) ==
+                             uint64_t lastExemptHeight) {
+    return EvaluateCbShape(cb, height, lastExemptHeight) ==
            CbShapeResult::InvalidShape;
 }
 
