@@ -106,7 +106,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | Stakeholder | Approve | Disapprove | Neutral | Asked / no response | Previously asked |
 | --- | :---: | :---: | :---: | :---: | --- |
 | [AlbaDsl](https://github.com/albaDsl/alba-dsl) | | ✔ (1) | | | 2026 |
-| [BCHD](https://bchd.cash/) | | | | | 2023, 2024, 2025, 2026 |
+| [BCHD](https://bchd.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Node (BCHN)](https://bitcoincashnode.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [Rapids](https://codeberg.org/JohnGalt/rapids/) | | | | ✔ | |
