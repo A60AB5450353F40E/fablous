@@ -229,7 +229,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH DevSuite](https://devsuite.actorforth.org/) | | | | | 2023, 2024, 2025, 2026 |
 | [BCH Festival](https://x.com/bchfestival) | | | | | 2025, 2026 |
 | [BCH Guru](https://bch.guru/) | | | | | 2024, 2025, 2026 |
-| [BCH Latam](https://www.instagram.com/bchlatam/) | | | | | 2025, 2026 |
+| [BCH Latam](https://www.instagram.com/bchlatam/) | ✔ | | | | 2023, 2025, 2026 |
 | [BCH PUMP](https://bchpump.cash/) | ✔ (1) | | | | 2026 |
 | [BCH-1](https://bch-1.org/) | ✔ | | | | 2026 |
 | [BCH-Cockpit](https://github.com/hosseinzoda/bchcockpit) | | | | | 2026 |
@@ -240,6 +240,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCHExplorer.info](https://bchexplorer.info/) | ✔ | | | | 2025, 2026 |
 | [BCHMempool.cash](https://bchmempool.cash/) | | | | | 2023, 2025, 2026 |
 | [BCHNinja](https://bch.ninja/) | ✔ (1) | | | | 2024, 2025, 2026 |
+| [BCHWorks.com](https://bchworks.com/) | ✔ (1) | | | | 2023, 2025, 2026 |
 | [bchportal.cash](https://bchportal.cash/) | | | | | 2025 |
 | [bchtipbot](https://github.com/merc1er/bchtipbot) | | | | | 2023, 2024, 2025, 2026 |
 | [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | ✔ | | | | 2025, 2026 |
@@ -471,6 +472,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [General Protocols](https://generalprotocols.com) | | | ✔ (1) | | 2023, 2024, 2025, 2026 |
 | [Genesis Block](https://genesisblockhk.com/) | | | | | 2023 |
 | [Genesis Trading](https://genesistrading.com/) | | | | | 2023 |
+| [George Donnelly](https://georgedonnelly.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [Giottus](https://giottus.com/) | | | | | 2026 |
 | [GiveCrypto](https://givecrypto.org/) | | | | | 2023 |
 | [Goblins.cash](https://goblins.cash/) | | | | | 2023, 2025, 2026 |
@@ -583,7 +585,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Ownrare.art](https://ownrare.art/) | | | | | 2023 |
 | [P2B](https://p2pb2b.com/) | | | | | 2025, 2026 |
 | [Pagcripto](https://www.pagcripto.com.br/) | | | | | 2023, 2025 |
-| [Panmoni](https://panmoni.com/) | | | | ✔ | 2023, 2025, 2026 |
+| [Panmoni](https://panmoni.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [Pantera Crypto](https://www.youtube.com/@PanteraCrypto) | | | | | 2025, 2026 |
 | [Paribu](https://www.paribu.com/) | | | | | 2025, 2026 |
 | [ParyonUSD](https://paryonusd.com/) | ✔ | | | | 2025, 2026 |
@@ -679,7 +681,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Tidex](https://tidex.com/) | | | | | 2025, 2026 |
 | [Tipb.ch](https://tipb.ch) | | | | | 2025, 2026 |
 | [Tokenaut](https://www.tokenaut.cash/) | ✔ | | | | 2025, 2026 |
-| [TokenStork](https://tokenstork.com/) | | | | ✔ | 2025, 2026 |
+| [TokenStork](https://tokenstork.com/) | ✔ | | | | 2025, 2026 |
 | [Tokocrypto](https://www.tokocrypto.com) | | | | | 2025, 2026 |
 | [Toomim Bros Bitcoin Mining Concern Ltd.](https://toom.im/) | | | | | 2024 |
 | [TRASTRA](https://trastra.com/) | | | | | 2023, 2025, 2026 |
@@ -1207,6 +1209,19 @@ Note: flipped from a previous "disapprove" statement: https://bitcoincashresearc
 
 <p align="right">&mdash;
 <a href="https://www.guanaco.fi/">Guanaco.fi</a>.
+<a href="https://bitcoincashresearch.org/t/2095/136">(source)</a>
+</p>
+
+---
+
+>BCH must continue to innovate, can not rest on its nearly non-existent laurels and certainly must develop an inclusive and welcoming community by evidencing that commitment to innovation. The industry's focus has swung away from the P2P cash vision sadly, and BCH remains a weak if still possibly extant option for reviving it down the road. And, uh, fuck the haters.
+
+<p align="right">&mdash;
+<a href="https://georgedonnelly.com/">George Donnelly</a>,
+<a href="https://panmoni.com/">Panmoni</a>,
+<a href="https://tokenstork.com/">TokenStork.com</a>,
+<a href="https://bchworks.com/">BCHWorks.com</a>,
+<a href="https://x.com/bchlatam">BCHLatam</a>,
 <a href="https://bitcoincashresearch.org/t/2095/136">(source)</a>
 </p>
 
