@@ -153,7 +153,6 @@ Responses from wallets that support Bitcoin Cash.
 | [Ledger](https://www.ledger.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Lumi](https://lumiwallet.com/) | | | | | 2023 |
 | [Melis](https://www.melis.io/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [MentaFresca](https://mentafresca.space/) | | | | | 2026 |
 | [MetaMask](https://metamask.io/) | | | | | 2023, 2025, 2026 |
 | [Mobi](https://www.mobi.me/) | | | | | 2023 |
 | [Neutrino Wallet](https://neutrino.cash/) | | | | | 2023, 2025, 2026 |
@@ -181,7 +180,6 @@ Responses from wallets that support Bitcoin Cash.
 | [WH Cypher](https://www.whalesheaven.com/whcypher) | | | | | 2023 |
 | [XDEFI Wallet](https://www.xdefi.io/) | | | | | 2025, 2026 |
 | [XO.cash](https://xo.cash/) | ✔ | | | | 2025, 2026 |
-| [Zapit](https://www.zapit.io/) | | | | | 2023, 2024, 2025, 2026 |
 
 ### Projects & Industry
 
@@ -244,7 +242,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCHNinja](https://bch.ninja/) | ✔ (1) | | | | 2024, 2025, 2026 |
 | [bchportal.cash](https://bchportal.cash/) | | | | | 2025 |
 | [bchtipbot](https://github.com/merc1er/bchtipbot) | | | | | 2023, 2024, 2025, 2026 |
-| [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | | | | | 2025, 2026 |
+| [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | ✔ | | | | 2025, 2026 |
 | [BCMR Indexer](https://github.com/paytaca/bcmr-indexer) | ✔ | | | | 2025, 2026 |
 | [BenSwap](https://benswap.cash/) | | | | | 2023, 2025, 2026 |
 | [BEQUANT](https://bequant.io/) | | | | | 2025, 2026 |
@@ -272,7 +270,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash City](https://bchcity.com) | | | | | 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | 2025, 2026 |
 | [Bitcoin Cash Foundation](https://bitcoincashfoundation.org/) | | | | | 2024, 2025, 2026 |
-| [Bitcoin Cash Hangout](https://rss.com/podcasts/fiendishcrypto/) | | | | | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | | 2025, 2026 |
 | [Bitcoin Group SE](https://bitcoingroup.com/) | | | | | 2025, 2026 |
@@ -339,7 +336,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BYDFi](https://www.bydfi.com/) | | | | | 2025, 2026 |
 | [Cash-Ninjas](https://ninjas.cash/) | | | | | 2024, 2025, 2026 |
 | [CashAccounts](https://gitlab.com/cash-accounts) | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
-| [CashChannels.org](http://cashchannels.org/) | | | | | 2023, 2024, 2025, 2026 |
+| [CashChannels.org](http://cashchannels.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [cashflow.dev](https://cashflow.dev/) | | ✔ | | | 2026 |
 | [CashFusion Red Team](https://fusionstats.redteam.cash/) | | | | | 2023, 2024, 2025, 2026 |
 | [CashFusion.org](https://cashfusion.org/) | | | | | 2023, 2025, 2026 |
@@ -351,7 +348,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CashScript](https://cashscript.org/) | | | | | 2023, 2024, 2025, 2026 |
 | [CashShuffle](https://cashshuffle.com/) | | | | | 2023 |
 | [CashTags](https://tags.infra.cash/) | | | | | 2023, 2024, 2025, 2026 |
-| [CashTokens Airdrop Tool](https://github.com/mr-zwets/airdrop-tool) | | | | | 2025, 2026 |
+| [CashTokens Airdrop Tool](https://github.com/mr-zwets/airdrop-tool) | ✔ | | | | 2025, 2026 |
 | [CashTokens Studio](https://cashtokens.studio/) | ✔ | | | | 2025, 2026 |
 | [CashTokens.org](https://cashtokens.org/) | | | | ✔ | 2024, 2025, 2026 |
 | CasualBCH Podcast | | | | | 2025, 2026 |
