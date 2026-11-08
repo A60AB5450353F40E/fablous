@@ -129,7 +129,7 @@ Responses from wallets that support Bitcoin Cash.
 | [BRD](https://brd.com/) | | | | | 2023 |
 | [Cake Wallet](https://cakewallet.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashAddress.org](https://cashaddress.org/) | | | | | 2023, 2025, 2026 |
-| [Cashonize](https://cashonize.com/) | | ✔ | | | 2024, 2025, 2026 |
+| [Cashonize](https://cashonize.com/) | ✔ | | | | 2024, 2025, 2026 |
 | [Cashual Wallet](https://gitlab.com/monsterbitar/cashual-wallet) | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [Coin Wallet](https://coin.space/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Coinbase Wallet](https://www.coinbase.com/wallet) | | | | | 2023, 2024 |
