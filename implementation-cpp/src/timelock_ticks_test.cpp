@@ -3,8 +3,7 @@
 // Tick-normalized height-mode time-lock vectors: nLockTime, nSequence, and
 // coinbase maturity, self-test and JSON vector generator.
 //
-// The reference evaluators live in timelock_ticks.h and are shared with
-// timelock_cli.cpp, so these vectors pin the exact code the CLI runs.
+// The reference evaluators live in timelock_ticks.h, so these vectors pin the exact code a validator runs.
 //
 // Height-mode predicates (time-mode and the LOCKTIME_THRESHOLD split are
 // unchanged and out of scope):
@@ -330,10 +329,8 @@ bool evalMempool(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t tip
 // quantities in the vectors ("0xffffffff", "0xfffffffe"), not decimal, so the
 // old `"0x" + u64s(v)` form emitted "0x4294967294" -- a hex prefix on decimal
 // digits, which is not the value it names and does not read as one.
-// Deliberately duplicated in timelock_cli.cpp / timelock_ticks_test.cpp,
-// not hoisted into timelock_ticks.h: keeping it in each TU lets the test
-// exercise its own copy, and four lines does not justify coupling the
-// header to a formatter.
+// Local to this TU rather than hoisted into timelock_ticks.h: four lines does
+// not justify coupling the header to a formatter.
 std::string hex32(uint32_t v) {
     char buf[11]; // "0x" + 8 digits + NUL
     std::snprintf(buf, sizeof(buf), "0x%08x", static_cast<unsigned>(v));

@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-11-07
+        Last Edit Date: 2026-11-08
 
 ## Contents
 
@@ -1792,10 +1792,6 @@ cumulative tick (`nPrevTick`), the next block's target interval
 interval. The wrapper derives `tickDelta = nPrevTick - anchor.nTick` internally,
 mirroring how the legacy wrapper derives `nHeightDiff` from the tip height.
 
-An interactive harness for experimenting with schedules is provided in:
-
-- [asert_cli.cpp](implementation-cpp/src/asert_cli.cpp).
-
 #### Transaction Locktime, Sequence, and Coinbase Maturity Implementation
 
 Please see:
@@ -1809,12 +1805,6 @@ for the shared reference evaluators. They port the BCHN checks in
 height-mode predicates (`T(b) > 600 * nLocktime`, `T(b) - T(funding) >=
 600 * nSequence`, `T(b) - T(creation) >= 60,000`), leaving the time-mode
 branches and the `LOCKTIME_THRESHOLD` split unchanged.
-
-An interactive comparator for evaluating a single transaction and schedule
-under both the legacy (BCHN height) and tick-normalized semantics is provided
-in:
-
-- [timelock_cli.cpp](implementation-cpp/src/timelock_cli.cpp).
 
 The self-test and vector generator, which pin the shared evaluators against
 hand-derived golden vectors, are in:
@@ -2153,15 +2143,12 @@ Please see:
 
 - [timelock_ticks.h](implementation-cpp/src/timelock_ticks.h) (shared reference evaluators)
 - [timelock_ticks_test.cpp](implementation-cpp/src/timelock_ticks_test.cpp) (self-test and generator)
-- [timelock_cli.cpp](implementation-cpp/src/timelock_cli.cpp) (legacy-vs-ticks comparator)
 
 and the JSON test vectors they generate:
 
 - [tests/timelock/timelock.json](tests/timelock/timelock.json).
 
-The tick-normalized height-mode predicates live in `timelock_ticks.h` and are
-shared by both the test runner and the CLI, so the vectors below pin the exact
-code the tools run:
+The tick-normalized height-mode predicates live in `timelock_ticks.h` and pin the exact code a validator runs:
 
 - `nLocktime` is strict and absolute: a transaction is final in block `b` iff
   `T(b) > 600 * lockTime`.
@@ -2198,9 +2185,6 @@ unchanged and out of scope.
 Running `./timelock_ticks_test` verifies the shared evaluators against all of
 the above; running `./timelock_ticks_test --generate` emits
 `tests/timelock/timelock.json` and refuses to emit if any pin fails.
-`./timelock_cli` compares the legacy (BCHN height) and tick-normalized results
-for a single transaction and schedule, and is intended for exploration rather
-than as a normative source.
 
 ### Block Parking and Finalization Tests
 

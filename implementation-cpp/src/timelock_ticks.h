@@ -1,12 +1,11 @@
 // implementation-cpp/src/timelock_ticks.h
 //
-// Timelock evaluators shared by the CLI comparator and the test runner.
+// Timelock evaluators used by the test runner.
 //
 // This is the single reference implementation for the three height/time-
 // sensitive transaction checks affected by the tick change. The test runner
-// verifies these functions against hand-derived golden pins and emits JSON;
-// the CLI uses the exact same functions for interactive comparison. Keeping
-// one copy means the vectors pin the code the tools actually run.
+// verifies these functions against hand-derived golden pins and emits JSON,
+// so the vectors pin the code a validator runs.
 //
 // Ports (faithfully) the BCHN functions in consensus/tx_verify.cpp:
 //   IsFinalTx

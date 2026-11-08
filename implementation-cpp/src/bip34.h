@@ -14,9 +14,6 @@
 // `version` is the coinbase *transaction* version, not the block version.
 // Only invalid/valid is consensus; the result enums are diagnostics. Both
 // rules are necessary conditions, not sufficient for avoiding a collision.
-//
-// The fourth arm is load-bearing: 3,819 pre-BIP-34 coinbases sit outside the
-// three-arm shape, so omitting it is a consensus split.
 
 #pragma once
 

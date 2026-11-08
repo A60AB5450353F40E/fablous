@@ -4,7 +4,7 @@
 -- Run against the database built by bip_34.sql:
 --   sqlite3 bip34.db < census_sweep.sql
 --
--- The rule: from the block built on H_a onward a coinbase is invalid if
+-- The rule: from its gate onward (3,708,179 on mainnet, H_a + 1 elsewhere) a coinbase is invalid if
 --   nVersion == 1  AND  nLockTime == 0  AND  sum(vout) >= 25 BCH
 --   AND  the single input's nSequence == 0xffffffff
 -- It never reads the coinbase script, so coverage is a property of four columns

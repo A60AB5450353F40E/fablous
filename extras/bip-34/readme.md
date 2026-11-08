@@ -168,7 +168,7 @@ WHERE total_sats_out >= 2500000000
 ## Shape-rule coverage
 
 The post-activation rule forbids the shape the collidable set shares — `nVersion == 1`, `nLockTime == 0`, outputs summing to at least 25 BCH, and an input `nSequence` of `0xffffffff` — rather than a list of transaction IDs, so it needs no consensus table.
-It does not read the coinbase script, and the predicate therefore depends only on the census's `(version, locktime, total_sats_out, sequence)` columns and on the block height's position relative to `H_a`.
+It does not read the coinbase script, and the predicate therefore depends only on the census's `(version, locktime, total_sats_out, sequence)`.
 
 `census_sweep.sql` checks that in one pass over all 192,401 collidable rows, rather than materializing 192,401 vectors that would assert the same boolean while varying a field the rule ignores:
 

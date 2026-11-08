@@ -36,9 +36,6 @@ add_executable(abla_ticks_test
     src/abla_ticks.cpp
     src/abla_legacy.cpp
     src/abla_ticks_test.cpp)
-add_executable(asert_cli
-    src/asert_cli.cpp
-    src/asert_ticks.cpp)
 add_executable(asert_ticks_test
     src/asert_ticks.cpp
     src/asert_ticks_test.cpp)
@@ -47,9 +44,6 @@ add_executable(bip34_test
 add_executable(timelock_ticks_test
     src/block_ticks.cpp
     src/timelock_ticks_test.cpp)
-add_executable(timelock_cli
-    src/block_ticks.cpp
-    src/timelock_cli.cpp)
 add_executable(parking_finalization_ticks_test
     src/block_ticks.cpp
     src/parking_finalization_ticks_test.cpp)
@@ -70,15 +64,11 @@ target_compile_options(abla_cli
 target_compile_options(abla_equiv PRIVATE -Wall -Wextra -pedantic)
 target_compile_options(abla_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow -Wconversion)
-target_compile_options(asert_cli
-    PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(asert_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(bip34_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(timelock_ticks_test
-    PRIVATE -Wall -Wextra -pedantic -Wshadow)
-target_compile_options(timelock_cli
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(parking_finalization_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
@@ -88,8 +78,6 @@ target_compile_options(blockchain_test PRIVATE -Wall -Wextra -pedantic)
 
 # Link libraries
 target_link_libraries(abla_cli
-    CLI11::CLI11)
-target_link_libraries(asert_cli
     CLI11::CLI11)
 target_link_libraries(abla_equiv
     nlohmann_json::nlohmann_json
@@ -107,9 +95,6 @@ target_link_libraries(ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(timelock_ticks_test
-    nlohmann_json::nlohmann_json
-    CLI11::CLI11)
-target_link_libraries(timelock_cli
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(parking_finalization_ticks_test
