@@ -107,8 +107,9 @@ Responses from open source node and virtual machine (VM) implementations that su
 | --- | :---: | :---: | :---: | :---: | --- |
 | [AlbaDsl](https://github.com/albaDsl/alba-dsl) | | ✔ (1) | | | 2026 |
 | [BCHD](https://bchd.cash/) | | | | | 2023, 2024, 2025, 2026 |
-| [Bitcoin Cash Node](https://bitcoincashnode.org/) | | | | | 2023, 2024, 2025, 2026 |
+| [Bitcoin Cash Node (BCHN)](https://bitcoincashnode.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
+| [Rapids](https://codeberg.org/JohnGalt/rapids/) | | | | ✔ | |
 | [Knuth](https://kth.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Libauth](https://libauth.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 
@@ -267,6 +268,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash City](https://bchcity.com) | | | | | 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | 2025, 2026 |
 | [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [Bitcoin Cash Transaction Aquarium](https://aquarium.cash/) | | | | ✔ | |
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | | 2025, 2026 |
 | [Bitcoin Group SE](https://bitcoingroup.com/) | | | | | 2025, 2026 |
 | [Bitcoin India](https://bitcoin-india.org/) | | | | | 2025, 2026 |
@@ -314,6 +316,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Blockchain.com](https://blockchain.com/) | | | | | 2023, 2025, 2026 |
 | [Blockchair](https://blockchair.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [BlockExplorer.one](https://blockexplorer.one/) | | | | | 2026 |
+| [BlockExplorer.cash](https://blockexplorer.cash/) | | | | ✔ | |
 | [BlockNG](https://blockng.money/) | | | | | 2023, 2025, 2026 |
 | [Blockonomics](https://www.blockonomics.co/) | | | | | 2023, 2025, 2026 |
 | [Blockpit](https://www.blockpit.io/) | | | | | 2026 |
