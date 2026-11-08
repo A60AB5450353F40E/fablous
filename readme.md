@@ -640,6 +640,8 @@ where:
 - `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
 - `halflife` is a constant parameter with a value of 172800 (seconds) on mainnet.
 
+Defining `anchor_tick` and `anchor_ideal_block_time` as constants, and having the `tick_delta < 0` guard is preventing a specific scenario where an adversary forks a pre-ASERT block and activates 1-minute blocks before ASERT height by setting timestamps after the upgrade MTP.
+
 Throughout this subsection, **`current` is the tip being extended — the parent of the block being computed — and never the block being computed itself.**
 `T(current) = HeightToTick(height(current))` is the tip's already-known tick.
 The block being computed has no tick until it is mined; if it were needed it would be `T(current) + next_ideal_block_time` (see [Candidate block ticks](#candidate-block-ticks)), but it is not an input here.
