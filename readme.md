@@ -635,8 +635,9 @@ where:
 
 - `anchor_target` is the unsigned 256 bit integer equivalent of the `nBits` value in the header of the anchor block, which is unchanged — the existing fixed anchor at the ASERT activation height.
 - `time_delta` is the difference, in signed integer seconds, between the timestamp in the header of the current block and the timestamp in the parent of the anchor block.
-- `anchor_ideal_block_time` and `next_ideal_block_time` are the target block times, in seconds, of the anchor block and of the block being computed; the latter is obtained from the tick schedule at that block's height.
-- `tick_delta` is `T(current) - T(anchor)`, where `T` is the cumulative tick of a block including its own interval.
+- `anchor_ideal_block_time` is a per-network constant and MUST NOT be derived using the tick schedule, therefore it is constant 600 on all BCH networks.
+- `next_ideal_block_time` is the target block times, in seconds, of the block being computed, obtained from the tick schedule at that block's height.
+- `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
 - `halflife` is a constant parameter with a value of 172800 (seconds) on mainnet.
 
 Throughout this subsection, **`current` is the tip being extended — the parent of the block being computed — and never the block being computed itself.**
@@ -1013,7 +1014,7 @@ Every other operation truncates downward, but the control step does not: the buf
 `interval` is the interval of the blocks being bounded, and the bound is read back in that interval's units.
 It is not required to be the base interval.
 A caller that passes the interval the blocks ahead will actually have -- which the schedule supplies through `GetNextBlockIntervalTime`, as [Candidate block ticks](#candidate-block-ticks) already requires -- gets a tight bound on the per-block limit those blocks face.
-From a 60-tick state at a 60-tick interval, ten full blocks give a bound 38 bytes above the exact drive on a 3.2 MB limit, about 0.001%.
+From a 60-tick state at a 60-tick interval, ten full blocks give a bound 48 bytes above the exact drive on a 3.2 MB limit, about 0.0015%.
 
 Passing the base interval instead asks a different question: what the limit would be if the blocks ahead were 600 ticks long.
 That is a legitimate worst case when the future interval is genuinely unknown, and it is what a schedule-agnostic caller is forced to assume.
@@ -1580,7 +1581,8 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Difficulty adjustment.**
   `next_target = max(1, min(powLimit, anchor_target * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife) * anchor_ideal_block_time / next_ideal_block_time))`, with the halflife unchanged.
   The integer procedure guards the shift step and the interval-ratio multiply, and both reproduce what an exact-width computation of the same integer procedure would produce.
-  The ratio guard is load-bearing rather than defensive: on a conforming schedule the ratio is a whole number `k` in `[1, 600]`, but `nextTarget * k` can still wrap modulo `2^256`, and a wrap landing below the proof-of-work limit would not be repaired by the final clamp.
+  `anchor_ideal_block_time` is a per-network constant and MUST NOT be derived using the tick schedule, therefore it is constant 600 on all BCH networks.
+  `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
   On networks with the minimum-difficulty rule, a block is eligible for minimum difficulty when its timestamp exceeds its parent's by more than `2 * next_ideal_block_time` — 1,200 s at the 600-tick schedule, 120 s at the 60-tick schedule — with the threshold derived from the schedule rather than held constant.
   See [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa).
 - **Adaptive blocksize limit.**
