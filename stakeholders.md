@@ -138,7 +138,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Crypto.com DeFi Wallet](https://crypto.com/defi-wallet) | | | | | 2025, 2026 |
 | [Cwallet](https://cwallet.com/) | | | | | 2023, 2025, 2026 |
 | [Edge](https://edge.app/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Electron Cash](https://electroncash.org/) | | | | | 2023, 2024, 2025, 2026 |
+| [Electron Cash](https://electroncash.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Ellipal Wallet](https://www.ellipal.com/) | | | | | 2025, 2026 |
 | [Exodus](https://www.exodus.com/) | | | | | 2023, 2025, 2026 |
 | [Flowee Pay](https://flowee.org/products/pay/) | | ✔ | | | 2023, 2024, 2025, 2026 |
@@ -235,7 +235,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCHMempool.cash](https://bchmempool.cash/) | | | | | 2023, 2025, 2026 |
 | [BCHNinja](https://bch.ninja/) | ✔ (1) | | | | 2024, 2025, 2026 |
 | [BCHWorks.com](https://bchworks.com/) | ✔ (1) | | | | 2023, 2025, 2026 |
-| [bchportal.cash](https://bchportal.cash/) | | | | | 2025 |
 | [bchtipbot](https://github.com/merc1er/bchtipbot) | | | | | 2023, 2024, 2025, 2026 |
 | [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | ✔ | | | | 2025, 2026 |
 | [BCMR Indexer](https://github.com/paytaca/bcmr-indexer) | ✔ | | | | 2025, 2026 |
@@ -256,10 +255,9 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitbank](https://bitbank.cc/) | | | | | 2025, 2026 |
 | [Bitbuy](https://bitbuy.ca/) | | | | | 2025, 2026 |
 | [BitCANN](https://github.com/BitCANN/bitcann-contracts) | | | | ✔ | 2026 |
-| [Bitcart](https://bitcart.ai/) | | | | | 2025, 2026 |
-| [BitcartCC](https://bitcartcc.com/) | | | | | 2023, 2024 |
-| [Bitcash](https://github.com/pybitcash/bitcash) | | | | | 2023, 2024, 2025, 2026 |
-| [BitCats Heroes Club](https://bitcatsheroes.club/) | | | | | 2025, 2026 |
+| [Bitcart](https://bitcart.ai/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Bitcash](https://github.com/pybitcash/bitcash) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [BitCats Heroes Club](https://bitcatsheroes.club/) | ✔ | | | | 2025, 2026 |
 | [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | ✔ | | | | 2026 |
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | ✔ | | | | 2024, 2025, 2026 |
 | [Bitcoin Cash City](https://bchcity.com) | | | | | 2025, 2026 |
@@ -280,7 +278,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcoinCashResearch.org](https://bitcoincashresearch.org/) | | | | | 2023, 2024, 2025, 2026 |
 | [BitcoinCashStandards.org](https://bitcoincashstandards.org/) | | | | | 2026 |
 | [BitcoinFees.cash](https://bitcoinfees.cash/) | | | | | 2023, 2025, 2026 |
-| [BitcoinOutLoud](https://www.youtube.com/@BitcoinOutLoud) | | | | | 2025, 2026 |
+| [BitcoinOutLoud](https://www.youtube.com/@BitcoinOutLoud) | | | | ✔ | 2025, 2026 |
 | [BitcoinVN](https://bitcoinvn.io/) | ✔ | | | | 2023, 2025, 2026 |
 | [Bitcore](https://github.com/bitpay/bitcore) | | | | | 2023, 2025, 2026 |
 | [Bitdeer](https://www.bitdeer.com/) | | | | | 2023, 2025, 2026 |
@@ -335,19 +333,19 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CashChannels.org](http://cashchannels.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [cashflow.dev](https://cashflow.dev/) | | ✔ | | | 2026 |
 | [CashFusion Red Team](https://fusionstats.redteam.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [CashFusion.org](https://cashfusion.org/) | | | | | 2023, 2025, 2026 |
+| [CashFusion.org](https://cashfusion.org/) | | | | ✔ | 2023, 2025, 2026 |
 | [CashID.info](https://www.cashid.info/) | ✔ | | | | 2023, 2024 |
 | [cashlab](https://github.com/hosseinzoda/cashlab) | ✔ | | | | 2026 |
 | [CashNodes.io](https://cashnodes.io/) | | | | | 2023, 2025, 2026 |
 | [cashp](https://github.com/Ekliptor/cashp) | | | | ✔ | 2025, 2026 |
 | [Cashrain](https://cashrain.com/) | | | | | 2025, 2026 |
-| [CashScript](https://cashscript.org/) | | | | | 2023, 2024, 2025, 2026 |
+| [CashScript](https://cashscript.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashShuffle](https://cashshuffle.com/) | | | | | 2023 |
 | [CashTags](https://tags.infra.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashTokens Airdrop Tool](https://github.com/mr-zwets/airdrop-tool) | ✔ | | | | 2025, 2026 |
 | [CashTokens Studio](https://cashtokens.studio/) | ✔ | | | | 2025, 2026 |
 | [CashTokens.org](https://cashtokens.org/) | | | | ✔ | 2024, 2025, 2026 |
-| CasualBCH Podcast | | | | | 2025, 2026 |
+| CasualBCH Podcast | | | | ✔ | 2025, 2026 |
 | [CatDex](https://vox.cash/cat) | ✔ (1) | | | | 2026 |
 | [Catex](https://www.catex.io/) | | | | | 2026 |
 | [Cauldron](https://www.cauldron.quest/) | ✔ | | | | 2024, 2025, 2026 |
@@ -1238,6 +1236,14 @@ dagur,
 Damascene,
 <a href="https://hur-project.gitlab.io/hur-freelancers/">Hur project</a>,
 <a href="https://tbch.googol.cash/">Googol.cash Testnet Faucet</a>.
+</p>
+
+---
+
+>BitcoinVN supports the proposed one-minute block-time change in CHIP-2025-03 and approves its activation in the May 2027 Bitcoin Cash upgrade.
+
+<p align="right">&mdash;
+<a href="https://bitcoinvn.io/">BitcoinVN</a>.
 </p>
 
 ### Neutral
