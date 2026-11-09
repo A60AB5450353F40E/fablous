@@ -1249,6 +1249,15 @@ JF Fyookball,
 <a href="https://github.com/Electron-Cash/Electron-Cash">Electron Cash</a>.
 </p>
 
+---
+
+>I think my actions have already demonstrated my excitement for 1-minute blocks. My only concern was the technical implementation around it. However, given the information currently available, along with the confidence and endorsement from the technical side, I Strongly Approve of 1-minute blocks and hope the upgrade goes smoothly.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/ABLA">ABLA</a>.
+<a href="https://bitcoincashresearch.org/t/2095/166">(source)</a>
+</p>
+
 ### Neutral
 
 >Stance: **NEUTRAL**
@@ -1323,21 +1332,6 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <a href="https://ph.all-in-ape.com/shop/">All IN APE</a>,
 <a href="https://truenode.xyz/">True Node</a>,
 <a href="https://www.facebook.com/twbitcoincash/">Bitcoin Cash Taiwan</a>.
-
----
-
->This is my personal statement and view [not a statement on behalf of OPTN Lab].
->
->I’ve reviewed the CHIP again, and I think @bitcoincashautist has put a lot of quality work into it on multiple fronts, including the proposal itself, the honest evaluation of alternatives, the well-studied effects on light wallets that use BIP37, and the infrastructure around it. I’ve personally worked on integrating SHV/MMR on OPTN Wallet in anticipation of 1-minute blocks.
->
->Overall, I endorse the CHIP. However, implementation readiness, raised by Calin is what concerns me. I’d like to see this happen, but I don’t think there’s any need to rush if more time is needed for review and testing.
->
->>code is not ready and likely to have new and exciting bugs.
->
->So I’m **Neutral on activation for now** , and will move to **Approve** once there’s enough confidence that the implementation is ready and safe.
-
-<p align="right">&mdash;
-<a href="https://bitcoincashresearch.org/u/ABLA">ABLA</a>.
 
 ---
 
