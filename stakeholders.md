@@ -142,7 +142,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Ellipal Wallet](https://www.ellipal.com/) | | | | | 2025, 2026 |
 | [Exodus](https://www.exodus.com/) | | | | | 2023, 2025, 2026 |
 | [Flowee Pay](https://flowee.org/products/pay/) | | ✔ | | | 2023, 2024, 2025, 2026 |
-| [FullStack.Cash](https://fullstack.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [FullStack.Cash](https://fullstack.cash/) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [Guarda](https://guarda.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [imToken](https://token.im/) | | | | | 2023, 2025, 2026 |
 | [Jaxx Liberty](https://jaxx.io/) | | | | | 2023 |
@@ -578,7 +578,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [PayPal](https://paypal.com/) | | | | | 2025, 2026 |
 | [Paytaca POS](https://github.com/paytaca/paytaca-pos) | ✔ | | | | 2025, 2026 |
 | [Pepi](https://pepi.cash/) | | | | ✔ | 2025, 2026 |
-| [Permissionless Software Foundation](https://psfoundation.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Permissionless Software Foundation](https://psfoundation.cash/) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [Phemex](https://phemex.com/) | | | | | 2023, 2025, 2026 |
 | [photons](https://vox.cash/energy) | ✔ (1) | | | | 2026 |
 | [Pionex](https://www.pionex.com/) | | | | | 2025, 2026 |
