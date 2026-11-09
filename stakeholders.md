@@ -452,7 +452,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Fountainhead Cash](https://fountainhead.cash/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [Foxbit](https://foxbit.com.br/) | | | | | 2025, 2026 |
 | [FTX](https://ftx.us/) | | | | | 2023 |
-| [Fulcrum](https://github.com/cculianu/Fulcrum) | | | | | 2023, 2024, 2025, 2026 |
+| [Fulcrum](https://github.com/cculianu/Fulcrum) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [FundMe.cash](https://fundme.cash) | | | | ✔ | 2025, 2026 |
 | [Future Bitcoin Cash](https://futurebitcoin.cash) | ✔ (1) | | | | 2025, 2026 |
 | [Gambling Apes Club](https://apes.cash/) | | | | | 2025, 2026 |
@@ -1475,12 +1475,27 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 Maintainer response: https://bitcoincashresearch.org/t/2095/114
 
-### Disapprove
+---
 
->Disapprove (for now). Rationale:
+>I don't think this will really make a huge difference in terms of anything practical, but people seem to want this change, so who am I to oppose it. I did my duty on the BCHN side to implement what people want. I see it as adding overhead to some aspects of the network (namely we are going from ~52k headers per year to ~520k headers per year — this adds up!).
 >
->* code is not ready and likely to have new and exciting bugs. We can throw AI at it to catch any potential bugs but that has risks too ai is not perfect — moreover bchn has been busy with other assorted tasks.
->* it feels fundamentally wrong to take a chain with like ~200 txns per block and .025% hash divide it by 10x — ~20tx per block and far less secure blocks at 0.0025% hash. Hmm.
+>I don't like the fact that the CHIP itself is confusing to read and mostly written by AI.
+>
+>I do think the person behind the AI, BCA, did a lot of hard thinking and hard research and hard work, however.
+>
+>I do think activating this should be reasonably safe, assuming BCA did not defraud us with his research.
+>
+>I worry a little bit that maybe the reorg assessment/risk stuff is not accurate, but cannot prove it.
+>
+>I hope this is a correct path for BCH.
+>
+>Since the social media and other noise regarding this upgrade was large, I do not want to stand in the way of it.
+>
+>So, I am neutral — and probably after it activates will be happy we are on 1 min blocks assuming nothing goes wrong.
+>
+>At least we can say we tried to modernize Bitcoin and that we are doing our duty.
+>
+>Hoping for the best!
 
 <p align="right">&mdash;
 <a href="https://gitlab.com/cculianu">Calin Culianu</a> (individual position),
@@ -1488,9 +1503,7 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/114
 <a href="https://github.com/cculianu/Fulcrum">Fulcrum</a> maintainer.
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/8
-
----
+### Disapprove
 
 >Disapprove.
 >
