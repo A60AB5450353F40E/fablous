@@ -223,7 +223,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH DevSuite](https://devsuite.actorforth.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BCH Guru](https://bch.guru/) | | | | ✔ | 2024, 2025, 2026 |
 | [BCH Latam](https://www.instagram.com/bchlatam/) | ✔ | | | | 2023, 2025, 2026 |
-| [BCH PUMP](https://bchpump.cash/) | ✔ (1) | | | | 2026 |
+| [BCH PUMP](https://bchpump.cash/) | ✔ | | | | 2026 |
 | [BCH-1](https://bch-1.org/) | ✔ | | | | 2026 |
 | [BCH-Cockpit](https://github.com/hosseinzoda/bchcockpit) | ✔ | | | | 2026 |
 | [bch-rpc-explorer](https://github.com/sickpig/bch-rpc-explorer) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -487,7 +487,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [INDODAX](https://indodax.com/) | | | | | 2023, 2025, 2026 |
 | [Indoex](https://www.indoex.io/) | | | | | 2026 |
 | [InstaCrypto](https://instacrypto.in/) | | | | | 2025, 2026 |
-| [IPFS-BCH](https://ipfs-bch.pat.mn/) | ✔ (1) | | | | 2025, 2026 |
+| [IPFS-BCH](https://ipfs-bch.pat.mn/) | ✔ | | | | 2025, 2026 |
 | [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Joystick.club](https://smart.joystick.club/) | | | | | 2023 |
 | [Juungle](https://www.juungle.net/) | | | | | 2023 |
@@ -509,7 +509,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Lazyfox.io](https://lazyfox.io/) | | | | | 2023 |
 | [LBank](https://www.lbank.info/) | | | | | 2023, 2025, 2026 |
 | [LetsExchange](https://letsexchange.io/) | | | | | 2023, 2025, 2026 |
-| [Life Labs HTMA](https://lifelabshtma.com/) | | | | | 2025, 2026 |
+| [Life Labs HTMA](https://lifelabshtma.com/) | | | | ✔ | 2025, 2026 |
 | [Liquid](https://www.liquid.com/) | | | | | 2023 |
 | [Living Room of Satoshi](https://www.livingroomofsatoshi.com/) | | | | | 2023, 2025, 2026 |
 | [LMAX Digital](https://www.lmaxdigital.com/) | | | | | 2025, 2026 |
@@ -517,7 +517,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [LocalCryptos](https://localcryptos.com/) | | | | | 2023 |
 | [Luno](https://www.luno.com/) | | | | | 2023, 2025, 2026 |
 | [Lykke](https://www.lykke.com/) | | | | | 2025, 2026 |
-| [Mainnet.cash](https://mainnet.cash/) | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
+| [Mainnet.cash](https://mainnet.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [MarketCap.cash](https://www.marketcap.cash/) | | | | | 2023 |
 | [Matrixport](https://www.matrixport.com/) | | | | | 2023, 2025, 2026 |
 | [Maxbit Digital Asset](https://www.maxbit.com/) | ✔ | | | | 2026 |
@@ -623,6 +623,8 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [SmartBCH](https://smartbch.org/) | | | | | 2023, 2025, 2026 |
 | [SmartScan](https://www.smartscan.cash/) | | | | | 2023 |
 | [SmartSwap](https://smartswap.fi/) | | | | | 2023 |
+| [SolidCash](https://solidcash.org/) | ✔ | | | | |
+| [SolidSwap](https://solidswap.cash) | ✔ | | | | |
 | [SolomonPierce](https://solomonpierce.com/) | | | | | 2023, 2025, 2026 |
 | [SoloPool.org](https://solopool.org/) | | | | | 2026 |
 | [Sonar](https://sonar.cash/) | | | | | 2023 |
@@ -646,7 +648,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Taiwan Bitcoin Cash (台灣比特幣現金)](https://twbitcoin.cash/) | ✔ | | | | 2025, 2026 |
 | [TangoSwap](https://tangoswap.cash/) | | | | | 2023, 2025, 2026 |
 | [Tapbit](https://www.tapbit.com/) | | | | | 2025, 2026 |
-| [TapSwap](https://tapswap.cash) | ✔ (1) | | | | 2025, 2026 |
+| [TapSwap](https://tapswap.cash) | ✔ | | | | 2025, 2026 |
 | [Taxbit](https://www.taxbit.com/) | | | | | 2026 |
 | [Tether](https://tether.to/) | | | | | 2023, 2025, 2026 |
 | [The Giving Block](https://thegivingblock.com/) | | | | | 2023, 2025, 2026 |
@@ -751,7 +753,8 @@ Meme Master, High Priest of BCash
 
 ---
 
->the idea is good, improvement of defi experience and block inclusion time variance is a must. But I am not sure about the proposed implementation. The ticks approach seems to bring more complexity.
+>I am fully pro upgrade
+>Hereby I vote with my name and on behalf of all my projects for the lock-in and activation of 1-min block time CHIP
 
 <p align="right">&mdash;
 <a href="https://github.com/mainnet-pat">mainnet_pat</a>,
