@@ -197,7 +197,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Alfatop](https://alfa.top/) | | | | | 2023 |
 | [All IN APE](https://ph.all-in-ape.com/shop/) | ✔ | | | | 2026 |
 | [Allodium](https://allodium.is/) | ✔ | | | | 2023, 2024 |
-| [Amagi Finance](https://amagi.finance/) | | | | | 2025, 2026 |
+| [Amagi Finance](https://amagi.finance/) | | | | ✔ | 2025, 2026 |
 | [Antpool](https://www.antpool.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Anycoin Direct](https://anycoindirect.eu/) | | | | | 2025, 2026 |
 | [AnyHedge](https://anyhedge.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
