@@ -138,7 +138,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Crypto.com DeFi Wallet](https://crypto.com/defi-wallet) | | | | | 2025, 2026 |
 | [Cwallet](https://cwallet.com/) | | | | | 2023, 2025, 2026 |
 | [Edge](https://edge.app/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Electron Cash](https://electroncash.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Electron Cash](https://electroncash.org/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Ellipal Wallet](https://www.ellipal.com/) | | | | | 2025, 2026 |
 | [Exodus](https://www.exodus.com/) | | | | | 2023, 2025, 2026 |
 | [Flowee Pay](https://flowee.org/products/pay/) | | ✔ | | | 2023, 2024, 2025, 2026 |
@@ -275,6 +275,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcoinCash Nigeria](https://bch.ng/) | | | | | 2025, 2026 |
 | [BitcoinCash.org](https://bitcoincash.org/) | | | | | 2023, 2025, 2026 |
 | [BitcoinCashClient](https://github.com/david-shattuck/BitcoinCashClient) | ✔ | | | | 2025, 2026 |
+| [BitcoinCashPool](https://bitcoincashpool.org/) | | | | ✔ | |
 | [BitcoinCashResearch.org](https://bitcoincashresearch.org/) | | | | | 2023, 2024, 2025, 2026 |
 | [BitcoinCashStandards.org](https://bitcoincashstandards.org/) | | | | | 2026 |
 | [BitcoinFees.cash](https://bitcoinfees.cash/) | | | | | 2023, 2025, 2026 |
@@ -1244,6 +1245,15 @@ Damascene,
 
 <p align="right">&mdash;
 <a href="https://bitcoinvn.io/">BitcoinVN</a>.
+</p>
+
+---
+
+>I support 1 minute blocks because I think they will improve the user experience in a meaningful way and make Bitcoin Cash more competitive.  The benefit is clear and the downside risk is small.
+
+<p align="right">&mdash;
+JF Fyookball,
+<a href="https://github.com/Electron-Cash/Electron-Cash">Electron Cash</a>.
 </p>
 
 ### Neutral
