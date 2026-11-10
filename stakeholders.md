@@ -9,7 +9,7 @@ Every stakeholder is first marked **Asked / no response** (✔ in that column, �
 the tick either moves to Approve/Disapprove/Neutral or remains logged as "no response"; a row with no tick means not yet asked;
 the last column records which earlier upgrades they were asked about.
 
-First round of responses was solicited by broadcast here: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095
+First round of responses was solicited by broadcast here: https://bitcoincashresearch.org/t/2095
 and later responses were solicited by directly asking using the below template.
 
 Statements from individuals acting in their own capacity are listed under Statements.
@@ -602,7 +602,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [SIGMAPOOL](https://sigmapool.com/) | | | | | 2023, 2025, 2026 |
 | [SimpleFX](https://simplefx.com/) | | | | | 2023, 2025, 2026 |
 | [SimpleSwap](https://simpleswap.io/) | | | | ✔ | 2023, 2025, 2026 |
-| [slp.dev](https://slp.dev/) | | | | | 2023, 2025, 2026 |
 | [SmartBCH](https://smartbch.org/) | | | | | 2023, 2025, 2026 |
 | [SmartScan](https://www.smartscan.cash/) | | | | | 2023 |
 | [SmartSwap](https://smartswap.fi/) | | | | | 2023 |
@@ -701,6 +700,7 @@ The following public statements have been submitted in response to this CHIP.
 <a href="https://bitcoincashpodcast.com/about">Jeremy</a>,
 <a href="https://bitcoincashpodcast.com/">The Bitcoin Cash Podcast</a>,
 <a href="https://substack.com/@thebchbullet">BCH Bullet</a>.
+<a href=https://bitcoincashresearch.org/t/2095/3">(source)</a>
 </p>
 
 ---
@@ -720,6 +720,7 @@ The following public statements have been submitted in response to this CHIP.
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/jmasterpig">JMasterPig</a>,
 <a href="https://www.bch-1.org/">BCH-1</a>.
+<a href=https://bitcoincashresearch.org/t/2095/11">(source)</a>
 </p>
 
 ---
@@ -732,7 +733,8 @@ The following public statements have been submitted in response to this CHIP.
 
 <p align="right">&mdash;
 <a href="https://x.com/thelukepryor">Luke Pryor</a>,
-Meme Master, High Priest of BCash
+Meme Master, High Priest of BCash.
+<a href=https://bitcoincashresearch.org/t/2095/15">(source)</a>
 
 ---
 
@@ -744,6 +746,7 @@ Meme Master, High Priest of BCash
 <a href="https://github.com/mainnet-cash">mainnet-cash</a>,
 <a href="https://tapswap.cash/">tapswap.cash</a>,
 <a href="https://bchpump.cash/">bchpump.cash</a>, etc.
+(source: private message)
 </p>
 
 ---
@@ -769,6 +772,7 @@ Meme Master, High Priest of BCash
 <a href="https://vox.cash/cat">CatDex</a>,
 <a href="https://vox.cash/energy">photons</a>,
 SAFAs, etc.
+<a href=https://bitcoincashresearch.org/t/2095/22">(source)</a>
 </p>
 
 ---
@@ -778,6 +782,7 @@ SAFAs, etc.
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/jongoose69">jongoose69</a>,
 "No project, just a user :smiley:".
+<a href=https://bitcoincashresearch.org/t/2095/25">(source)</a>
 </p>
 
 ---
@@ -797,7 +802,7 @@ SAFAs, etc.
 <a href="https://x.com/maxbit_pkr">PKR</a>, founder & CEO,
 <a href="https://www.maxbit.com/">Maxbit Digital Asset</a>: one of the largest SEC regulated crypto brokerage in Thailand,
 <a href="https://www.maxme.co.th">Maxme</a>, one of Thailand’s largest e-wallet with over 500k MAU.
-<a href=https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/26">(source)</a>
+<a href="https://bitcoincashresearch.org/t/2095/26">(source)</a>
 </p>
 
 ---
@@ -840,7 +845,15 @@ Principal Engineer at CauldronSWAP, MoriaMoney, and RiftenLabs.
 <a href="https://gitlab.com/cash-accounts">CashAccounts</a>,
 <a href="https://electrum-cash.gitlab.io/application/">Electrum-Cash NPM libraries</a>,
 <a href="https://documentation.cash">documentation.cash</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/31">(source)</a>
+<a href=https://bitcoincashresearch.org/t/2095/31">(source)</a>
+</p>
+
+Follow-up:
+
+>Since my last statement, there has been additional outreach, implementations and a tempnet. I formally approve of the fablous for lock-in this year and activation in may next year.
+
+<p>
+<a href=https://bitcoincashresearch.org/t/2095/146">(source)</a>
 </p>
 
 ---
@@ -889,7 +902,7 @@ Principal Engineer at CauldronSWAP, MoriaMoney, and RiftenLabs.
 Selene Technology LLC,
 <a href="https://xulu.tech">XULU.TECH LLC</a>,
 <a href="https://bch.ninja">BCH Ninja</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/33">(source)</a>
+<a href="https://bitcoincashresearch.org/t/2095/33">(source)</a>
 </p>
 
 ---
@@ -901,6 +914,7 @@ Selene Technology LLC,
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/CashDragon">CashDragon</a>,
 <a href="https://realbitcoin.cash/">realbitcoin.cash</a>.
+<a href="https://bitcoincashresearch.org/t/2095/39">(source)</a>
 
 ---
 
@@ -918,6 +932,7 @@ Selene Technology LLC,
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/9500">9500/devetipo/Toma</a>,
 <a href="https://github.com/9500/bch-ipfs-scrape">bch-ipfs-scrape</a>.
+<a href="https://bitcoincashresearch.org/t/2095/44">(source)</a>
 
 ---
 
@@ -939,8 +954,9 @@ Selene Technology LLC,
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/vac">vac</a>.
+<a href="https://bitcoincashresearch.org/t/2095/45">(source)</a>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/193
+Maintainer response: https://bitcoincashresearch.org/t/1513/193
 
 ---
 
@@ -969,6 +985,7 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <a href="https://cashtokens.studio/">CashTokens Studio</a>,
 <a href="https://github.com/paytaca/bcmr-indexer">BCMR Indexer</a>,
 <a href="https://bchexplorer.info/">BCHExplorer.info</a>.
+<a href="https://bitcoincashresearch.org/t/2095/70">(source)</a>
 
 ---
 
@@ -990,6 +1007,7 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/TheElliotPrice">Elliot Price</a>.
+<a href="https://bitcoincashresearch.org/t/2095/86">(source)</a>
 
 ---
 
@@ -1019,7 +1037,7 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 <p align="right">&mdash;
 <a href="https://www.viabtc.com/en">ViaBTC</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/87">(source)</a>
+<a href="https://bitcoincashresearch.org/t/2095/87">(source)</a>
 
 ---
 
@@ -1040,6 +1058,7 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/fpelliccioni">Fernando Pelliccioni</a>,
 <a href="https://kth.cash/">kth.cash</a>.
+<a href="https://bitcoincashresearch.org/t/2095/134">(source)</a>
 
 ---
 >
@@ -1061,7 +1080,6 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <a href="https://bitcoincashresearch.org/u/Bigplayermaster">Bigplayermaster</a>,
 <a href="https://t.me/bcharequipa">Bitcoin Cash Arequipa Educational Portal</a>.
 <a href="https://bitcoincashresearch.org/t/2095/102">(source)</a>
-Note: flipped from a previous "disapprove" statement: https://bitcoincashresearch.org/t/2095/53
 </p>
 
 ---
@@ -1176,6 +1194,59 @@ Note: flipped from a previous "disapprove" statement: https://bitcoincashresearc
 
 ---
 
+>Statement on CHIP-2025-03 Faster Blocks for Bitcoin Cash, 2026-11-04
+>
+>**Introduction**
+>
+>General Protocols is a stakeholder in CHIP-2025-03 Faster Blocks for Bitcoin Cash ([ac-0353f40e / Faster Blocks for Bitcoin Cash · GitLab](https://gitlab.com/0353F40E/fablous)) (FABLOUS CHIP). We believe that it is important that all changes to the consensus rules of Bitcoin Cash are done with sufficient research, extensive review and communication with the impacted stakeholders.
+>
+>If research, review or outreach to stakeholders is found to be insufficient or not extensive enough, proposals should not move forward until the insufficiencies are addressed. It is not a requirement for Bitcoin Cash to ship upgrades at every lock-in or activation time, though it is desired to upgrade when upgrades are ready and in consensus.
+>
+>All context from our previous statement ([statements/CHIP-2025-03-Faster-Blocks-for-Bitcoin-Cash_Statement-2026-09-20.md · master · GeneralProtocols / Research / CHIPs · GitLab](https://gitlab.com/GeneralProtocols/research/chips/-/blob/master/statements/CHIP-2025-03-Faster-Blocks-for-Bitcoin-Cash_Statement-2026-09-20.md)) remains relevant and this statement updates our position based on work that has happened between then and now.
+>
+>**Assessment of Risks**
+>
+>The FABLOUS CHIP owner and a group of stakeholders have done significant work to address what we perceived as insufficient engagement with two groups: 1) critical but mostly passive stakeholders such as miners, pools, exchanges, etc., and 2) non-stakeholding technical experts. Our opinion is that there has been sufficient feedback and consideration given by both groups without significant new issues coming to light, and we have not seen evidence of significant unconsidered risks.
+>
+>**Implementations**
+>
+>Since our last statement, two BCH implementations (BCHN and Knuth) have gained FABLOUS test implementations, extensive test coverage, and a 1-minute testnet has been under active use and testing. As expected, the implementations are significantly complex, reaching across many parts of the node systems, and deserving of great scrutiny. Based on the opinions we have heard from implementers, our opinion is that implementations are expected to be in a state of quality, maturity and review that is sufficient for deployment to the BCH network in accordance with CHIP process standards.
+>
+>**Statement**
+>
+>General Protocols formally APPROVES the FABLOUS CHIP for lock-in in 2026 and activation in 2027.
+
+<p align="right">&mdash;
+<a href="https://generalprotocols.com/">General Protocols</a>.
+<a href="https://bitcoincashresearch.org/t/2095/145">(source)</a>
+
+---
+
+>As we reach the final lock-in phase—following extensive efforts by the developer community to launch and operate the testnet, and with major nodes successfully completing synchronization—it is worth noting that there remains a substantial period (over half a year) after the lock-in phase during which the network can be further refined and tested. @joemar_taganna @emergent_reasons
+>
+>Taking everything into account, and considering the needs of various user groups—even though I am not a primary beneficiary—it may well be time to resolve this matter.
+>
+>I will continue to monitor the status of the primary BCHN node implementation and the level of support from other nodes. @cculianu
+>
+>As an individual investor who conducts thorough research (approaching “small whale” status)—and also representing two local e-commerce businesses, the Bitcoin Cash Taiwan community, and a small-scale project (1KBCH)—we have decided to shift our stance from “neutral” to “supportive.”
+>
+>Additionally, as heavy users of CashFusion, we would appreciate some clarification: will it be affected, and is anyone already working on adjustments?
+>
+>Wishing you all the best—let’s go (LFG)!
+>
+>By Gordon Lin.
+>X：[比特幣現金台灣 (Bitcoin Cash Taiwan) 🇹🇼 on X: "#bitcoincash #bch Following careful research, observation, and the dedicated efforts of developers in operating the testnet. We have decided to shift our stance from "Neutral" to Supportive—and we now advocate for a lock-in this year!" / X](https://x.com/twbitcoincash/status/2118404532417761285?a=jwo7apDCole_dZ7GmpU&s=20)
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/1KBCH">1KBCH</a>,
+<a href="https://1kbch.com/">1KBCH</a>,
+<a href="https://ph.all-in-ape.com/shop/">All IN APE</a>,
+<a href="https://truenode.xyz/">True Node</a>,
+<a href="https://www.facebook.com/twbitcoincash/">Bitcoin Cash Taiwan</a>.
+<a href="https://bitcoincashresearch.org/t/2095/147">(source)</a>
+
+---
+
 >BCH must continue to innovate, can not rest on its nearly non-existent laurels and certainly must develop an inclusive and welcoming community by evidencing that commitment to innovation. The industry's focus has swung away from the P2P cash vision sadly, and BCH remains a weak if still possibly extant option for reviving it down the road. And, uh, fuck the haters.
 
 <p align="right">&mdash;
@@ -1183,8 +1254,8 @@ Note: flipped from a previous "disapprove" statement: https://bitcoincashresearc
 <a href="https://panmoni.com/">Panmoni</a>,
 <a href="https://tokenstork.com/">TokenStork.com</a>,
 <a href="https://bchworks.com/">BCHWorks.com</a>,
-<a href="https://x.com/bchlatam">BCHLatam</a>,
-<a href="https://bitcoincashresearch.org/t/2095/136">(source)</a>
+<a href="https://x.com/bchlatam">BCHLatam</a>.
+(source: private message)
 </p>
 
 ---
@@ -1203,6 +1274,7 @@ dagur,
 <a href="https://www.moria.money/">MoriaMoney</a>,
 <a href="https://www.riftenlabs.com/">RiftenLabs</a>,
 <a href="https://gitlab.com/nexa/rostrum">Rostrum</a>.
+(source: private message)
 </p>
 
 ---
@@ -1213,6 +1285,7 @@ dagur,
 Damascene,
 <a href="https://hur-project.gitlab.io/hur-freelancers/">Hur project</a>,
 <a href="https://tbch.googol.cash/">Googol.cash Testnet Faucet</a>.
+(source: private message)
 </p>
 
 ---
@@ -1221,6 +1294,7 @@ Damascene,
 
 <p align="right">&mdash;
 <a href="https://bitcoinvn.io/">BitcoinVN</a>.
+(source: private message)
 </p>
 
 ---
@@ -1230,6 +1304,7 @@ Damascene,
 <p align="right">&mdash;
 JF Fyookball,
 <a href="https://github.com/Electron-Cash/Electron-Cash">Electron Cash</a>.
+(source: private message)
 </p>
 
 ---
@@ -1257,20 +1332,10 @@ JF Fyookball,
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/shadowofharbringer">ShadowOfHarbringer</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/5">(source)</a>
+<a href="https://bitcoincashresearch.org/t/2095/5">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/9
-
----
-
->Faster block confirmation is a desirable property and we look forward to a future where Bitcoin Cash has improved on the user experience by significantly reducing block confirmation times. Despite this we choose to ABSTAIN until such time that sufficient review of the implementation costs and risks are done by respective experts. The cost of rushing a proposal far outweighs the cost of not shipping an update for 2027.
-
-Full statement: https://gitlab.com/GeneralProtocols/research/chips/-/blob/master/statements/CHIP-2025-03-Faster-Blocks-for-Bitcoin-Cash_Statement-2026-09-20.md
-
-<p align="right">&mdash;
-<a href="https://generalprotocols.com/">General Protocols</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/32">(source)</a>
+Maintainer response: https://bitcoincashresearch.org/t/2095/9
 
 ---
 
@@ -1290,31 +1355,9 @@ Full statement: https://gitlab.com/GeneralProtocols/research/chips/-/blob/master
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/emergent_reasons">emergent_reasons</a>.
-<a href="https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/34">(source)</a>
+<a href="https://bitcoincashresearch.org/t/2095/34">(source)</a>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/35
-
----
-
->This will happen soon — Research is solid.
->
->I’ll flip to support once：
->
->1. Cculianu (BCHN)
->2. Paytaca’s CEO Joemar_taganna or EmergentReasons confirm code ready. (That’s Time! LFG!)
->
->BUT Honestly Real UX Gain also base on Binance/OKX/Kraken conf-count Policy.
->
->Public Post:
->
->https://x.com/twbitcoincash/status/2102803394989846957?s=20
-
-<p align="right">&mdash;
-<a href="https://bitcoincashresearch.org/u/1KBCH">1KBCH</a>,
-<a href="https://1kbch.com/">1KBCH</a>,
-<a href="https://ph.all-in-ape.com/shop/">All IN APE</a>,
-<a href="https://truenode.xyz/">True Node</a>,
-<a href="https://www.facebook.com/twbitcoincash/">Bitcoin Cash Taiwan</a>.
+Maintainer response: https://bitcoincashresearch.org/t/2095/35
 
 ---
 
@@ -1481,6 +1524,7 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/114
 <a href="https://gitlab.com/cculianu">Calin Culianu</a>,
 <a href="https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node">BCHN</a> lead developer,
 <a href="https://github.com/cculianu/Fulcrum">Fulcrum</a> maintainer.
+(source: private message)
 </p>
 
 ---
@@ -1503,9 +1547,10 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/114
 <a href="https://cashflow.dev/graph">cashflow.dev</a>,
 <a href="https://coinbooth.io/">Coinbooth</a>,
 <a href="https://paryonusd.com/">ParyonUSD (team member)</a>.
+<a href="https://bitcoincashresearch.org/t/2095/12">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/16
+Maintainer response: https://bitcoincashresearch.org/t/2095/16
 
 ---
 
@@ -1516,9 +1561,10 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/tom">Tom Zander</a>,
 <a href="https://flowee.org/">Flowee</a>.
+<a href="https://bitcoincashresearch.org/t/2095/20">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/21
+Maintainer response: https://bitcoincashresearch.org/t/2095/21
 
 ---
 
@@ -1528,9 +1574,10 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/kanat">kanat</a>.
+<a href="https://bitcoincashresearch.org/t/2095/36">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/37
+Maintainer response: https://bitcoincashresearch.org/t/2095/37
 
 ---
 
@@ -1567,9 +1614,10 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 <p align="right">&mdash;
 <a href="https://therealbitcoin.club/">realbitcoinclub</a>,
 <a href="https://bmap.app/">Bmap.app</a>.
+<a href="https://bitcoincashresearch.org/t/2095/41">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/43
+Maintainer response: https://bitcoincashresearch.org/t/2095/43
 
 ---
 
@@ -1585,9 +1633,10 @@ Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-block
 
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/robchank">robchank</a>.
+<a href="https://bitcoincashresearch.org/t/2095/46">(source)</a>
 </p>
 
-Maintainer response: https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/47
+Maintainer response: https://bitcoincashresearch.org/t/2095/47
 
 ---
 
@@ -1624,6 +1673,7 @@ Full post: https://notyet.leobeltran.com/
 <p align="right">&mdash;
 <a href="https://x.com/Leo_Bitcoin">Leo ₿</a>,
 "Bitcoiner since 2013 • #BitcoinCash es efectivo digital • Parte de @BCHArgentina • Pódcast 👉 @LaEconomiaP2P"
+<a href="https://notyet.leobeltran.com/">(source)</a>
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/2095/123
