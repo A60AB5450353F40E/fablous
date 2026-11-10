@@ -251,7 +251,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | ✔ | | | | 2026 |
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | ✔ | | | | 2024, 2025, 2026 |
 | [Bitcoin Cash City](https://bchcity.com) | | | | | 2025, 2026 |
-| [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | | 2025, 2026 |
+| [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | | | | ✔ | 2025, 2026 |
 | [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Transaction Aquarium](https://aquarium.cash/) | | | | ✔ | |
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | ✔ | 2025, 2026 |
@@ -600,7 +600,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [ScanToPay.cash](https://scantopay.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [ShapeShift](https://shapeshift.com/) | | | | ✖ | 2023, 2025, 2026 |
 | [Shinobi Art Engine](https://github.com/cashninjas/shinobi-art-engine) | | | | ✔ | 2025, 2026 |
-| [SideShift.ai](https://sideshift.ai/) | | | | | 2023, 2024, 2025, 2026 |
+| [SideShift.ai](https://sideshift.ai/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [SIGMAPOOL](https://sigmapool.com/) | | | | | 2023, 2025, 2026 |
 | [SimpleFX](https://simplefx.com/) | | | | | 2023, 2025, 2026 |
 | [SimpleSwap](https://simpleswap.io/) | | | | ✔ | 2023, 2025, 2026 |
@@ -639,7 +639,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [The Real Bitcoin Club](https://therealbitcoin.club/) | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
 | [The Reapers](https://reapers.cash/) | | | | ✔ | 2025, 2026 |
 | [The Rock Trading](https://www.therocktrading.com/) | | | | | 2023 |
-| [THORSwap](https://thorswap.finance/) | | | | | 2023, 2025, 2026 |
+| [THORSwap](https://thorswap.finance/) | | | | ✔ | 2023, 2025, 2026 |
 | [Tidex](https://tidex.com/) | | | | | 2025, 2026 |
 | [Tipb.ch](https://tipb.ch) | | | | ✔ | 2025, 2026 |
 | [Tokenaut](https://www.tokenaut.cash/) | ✔ | | | | 2025, 2026 |
