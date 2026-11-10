@@ -524,7 +524,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Mullvad](https://mullvad.net/) | | | | | 2023, 2025, 2026 |
 | [N.exchange](https://n.exchange/) | | | | | 2023, 2025, 2026 |
 | [Namecheap](https://www.namecheap.com/) | | | | | 2023, 2025, 2026 |
-| [NanoGPT](https://nano-gpt.com/) | | | | | 2026 |
+| [NanoGPT](https://nano-gpt.com/) | ✔ | | | | 2026 |
 | [Ndax](https://ndax.io/) | | | | ✔ | 2025, 2026 |
 | [NeonDaThal](https://www.youtube.com/@NeonDaThal/) | | | | ✔ | 2025, 2026 |
 | [Netcoins](https://netcoins.ca/) | | | | | 2023, 2025, 2026 |
@@ -1314,6 +1314,18 @@ JF Fyookball,
 <p align="right">&mdash;
 <a href="https://bitcoincashresearch.org/u/ABLA">ABLA</a>.
 <a href="https://bitcoincashresearch.org/t/2095/166">(source)</a>
+</p>
+
+---
+
+>nano-gpt accepts BCH payments at zero confirmations. Faster blocks get our
+>customers' payments confirmed in about a minute instead of ten, which cuts
+>how long a payment can theoretically be double-spent. We count time rather than blocks, so the change needs no code changes on our side.
+
+<p align="right">&mdash;
+Milan de Reede,
+<a href="https://nano-gpt.com">NanoGPT</a>.
+(source: private message, 2026-11-10)
 </p>
 
 ### Neutral
