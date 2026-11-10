@@ -285,7 +285,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitGet](https://www.bitget.com/) | | | | | 2025, 2026 |
 | [BitGlobal](https://www.bitglobal.com/) | | | | | 2023, 2025, 2026 |
 | [BitGo](https://www.bitgo.com/) | | | | | 2025, 2026 |
-| [Bitgree](https://www.bitgree.com/) | | | | | 2025, 2026 |
+| [Bitgree](https://www.bitgree.com/) | | | | ✔ | 2025, 2026 |
 | [Bithumb](https://www.bithumb.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [BitIRA](https://www.bitira.com/) | | | | | 2025, 2026 |
 | [Bitjson.com](https://bitjson.com/) | | | | ✔ | 2025, 2026 |
@@ -306,7 +306,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BKEX](https://www.bkex.com/) | | | | | 2023 |
 | [Blockchain Poker](https://blockchain.poker/) | | | | | 2023, 2025, 2026 |
 | [Blockchain.com](https://blockchain.com/) | | | | | 2023, 2025, 2026 |
-| [Blockchair](https://blockchair.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
+| [Blockchair](https://blockchair.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BlockExplorer.one](https://blockexplorer.one/) | | | | | 2026 |
 | [BlockExplorer.cash](https://blockexplorer.cash/) | | | | ✔ | |
 | [BlockNG](https://blockng.money/) | | | | | 2023, 2025, 2026 |
@@ -439,7 +439,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [F2Pool](https://www.f2pool.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Fastex](https://fastex.com/) | | | | | 2025, 2026 |
 | [Flexa](https://flexa.co/) | | | | | 2025, 2026 |
-| [Flipstarter.cash](https://flipstarter.cash/) | | | | | 2023, 2024, 2025, 2026 |
+| [Flipstarter.cash](https://flipstarter.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flipstarters on Bitcoin Cash](https://flipstarters.bitcoincash.network/) | | | | | 2025, 2026 |
 | [Flipwatch](https://flipwatch.org/) | | | | | 2025, 2026 |
 | [Flowee Products](https://flowee.org/products/) | | ✔ | | | 2023, 2024, 2025, 2026 |
@@ -541,7 +541,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [N.exchange](https://n.exchange/) | | | | | 2023, 2025, 2026 |
 | [Namecheap](https://www.namecheap.com/) | | | | | 2023, 2025, 2026 |
 | [NanoGPT](https://nano-gpt.com/) | | | | | 2026 |
-| [Ndax](https://ndax.io/) | | | | | 2025, 2026 |
+| [Ndax](https://ndax.io/) | | | | ✔ | 2025, 2026 |
 | [NeonDaThal](https://www.youtube.com/@NeonDaThal/) | | | | ✔ | 2025, 2026 |
 | [Netcoins](https://netcoins.ca/) | | | | | 2023, 2025, 2026 |
 | [Newegg](https://www.newegg.com/) | | | | | 2025, 2026 |
