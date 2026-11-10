@@ -524,7 +524,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [MAX Exchange](https://max.maicoin.com/) | | | | | 2025, 2026 |
 | [Maxme](https://www.maxme.co.th/) | ✔ | | | | 2026 |
 | [Meep](https://github.com/gcash/meep) | | | | | 2023, 2025, 2026 |
-| [Melroy's BCH Explorer](https://explorer.melroy.org) | | | | ✔ | 2024, 2025, 2026 |
+| [Melroy's BCH Explorer](https://explorer.melroy.org) | | | ✔ | | 2024, 2025, 2026 |
 | [Member.cash](https://member.cash/) | | | | | 2023 |
 | [Memo Technology, Inc.](https://memo.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Menufy](https://www.menufy.com/) | | | | | 2023, 2025, 2026 |
@@ -1495,10 +1495,19 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/114
 >Hoping for the best!
 
 <p align="right">&mdash;
-<a href="https://gitlab.com/cculianu">Calin Culianu</a> (individual position),
+<a href="https://gitlab.com/cculianu">Calin Culianu</a>,
 <a href="https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node">BCHN</a> lead developer,
 <a href="https://github.com/cculianu/Fulcrum">Fulcrum</a> maintainer.
 </p>
+
+---
+
+>I'm in favor as long as BCHN, Fulcrum, and the BCH ecosystem don't see any performance regressions.
+>The priority is getting BCH back into the top 5.
+
+<p align="right">&mdash;
+<a href="https://melroy.org">Melroy A. van den Berg</a>,
+<a href="https://explorer.melroy.org">BCH Explorer</a>.
 
 ### Disapprove
 
