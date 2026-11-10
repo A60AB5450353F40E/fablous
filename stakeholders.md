@@ -411,7 +411,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [DigiFinex](https://www.digifinex.com/) | | | | | 2025, 2026 |
 | [Digital Currency Group](https://dcg.co/) | | | | | 2023, 2025, 2026 |
 | [Digital Surge](https://digitalsurge.com.au/) | | | | | 2025, 2026 |
-| [Discover.cash](https://discover.cash/) | | | | | 2025, 2026 |
 | [Documentation.cash](https://documentation.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [dropship.cash](https://dropship.cash) | ✔ | | | | 2026 |
 | [EasyBit](https://easybit.com/) | | | | | 2025, 2026 |
