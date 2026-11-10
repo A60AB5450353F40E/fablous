@@ -328,6 +328,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [cashp](https://github.com/Ekliptor/cashp) | | | | ✔ | 2025, 2026 |
 | [Cashrain](https://cashrain.com/) | | | | | 2025, 2026 |
 | [CashScript](https://cashscript.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [CashScript-Py](https://pypi.org/project/cashscript-py/) | ✔ | | | | 2026 |
 | [CashShuffle](https://cashshuffle.com/) | | | | | 2023 |
 | [CashTags](https://tags.infra.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashTokens Airdrop Tool](https://github.com/mr-zwets/airdrop-tool) | ✔ | | | | 2025, 2026 |
@@ -1350,6 +1351,23 @@ Milan de Reede,
 <a href="https://bitcoincashresearch.org/u/albaDsl">albaDsl</a>,
 <a href="https://github.com/albaDsl/alba-dsl">AlbaDsl & AlbaVm</a> -- Experimental Haskell based tooling for Bitcoin Cash (BCH) contract development and testing.
 <a href="https://bitcoincashresearch.org/t/2095/167">(source)</a>
+</p>
+
+---
+
+>I have been concerned that changing the 10 minute schedule is distorting the coin too much from its fundamental design.  Not because Satoshi established the schedule, but because “10 minute blocks” often tops the bullet-point features of Bitcoin, so it will be an obvious major change if we go to 1 minute blocks.
+>
+>Bitcoin Cash should have been crowned the BTC ticker at the split and I have always wanted us to be in the best position to contend the throne.  But, now that BTC’s reputation is declining; as out-of-date, slow and expensive, with increasing involvement with the dinosaur financial establishment; I am now more motivated to distance ourselves from them.  The 10-minute block time itself is easily understandable as one of these old, out-of-touch policies that results in the coin being unwieldy.  So let’s break away from it.
+>
+>Although I approve the objective and the overall approach of the CHIP, I haven’t gone through the proposed implementations in detail, and would only be in favour of deployment if/when several experts have decided that these are solid.  However, take my vote as: “I would like this to proceed and succeed”!  Huge thanks to everyone who has put in such incredible amounts of work on this CHIP.
+>
+>– Andrew#128, CashScript-Py maintainer, BCHN contributor, Electron Cash contributor
+
+<p align="right">&mdash;
+Andrew#128,
+<a href="https://pypi.org/project/cashscript-py/">CashScript-Py</a> maintainer,
+BCHN contributor, Electron Cash contributor.
+(source: private message, 2026-11-10)
 </p>
 
 ### Neutral
