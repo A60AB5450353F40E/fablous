@@ -105,7 +105,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 
 | Stakeholder | Approve | Disapprove | Neutral | Asked / no response | Previously asked |
 | --- | :---: | :---: | :---: | :---: | --- |
-| [AlbaDsl](https://github.com/albaDsl/alba-dsl) | | ✔ (1) | | | 2026 |
+| [AlbaDsl](https://github.com/albaDsl/alba-dsl) | ✔ | | | | 2026 |
 | [BCHD](https://bchd.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Node (BCHN)](https://bitcoincashnode.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
@@ -1328,6 +1328,30 @@ Milan de Reede,
 (source: private message, 2026-11-10)
 </p>
 
+---
+
+>I’m updating my statement from disapprove to cautiously APPROVE. In general I believe we can’t rest and need to continually move forward with the Bitcoin Cash consensus design (hopefully allowing the design to gradually converge). Each step forward has to be deliberate and we can’t afford costly mistakes. It is like walking a tightrope: one can’t stand still for long but also can’t make a misstep.
+>
+>I have great respect for Calin’s work and technical judgment and appreciate that he is open about his reservations about some aspects of the design (https://x.com/cculianu/status/2118422295077441864). It is not ideal to see these concerns before lock-in. At the same time, Calin seems sufficiently comfortable to move forward with the CHIP. The change is reversible and can be tweaked down the road. If necessary, some of the concerns Calin brought up in the post (10x header increase and a 10x difficulty reduction (before aligning the miner-only validation rules)) could be addressed with a more conservative drop to say 2.5 min blocks.
+>
+>I think the fast advancements in SI and quantum exert a pull on the block time downwards (a desire for increased margin for the lead up to “q-day”) and increase the urgency to move forward on this. At least until alternative algorithms can be efficiently expressed on the VM and are rolled out.
+>
+>As mentioned before, I believe reductions in block time increase the rigidity of the Bitcoin Cash system which in turn lowers its resilience to network storms. Something worth keeping in mind going forward.
+>
+>On the benefits to the user experience: I have no doubt end users will be happy with this change (though there is also a risk for some breakage in the wider ecosystem).
+>
+>Great respect to bitcoincashautist for authoring the CHIP and driving it forward!
+>
+>My previous statement:
+>
+>https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-gathering-statements-of-support-and-dissent/2095/99?u=albadsl
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/albaDsl">albaDsl</a>,
+<a href="https://github.com/albaDsl/alba-dsl">AlbaDsl & AlbaVm</a> -- Experimental Haskell based tooling for Bitcoin Cash (BCH) contract development and testing.
+<a href="https://bitcoincashresearch.org/t/2095/167">(source)</a>
+</p>
+
 ### Neutral
 
 >Stance: **NEUTRAL**
@@ -1649,28 +1673,6 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/43
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/2095/47
-
----
-
->I disapprove mainly because the implementation is not ready, but I’m also wondering if we are giving up too much of our safety margin with 1-min blocks.
->
->1. **Benefits** The user experience benefits of a lower block time, such as reduced confirmation time variance when interacting with centralized exchanges, are easy to understand. The trade-offs/downsides on the other hand are technical & economic and harder to understand and quantify.
->2. **Readiness of the implementation** I believe the BCHN implementation of this CHIP got started a bit late considering its complexity. It touches many different parts of the codebase including things that may require system level testing. Since Calin is voting against lock-in it is a no-go for me.
->3. **Rigidity of the system / safety margin** It seems to me that as the block time is lowered the rigidity of the system increases (in some respects). This makes it more sensitive to catastrophic events. Similar to how, in the old allegory, the oak falls in a storm while the flexible reeds stand. Since we want Bitcoin Cash to last hundreds of years and beyond it will face many “storms”. If a storm results in large block propagation times (relative the configured block time) for an extended period, the economic pressure on miners may lead to Bitcoin Cash splitting into two or more coins permanently.The block propagation time has a fixed latency term and a term dependent on the block size. The fixed term is the one that matters when comparing the safety margin of 1-min blocks vs 10-min blocks, since a fixed term that is a detrimental share of one minute is a 10x smaller share of 10 minutes. In case of a catastrophic failure of for example key transoceanic cables, rerouting of packets and router queuing can lead to an increase in the network latency term (increasing the RTT). If remaining network links get overloaded with the additional traffic, packet loss will increase and in turn add TCP slow-start and retransmission latency. In addition, I think that *getblocktxn/blocktx* can be seen as a node level latency term for block propagation, since the size of this request, and thus its processing time, depends on the transaction delay and the overall transaction rate, not the configured block time. As network/protocol latency increases and effective bandwidth degrades, the processing time for this request increases. This term also grows as Bitcoin Cash scales to handle larger traffic volumes.I believe we are giving up margin for catastrophic events by lowering the block time and the question is how much of it we are willing to give up and how to position ourselves relative other chains. Just because we can operate flawlessly with a given block time for an extended period of time does not mean it is the right choice for long term success. Staying relevant compared to other chains in the shorter term is an important factor to consider too, as there is a bit of a (chicken) race between chains to lower block times. One should keep in mind though that similar to Poisson-distributed blocks, disasters can arrive at any time.(Jason discusses existential risks here: [https://x.com/bitjson/status/2000944904394920082 ](https://x.com/bitjson/status/2000944904394920082))
->4. **Reversibility of the change** From a technical point of view this CHIP is reversible but socially it will be difficult and costly to later raise the block time as users/businesses may have come to depend on it.
->
->Thanks to bitcoincashautist and Calin for their excellent work!
-
-<p align="right">&mdash;
-<a href="https://bitcoincashresearch.org/u/albaDsl">albaDsl</a>,
-<a href="https://github.com/albaDsl/alba-dsl">AlbaDsl & AlbaVm</a> -- Experimental Haskell based tooling for Bitcoin Cash (BCH) contract development and testing.
-<a href="https://bitcoincashresearch.org/t/2095/99">(source)</a>
-</p>
-
-Maintainer response: https://bitcoincashresearch.org/t/2095/100
-
-Follow-up discussion, considering adaptive algorithm to address the risks #3 and #4, which resulted in revised "Evaluation of Alternatives" CHIP section: https://bitcoincashresearch.org/t/1513/202
-CHIP's claim is that algorithm mitigation is not needed for 1-minute target time since CHIP sees those risks as very low; however, a further future change pushing the limits would probably require such a safety valve.
 
 ---
 
