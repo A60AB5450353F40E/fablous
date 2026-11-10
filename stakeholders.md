@@ -585,6 +585,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [RamNode](https://ramnode.com/) | | | | | 2025, 2026 |
 | [rbch](https://github.com/Rucknium/rbch) | | | | ✔ | 2023, 2025, 2026 |
 | [Read.cash](https://read.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Real Bitcoin Cash](https://realbitcoin.cash/) | ✔ | | | | 2026 |
 | [Reku](https://reku.id/) | | | | | 2025, 2026 |
 | [Revoke](https://revoke.cash/) | | | | ✔ | 2023 |
 | [Revolut](https://www.revolut.com/) | | | | | 2025, 2026 |
@@ -634,7 +635,6 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Taxbit](https://www.taxbit.com/) | | | | | 2026 |
 | [Tether](https://tether.to/) | | | | | 2023, 2025, 2026 |
 | [The Giving Block](https://thegivingblock.com/) | | | | | 2023, 2025, 2026 |
-| [The Real Bitcoin Cash](https://therealbitcoin.cash/) | ✔ | | | | 2026 |
 | [The Real Bitcoin Club](https://therealbitcoin.club/) | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
 | [The Reapers](https://reapers.cash/) | | | | ✔ | 2025, 2026 |
 | [The Rock Trading](https://www.therocktrading.com/) | | | | | 2023 |
