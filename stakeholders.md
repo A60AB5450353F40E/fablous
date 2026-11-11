@@ -193,7 +193,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitauth.com](https://bitauth.com) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitCANN](https://github.com/BitCANN/bitcann-contracts) | | | | ✔ | 2026 |
 | [Bitcart](https://bitcart.ai/) | | | ✔ | | 2023, 2024, 2025, 2026 |
-| [Bitcash](https://github.com/pybitcash/bitcash) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Bitcash](https://github.com/pybitcash/bitcash) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | ✔ | | | | 2025, 2026 |
 | [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | ✔ | | | | 2026 |
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | ✔ | | | | 2024, 2025, 2026 |
