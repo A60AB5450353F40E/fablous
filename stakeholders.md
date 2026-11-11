@@ -300,7 +300,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Prompt.cash](https://prompt.cash/) | | | | ✔ | 2023, 2025, 2026 |
 | [python-bitcoincash](https://github.com/dagurval/python-bitcoincash) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [rbch](https://github.com/Rucknium/rbch) | | | | ✔ | 2023, 2025, 2026 |
-| [Read.cash](https://read.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Read.cash](https://read.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Real Bitcoin Cash](https://realbitcoin.cash/) | ✔ | | | | 2026 |
 | [Revoke](https://revoke.cash/) | | | | ✔ | 2023 |
 | [Riften Labs](https://www.riftenlabs.com/) | ✔ | | | | 2025, 2026 |
