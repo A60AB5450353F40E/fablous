@@ -209,7 +209,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcoinOutLoud](https://www.youtube.com/@BitcoinOutLoud) | | | | ✔ | 2025, 2026 |
 | [BitcoinVN](https://bitcoinvn.io/) | ✔ | | | | 2023, 2025, 2026 |
 | [Bitfinex](https://www.bitfinex.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Bitgree](https://www.bitgree.com/) | | | | ✔ | 2025, 2026 |
+| [Bitgree](https://www.bitgree.com/) | ✔ | | | | 2025, 2026 |
 | [Bithumb](https://www.bithumb.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [Bitjson.com](https://bitjson.com/) | | | | ✔ | 2025, 2026 |
 | [BitPay](https://bitpay.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
