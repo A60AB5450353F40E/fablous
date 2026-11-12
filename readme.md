@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Proposed
-        Last Edit Date: 2026-11-08
+        Last Edit Date: 2026-11-12
 
 ## Contents
 
@@ -2365,7 +2365,7 @@ The ABLA comparison is the sharpest of these, because it is not a bound but an e
 
 #### What is not verified
 
-Script and VM execution, and sigchecks: the reference implements neither. Parking and finalization: the replay is linear, so there is no competing tip to park. The future-time limit, which depends on node-local network-adjusted time. Orphaned blocks, since only the active chain is dumped. Coinbase finality: the exemption's bypass returns before the transaction is described, so a coinbase's `nLockTime` and `nSequence` are never examined. The exemption is pinned by `timelock_ticks_test`'s `lock_coinbase_*` vectors instead.
+Script and VM execution, and sigchecks: the reference implements neither. Parking and finalization: the replay is linear, so there is no competing tip to park. The future-time limit, which depends on node-local network-adjusted time. Orphaned blocks, since only the active chain is dumped. Coinbase finality: from `H_a + 1` the exemption's bypass returns before the transaction is described, so a post-activation coinbase's `nLockTime` and `nSequence` are never examined. At or before `H_a` the bypass is not in force and the harness evaluates the coinbase like any other transaction, but only the absolute locktime binds — BIP 68 sequence locks and coinbase maturity read a funding coin, which a coinbase does not have. The exemption and its boundary are pinned by `timelock_ticks_test`'s coinbase vectors.
 
 Also unchecked, and all node-side rules rather than properties of this CHIP: duplicate inputs within a transaction,
 since inputs are resolved in one pass and retired afterwards; output-value range, since values are summed as unsigned
@@ -2415,13 +2415,12 @@ set -a; . ./checkpoint_327900.env; set +a
 | Header rows compared | 21,583 |
 | Subsidy total | 5,596,000,000,000 sats |
 | Fees | 489,305,902 sats over all 21,583 blocks, no unresolved inputs |
-| Timelock checks | 293,201 ok, 21,583 coinbase-exempt, none skipped |
+| Timelock checks | 293,290 ok, 21,494 coinbase-exempt, none skipped |
 | Failures | 0 |
 
-The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain. The subsidy
-total is checkable independently of the run: with no halving boundary crossed, it is exactly
-`89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation misclassifies
-exactly one block and fails this figure by 2,250,000,000 sats — 22.5 BCH — rather than passing on a coincidence.
+The range spans 89 six-hundred-tick blocks and 21,494 one-minute blocks, roughly fifteen days of chain.
+Those 89 are also the difference between the two timelock figures: `293,290` checked is the `293,201` non-coinbase transactions plus the pre-activation coinbases, and exempt drops from 21,583 to 21,494.
+The subsidy total is checkable independently of the run: with no halving boundary crossed, it is exactly `89 × 2,500,000,000 + 21,494 × 250,000,000` sats, so a schedule seeded one block off at activation misclassifies exactly one block and fails this figure by 2,250,000,000 sats — 22.5 BCH — rather than passing on a coincidence.
 
 The fee total being resolvable for every block is what makes the coinbase-amount check meaningful: it requires a complete UTXO view, which in turn requires the dumper's prevout sidecar plus a two-pass replay of each block, since CTOR allows a transaction to spend an output created later in the same block.
 

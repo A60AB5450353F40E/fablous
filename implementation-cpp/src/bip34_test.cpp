@@ -43,8 +43,18 @@ namespace {
 
 using namespace bip34;
 
-//! Illustrative non-mainnet gate: the shape rule is exempt at or below H_a.
+//! Illustrative non-mainnet activation height H_a. The shape rule is exempt at
+//! or below H_a and governs from H_a + 1 -- the same block the rest of the
+//! upgraded rule set switches on at, which is why this gate coincides with the
+//! upgrade predicate here. On mainnet it does NOT: see H_txid / H_shape.
 constexpr uint64_t HA = 1'003'670;
+
+// The mainnet coinbase gates are independent of the upgrade predicate: both
+// sit after the illustrative H_a, and neither equals it. A shape rule routed
+// through the upgrade predicate would fire decades early on mainnet.
+static_assert(MAINNET_NAMED_TXID_HEIGHT > HA);
+static_assert(MAINNET_SHAPE_FIRST_GOVERNED > HA);
+static_assert(MAINNET_SHAPE_FIRST_GOVERNED > MAINNET_NAMED_TXID_HEIGHT);
 
 //! The block 164,384 coinbase, wire format, verbatim. Kept on one line so there
 //! are no line-boundary transcription hazards; the checks below are what make
@@ -994,13 +1004,15 @@ int RunGenerator(const std::string &outPath) {
         "height decoded from the first push of its scriptSig, and the shape "
         "arms. These are derivations, not pins, so a transcription error in "
         "the literal fails the self-test rather than passing silently. "
-        "Locktime finality is not decided here, and no longer needs to be: a "
-        "coinbase is always final, whatever its nLockTime and whatever the "
-        "nSequence of its single input (CHIP: Coinbase Exemption), so a shape "
-        "escaped via nLockTime != 0 is valid on that count as well. "
+        "Locktime finality is not decided here. Every height these vectors "
+        "evaluate is at or above the block-time activation block, and every "
+        "locktimeEscape row is strictly above it, so the exemption is in force "
+        "wherever an escape is asserted: a coinbase is final whatever its nLockTime and whatever the "
+        "nSequence of its single input, and a shape escaped via nLockTime != 0 is "
+        "valid on that count as well. At or before H_a both fields bind. "
         "`expected.locktimeEscape` records which arm was taken rather than a "
-        "contingent verdict; the exemption itself is pinned by "
-        "timelock_ticks_test's lock_coinbase_* vectors. "
+        "contingent verdict; the exemption and its boundary are pinned by "
+        "timelock_ticks_test's coinbase vectors. "
         "Both mechanisms are necessary conditions, not sufficient: a "
         "byte-identical TXID collision additionally requires the historical "
         "first push to be the minimal script-number encoding of the future "

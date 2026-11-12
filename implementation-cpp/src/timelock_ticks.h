@@ -28,14 +28,16 @@
 //     nSequence == SEQUENCE_FINAL (the absolute locktime is only enforced
 //     when at least one input opts into it).
 //
-// A coinbase transaction is exempt from BOTH predicates: it is always final,
-// whatever its nLockTime and whatever the nSequence of its single input (CHIP:
-// Coinbase Exemption). The exemption is a scope restriction on the predicates
-// rather than a condition inside either of them, so it is deliberately NOT
-// expressed here: these functions evaluate the transaction they are handed, and
-// a caller validating a coinbase must return "final" without calling them.
-// TxSpec carries no coinbase flag for that reason -- adding one would invite an
-// evaluator to read it and reintroduce the predicate inside the predicate.
+// A coinbase transaction is exempt from BOTH predicates from H_a + 1 onward:
+// it is final, whatever its nLockTime and whatever the nSequence of its single
+// input (CHIP: Coinbase Exemption). The exemption is a scope restriction on
+// the predicates rather than a condition inside either of them, so it is
+// deliberately NOT expressed here: these functions evaluate the transaction
+// they are handed, and a caller MUST return "final" without calling them --
+// but only where the upgrade predicate is active. At or before H_a a caller
+// MUST evaluate a coinbase with these predicates like any other transaction;
+// every interval there is 600 ticks, so they reduce to the pre-activation
+// height rules.
 
 #pragma once
 

@@ -30,10 +30,13 @@
 //     nLockTime (lock_escape_all_seqfinal). The height-mode locktime only
 //     binds when at least one input opts in with a non-final sequence, which
 //     is why the binding locktime vectors carry inputSeq = 0xfffffffe.
-//   - a coinbase transaction -> final regardless of BOTH fields. The exemption
-//     is a scope restriction on the predicates, so these vectors carry it as a
-//     caller short circuit (`subjectIsCoinbase`), exactly as a validator must,
-//     rather than as a branch inside the evaluators.
+//   - a coinbase transaction -> final regardless of BOTH fields, but only
+//     from H_a + 1 (the upgrade predicate). At or before H_a both fields bind
+//     and these vectors evaluate the coinbase like any other transaction. The
+//     exemption is a scope restriction on the predicates, so the vectors carry
+//     it as a caller short circuit (`subjectIsCoinbase`) gated on the upgrade
+//     boundary, exactly as a validator must, rather than as a branch inside
+//     the evaluators.
 //
 // All expected values are hand-derived golden pins; the shared evaluators are
 // verified against them, and the generator refuses to emit on any mismatch.
@@ -63,6 +66,12 @@ using timelock_ticks::SEQUENCE_FINAL;
 using timelock_ticks::TxSpec;
 
 constexpr uint64_t HA = 1'000'000; // activation height for the illustration schedule
+
+// The CHIP's single upgrade predicate (BCHN: IsUpgradeActive).
+// False at H_a and everything below it -- H_a is the last block validated
+// under the old rules. True from H_a + 1 onward, which is where the mempool
+// and every upgraded rule (including the Coinbase Exemption) switch on.
+constexpr bool isUpgradeActive(uint64_t height) { return height > HA; }
 
 std::string u64s(uint64_t v) { return std::to_string(v); }
 
@@ -228,44 +237,59 @@ std::vector<TimelockVec> makeVectors() {
         // input. The notes record what the raw predicate would have said
         // without the bypass, which is what the bypass is covering.
         {"lock_coinbase_bip54_h_plus_2", "activation_1M", VecKind::Locktime,
-         /* a = */ 1'000'001, 0, /* inputSeq = */ 0xfffffffe, /* release = */ 0,
-         {{0, true}, {1'000'002, true}, {1'000'010, true}, {1'000'011, true},
-          {2'000'000, true}}, {},
-         "BIP-54 template stamping nLockTime = height - 1 with a non-final input "
-         "sequence, as it lands in block H_a + 2 (1,000,002) where the value is "
-         "1,000,001. Without the exemption the raw predicate calls "
-         "1,000,002..1,000,010 non-final -- 600 * 1,000,001 = 600,000,600 is not "
-         "exceeded by T(1,000,002) = 600,000,120, and the equality case at "
-         "1,000,010 is non-final too -- recovering only at 1,000,011. The bypass "
-         "makes every block final, which is what keeps those templates valid.",
+         /* a = */ 1'000'001, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 1'000'001,
+         {{0, false}, {1'000'000, false}, {1'000'001, true}, {1'000'002, true},
+          {1'000'010, true}, {1'000'011, true}, {2'000'000, true}}, {},
+         "BIP-54 template stamping nLockTime = height - 1 with a non-final "
+         "input sequence, as it lands in block H_a + 2 (1,000,002) where the "
+         "value is 1,000,001. Below H_a + 1 the pre-activation rule governs and "
+         "block H_a rejects the stamp; from H_a + 1 the exemption makes it "
+         "final in every block, which is what keeps that template valid. "
+         "The check at 1,000,010 is the endpoint of that range and the sharp "
+         "one: T(1,000,010) = 600,000,600 equals the boundary 600 * 1,000,001 "
+         "exactly, so the strict > is what would reject it, while "
+         "lock_noncoinbase_bip54_twin pins the identical fields as false there. "
+         "Without the exemption the raw predicate would call 1,000,002..1,000,010 "
+         "non-final -- T(1,000,002) = 600,000,120 is far short -- recovering "
+         "only at 1,000,011.",
          /* subjectIsCoinbase = */ true},
 
         {"lock_coinbase_bip54_h_plus_1", "activation_1M", VecKind::Locktime,
-         /* a = */ 1'000'000, 0, /* inputSeq = */ 0xfffffffe, /* release = */ 0,
-         {{0, true}, {1'000'000, true}, {1'000'001, true}}, {},
+         /* a = */ 1'000'000, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 1'000'001,
+         {{0, false}, {999'999, false}, {1'000'000, false}, {1'000'001, true}},
+         {},
          "The other half of the BIP-54 pair: block H_a + 1 carries "
-         "nLockTime = 1,000,000, whose boundary 600,000,000 is already cleared "
-         "by T(1,000,001) = 600,000,060, so the raw predicate would call this "
-         "block final on its own. Pinned to show the exemption is not needed "
-         "here -- and, with the twin below, that it is a scope restriction "
-         "rather than a value-dependent special case.",
+         "nLockTime = 1,000,000. Below the gate the field binds -- at block H_a "
+         "itself 1,000,000 is not below 1,000,000 and the input sequence is "
+         "non-final, so the pre-activation rule rejects it -- while the "
+         "exemption makes it final at H_a + 1, where the raw tick predicate "
+         "600,000,060 > 600,000,000 would also have cleared it. Pinned so the "
+         "handover is visible: the same fields are non-final exactly one block "
+         "earlier.",
          /* subjectIsCoinbase = */ true},
 
         {"lock_coinbase_time_mode", "activation_1M", VecKind::Locktime,
-         /* a = */ 600'000'000, 0, /* inputSeq = */ 0xfffffffe, /* release = */ 0,
-         {{0, true}, {1'000'001, true}, {2'000'000, true}}, {},
+         /* a = */ 600'000'000, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 1'000'001,
+         {{0, false}, {1'000'000, false}, {1'000'001, true}, {2'000'000, true}},
+         {},
          "Time-mode nLockTime (>= LOCKTIME_THRESHOLD), far ahead of any block "
-         "timestamp: the raw time-mode arm reports non-final everywhere here, "
-         "since the harness supplies nBlockTime = 0. The exemption covers the "
-         "time-mode arm as well, so this is final throughout.",
+         "timestamp: the harness supplies nBlockTime = 0, so the pre-activation "
+         "time-mode arm reports non-final everywhere at or below H_a. The "
+         "exemption covers the time-mode arm too, but only from H_a + 1.",
          /* subjectIsCoinbase = */ true},
 
         {"lock_coinbase_zero_sequence", "activation_1M", VecKind::Locktime,
-         /* a = */ 1'000'011, 0, /* inputSeq = */ 0x00000000, /* release = */ 0,
-         {{0, true}, {1'000'011, true}, {1'000'111, true}}, {},
-         "nSequence 0x00000000 with a height-mode locktime naming 1,000,011: the "
-         "raw predicate only clears it at 1,000,111. 'Whatever the nSequence' is "
-         "the arm pinned here -- the exemption does not read it.",
+         /* a = */ 1'000'011, 0, /* inputSeq = */ 0x00000000,
+         /* release = */ 1'000'001,
+         {{0, false}, {1'000'000, false}, {1'000'001, true}, {1'000'011, true},
+          {1'000'111, true}}, {},
+         "nSequence 0x00000000 with a height-mode locktime naming 1,000,011: "
+         "the raw tick predicate, without the exemption, would only clear it at 1,000,111. "
+         "'Whatever the nSequence' is the arm pinned here -- the exemption does not read it, "
+         "and it starts at H_a + 1 like every other upgraded rule.",
          /* subjectIsCoinbase = */ true},
 
         {"lock_noncoinbase_bip54_twin", "activation_1M", VecKind::Locktime,
@@ -276,6 +300,18 @@ std::vector<TimelockVec> makeVectors() {
          "only the subject differs, and the raw predicate binds unchanged. This "
          "is what makes the exemption a restriction on scope rather than a "
          "relaxation of the two predicates for everyone."},
+
+        {"lock_coinbase_pre_activation_binds", "activation_1M",
+         VecKind::Locktime,
+         /* a = */ 1, 0, /* inputSeq = */ 0xfffffffe, /* release = */ 2,
+         {{0, false}, {1, false}, {2, true}}, {},
+         "The exemption is a post-upgrade rule, not an unconditional property "
+         "of coinbases: with nLockTime = 1 and a non-final sequence this "
+         "coinbase is non-final at blocks 0 and 1 and final from block 2, all "
+         "well below H_a. A harness that bypassed every coinbase would report "
+         "release 0 here -- which is exactly the defect this family shipped "
+         "with.",
+         /* subjectIsCoinbase = */ true},
     };
 }
 
@@ -303,12 +339,15 @@ TxSpec makeTx(VecKind k, uint64_t a, uint64_t n, uint32_t inputSeq) {
 
 // Dispatch to the shared evaluators (the thing being pinned).
 // `subjectIsCoinbase` models the caller obligation of the Coinbase Exemption: a
-// coinbase is always final, so a validator returns "final" without consulting
-// the evaluators. Keeping the short circuit here rather than in timelock_ticks.h
-// is the point -- the predicates stay coinbase-agnostic.
-bool evalTicks(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t b, bool subjectIsCoinbase) {
-    if (subjectIsCoinbase) {
-        return true;
+// coinbase is final whatever its fields, so a validator returns "final" without
+// consulting the evaluators -- but only from H_a + 1 onward, which is why the
+// short circuit is gated on isUpgradeActive(b). At or below H_a the fields bind
+// and the evaluators run. Keeping the short circuit here rather than in
+// timelock_ticks.h is the point -- the predicates stay coinbase-agnostic.
+bool evalTicks(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t b,
+               bool subjectIsCoinbase) {
+    if (subjectIsCoinbase && isUpgradeActive(b)) {
+        return true;    // exemption in force: final regardless of both fields
     }
     switch (k) {
         case VecKind::Locktime: return timelock_ticks::IsFinalTxTicks(bt, tx, b, 0);
@@ -522,12 +561,13 @@ int runGenerator(const std::string& outPath) {
         ">= 60,000. Mempool forms use T(tip+1) from the schedule, never "
         "T(tip)+tau(tip). BCHN escape clauses: nLockTime==0 is final "
         "everywhere; every-input-SEQUENCE_FINAL is final regardless of "
-        "nLockTime. A coinbase transaction is exempt from both predicates: it "
-        "is always final, whatever its nLockTime and whatever the nSequence of "
-        "its single input (CHIP: Coinbase Exemption). The exemption is a scope "
-        "restriction on the predicates, so it lives in the caller and the "
-        "evaluators are coinbase-agnostic; the lock_coinbase_* vectors model "
-        "that short circuit via `subjectIsCoinbase`, and "
+        "nLockTime. A coinbase transaction is exempt from both predicates, but only "
+        "from H_a + 1 onward: at or before H_a both fields bind and the "
+        "coinbase is evaluated like any other transaction. The exemption is a "
+        "scope restriction on the predicates, so it lives in the caller behind "
+        "the same upgrade predicate the rest of the rule set uses; the "
+        "coinbase vectors model that short circuit via `subjectIsCoinbase`, "
+        "gated on the upgrade boundary at H_a + 1, and "
         "lock_noncoinbase_bip54_twin pins that an identical non-coinbase is "
         "still bound. Coinbase maturity is unaffected, because it reads the "
         "spent output's height and a coinbase spends none. MTP-mode comparison "
@@ -542,6 +582,7 @@ int runGenerator(const std::string& outPath) {
         {"LOCK_UNIT_TICKS", u64s(timelock_ticks::LOCK_UNIT_TICKS)},
         {"COINBASE_MATURITY_TICKS", u64s(timelock_ticks::COINBASE_MATURITY_TICKS)},
         {"ACTIVATION_HEIGHT_ILLUSTRATION", u64s(HA)},
+        {"UPGRADE_ACTIVE_FROM", u64s(HA + 1)},
     };
 
     json schedArr = json::array();

@@ -552,12 +552,19 @@ struct Verifier {
     void checkTxTimelocks(uint64_t height, const Tx &tx,
                           const std::vector<std::optional<Utxo>> &funding,
                           int64_t mtpPrev, bool isCoinbase) {
-        // A coinbase is exempt from both finality predicates: it is always
-        // final, whatever its nLockTime and whatever the nSequence of its single
-        // input (CHIP: Coinbase Exemption). The exemption is a scope restriction
-        // on the predicates, so the bypass lives here in the caller and the
-        // evaluators stay coinbase-agnostic.
-        if (isCoinbase) {
+        // The upgrade predicate: true from H_a + 1 onward. Seeded by
+        // --activation-height when known; otherwise the explicit schedule's
+        // first entry supplies it, since an entry applies to blocks strictly
+        // above its own height. Read per block, not hoisted, because the
+        // unseeded path discovers H_a mid-replay.
+        const std::optional<uint64_t> upgradeAt =
+            activationHeight ? activationHeight
+            : (schedule && !schedule->GetSchedule().empty()
+                   ? std::optional<uint64_t>(
+                         schedule->GetSchedule().front().height)
+                   : std::nullopt);
+        const bool upgradeActive = upgradeAt && height > *upgradeAt;
+        if (isCoinbase && upgradeActive) {
             ++stats.timelockExempt;
             return;
         }
@@ -587,6 +594,18 @@ struct Verifier {
         // block's own header time.
         if (!timelock_ticks::IsFinalTxTicks(bt, spec, height, mtpPrev)) {
             fail(height, "tx is not final at this block");
+        }
+
+        // A coinbase has no funding coin, so BIP 68 sequence locks and coinbase
+        // maturity cannot apply to it: SequenceMatureTicks would read a funding
+        // height of 0, and CoinbaseMatureTicks a coinbase flag that no input
+        // sets. Only the absolute locktime binds, and it reaches the input's
+        // nSequence solely through its SEQUENCE_FINAL escape. Return here so
+        // neither is evaluated and "skipped (utxo gap)" cannot tick up on the
+        // intentional absence of funding data.
+        if (isCoinbase) {
+            ++stats.timelockChecked;
+            return;
         }
 
         // SequenceMatureTicks branches per input, so one call covers both

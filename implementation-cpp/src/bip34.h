@@ -37,9 +37,26 @@ inline constexpr uint32_t FORBIDDEN_LOCKTIME = 0;
 //! Any other value is a free escape: a coinbase is always final regardless.
 inline constexpr uint32_t FORBIDDEN_SEQUENCE = 0xffffffffu;
 
-//! Last mainnet height exempt from the shape rule. Every other network passes
-//! its own H_a instead.
-inline constexpr uint64_t MAINNET_SHAPE_LAST_EXEMPT = 3'708'178;
+// -- The two mainnet heights are their own gates, NOT the upgrade predicate --
+//
+// Neither is H_a or derived from it. The block-time upgrade switches its whole
+// rule set on at one predicate (H_a + 1 onward); the duplicate-prevention
+// mechanisms below are separate, later, mainnet-only heights taken from the
+// collision census:
+//
+//   H_txid     = 1,983,702  the named transaction is invalid here
+//   H_shape    = 3,708,179  first collidable height the name ban does not
+//                           cover, so the shape rule governs from here
+//
+// On every other network the shape rule instead governs from the first block
+// under the new rules (H_a + 1), and no height is named.
+
+inline constexpr uint64_t MAINNET_NAMED_TXID_HEIGHT = 1'983'702;  // H_txid
+inline constexpr uint64_t MAINNET_SHAPE_FIRST_GOVERNED = 3'708'179; // H_shape
+inline constexpr uint64_t MAINNET_SHAPE_LAST_EXEMPT =
+    MAINNET_SHAPE_FIRST_GOVERNED - 1;
+// Pin the semantic constant; the -1 above is a tautology and pins nothing.
+static_assert(MAINNET_SHAPE_FIRST_GOVERNED == 3'708'179);
 
 // ---------------------------------------------------------------------------
 // Named transaction: one (height, txid) pair on mainnet
@@ -70,10 +87,6 @@ inline constexpr Txid MAINNET_NAMED_TXID = InternalOrderFromDisplay({
 // Pin the reversal direction against the hex above.
 static_assert(MAINNET_NAMED_TXID.front() == 0x62);
 static_assert(MAINNET_NAMED_TXID.back() == 0x3a);
-
-//! The only height at which the named transaction is invalid. A coinbase is
-//! valid at exactly one height, so one row, no range.
-inline constexpr uint64_t MAINNET_NAMED_TXID_HEIGHT = 1'983'702;
 
 struct NamedTxidBan {
     uint64_t height;
