@@ -211,6 +211,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcoinOutLoud](https://www.youtube.com/@BitcoinOutLoud) | | | | ✔ | 2025, 2026 |
 | [BitcoinVN](https://bitcoinvn.io/) | ✔ | | | | 2023, 2025, 2026 |
 | [Bitfinex](https://www.bitfinex.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [BitFlyer](https://bitflyer.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Bitgree](https://www.bitgree.com/) | ✔ | | | | 2025, 2026 |
 | [Bithumb](https://www.bithumb.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [Bitjson.com](https://bitjson.com/) | | | | ✔ | 2025, 2026 |
@@ -244,6 +245,8 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Code Valley](https://codevalley.com) | ✔ | | | | 2024, 2025, 2026 |
 | [Coinbase](https://www.coinbase.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbooth](https://coinbooth.io/) | | ✔ | | | 2023, 2025, 2026 |
+| [Coincheck](https://coincheck.com/) | | | | ✔ | 2023, 2025, 2026 |
+| [Crypto.com](https://crypto.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [CryptoKnights.games](https://cryptoknights.games) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Developers.Cash](https://developers.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Documentation.cash](https://documentation.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
@@ -265,6 +268,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [GoUrl.io](https://gourl.io/) | | | | ✔ | 2023, 2025, 2026 |
 | [Guanaco.fi](https://www.guanaco.fi/) | ✔ | | | | 2026 |
 | [HelpMe.Cash](https://helpme.cash/) | | | | ✔ | 2023, 2025, 2026 |
+| [HTX](https://www.htx.com/) | | | | ✔ | 2025, 2026 |
 | [Hur project](https://hur-project.gitlab.io/hur-freelancers/) | ✔ | | | | 2025, 2026 |
 | [IPFS-BCH](https://ipfs-bch.pat.mn/) | ✔ | | | | 2025, 2026 |
 | [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -274,18 +278,21 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Kraken](https://kraken.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [KuCoin](https://www.kucoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Life Labs HTMA](https://lifelabshtma.com/) | | | | ✔ | 2025, 2026 |
+| [Living Room of Satoshi](https://www.livingroomofsatoshi.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Mainnet.cash](https://mainnet.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Maxbit Digital Asset](https://www.maxbit.com/) | ✔ | | | | 2026 |
 | [Maxme](https://www.maxme.co.th/) | ✔ | | | | 2026 |
 | [Melroy's BCH Explorer](https://explorer.melroy.org) | | | ✔ | | 2024, 2025, 2026 |
 | [Memo Technology, Inc.](https://memo.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [MEXC](https://www.mexc.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Mining-Dutch](https://www.mining-dutch.nl/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [minisatoshi.cash](https://minisatoshi.cash/) | ✔ | | | | 2025, 2026 |
 | [Moria Protocol](https://www.moria.money/) | ✔ | | | | 2025, 2026 |
 | [NanoGPT](https://nano-gpt.com/) | ✔ | | | | 2026 |
 | [Ndax](https://ndax.io/) | | | | ✔ | 2025, 2026 |
 | [NeonDaThal](https://www.youtube.com/@NeonDaThal/) | | | | ✔ | 2025, 2026 |
-| [OKX](https://www.okx.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
+| [NOWPayments](https://nowpayments.io/) | | | | ✔ | 2023, 2025, 2026 |
+| [OKX](https://www.okx.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [One.Surgery](https://one.surgery/) | | | | ✔ | 2023, 2025, 2026 |
 | [Opal Base](https://github.com/58opals/OpalBase) | | | | ✔ | 2025, 2026 |
 | [OpenCashDAO](https://github.com/OpenCashDAO/opencashdao-contracts) | ✔ | | | | 2026 |
@@ -331,13 +338,14 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [True Node](https://truenode.xyz/) | ✔ | | | | 2026 |
 | [Unspent Phi](https://unspent.app/) | ✔ | | | | 2024, 2025, 2026 |
 | [Unspent.cash](https://unspent.cash/) | ✔ | | | | 2025, 2026 |
-| [Upbit](https://www.upbit.com) | | | | ✖ | 2024, 2025, 2026 |
+| [Upbit](https://www.upbit.com) | | | | ✔ | 2024, 2025, 2026 |
 | [vegabch](https://github.com/hosseinzoda/vegabch) | ✔ | | | | 2026 |
 | [ViaBTC](https://www.viabtc.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Visionati](https://visionati.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Vox.cash](https://vox.cash/) | ✔ | | | | 2026 |
 | [Watchtower](https://watchtower.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [whatisbitcoin.cash](https://whatisbitcoin.cash) | ✔ | | | | 2026 |
+| [WhiteBIT](https://whitebit.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [XULU.TECH](https://xulu.tech/) | ✔ (1) | | | | 2025, 2026 |
 
 ## Statements
