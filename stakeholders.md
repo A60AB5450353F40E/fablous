@@ -163,7 +163,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Amagi Finance](https://amagi.finance/) | | | | ✔ | 2025, 2026 |
 | [Antpool](https://www.antpool.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [AnyHedge](https://anyhedge.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [Aptissio](https://www.aptissio.com/) | | | | ✔ | 2024, 2025, 2026 |
+| [Aptissio](https://www.aptissio.com/) | ✔ | | | | 2024, 2025, 2026 |
 | [awesomebitcoin.cash](https://awesomebitcoin.cash/) | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
 | [badgers.cash](https://badgers.cash) | | | | ✔ | 2025, 2026 |
 | [Ballet Global](https://www.ballet.com/) | | | | ✔ | 2025, 2026 |
@@ -240,7 +240,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CatDex](https://vox.cash/cat) | ✔ (1) | | | | 2026 |
 | [Cauldron](https://www.cauldron.quest/) | ✔ | | | | 2024, 2025, 2026 |
 | [Chaingraph](https://chaingraph.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Code Valley](https://codevalley.com) | | | | ✔ | 2024, 2025, 2026 |
+| [Code Valley](https://codevalley.com) | ✔ | | | | 2024, 2025, 2026 |
 | [Coinbase](https://www.coinbase.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbooth](https://coinbooth.io/) | | ✔ | | | 2023, 2025, 2026 |
 | [CryptoKnights.games](https://cryptoknights.games) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -1031,11 +1031,20 @@ BCHN contributor, Electron Cash contributor.
 >Proud to fighting alongside you. Proud to be a bcasher. 💚
 
 <p align="right">&mdash;
-<a href="https://x.com/NeonDaThal">@NeonDaThal
-Neon(Da)Thal</a>,
+<a href="https://x.com/NeonDaThal">Neon(Da)Thal</a>,
 <a href="https://bitcoincashgloballotto.com/">BitcoinCash GlobalLotto</a>,
 <a href="https://konk.market/">Konk</a>.
 ([source](https://x.com/NeonDaThal/status/2121022510061731921))
+</p>
+
+---
+
+>I support CHIP-2025-03 Faster Blocks for Bitcoin Cash because it works to satisfy the market demand for timely block confirmation with minimal impacts to other important blockchain properties.
+
+<p align="right">&mdash;
+Paul Chandler,
+<a href="https://aptissio.com/">Aptissio Australia Pty Ltd</a>.
+(source: private message, 2026-11-13)
 </p>
 
 ### Neutral
