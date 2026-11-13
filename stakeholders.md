@@ -191,7 +191,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bit.com](https://www.bit.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitauth IDE](https://ide.bitauth.com) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitauth.com](https://bitauth.com) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [BitCANN](https://github.com/BitCANN/bitcann-contracts) | | | | ✔ | 2026 |
+| [BitCANN](https://github.com/BitCANN/bitcann-contracts) | ✔ | | | | 2026 |
 | [Bitcart](https://bitcart.ai/) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [Bitcash](https://github.com/pybitcash/bitcash) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | ✔ | | | | 2025, 2026 |
@@ -287,7 +287,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [OKX](https://www.okx.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [One.Surgery](https://one.surgery/) | | | | ✔ | 2023, 2025, 2026 |
 | [Opal Base](https://github.com/58opals/OpalBase) | | | | ✔ | 2025, 2026 |
-| [OpenCashDAO](https://github.com/OpenCashDAO/opencashdao-contracts) | | | | ✔ | 2026 |
+| [OpenCashDAO](https://github.com/OpenCashDAO/opencashdao-contracts) | ✔ | | | | 2026 |
 | [OpenTokenRegistry](https://otr.cash/) | | | | ✔ | 2024, 2025, 2026 |
 | [Oracles.cash](https://oracles.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Panmoni](https://panmoni.com/) | ✔ | | | | 2023, 2025, 2026 |
@@ -1072,6 +1072,21 @@ BCHN contributor, Electron Cash contributor.
 <p align="right">&mdash;
 Paul Chandler,
 <a href="https://aptissio.com/">Aptissio Australia Pty Ltd</a>.
+(source: private message, 2026-11-13)
+</p>
+
+---
+
+>I on behalf of myself, BitCANN and OpenCashDAO support CHIP-2025-03 Faster Blocks for the upcoming May 2027 Bitcoin Cash upgrade!
+>
+>I really appreciate all the work that has gone into making this possible. It's exciting to see this kind of progress in the BCH ecosystem!
+>
+>I also hope a future upgrade addresses the limitations of nLockTime and nSequence, either through a new transaction format or some clever mechanism, allowing contract developers to fully benefit from faster block times through more precise and flexible time-based conditions.
+
+<p align="right">&mdash;
+<a href="https://github.com/kiok46">kiok46</a>.
+<a href="https://github.com/BitCANN/bitcann-contracts">BitCANN</a>,
+<a href="https://github.com/OpenCashDAO/opencashdao-contracts">OpenCashDAO</a>.
 (source: private message, 2026-11-13)
 </p>
 
