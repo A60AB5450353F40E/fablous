@@ -206,6 +206,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcoinCash.org](https://bitcoincash.org/) | | | | ✔ | 2023, 2025, 2026 |
 | [BitcoinCashClient](https://github.com/david-shattuck/BitcoinCashClient) | ✔ | | | | 2025, 2026 |
 | [BitcoinCashPool](https://bitcoincashpool.org/) | | | | ✔ | |
+| [BitcoinCash GlobalLotto](https://bitcoincashgloballotto.com/) | ✔ | | | | 2026 |
 | [BitcoinOutLoud](https://www.youtube.com/@BitcoinOutLoud) | | | | ✔ | 2025, 2026 |
 | [BitcoinVN](https://bitcoinvn.io/) | ✔ | | | | 2023, 2025, 2026 |
 | [Bitfinex](https://www.bitfinex.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -268,7 +269,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Kallisti.cash](https://kallisti.cash/) | ✔ (1) | | | | 2025, 2026 |
 | [Knuth Libraries](https://github.com/k-nuth) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [Konk](https://konk.market/) | | | | ✔ | 2026 |
+| [Konk](https://konk.market/) | ✔ | | | | 2026 |
 | [Kraken](https://kraken.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [KuCoin](https://www.kucoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Life Labs HTMA](https://lifelabshtma.com/) | | | | ✔ | 2025, 2026 |
@@ -1017,6 +1018,24 @@ Andrew#128,
 <a href="https://pypi.org/project/cashscript-py/">CashScript-Py</a> maintainer,
 BCHN contributor, Electron Cash contributor.
 (source: private message, 2026-11-10)
+</p>
+
+---
+
+>Firstly, I approve and endorse the CHIP proposed by bitcoincashautist for 1 minute blocks for BCH.
+>
+>I've left it late with my statement because I was genuinely undecided and at times was against the idea. My belief was and to a certain extent still is that we haven't moved the needle enough on adoption with focus on finding the right products to market to the right people consistently that 0-conf would be accepted as the safe low-value payment solution that it is. I felt that bending ourselves to fit a market that is largely indifferent to our cause and in many cases hostile to it rather than focusing harder on using our superior toolset to reach those that need it, would be kicking the adoption can down the road. But with time, i realised that this is as an ideological standpoint rather than a logical one. It was also focusing solely on my preferred use case. The reality is that the world is full of markets with different use cases for money and to reject them as not worthy of using your money is cutting off your nose to spite your face. BCH needs to be for everyone, regardless of use case and compete with the other projects for market share. Focusing on a technical area such as a change to 1 min blocks doesn't mean we can't also up the ante with regards to chasing mass adoption by providing products that people need and where appropriate, using 0-conf. That's on all of us to do that, not blame it on mindshare or anything else.
+>So next, I understood the positives but I had my concerns about the potential negatives for right now but also for the long term where we need to be sure we can mitigate any threats that we cant foresee right now. bitcoincashautist has very diligently researched this CHIP and demonstrated every possible scenario to death. He's such a massive asset to the community and one of the reasons I felt confident in switching my endorsement to approve. I greatly appreciate the work he has put into this CHIP and fully back the switch to 1-minute blocks.
+>Kallisti's demonstration of 1-min blocks on tempnet recently also helped to persuade me of the merits of blocks coming in much quicker across the board.
+>This has been a CHIP that has had stakeholders more undecided and been debated more than previous years but I believe that as a result, this will prove to be a solid upgrade and keep us moving forward and innovating into what will prove to be the most temultuous years coming up.
+>Proud to fighting alongside you. Proud to be a bcasher. 💚
+
+<p align="right">&mdash;
+<a href="https://x.com/NeonDaThal">@NeonDaThal
+Neon(Da)Thal</a>,
+<a href="https://bitcoincashgloballotto.com/">BitcoinCash GlobalLotto</a>,
+<a href="https://konk.market/">Konk</a>.
+([source](https://x.com/NeonDaThal/status/2121022510061731921))
 </p>
 
 ### Neutral
