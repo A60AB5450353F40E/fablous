@@ -290,7 +290,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Moria Protocol](https://www.moria.money/) | ✔ | | | | 2025, 2026 |
 | [NanoGPT](https://nano-gpt.com/) | ✔ | | | | 2026 |
 | [Ndax](https://ndax.io/) | | | | ✔ | 2025, 2026 |
-| [NeonDaThal](https://www.youtube.com/@NeonDaThal/) | | | | ✔ | 2025, 2026 |
+| [NeonDaThal](https://www.youtube.com/@NeonDaThal/) | ✔ | | | | 2025, 2026 |
 | [NOWPayments](https://nowpayments.io/) | | | | ✔ | 2023, 2025, 2026 |
 | [OKX](https://www.okx.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [One.Surgery](https://one.surgery/) | | | | ✔ | 2023, 2025, 2026 |
