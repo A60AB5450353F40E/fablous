@@ -111,7 +111,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [Rapids](https://codeberg.org/JohnGalt/rapids/) | | | | ✔ | |
 | [Knuth](https://kth.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [Libauth](https://libauth.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Libauth](https://libauth.org/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 
 ### Wallets
 
@@ -189,8 +189,8 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BiggestLab](https://biggestlab.io) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Binance](https://www.binance.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Bit.com](https://www.bit.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Bitauth IDE](https://ide.bitauth.com) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Bitauth.com](https://bitauth.com) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Bitauth IDE](https://ide.bitauth.com) | ✔ | | | | 2023, 2024, 2025, 2026 |
+| [Bitauth.com](https://bitauth.com) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [BitCANN](https://github.com/BitCANN/bitcann-contracts) | ✔ | | | | 2026 |
 | [Bitcart](https://bitcart.ai/) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [Bitcash](https://github.com/pybitcash/bitcash) | ✔ | | | | 2023, 2024, 2025, 2026 |
@@ -214,7 +214,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitFlyer](https://bitflyer.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Bitgree](https://www.bitgree.com/) | ✔ | | | | 2025, 2026 |
 | [Bithumb](https://www.bithumb.com/) | | | | ✖ | 2023, 2024, 2025, 2026 |
-| [Bitjson.com](https://bitjson.com/) | | | | ✔ | 2025, 2026 |
+| [Bitjson.com](https://bitjson.com/) | ✔ | | | | 2025, 2026 |
 | [BitPay](https://bitpay.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitspay](https://www.bitspay.io/) | | | | ✔ | 2023 |
 | [Bitstamp](https://www.bitstamp.net/) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -225,7 +225,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Buy Hodl Sell](https://buyhodlsell.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [Cash-Ninjas](https://ninjas.cash/) | | | | ✔ | 2024, 2025, 2026 |
 | [CashAccounts](https://gitlab.com/cash-accounts) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [CashChannels.org](http://cashchannels.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [CashChannels.org](http://cashchannels.org/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [cashflow.dev](https://cashflow.dev/) | | ✔ | | | 2026 |
 | [CashFusion Red Team](https://fusionstats.redteam.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashFusion.org](https://cashfusion.org/) | | | | ✔ | 2023, 2025, 2026 |
@@ -237,11 +237,11 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CashTags](https://tags.infra.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [CashTokens Airdrop Tool](https://github.com/mr-zwets/airdrop-tool) | ✔ | | | | 2025, 2026 |
 | [CashTokens Studio](https://cashtokens.studio/) | ✔ | | | | 2025, 2026 |
-| [CashTokens.org](https://cashtokens.org/) | | | | ✔ | 2024, 2025, 2026 |
+| [CashTokens.org](https://cashtokens.org/) | ✔ | | | | 2024, 2025, 2026 |
 | CasualBCH Podcast | | | | ✔ | 2025, 2026 |
 | [CatDex](https://vox.cash/cat) | ✔ | | | | 2026 |
 | [Cauldron](https://www.cauldron.quest/) | ✔ | | | | 2024, 2025, 2026 |
-| [Chaingraph](https://chaingraph.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Chaingraph](https://chaingraph.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Code Valley](https://codevalley.com) | ✔ | | | | 2024, 2025, 2026 |
 | [Coinbase](https://www.coinbase.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbooth](https://coinbooth.io/) | | ✔ | | | 2023, 2025, 2026 |
@@ -296,7 +296,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [One.Surgery](https://one.surgery/) | | | | ✔ | 2023, 2025, 2026 |
 | [Opal Base](https://github.com/58opals/OpalBase) | | | | ✔ | 2025, 2026 |
 | [OpenCashDAO](https://github.com/OpenCashDAO/opencashdao-contracts) | ✔ | | | | 2026 |
-| [OpenTokenRegistry](https://otr.cash/) | | | | ✔ | 2024, 2025, 2026 |
+| [OpenTokenRegistry](https://otr.cash/) | ✔ | | | | 2024, 2025, 2026 |
 | [Oracles.cash](https://oracles.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Panmoni](https://panmoni.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [ParyonUSD](https://paryonusd.com/) | ✔ | | | | 2025, 2026 |
@@ -1113,6 +1113,18 @@ Paul Chandler,
 <a href="https://forum.bitcoincash.tokyo/u/bigV">bigV</a>.
 <a href="https://forum.bitcoincash.tokyo/">BitcoinCashTokyo</a>.
 ([source](https://forum.bitcoincash.tokyo/d/292-one-minute-blocks/4))
+</p>
+
+---
+
+>I recommend activation of CHIP-2025-03 Faster Blocks for Bitcoin Cash in the May 2027 Upgrade. I'm confident in the extensive cross-implementation testing and verification performed for this CHIP, and I consider it a major advance for BCH’s competitiveness, censorship resistance, and network security.
+
+<p align="right">&mdash;
+<a href="https://x.com/bitjson">Jason Dreyzehner</a>,
+<a href="https://ide.bitauth.com/">Bitauth IDE</a>,
+<a href="https://chaingraph.cash/">Chaingraph</a>,
+<a href="https://libauth.org/">Libauth</a>.
+<a href="https://x.com/bitjson/status/2121342210201321658">(source)</a>
 </p>
 
 ### Neutral
