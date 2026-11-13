@@ -109,7 +109,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | [BCHD](https://bchd.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Node (BCHN)](https://bitcoincashnode.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
-| [Rapids](https://codeberg.org/JohnGalt/rapids/) | | | | ✔ | |
+| [Rapids](https://codeberg.org/JohnGalt/rapids/) | | ✔ | | | |
 | [Knuth](https://kth.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Libauth](https://libauth.org/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 
@@ -199,7 +199,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | ✔ | | | | 2024, 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | ✔ | | | | 2025, 2026 |
 | [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [Bitcoin Cash Transaction Aquarium](https://aquarium.cash/) | | | | ✔ | |
+| [Bitcoin Cash Transaction Aquarium](https://aquarium.cash/) | | ✔ | | | |
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | ✔ | 2025, 2026 |
 | [Bitcoin Jason](https://jasonbch.com/) | | | | ✖ | 2024 |
 | [Bitcoin.com](https://bitcoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -219,7 +219,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitspay](https://www.bitspay.io/) | | | | ✔ | 2023 |
 | [Bitstamp](https://www.bitstamp.net/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Blockchair](https://blockchair.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [BlockExplorer.cash](https://blockexplorer.cash/) | | | | ✔ | |
+| [BlockExplorer.cash](https://blockexplorer.cash/) | | ✔ | | | |
 | [Blockonomics](https://www.blockonomics.co/) | | | | ✔ | 2023, 2025, 2026 |
 | [Bmap.app](https://bmap.app/) | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
 | [Buy Hodl Sell](https://buyhodlsell.com/) | ✔ | | | | 2023, 2025, 2026 |
@@ -1466,3 +1466,35 @@ Full post: https://notyet.leobeltran.com/
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/2095/123
+
+---
+
+>Disapprove for the one minute block proposal
+>
+>I want to acknowledge the large amount of work that has gone into this proposal, and understand the desires of many within this community to want to increase the block speed.
+>
+>First a tiny intro to who I am, as I do stay within the shadows. Most visibly, and least importantly, I’m running the [aquarium.cash ](http://aquarium.cash) transaction visualizer, and the [blockexplorer.cash ](http://blockexplorer.cash) block explorer for all Bitcoin Cash chains. I maintain full nodes for testnet3, testnet4, chipnet, tempnet and of course mainnet – with public fulcrum/electrum services on each. The BlockExplorer website isn’t built just to be a great explorer to use (although it is and will be improved more), it’s built as a proof of concept of my connector (.cash) libraries – what used to be called FloweeBridge, but it’s grown way beyond just Flowee. And BlockExplorer runs against a very custom version of Flowee the Hub called Rapids. What I think is amazing, is the speed of these binary APIs. And with a few additional generalized indexes on Rapids that Flowee doesn’t (yet?) have, I was able to build a block explorer that doesn’t even use any databases of its own and doesn’t have much BCH logic in it either. The entire chain abstracted by the connector library. And yet it can serve a whole lot of requests per second so I don’t even have to ban the webcrawlers – I just see them as a free stress test. What other blockexplorer do we have on BCH that is able to do that?
+>
+>It’s a lot of infrastructure, and it’s being built part-time beside a full-time job and a busy personal life. It’s built for a reason (and the reason isn’t to provide the explorer or the aquarium, they are just fun proof of concepts and test cases). I’m building something that I am genuinely excited for, and I’m keeping under wraps what that is other than that it already works as a proof of concept.
+>
+>So this is the lens through which I am viewing the 1-minute block proposal.
+>
+>Of course, 1-minute blocks are already working on Rapids, and through Connector, and on [BlockExplorer](https://bitcoincashresearch.org/t/tempnet-2027-chipnet-upgrade-pre-upgrade-testing/2173/15). So why do I still disapprove? For one, because it increases the full header sync by a factor of 10. Traffic, compute and storage all increases by an order of magnitude, so this impacts all SPV solutions. Although we can handwave away that factor 10 by calling it minimal in absolute terms of bytes, it does mean that BCH will need 10x as many servers to serve the same amount of SPV users in the future, and users will need 10x as much bandwidth and compute. (storage is solveable). It means that slow connections can no longer carry the headers, which is [the argument I made ](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/149) about NFC devices synching their SPV-style wallet trustlessly when only connecting with a terminal very briefly.
+>
+>Nobody has produced such a payment system, and now likely no-one will. The point is mainly to look not only at what is seen, but also at what is unseen. The system that will never be built is a real cost, yet it will never be measured. I acknowledge that this argument cuts both ways – what will never be built on 10-minute blocks that would be built on 1-minute blocks would remain unseen if we never make the change.
+>
+>There’s also the ‘my plate is full’ argument. Even though much of my code will work fine with the one-minute blocks, I take Tom’s position seriously. It impacts me a whole lot more than many others in this space. Like many people, he spends his free time voluntarily producing amazing codebases others can use. If we lose Flowee (Hub and Pay) from the ecosystem, that is a massive loss. I have no desire to fill that void, even though the value of my infrastructure projects is impacted massively by Flowee leaving the scene. In the past, I’ve worked with Tom to bring Flowee the Hub the updates it needed, and it has been in sync with the network since last may’s upgrade. I’m however not going to ‘take over’ that project. I just don’t have the time or mindspace or patience and skills for that. Losing Flowee devalues all the work I have done over the past many years. Yes Rapids is based on Flowee, but it’s a fast-moving stream where I don’t care for backwards compatibility and don’t worry about how a change might impact someone else. It’s a selfish branch, deliberately so. Don’t expect it to replace Hub, it won’t.
+>
+>I don’t deny that it’s subjectively nice to see a block come in fast. I honestly enjoy that part of tempnet. It feels good. But what does it solve for me, and how does that compare to the costs to me? I’ve fallen in love with Bitcoin (and after the split BCH), and it always had a 10-minute block. That’s never been an issue, and it didn’t suddenly become one. There can be good and balanced reasons to turn BCH into something it wasn’t, but nothing fundamentally broke that needed fixing. BCH is doing perfectly what it was designed to do. The system didn’t break; the economic model didn’t break. The benefits and the costs are not equally distributed, I don’t consider myself getting the deal of a lifetime here.
+>
+>If the community moves ahead, I’ll accept that decision. I’ll do my part for my projects but won’t take on more because of it.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/JohnGalt">John Galt</a>,
+<a href="http://aquarium.cash/">aquarium.cash</a>,
+<a href="http://blockexplorer.cash/">blockexplorer.cash</a>,
+<a href="https://codeberg.org/JohnGalt/rapids/">rapids</a>.
+<a href="https://bitcoincashresearch.org/t/2095/181">(source)</a>
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/2095/182
