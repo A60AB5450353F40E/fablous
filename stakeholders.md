@@ -206,6 +206,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitcoinCash.org](https://bitcoincash.org/) | | | | ✔ | 2023, 2025, 2026 |
 | [BitcoinCashClient](https://github.com/david-shattuck/BitcoinCashClient) | ✔ | | | | 2025, 2026 |
 | [BitcoinCashPool](https://bitcoincashpool.org/) | | | | ✔ | |
+| [BitcoinCashTokyo](https://forum.bitcoincash.tokyo/) | ✔ | | | | |
 | [BitcoinCash GlobalLotto](https://bitcoincashgloballotto.com/) | ✔ | | | | 2026 |
 | [BitcoinOutLoud](https://www.youtube.com/@BitcoinOutLoud) | | | | ✔ | 2025, 2026 |
 | [BitcoinVN](https://bitcoinvn.io/) | ✔ | | | | 2023, 2025, 2026 |
@@ -1088,6 +1089,22 @@ Paul Chandler,
 <a href="https://github.com/BitCANN/bitcann-contracts">BitCANN</a>,
 <a href="https://github.com/OpenCashDAO/opencashdao-contracts">OpenCashDAO</a>.
 (source: private message, 2026-11-13)
+</p>
+
+---
+
+>I’ve had Cauldron swaps fail multiple times due to contention in the same pool from other users, and then having to wait it out for the next block confirmation, so I’m looking forward to this being less of an issue.
+>
+>I shared the concerns outlined in the “Not Yet” essay but with recent increased effort from the superb engineers across the community, it looks to be now achievable safely.
+>
+>The Bitcoin Cash Tokyo meetup and community hereby announces support for Bitcoin Cash CHIP-2025-03 and 1-minute blocks.
+>
+>Go BCH!
+
+<p align="right">&mdash;
+<a href="https://forum.bitcoincash.tokyo/u/bigV">bigV</a>.
+<a href="https://forum.bitcoincash.tokyo/">BitcoinCashTokyo</a>.
+([source](https://forum.bitcoincash.tokyo/d/292-one-minute-blocks/4))
 </p>
 
 ### Neutral
