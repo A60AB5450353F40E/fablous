@@ -164,7 +164,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Antpool](https://www.antpool.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [AnyHedge](https://anyhedge.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Aptissio](https://www.aptissio.com/) | ✔ | | | | 2024, 2025, 2026 |
-| [awesomebitcoin.cash](https://awesomebitcoin.cash/) | ✔ (1) | | | | 2023, 2024, 2025, 2026 |
+| [awesomebitcoin.cash](https://awesomebitcoin.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [badgers.cash](https://badgers.cash) | | | | ✔ | 2025, 2026 |
 | [Ballet Global](https://www.ballet.com/) | | | | ✔ | 2025, 2026 |
 | [BCH Blaze](https://x.com/bchblaze) | ✔ | | | | 2026 |
@@ -182,7 +182,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [bch.info](https://bch.info/) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [BCHExplorer.info](https://bchexplorer.info/) | ✔ | | | | 2025, 2026 |
 | [BCHNinja](https://bch.ninja/) | ✔ (1) | | | | 2024, 2025, 2026 |
-| [BCHWorks.com](https://bchworks.com/) | ✔ (1) | | | | 2023, 2025, 2026 |
+| [BCHWorks.com](https://bchworks.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | ✔ | | | | 2025, 2026 |
 | [BCMR Indexer](https://github.com/paytaca/bcmr-indexer) | ✔ | | | | 2025, 2026 |
 | [bestbchwallets.com](https://www.bestbchwallets.com/) | ✔ | | | | 2023, 2025, 2026 |
@@ -237,7 +237,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CashTokens Studio](https://cashtokens.studio/) | ✔ | | | | 2025, 2026 |
 | [CashTokens.org](https://cashtokens.org/) | | | | ✔ | 2024, 2025, 2026 |
 | CasualBCH Podcast | | | | ✔ | 2025, 2026 |
-| [CatDex](https://vox.cash/cat) | ✔ (1) | | | | 2026 |
+| [CatDex](https://vox.cash/cat) | ✔ | | | | 2026 |
 | [Cauldron](https://www.cauldron.quest/) | ✔ | | | | 2024, 2025, 2026 |
 | [Chaingraph](https://chaingraph.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Code Valley](https://codevalley.com) | ✔ | | | | 2024, 2025, 2026 |
@@ -256,7 +256,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Fountainhead Cash](https://fountainhead.cash/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [Fulcrum](https://github.com/cculianu/Fulcrum) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [FundMe.cash](https://fundme.cash) | | | | ✔ | 2025, 2026 |
-| [Future Bitcoin Cash](https://futurebitcoin.cash) | ✔ (1) | | | | 2025, 2026 |
+| [Future Bitcoin Cash](https://futurebitcoin.cash) | ✔ | | | | 2025, 2026 |
 | [Gemini](https://www.gemini.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [General Protocols](https://generalprotocols.com) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [George Donnelly](https://georgedonnelly.com/) | ✔ | | | | 2023, 2025, 2026 |
@@ -295,7 +295,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Paytaca POS](https://github.com/paytaca/paytaca-pos) | ✔ | | | | 2025, 2026 |
 | [Pepi](https://pepi.cash/) | ✔ | | | | 2025, 2026 |
 | [Permissionless Software Foundation](https://psfoundation.cash/) | | | ✔ | | 2023, 2024, 2025, 2026 |
-| [photons](https://vox.cash/energy) | ✔ (1) | | | | 2026 |
+| [photons](https://vox.cash/energy) | ✔ | | | | 2026 |
 | [Poolin](https://www.poolin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Pos.cash](https://github.com/softwareverde/pos-cash) | | | | ✔ | 2023, 2025, 2026 |
 | [Prompt.cash](https://prompt.cash/) | | | | ✔ | 2023, 2025, 2026 |
@@ -307,7 +307,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Riften Labs](https://www.riftenlabs.com/) | ✔ | | | | 2025, 2026 |
 | [Rostrum](https://gitlab.com/bitcoinunlimited/rostrum) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [rust-bitcoincash](https://gitlab.com/rust-bitcoincash/rust-bitcoincash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [SAFAs](https://vox.cash/) | ✔ (1) | | | | 2026 |
+| [SAFAs](https://vox.cash/) | ✔ | | | | 2026 |
 | [SatoshiDice](https://satoshidice.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [ScanToPay.cash](https://scantopay.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [ShapeShift](https://shapeshift.com/) | | | | ✖ | 2023, 2025, 2026 |
@@ -328,13 +328,13 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [TokenStork](https://tokenstork.com/) | ✔ | | | | 2025, 2026 |
 | [Toomim Bros Bitcoin Mining Concern Ltd.](https://toom.im/) | | | | ✔ | 2024 |
 | [True Node](https://truenode.xyz/) | ✔ | | | | 2026 |
-| [Unspent Phi](https://unspent.app/) | ✔ (1) | | | | 2024, 2025, 2026 |
-| [Unspent.cash](https://unspent.cash/) | ✔ (1) | | | | 2025, 2026 |
+| [Unspent Phi](https://unspent.app/) | ✔ | | | | 2024, 2025, 2026 |
+| [Unspent.cash](https://unspent.cash/) | ✔ | | | | 2025, 2026 |
 | [Upbit](https://www.upbit.com) | | | | ✖ | 2024, 2025, 2026 |
 | [vegabch](https://github.com/hosseinzoda/vegabch) | ✔ | | | | 2026 |
 | [ViaBTC](https://www.viabtc.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Visionati](https://visionati.com/) | | | | ✔ | 2023, 2025, 2026 |
-| [Vox.cash](https://vox.cash/) | ✔ (1) | | | | 2026 |
+| [Vox.cash](https://vox.cash/) | ✔ | | | | 2026 |
 | [Watchtower](https://watchtower.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [whatisbitcoin.cash](https://whatisbitcoin.cash) | ✔ | | | | 2026 |
 | [XULU.TECH](https://xulu.tech/) | ✔ (1) | | | | 2025, 2026 |
@@ -402,17 +402,45 @@ Meme Master, High Priest of BCash.
 
 ---
 
->Approve of the concept, if implementation is ready in time.
+>>I am ok with this upgrade. In fact if for some random reason we *don’t* do it, it still might be useful to merge the tick abstraction *anyway* now in order to keep the options open.
 >
->… with notes about future height nomenclature
+>Based on this statement from @cculianu , I APPROVE of the Fab(u)lous! CHIP.
 >
->>Rather than decimal blocks going forward, interfaces could do a 10x block number increase at activatoin and retroactively convert block numbers to the new 10x format. That would greatly simplify the arithmetic by keeping block height conversion linear to genesis. To convert between pre- and post 10 min blocks would be a simple div 10, instead of a linear intercept to the activation height. Old Block New Block Tick 1 10 600 100,000 1,000,000 60,000,000 999,999 9,999,990 599,999,4…
->(https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878/12)
+>We’re very grateful to Calin for the challenging task he took on implementing this. As well as monumental task @bitcoincashautist has undertaken to sort this all out. The *Tick* abstraction will certainly pay dividends in perpetuity! BRAVO!
 >
->And a more elaborate explanation of time systems and the advantages of height based contract logic.
+>Below is a list of all the time contracts I know about and the mechanisms, we’ll want to check these on Chipnet before May.
 >
->>On bitcoin’s two “times” This is just a follow up on comments in the thread about current wallet nLocktime practices. This is an exposition of height-based computing on bitcoin, and a potential reason it may have a renaissance in the future. The bitcoin network was bootstrapped on it’s own timestamps (blocks). The height a transaction is committed to a block is the ultimate record, and most granular record, of the time it was spent. The standard Unix timestamps in a block header would never …
->(https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/167)
+>|Contract|From|Code|Variant|Haz Chipnet|
+>| --- | --- | --- | --- | --- |
+>|[Last Will Plugin](https://github.com/KarolTrzeszczkowski/Electron-Cash-Last-Will-Plugin/blob/master/last-will-plugin/last_will_contract.py)|Feb 2019|Sequence|seconds|?|
+>|[ Mecenas Plugin](https://github.com/KarolTrzeszczkowski/Mecenas-recurring-payment-EC-plugin)|Aug 2019|Sequence|seconds|?|
+>|[AnyHedge](https://gitlab.com/GeneralProtocols/anyhedge/contracts/-/blob/development/contracts/v0.9/bytecode.asm)|Oct 2020|Locktime|height|?|
+>|[Hodl](https://github.com/mainnet-pat/hodl_ec_plugin)|Jun 2021|Locktime|height|?|
+>|[Unspent Perpetuity](https://github.com/2qx/bitcoin-cash-forever)|June 2022|Sequence|height|:ballot_box_with_check:|
+>|[Unspent Faucet](https://github.com/2qx/unspent/tree/main/packages/phi/src/contract/faucet/cash)|June 2022|Sequence|height|:ballot_box_with_check:|
+>|[Unspent Annuity](https://github.com/2qx/unspent/tree/main/packages/phi/src/contract/annuity/cash)|Nov 2022|Sequence|height|:ballot_box_with_check:|
+>|[EmeraldDao](https://gitlab.com/0353F40E/emerald-dao/-/tree/main/contracts/v2-1-0)|May 2023|Locktime|?|?|
+>|[BadgerStake](https://github.com/SayoshiNakamario/BadgersStake/blob/main/BadgerStake.cash)|May 2024|Sequence|height|:ballot_box_with_check:|
+>|[FBCH](https://futurebitcoin.cash/)|Aug 2024|Locktime|height|:ballot_box_with_check:|
+>|[drip-mine](https://gitlab.com/0353F40E/drip-mine)|Jan 2025|Sequence|height|:ballot_box_with_check:|
+>|[Moria](https://gitlab.com/riftenlabs/moria/moria-contract)|May 2025|?|?|:ballot_box_with_check:|
+>|[AxeSwap](https://github.com/mainnet-pat/axeswap/tree/master)|April 2025|Sequence|either|?|
+>|[SmallDb](https://github.com/2qx/vox/blob/main/packages/small/src/template.v3.json)|July 2025|Sequence|height|:ballot_box_with_check:|
+>|[Vox](https://github.com/2qx/vox/blob/main/packages/future/src/template.v2.json)|Nov 2025|CLV & CSV|height & height|:ballot_box_with_check:|
+>|[FlowGuard](https://github.com/winsznx/flow-guard/)|Mar 2026|Locktime|seconds|?|
+>|[Payron](https://github.com/ParyonUSD/contracts/blob/67e4b16e77aa14616bf3d5a574a1abf278f03817/contract_docs/contract_safety.md#locktime-enforcement)|April 2026|Introspection|height|?|
+>|[Photon](https://github.com/2qx/vox/blob/main/packages/photon/src/template.v3.2.json)|Aug 2026|Sequence|height|:ballot_box_with_check:|
+>|[SAFA](https://bitcoincashresearch.org/t/safas-a-sha256-asic-minable-automated-token-market/2123)|TBD 2026|Sequence|height|-|
+>
+>Gitlab appears to be rate limiting me so I wasn’t able to fill in all the blanks, but may do that later.
+>
+>## Note on the looming rebranding
+>
+>This is an effort that BCA proposed in March 2025, and has no doubt been thinking on for years. It it goes forward with broad consensus, it will be something we all contributed toward and approved of.
+>
+>But if all that work gets retroactively rebranded next week in a way that is in poor taste, it’s a bit of a rug for the folks who thought they were working on a project with broad mass appeal.
+>
+>I realize forums, microphones, conferences and loyalty are not free, and the folks who sponsor things can have a lot of sway as to how things are marketed. But I strongly disapprove of taking something people invested a tremendous amount of effort in, and retroactively rebranding it in a toxic infantile way.
 
 <p align="right">&mdash;
 <a href="https://github.com/2qx">2qx</a>,
@@ -423,7 +451,7 @@ Meme Master, High Priest of BCash.
 <a href="https://vox.cash/cat">CatDex</a>,
 <a href="https://vox.cash/energy">photons</a>,
 SAFAs, etc.
-<a href=https://bitcoincashresearch.org/t/2095/22">(source)</a>
+<a href=https://bitcoincashresearch.org/t/2095/172">(source)</a>
 </p>
 
 ---
