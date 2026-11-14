@@ -1384,6 +1384,9 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/114
 <a href="https://bitcoincashresearch.org/u/codevalley">Noel Lovisa</a>,
 <a href="https://www.codevalley.com/">Code Valley Software Components Market, Emergent Coding</a>,
 <a href="https://bchcity.com/">Bitcoin Cash City</a>.
+<a href="https://bitcoincashresearch.org/t/2095/189">(source)</a>
+
+Maintainer response: https://bitcoincashresearch.org/t/2095/190
 
 ### Disapprove
 
