@@ -14,6 +14,26 @@ and later responses were solicited by directly asking using the below template.
 
 Statements from individuals acting in their own capacity are listed under Statements.
 
+In addition to CHIP owner's outreach, Jeremy (BCH Podcast) set up the [consensus.cash](https://www.consensus.cash/fablous) site to help solicit responses via social media and assist the CHIP process.
+Snapshot is provided for information, and data archived in CHIPs repository.
+
+## Consensus.cash Snapshot
+
+Snapshot on 2026-11-14, which can be reproduced [here](https://www.consensus.cash/fablous) using the "Time capsule" interface.
+
+<p align="center"><img src="img/consensus-galaxy.png"></img></p>
+
+Positions were:
+
+- Strongly support: 54
+- Support: 20
+- Neutral: 2
+- Concerned: 2
+- Strongly opposed: 3
+- Abstain / undecided: 2
+
+The data is mirrored [here](extras/consensus-cash/chip-galaxy-2026-11-14.csv).
+
 ## Request For Approval Responses
 
 The CHIP maintainer has contacted the following stakeholders for approval of this specification, using the following
