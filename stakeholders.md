@@ -189,7 +189,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH BULL](https://bchbull.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [BCH Bullet](https://thebchbullet.substack.com/) | ✔ | | | | 2026 |
 | [BCH DevSuite](https://devsuite.actorforth.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [BCH Guru](https://bch.guru/) | | | | ✔ | 2024, 2025, 2026 |
+| [BCH Guru](https://bch.guru/) | ✔ | | | | 2024, 2025, 2026 |
 | [BCH Latam](https://www.instagram.com/bchlatam/) | ✔ | | | | 2023, 2025, 2026 |
 | [BCH PUMP](https://bchpump.cash/) | ✔ | | | | 2026 |
 | [BCH-1](https://bch-1.org/) | ✔ | | | | 2026 |
@@ -1220,6 +1220,20 @@ Paul Chandler,
 
 <p align="right">&mdash;
 <a href="https://bitcart.ai/">Bitcart</a>.
+(source: private message, 2026-11-14)
+</p>
+
+---
+
+>We at Guru Labs are excited about the work to upgrade Bitcoin Cash to a 1-minute block interval!
+>For our smart contract apps this means fewer chained transactions spending a long time in the mempool, where the whole transaction chain might be undone by a competing transaction.
+>We expect this change to really improve the user experience of BCH generally and mostly solve the problem of variance in block time, where outlier blocks could take over half an hour for a first-block confirmation.
+>
+>The community reception, review and initial statements have been very reassuring.
+>We look forward to seeing 1-minute blocks activate on mainnet in May 2027!
+
+<p align="right">&mdash;
+<a href="https://bch.guru/">BCHGuru-dev</a>.
 (source: private message, 2026-11-14)
 </p>
 
