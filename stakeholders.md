@@ -124,7 +124,7 @@ Responses from open source node and virtual machine (VM) implementations that su
 | --- | :---: | :---: | :---: | :---: | --- |
 | [AlbaDsl](https://github.com/albaDsl/alba-dsl) | ✔ | | | | 2026 |
 | [BCHD](https://bchd.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Bitcoin Cash Node (BCHN)](https://bitcoincashnode.org/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Bitcoin Cash Node (BCHN)](https://bitcoincashnode.org/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Flowee](https://flowee.org/products/hub/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [Rapids](https://codeberg.org/JohnGalt/rapids/) | | ✔ | | | |
 | [Knuth](https://kth.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
@@ -209,7 +209,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitauth IDE](https://ide.bitauth.com) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitauth.com](https://bitauth.com) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [BitCANN](https://github.com/BitCANN/bitcann-contracts) | ✔ | | | | 2026 |
-| [Bitcart](https://bitcart.ai/) | | | ✔ | | 2023, 2024, 2025, 2026 |
+| [Bitcart](https://bitcart.ai/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitcash](https://github.com/pybitcash/bitcash) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | ✔ | | | | 2025, 2026 |
 | [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | ✔ | | | | 2026 |
@@ -1158,6 +1158,69 @@ Paul Chandler,
 <a href="https://chaingraph.cash/">Chaingraph</a>,
 <a href="https://libauth.org/">Libauth</a>.
 <a href="https://x.com/bitjson/status/2121342210201321658">(source)</a>
+</p>
+
+---
+
+>BCHN maintainers’ commitment to CHIP-2025-03 Faster Blocks for Bitcoin Cash
+>
+>The Bitcoin Cash Node maintainers hereby commits to implementing CHIP-2025-03 Faster Blocks for Bitcoin Cash in the next node release, for mainnet activation on May 15th, 2027.
+>
+>This upgrade has seen the most controversy among the Bitcoin Cash community since 2021, it has not been easy for us to call it given the lively discussions that are still ongoing. This change affects a much wider number of services and users, unlike many of our past upgrades.
+>
+>In contrast to other prominent upgrades like Cashtokens, various Script upgrades and ABLA, this is not an “operators must take a few minutes to upgrade, everyone else can sit tight, people who want it can then enjoy it” upgrade. From exchanges to explorers to wallets, a significant part of the ecosystem operates on assumptions of a 10-minute blocktime, so upgrade costs are higher than anything we have done so far.
+>
+>The benefits claimed are significant, but controversial: There has been no lack of skepticism towards its utility, some of them from well-known and well-respected community members and developers. As the plumbers at the base layer, we understand these concerns.
+>
+>On the other hand, it is important to understand valid arguments for the proposal. A shorter blocktime has simmered in BCH’s background all the way since 2018, so this is not a brand new proposal that came out of nowhere last year. While the reduced latency to first confirmation is of questionable use through BCH’s past, increasingly sophisticated BCH-native smart contract usecases and startups changed that in recent years.
+>
+>The CHIP has exhaustively listed comparisons of its pros and cons, and we urge as many members of the community to read them if you have not already. It is one of the longest CHIPs we have seen, and has achieved excellent coverage given what’s practically possible.
+>
+>At the end of the day, we do have to take a stand. It is our assessment that BCH is ready to activate this CHIP in May 2027.
+>
+>Let’s do this.
+>
+>For those with concerns over safety, our technical work has now matured to the point where we are reasonably sure of its stability. The fact remains that we are in extraordinarily turbulent times in terms of software safety, so we’ll urge interested parties to proactively take part in testing on Chipnet these coming months, more than any upgrade we have experienced so far.
+>
+>Common Chipnet nodes are expiring in a few days. While a proper release will come later just as they did in the past years, we have a preview release on the same consensus rules, whose source code is at
+>
+>https://gitlab.com/cculianu/bitcoin-cash-node/-/commits/blocktime/wip_preview
+>
+>and binaries only for Chipnet can be downloaded at
+>
+>https://download.bitcoincashnode.org/misc/builds/upgrade2027_temp/
+>
+>We urge all Chipnet operators and miners to upgrade your nodes ASAP. For mainnet and rest of the testnets, please sit tight and wait for a proper release a few weeks from now.
+>
+>Sincerely,
+>
+>The Bitcoin Cash Node team.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashnode.org/">Bitcoin Cash Node (BCHN)</a>.
+<a href="https://bitcoincashnode.org/en/newsroom/2026-11-14_opinion_on_faster_blocktime">(source)</a>
+</p>
+
+---
+
+>BuyHodlSell supports the Faster Blocks CHIP for Bitcoin Cash’s May 2027 upgrade.
+>
+>We see a 1-minute block target as a step toward more innovation, new use cases, and better user experiences—preparing BCH for the needs of the modern world.
+
+<p align="right">&mdash;
+<a href="https://buyhodlsell.com">BuyHodlSell</a>.
+<a href="https://x.com/buyhodlsell/status/2121591983223566388">(source)</a>
+</p>
+
+---
+
+>The idea of 1 minute blocks is definitely a good one and is the way forward for BCH
+>As a user, I am happy to wait less on confirmations in payment processors and exchanges
+>As Bitcart developer, we're ready in any case as we depend on Electron Cash
+
+<p align="right">&mdash;
+<a href="https://bitcart.ai/">Bitcart</a>.
+(source: private message, 2026-11-14)
 </p>
 
 ### Neutral

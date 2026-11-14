@@ -5,8 +5,8 @@
         Owners: bitcoincashautist (ac-A60AB5450353F40E)
         Type: Technical
         Layers: Consensus, Mining, SPV
-        Status: Proposed
-        Last Edit Date: 2026-11-12
+        Status: Accepted
+        Last Edit Date: 2026-11-14
 
 ## Contents
 
