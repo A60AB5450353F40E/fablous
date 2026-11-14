@@ -4561,6 +4561,8 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
+- v1.0.0 ([`fafaa4a9`](https://gitlab.com/0353F40E/fablous/-/commit/fafaa4a98b16f7a9daf46173457c69e429a62777), Nov 14th): Frozen consensus specification.
+
 Changes are tracked using [git commits](https://gitlab.com/0353F40E/fablous/-/commits).
 
 ## Copyright
