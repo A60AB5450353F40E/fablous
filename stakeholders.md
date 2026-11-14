@@ -197,6 +197,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BitCats Heroes Club](https://bitcatsheroes.club/) | ✔ | | | | 2025, 2026 |
 | [Bitcoin Cash Arequipa Educational Portal](https://t.me/bcharequipa) | ✔ | | | | 2026 |
 | [Bitcoin Cash Argentina](https://bitcoincashargentina.com/) | ✔ | | | | 2024, 2025, 2026 |
+| [Bitcoin Cash City](https://bchcity.com/) | | | ✔ | | 2024, 2025, 2026 |
 | [Bitcoin Cash Explorer](https://explorer.salemkode.com/) | ✔ | | | | 2025, 2026 |
 | [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Transaction Aquarium](https://aquarium.cash/) | | ✔ | | | |
@@ -242,7 +243,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [CatDex](https://vox.cash/cat) | ✔ | | | | 2026 |
 | [Cauldron](https://www.cauldron.quest/) | ✔ | | | | 2024, 2025, 2026 |
 | [Chaingraph](https://chaingraph.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
-| [Code Valley](https://codevalley.com) | ✔ | | | | 2024, 2025, 2026 |
+| [Code Valley (Emergent Coding)](https://codevalley.com) | | | ✔ | | 2024, 2025, 2026 |
 | [Coinbase](https://www.coinbase.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbooth](https://coinbooth.io/) | | ✔ | | | 2023, 2025, 2026 |
 | [Coincheck](https://coincheck.com/) | | | | ✔ | 2023, 2025, 2026 |
@@ -283,7 +284,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Maxbit Digital Asset](https://www.maxbit.com/) | ✔ | | | | 2026 |
 | [Maxme](https://www.maxme.co.th/) | ✔ | | | | 2026 |
 | [Melroy's BCH Explorer](https://explorer.melroy.org) | | | ✔ | | 2024, 2025, 2026 |
-| [Memo Technology, Inc.](https://memo.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
+| [Memo Technology, Inc.](https://memo.cash/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [MEXC](https://www.mexc.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [Mining-Dutch](https://www.mining-dutch.nl/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [minisatoshi.cash](https://minisatoshi.cash/) | ✔ | | | | 2025, 2026 |
@@ -1347,6 +1348,23 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/114
 <a href="https://melroy.org">Melroy A. van den Berg</a>,
 <a href="https://explorer.melroy.org">BCH Explorer</a>.
 
+---
+
+>I am Australia’s greatest Bitcoin Cash advocate, lobbyist for Bitcoin Cash as Australian legal tender, founder, custodian, and defender of Bitcoin Cash City, creator of Code Valley software components market, and currently responsible for greater than 22% of all Bitcoin Cash blockchain economic activity world-wide.
+>
+>My position on the **CHIP-2025-03 Faster Blocks for Bitcoin Cash** is **Neutral** for the following reasons:
+>
+>1. **Impact** : Moving to 1m blocks will not impact me, my businesses, technology partners, merchants of the Bitcoin Cash City, or any users I know of. I will be surprised if any merchant will notice any change should the CHIP go ahead. The killer app for Bitcoin Cash is CASH and our superpower is 0-conf. Moving to one minute blocks will not change the extraordinary speed and utility of 0-conf in any way. I disagree that 1minute blocks will reduce 0-conf risk as the bulk of the 0-conf risk occurs in the first second after the transaction is broadcast. Merchants already have excellent tools to detect DS fraud (even without DS proofs), make an arrest etc., regardless of which transaction is eventually confirmed.
+>2. **Nostalgia** : While 10min blocks is mentioned in the Bitcoin whitepaper, I note it is only by way of an example in **Se** **ction 7 – Reclaiming Disk Space** . However 10min blocks was selected by Satoshi and embodied in the first node implementation and I consider this parameter a tangible link to Bitcoin Cash’s roots as the real Bitcoin and legitimate custodian of the Bitcoin mission. After the hijacking, Bitcoin Cash took the high moral ground of restoring the original cash properties of Bitcoin. It might only be me, but I would love to maintain this link with Bitcoin for the day when Bitcoin Cash is again called Bitcoin.
+>3. **Resources** : Moving to 1 minute blocks effectively increases the block header size 10 fold compared to its transaction content. While this is hardly a showstopper for me, and would of course be barely noticeable when that happy day arrives whereupon Bitcoin Cash has overtaken the world’s credit card processors and is fielding ~2.2 GB blocks, we are advocates for on-chain scaling, and I feel we should be constantly improving our block efficiency at every step.
+>
+>While I personally respectfully disapprove of this CHIP, I register **Neutral** and hope others may realise an advantage outweighing weakening our link to the original Bitcoin. I respect the CHIP process and will do my utmost to support whichever outcome succeeds. I want to thank Calin Culianu and bchautist, and many others for the enormous effort put into this CHIP. It is an impressive body of work and another great example of the extraordinary performance of our unique governance model. Anyone taking a look at this, or any other CHIP, will be compelled to cite Bitcoin Cash as the leading candidate for global money. While not an obvious feature, our governance provides businesses and industry the quiet confidence to proceed with Bitcoin Cash plans, development, and adoption knowing the Bitcoin mission is in safe hands.
+
+<p align="right">&mdash;
+<a href="https://bitcoincashresearch.org/u/codevalley">Noel Lovisa</a>,
+<a href="https://www.codevalley.com/">Code Valley Software Components Market, Emergent Coding</a>,
+<a href="https://bchcity.com/">Bitcoin Cash City</a>.
+
 ### Disapprove
 
 >Disapprove.
@@ -1498,3 +1516,12 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/123
 </p>
 
 Maintainer response: https://bitcoincashresearch.org/t/2095/182
+
+---
+
+>Memo never supports any CHIPs. Only changes BCH needs is to increase limits, like OP_RETURN size. On top of that, changing block time is a particularly bad idea.
+
+<p align="right">&mdash;
+<a href="https://memo.cash/">memo.cash</a>.
+<a href="https://memo.cash/a/703b28fb7d">(source)</a>
+</p>
