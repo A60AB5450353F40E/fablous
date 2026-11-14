@@ -116,9 +116,6 @@ Independent contributor (https://gitlab.com/A60AB5450353F40E)
 
 Responses have been logged by the maintainer and are presented below.
 
-Note for the tables below:
-- (1) conditional (see statement)
-
 ### Node & VM Implementations
 
 Responses from open source node and virtual machine (VM) implementations that support Bitcoin Cash.
@@ -161,7 +158,7 @@ Responses from wallets that support Bitcoin Cash.
 | [Paytaca](https://www.paytaca.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [PurelyPeer](https://purelypeer.cash/) | ✔ | | | | 2026 |
 | [Satochip](https://satochip.io/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Selene Wallet](https://selene.cash/) | ✔ (1) | | | | 2024, 2025, 2026 |
+| [Selene Wallet](https://selene.cash/) | ✔ | | | | 2024, 2025, 2026 |
 | [Stack Wallet](https://stackwallet.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Trezor](https://trezor.io/) | | | | ✖ | 2023, 2024, 2025, 2026 |
 | [Trust Wallet](https://trustwallet.com/) | | | | ✔ | 2023, 2025, 2026 |
@@ -201,7 +198,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [BCH.games](https://bch.games/) | | | | ✔ | 2023, 2025, 2026 |
 | [bch.info](https://bch.info/) | | | ✔ | | 2023, 2024, 2025, 2026 |
 | [BCHExplorer.info](https://bchexplorer.info/) | ✔ | | | | 2025, 2026 |
-| [BCHNinja](https://bch.ninja/) | ✔ (1) | | | | 2024, 2025, 2026 |
+| [BCHNinja](https://bch.ninja/) | ✔ | | | | 2024, 2025, 2026 |
 | [BCHWorks.com](https://bchworks.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [BCMR Generator](https://github.com/mr-zwets/bcmr-generator) | ✔ | | | | 2025, 2026 |
 | [BCMR Indexer](https://github.com/paytaca/bcmr-indexer) | ✔ | | | | 2025, 2026 |
@@ -242,7 +239,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Blockchair](https://blockchair.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BlockExplorer.cash](https://blockexplorer.cash/) | | ✔ | | | |
 | [Blockonomics](https://www.blockonomics.co/) | | | | ✔ | 2023, 2025, 2026 |
-| [Bmap.app](https://bmap.app/) | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
+| [Bmap.app](https://bmap.app/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [Buy Hodl Sell](https://buyhodlsell.com/) | ✔ | | | | 2023, 2025, 2026 |
 | [Cash-Ninjas](https://ninjas.cash/) | | | | ✔ | 2024, 2025, 2026 |
 | [CashAccounts](https://gitlab.com/cash-accounts) | ✔ | | | | 2023, 2024, 2025, 2026 |
@@ -293,7 +290,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Hur project](https://hur-project.gitlab.io/hur-freelancers/) | ✔ | | | | 2025, 2026 |
 | [IPFS-BCH](https://ipfs-bch.pat.mn/) | ✔ | | | | 2025, 2026 |
 | [Johoe's Mempool Statistics](https://jochen-hoenicke.de/queue/) | | | | ✔ | 2023, 2024, 2025, 2026 |
-| [Kallisti.cash](https://kallisti.cash/) | ✔ (1) | | | | 2025, 2026 |
+| [Kallisti.cash](https://kallisti.cash/) | ✔ | | | | 2025, 2026 |
 | [Knuth Libraries](https://github.com/k-nuth) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Konk](https://konk.market/) | ✔ | | | | 2026 |
 | [Kraken](https://kraken.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -349,7 +346,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [SwiftFulcrum](https://github.com/58opals/SwiftFulcrum) | | | | ✔ | 2025, 2026 |
 | [Taiwan Bitcoin Cash (台灣比特幣現金)](https://twbitcoin.cash/) | ✔ | | | | 2025, 2026 |
 | [TapSwap](https://tapswap.cash) | ✔ | | | | 2025, 2026 |
-| [The Real Bitcoin Club](https://therealbitcoin.club/) | | ✔ (1) | | | 2023, 2024, 2025, 2026 |
+| [The Real Bitcoin Club](https://therealbitcoin.club/) | | ✔ | | | 2023, 2024, 2025, 2026 |
 | [The Reapers](https://reapers.cash/) | | | | ✔ | 2025, 2026 |
 | [THORSwap](https://thorswap.finance/) | | | | ✔ | 2023, 2025, 2026 |
 | [Tipb.ch](https://tipb.ch) | | | | ✔ | 2025, 2026 |
@@ -367,7 +364,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Watchtower](https://watchtower.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [whatisbitcoin.cash](https://whatisbitcoin.cash) | ✔ | | | | 2026 |
 | [WhiteBIT](https://whitebit.com/) | | | | ✔ | 2023, 2025, 2026 |
-| [XULU.TECH](https://xulu.tech/) | ✔ (1) | | | | 2025, 2026 |
+| [XULU.TECH](https://xulu.tech/) | ✔ | | | | 2025, 2026 |
 
 ## Statements
 
@@ -603,6 +600,20 @@ Follow-up:
 >Signature: IPD5rtayVFdhmRutpzpmC+T2OTxT83ekUwDf9p1Nsm/5MgFqCvTbZktJH8lBloFEkfCOucDHgm7hqOazSQa5T/A=
 >Public Address: bitcoincash:qzvj8dvrj52fmnwcxz2dd2e2tgnmgze47u099rchsf
 
+Follow-up:
+
+>I've been running a tempnet lab to gather live data on the upcoming BCH Faster Blocks upgrade before deployment.
+>
+>tempnet.bch.ninja
+>
+>You can broadcast a random transaction on tempnet and chipnet and watch your transaction get mined in real time.
+>
+>We're also measuring how ABLA and DAA respond as well as time-to-first-confirmation in terms of both blocks and wallclock time.
+>
+>Running this lab has effectively squashed any remaining unease I had about the upgrade! Check it out - suggestions welcome.
+>
+>5 more days until lock-in!
+
 <p align="right">&mdash;
 <a href="https://x.com/kzkallisti">kzKallisti</a>,
 <a href="https://Kallisti.cash">Kallisti.cash</a>,
@@ -611,7 +622,8 @@ Follow-up:
 Selene Technology LLC,
 <a href="https://xulu.tech">XULU.TECH LLC</a>,
 <a href="https://bch.ninja">BCH Ninja</a>.
-<a href="https://bitcoincashresearch.org/t/2095/33">(source)</a>
+<a href="https://bitcoincashresearch.org/t/2095/33">(source 1)</a>
+<a href="https://x.com/kzKallisti/status/2120263064217936297">(source 2)</a>
 </p>
 
 ---
