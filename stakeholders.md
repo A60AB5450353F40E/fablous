@@ -14,7 +14,7 @@ and later responses were solicited by directly asking using the below template.
 
 Statements from individuals acting in their own capacity are listed under Statements.
 
-In addition to CHIP owner's outreach, Jeremy (BCH Podcast) set up the [consensus.cash](https://www.consensus.cash/fablous) site to help solicit responses via social media and assist the CHIP process.
+In addition to CHIP owner's outreach, Jeremy (Bitcoin Cash Podcast) set up the [consensus.cash](https://www.consensus.cash/fablous) site to help solicit responses via social media and assist the CHIP process.
 Snapshot is provided for information, and data archived in CHIPs repository.
 
 ## Consensus.cash Snapshot
