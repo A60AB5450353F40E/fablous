@@ -324,7 +324,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [photons](https://vox.cash/energy) | ✔ | | | | 2026 |
 | [Poolin](https://www.poolin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Pos.cash](https://github.com/softwareverde/pos-cash) | | | | ✔ | 2023, 2025, 2026 |
-| [Prompt.cash](https://prompt.cash/) | | | | ✔ | 2023, 2025, 2026 |
+| [Prompt.cash](https://prompt.cash/) | ✔ | | | | 2023, 2025, 2026 |
 | [python-bitcoincash](https://github.com/dagurval/python-bitcoincash) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [rbch](https://github.com/Rucknium/rbch) | | | | ✔ | 2023, 2025, 2026 |
 | [Read.cash](https://read.cash/) | ✔ | | | | 2023, 2024, 2025, 2026 |
