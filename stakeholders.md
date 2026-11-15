@@ -19,20 +19,20 @@ Snapshot is provided for information, and data archived in CHIPs repository.
 
 ## Consensus.cash Snapshot
 
-Snapshot on 2026-11-14, which can be reproduced [here](https://www.consensus.cash/fablous) using the "Time capsule" interface.
+Snapshot on 2026-11-15, which can be reproduced [here](https://www.consensus.cash/fablous).
 
 <p align="center"><img src="img/consensus-galaxy.png"></img></p>
 
 Positions were:
 
 - Strongly support: 54
-- Support: 20
+- Support: 21
 - Neutral: 2
-- Concerned: 2
+- Concerned: 1
 - Strongly opposed: 3
 - Abstain / undecided: 2
 
-The data is mirrored [here](extras/consensus-cash/chip-galaxy-2026-11-14.csv).
+The data is mirrored [here](extras/consensus-cash/chip-galaxy-2026-11-15.csv).
 
 ## Request For Approval Responses
 
