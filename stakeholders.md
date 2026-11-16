@@ -219,7 +219,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Bitcoin Cash Podcast](https://bitcoincashpodcast.com/) | ✔ | | | | 2023, 2024, 2025, 2026 |
 | [Bitcoin Cash Transaction Aquarium](https://aquarium.cash/) | | ✔ | | | |
 | [Bitcoin Cash TV](https://bitcoincashtv.com/) | | | | ✔ | 2025, 2026 |
-| [Bitcoin Jason](https://jasonbch.com/) | | | | ✖ | 2024 |
+| [Bitcoin Jason](https://bitcoinjason.com/) | | | ✔ | | 2024 |
 | [Bitcoin.com](https://bitcoin.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [BitcoinCash.org](https://bitcoincash.org/) | | | | ✔ | 2023, 2025, 2026 |
 | [BitcoinCashClient](https://github.com/david-shattuck/BitcoinCashClient) | ✔ | | | | 2025, 2026 |
