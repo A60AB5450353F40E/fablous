@@ -306,10 +306,13 @@ std::vector<TimelockVec> makeVectors() {
          /* release = */ 1'000'001,
          {{0, false}, {1'000'000, false}, {1'000'001, true}, {2'000'000, true}},
          {},
-         "Time-mode nLockTime (>= LOCKTIME_THRESHOLD), far ahead of any block "
-         "timestamp: the harness supplies nBlockTime = 0, so the pre-activation "
-         "time-mode arm reports non-final everywhere at or below H_a. The "
-         "exemption covers the time-mode arm too, but only from H_a + 1.",
+         "Time-mode nLockTime (>= LOCKTIME_THRESHOLD), evaluated with the "
+         "harness default nBlockTime = 0, so the pre-activation time-mode arm "
+         "reports non-final everywhere at or below H_a. The value is only a "
+         "time-mode marker: as a timestamp it is in 1989, so a real lock-time "
+         "cutoff would make it final by the ordinary rule; timeModeVectors "
+         "holds the rows with a realistic cutoff. The exemption covers the "
+         "time-mode arm too, but only from H_a + 1.",
          /* subjectIsCoinbase = */ true},
 
         {"lock_coinbase_zero_sequence", "activation_1M", VecKind::Locktime,
