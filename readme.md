@@ -2167,7 +2167,9 @@ vectors: `nLockTime == 0` is final everywhere, and a transaction whose inputs
 are all `SEQUENCE_FINAL` is final regardless of `nLockTime` — the absolute
 locktime only binds when at least one input opts in with a non-final sequence.
 Time-mode `nLocktime`, time-mode BIP 68, and the `LOCKTIME_THRESHOLD` split are
-unchanged and out of scope.
+unchanged. Time-mode BIP 68 is out of scope; time-mode `nLocktime` and the
+split are pinned only where they meet the coinbase exemption and at the split
+itself (`lock_height_mode_max` in `vectors`, and the `timeModeVectors` list).
 
 `timelock.json` contains:
 
@@ -2178,11 +2180,46 @@ unchanged and out of scope.
   ticks.
 - `vectors`: one entry per scenario, keyed by `kind` (`locktime`, `sequence`,
   or `maturity`), with its arguments, the hand-derived `releaseBlock`, and
-  block/mempool spot checks. Coverage spans legacy equivalence (600-tick
+  block/mempool spot checks. No row here carries a block time: the time-mode
+  arm is evaluated with block time 0, and `releaseBlock` is always a decimal
+  string. Coverage spans legacy equivalence (600-tick
   release at `L+1`, `c+n`, `c+100`), the activation boundary (including the
   CHIP's worked example of `nLocktime = 1,000,011` releasing at block
   1,000,111), straddling cases funded before activation and released at it,
-  and off-grid thresholds inside 300-tick segments.
+  and off-grid thresholds inside 300-tick segments. The `lock_coinbase_*`
+  vectors pin the coinbase exemption and its start at `H_a + 1`. Further
+  boundary rows: the largest height-mode `nLockTime`
+  (`lock_height_mode_max`), a zero relative lock (`seq_post_n0_fund_Ha`), and
+  a maturity mempool check at tip `H_a` (`mat_post_mempool_tip_Ha`), where
+  the block count and `T(tip) + tau(tip)` both accept a spend the schedule
+  rejects.
+- `timeModeVectors`: time-mode `locktime` vectors, kept in a list of their own
+  so that `vectors` keeps its shape. The row layout is the same, plus
+  `args.blockTime`, which is absent from `vectors` and applies only here: the
+  value the time-mode arm compares against (final iff `lockTime < blockTime`),
+  supplied unchanged at every block and mempool check of that vector. Under
+  BIP 113 a node passes the median-time-past of the evaluated block's parent
+  there (for the mempool, of the tip), not the block's own timestamp.
+  `releaseBlock` is the smallest block at which the predicate holds given
+  that constant `blockTime`, or `null` if it holds at no block
+  (`lock_noncoinbase_time_mode_twin`).
+  In these vectors the exemption gate is by height (`b > H_a`) and independent
+  of `blockTime`. A node derives both from the same median-time-past, so a
+  consumer must set its activation gate separately from the cutoff it passes.
+  The supplied 1,800,000,000 is before activation for an activation time of
+  15 May 2027 (1,810,382,400, mainnet). A consumer that derives its activation
+  gate from the same time must use parameters whose activation time is later
+  than the cutoff (so not chipnet's earlier activation time, 1,794,744,000),
+  or set the gate by height as these vectors do. It is not the cutoff a chain
+  has at `H_a + 1`, which is at least the activation time. For
+  that reason the two rows that pin the exemption use an `nLockTime` far past
+  activation (2,000,000,001): `lock_coinbase_time_mode_above` is non-final at
+  `H_a` and exempt at `H_a + 1`, and `lock_noncoinbase_time_mode_twin`, the
+  same fields on a non-coinbase, stays non-final, under any cutoff a chain can
+  have around the upgrade. `lock_coinbase_time_mode_equal` and `_below` pin
+  the strict `<` at `H_a` (equal to the cutoff binds, one below is final), and
+  `lock_time_mode_min` is the smallest time-mode value, final under the
+  supplied cutoff where `lock_height_mode_max`, one lower, is height-mode.
 
 Running `./timelock_ticks_test` verifies the shared evaluators against all of
 the above; running `./timelock_ticks_test --generate` emits
@@ -2252,8 +2289,9 @@ emitted as decimal satoshi strings.
   regtest (150), the corresponding era lengths in ticks (126,000,000 and
   90,000), the base subsidy, and the last nonzero era for each interval tested.
 - `schedules`: the default 600-tick schedule, the activation schedule
-  `{1,000,000, 60}`, a 3-second change at block 123,456, and a 1-second
-  schedule from block 1.
+  `{1,000,000, 60}`, a 3-second change at block 123,456, a 1-second
+  schedule from block 1, and `tau60_0`, a 60-tick schedule from block 1 that
+  only the regtest rows of `blockSpotChecks` use.
 - `halvingsLegacy` / `halvingsActivation`: for each halving 1–33, the boundary
   chunk and tick, the boundary height, and the subsidy and halving count either
   side of the transition. The halving *tick* is schedule-independent; the
@@ -2266,7 +2304,15 @@ emitted as decimal satoshi strings.
   nonzero, and first zero halving.
 - `cumulativeLegacy` / `cumulativeActivation`: the running total after each
   era, so the minted supply curve is checkable era by era.
-- `totals`: the grand total for each schedule.
+- `totals`: the grand total for each schedule (not `tau60_0`).
+- `blockSpotChecks`: single blocks, each with its schedule, its
+  `chunksPerEra` (210,000 or 150), height, end tick, chunk, interval, subsidy
+  and halving count: genesis on every schedule; `H_a` and `H_a + 1` on the
+  activation schedule; the ninth and tenth block of chunk 1,050,000, the first
+  chunk of era 5, which both pay the era-5 subsidy whereas a raw-tick key
+  would still pay the ninth (height 1,499,999) the era-4 subsidy; and the
+  blocks either side of regtest's first halving at a 60-tick interval, the
+  only emitted rows with a 150-chunk era.
 
 The pins span five properties: tau-600 equivalence with the legacy height
 formula at every height up to four halvings; the truncated range-`/10`

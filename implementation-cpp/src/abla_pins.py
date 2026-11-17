@@ -798,6 +798,11 @@ def verify_json(path, ck):
     scfg = Config(default_block_size=32_000_000, fixed_size=False)
     for rec in data["validation"]["state"]:
         if rec["defaultCtor"]:
+            # The row carries the values a default-constructed State holds:
+            # zero size, control and elastic, and the base interval.
+            ck.eq("json.validation.state.%s.fields" % rec["name"],
+                  (int(rec["blockSize"]), int(rec["epsilon"]),
+                   int(rec["beta"]), int(rec["tau"])), (0, 0, 0, BASE))
             st = TicksState(scfg, 0, 0, 0, BASE)
         else:
             st = TicksState(scfg, int(rec["blockSize"]), int(rec["epsilon"]),
