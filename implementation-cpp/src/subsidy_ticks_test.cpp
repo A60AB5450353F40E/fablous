@@ -21,14 +21,19 @@
 //   (f) regtest's 150-chunk era: era length, halving boundary, era totals, and
 //       tau-600 equivalence. The BCH networks all use 210,000 chunks, so this
 //       is the only place the parameter is exercised at another value.
+//   (g) per-block boundary rows (blockSpotChecks): genesis on every schedule,
+//       the blocks either side of activation, two blocks inside the first
+//       chunk of an era on the 60-tick schedule, and a regtest halving at
+//       tau 60. Hand-derived pins, see makeBlockSpotChecks().
 //
 // The chunk keying is the load-bearing part: with a raw tick/(600*chunksPerEra)
 // key the activation total would be 21,000,002.5395 BCH, above the cap.
 //
 // Every named schedule in this file belongs to a BCH network, which uses
 // 210,000 chunks per era, so the tables and totals below are all emitted under
-// HalvingSchedule::BCH(). Regtest (150 chunks) is pinned in the self-test only;
-// its vectors would need their own tables to be useful to a consumer.
+// HalvingSchedule::BCH(). Regtest (150 chunks) is pinned in the self-test, and
+// in the emitted vectors only by the blockSpotChecks rows that name 150 chunks
+// per era; full regtest tables are not emitted.
 
 #include "subsidy_ticks.h"
 
@@ -58,6 +63,10 @@ struct NamedSchedule {
     // k = 1, the last nonzero era, and the first zero era. The value is the
     // uniform post-change target time, used to locate the last nonzero era.
     uint64_t spotTau = 0;
+    // Used only by blockSpotChecks rows evaluated under regtest's 150-chunk
+    // era: listed in `schedules`, but left out of the BCH-era structure checks
+    // and of `totals`.
+    bool regtestOnly = false;
 };
 
 std::vector<NamedSchedule> makeSchedules() {
@@ -66,6 +75,79 @@ std::vector<NamedSchedule> makeSchedules() {
         {"activation_1M", {{1'000'000, 60}}},
         {"tau3_123456", {{123'456, 3}}, 3},
         {"tau1_0", {{0, 1}}, 1},
+        {"tau60_0", {{0, 60}}, 0, /*regtestOnly=*/true},
+    };
+}
+
+// Per-block boundary rows. Every value is a hand-derived pin; verifyAll()
+// checks the reference against all of them.
+struct BlockSpotCheck {
+    const char *name;
+    const char *schedule;
+    uint64_t chunksPerEra; // 210,000 (BCH networks) or 150 (regtest)
+    uint64_t height;
+    uint64_t tick;  // end tick of the block
+    uint64_t chunk; // ceil(tick / 600)
+    uint64_t tau;
+    uint64_t halvings;
+    uint64_t subsidySats;
+    const char *note;
+};
+
+std::vector<BlockSpotCheck> makeBlockSpotChecks() {
+    return {
+        // ---- genesis, every schedule ----
+        {"genesis_empty", "empty", 210'000, 0, 0, 0, 600, 0, 5'000'000'000,
+         "genesis: tick 0, chunk 0, 50 BCH"},
+        {"genesis_activation_1M", "activation_1M", 210'000, 0, 0, 0, 600, 0,
+         5'000'000'000, "genesis: tick 0, chunk 0, 50 BCH"},
+        {"genesis_tau3_123456", "tau3_123456", 210'000, 0, 0, 0, 600, 0,
+         5'000'000'000, "genesis: tick 0, chunk 0, 50 BCH"},
+        {"genesis_tau1_0", "tau1_0", 210'000, 0, 0, 0, 600, 0, 5'000'000'000,
+         "genesis keeps the 600-tick interval and the full 50 BCH even though "
+         "the schedule entry is at height 0: an entry sets the interval for "
+         "the blocks after its height"},
+        {"genesis_tau60_0_regtest", "tau60_0", 150, 0, 0, 0, 600, 0,
+         5'000'000'000,
+         "as genesis_tau1_0, under regtest's 150-chunk era"},
+
+        // ---- either side of activation ----
+        {"activation_last_600", "activation_1M", 210'000, 1'000'000,
+         600'000'000, 1'000'000, 600, 4, 312'500'000,
+         "H_a, the last 600-tick block: era 4, 3.125 BCH"},
+        {"activation_first_60", "activation_1M", 210'000, 1'000'001,
+         600'000'060, 1'000'001, 60, 4, 31'250'000,
+         "H_a + 1, the first 60-tick block: same era, one tenth of the "
+         "subsidy of H_a. Its end tick is not a multiple of 600 and its chunk "
+         "is ceil(600,000,060 / 600) = 1,000,001"},
+
+        // ---- inside the first chunk of era 5, 60-tick cadence ----
+        // Chunk 1,050,000 = 5 * 210,000 covers ticks (629,999,400,
+        // 630,000,000] and holds blocks 1,499,991..1,500,000. The halving is
+        // at the START of that chunk (halvingsActivation, halving 5: before =
+        // 1,499,990, at = 1,499,991), so both rows below are in era 5.
+        {"chunk_key_ninth_of_chunk", "activation_1M", 210'000, 1'499'999,
+         629'999'940, 1'050'000, 60, 5, 15'625'000,
+         "ninth block of chunk 1,050,000, the first chunk of era 5: 0.15625 "
+         "BCH. A raw-tick key, 629,999,940 / 126,000,000 = 4, puts it in era "
+         "4 and pays 31,250,000 sats, double"},
+        {"chunk_key_last_of_chunk", "activation_1M", 210'000, 1'500'000,
+         630'000'000, 1'050'000, 60, 5, 15'625'000,
+         "tenth and last block of the same chunk, end tick exactly 5 * "
+         "126,000,000: 0.15625 BCH, the same as the block before it. The two "
+         "keys agree here, so a raw-tick key shows a halving between "
+         "1,499,999 and 1,500,000 where there is none"},
+
+        // ---- regtest (150 chunks per era) halving at tau 60 ----
+        {"regtest_tau60_before", "tau60_0", 150, 1'490, 89'400, 149, 60, 0,
+         500'000'000,
+         "regtest, 60-tick blocks from block 1: last block of chunk 149, the "
+         "last of era 0, 5 BCH"},
+        {"regtest_tau60_at", "tau60_0", 150, 1'491, 89'460, 150, 60, 1,
+         250'000'000,
+         "first block of chunk 150 = first block of regtest era 1: 2.5 BCH. "
+         "A raw-tick key, 89,460 / 90,000 = 0, still pays 5 BCH here and for "
+         "the eight blocks after it"},
     };
 }
 
@@ -144,6 +226,9 @@ VerifyResult verifyAll(bool verbose) {
 
     // Per-schedule structure and total bounds.
     for (const auto &s : scheds) {
+        if (s.regtestOnly) {
+            continue;
+        }
         const BlockTicks bt(s.entries);
         bool okC = true, okSpan = true, okD = true;
 
@@ -338,6 +423,34 @@ VerifyResult verifyAll(bool verbose) {
         }
     }
 
+    // (g) per-block boundary rows.
+    {
+        bool ok = true;
+        for (const auto &c : makeBlockSpotChecks()) {
+            const BlockTicks bt(findSched(scheds, c.schedule).entries);
+            const HalvingSchedule hs{c.chunksPerEra};
+            const uint64_t tick = bt.HeightToTick(c.height);
+            const uint64_t tau = bt.GetBlockIntervalTime(c.height);
+            const auto chk = [&](const char *what, uint64_t exp, uint64_t got) {
+                if (exp != got) {
+                    ok = false;
+                    reportMismatch(r, c.name, what, u64s(exp), u64s(got));
+                }
+            };
+            chk("tick", c.tick, tick);
+            chk("chunk", c.chunk, ChunkOfTick(tick));
+            chk("tau", c.tau, tau);
+            chk("halvingsCount", c.halvings, HalvingsOfTick(hs, tick));
+            chk("subsidySats", c.subsidySats,
+                GetBlockSubsidyTicks(hs, tick, tau));
+        }
+        if (verbose) {
+            std::cout << (ok ? "PASS " : "FAIL ")
+                      << "block spot checks (genesis, activation, in-chunk, "
+                         "regtest tau 60)\n";
+        }
+    }
+
     return r;
 }
 
@@ -472,12 +585,20 @@ int runGenerator(const std::string &outPath) {
         "0.2499 BCH shortfall); a raw tick key would give 21,000,002.5395 BCH. "
         "On tau 60 a block's subsidy equals the tau-600 subsidy at the same "
         "tick / 10 with integer truncation, exact for every halving. `chunk` "
-        "is tick / 600. Halving ticks are schedule-independent; halving "
+        "is ceil(tick / 600). Halving ticks are schedule-independent; halving "
         "heights are not. Era tables give per-era block counts and totals. "
         "Every schedule emitted here belongs to a BCH network and so uses "
         "210,000 chunks per era; elapsed era length is chunks_per_era * 600 "
         "ticks, i.e. 126,000,000 ticks on these networks. Regtest's 150-chunk "
-        "era is pinned in the self-test only. "
+        "era is pinned in the self-test, and here only by the blockSpotChecks "
+        "rows whose chunksPerEra is 150, which use the schedule tau60_0 (60 "
+        "ticks from block 1); that schedule has no entry in `totals`. "
+        "blockSpotChecks holds single blocks, each with its own chunksPerEra: "
+        "genesis on every schedule, the blocks either side of activation, the "
+        "ninth and tenth block of chunk 1,050,000 (the first chunk of era 5, "
+        "where the chunk key gives both the era-5 subsidy and a raw tick key "
+        "would still pay the ninth the era-4 subsidy), and the blocks either "
+        "side of regtest's first halving at tau 60. "
         "Short-interval schedules are spot-checked at the first, last nonzero, "
         "and first zero halving, with grand totals emitted but not fully "
         "tabulated: 3 s changing at block 123,456, and 1 s from block 1. The "
@@ -546,6 +667,9 @@ int runGenerator(const std::string &outPath) {
     // Grand totals for every schedule.
     json totals = json::array();
     for (const auto &s : scheds) {
+        if (s.regtestOnly) {
+            continue;
+        }
         const BlockTicks bt(s.entries);
         const uint64_t t = TotalSubsidySats(bt, bch);
         totals.push_back({{"schedule", s.name},
@@ -553,6 +677,24 @@ int runGenerator(const std::string &outPath) {
                           {"totalBCH", std::to_string(t / double(COIN))}});
     }
     out["totals"] = totals;
+
+    // Per-block boundary rows, emitted from the pins verifyAll() checked.
+    json blockSpots = json::array();
+    for (const auto &c : makeBlockSpotChecks()) {
+        blockSpots.push_back({
+            {"name", c.name},
+            {"schedule", c.schedule},
+            {"chunksPerEra", u64s(c.chunksPerEra)},
+            {"height", u64s(c.height)},
+            {"tick", u64s(c.tick)},
+            {"chunk", u64s(c.chunk)},
+            {"tau", u64s(c.tau)},
+            {"subsidySats", u64s(c.subsidySats)},
+            {"halvingsCount", u64s(c.halvings)},
+            {"note", c.note},
+        });
+    }
+    out["blockSpotChecks"] = blockSpots;
 
     const std::string text = out.dump(2) + "\n";
     if (outPath.empty()) {

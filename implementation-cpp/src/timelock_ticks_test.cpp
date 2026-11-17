@@ -6,7 +6,9 @@
 // The reference evaluators live in timelock_ticks.h, so these vectors pin the exact code a validator runs.
 //
 // Height-mode predicates (time-mode and the LOCKTIME_THRESHOLD split are
-// unchanged and out of scope):
+// unchanged; the separate timeModeVectors list carries an explicit `blockTime`
+// to pin the time-mode arm where it meets the Coinbase Exemption and at the
+// split, see makeTimeModeVectors()):
 //
 //   nLockTime (strict, absolute):
 //     final in block b          iff T(b) > 600 * lockTime
@@ -55,6 +57,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,6 +75,25 @@ constexpr uint64_t HA = 1'000'000; // activation height for the illustration sch
 // under the old rules. True from H_a + 1 onward, which is where the mempool
 // and every upgraded rule (including the Coinbase Exemption) switch on.
 constexpr bool isUpgradeActive(uint64_t height) { return height > HA; }
+
+// expectedReleaseBlock value for a vector whose predicate holds at no block
+// (emitted as JSON null). Only a time-mode vector can be like this: every
+// height-mode lock releases at some block.
+constexpr uint64_t NO_RELEASE = UINT64_MAX;
+
+// The lock-time cutoff used by the timeModeVectors (2027-01-15 08:00 UTC). It
+// is before activation for an activation time of 15 May 2027 (1,810,382,400,
+// mainnet). A consumer that derives its activation gate from the same time
+// must use parameters whose activation time is later than this cutoff (so not
+// chipnet's earlier activation time, 1,794,744,000), or set the gate by height
+// as these vectors do. It is NOT
+// what a real chain has at H_a + 1: there the cutoff is the same
+// median-time-past that switched the upgrade on, so it is at least the
+// activation time. The harness gates the exemption by height and holds this
+// value constant, which is why the exemption rows use an nLockTime far past
+// any such cutoff (FAR_LOCKTIME) rather than one just above this constant.
+constexpr int64_t CUTOFF = 1'800'000'000;
+constexpr uint64_t FAR_LOCKTIME = 2'000'000'001; // 2033-05-18
 
 std::string u64s(uint64_t v) { return std::to_string(v); }
 
@@ -97,6 +119,15 @@ struct TimelockVec {
     // predicates (CHIP: Coinbase Exemption). Placed last so the positional
     // initializers above keep compiling unchanged; the evaluators never see it.
     bool subjectIsCoinbase = false;
+    // Locktime only: the time the time-mode arm of IsFinalTx compares against
+    // (its nBlockTime argument), supplied unchanged at every block and mempool
+    // check of the vector. Under BIP 113, which is always on here, a node
+    // passes the median-time-past of the evaluated block's parent (the
+    // lock-time cutoff), not the block's own timestamp. Absent = 0, the
+    // original behaviour of this harness, under which every time-mode
+    // locktime is "not yet reached". Set on every row of makeTimeModeVectors()
+    // and on no row of makeVectors(); emitted as args.blockTime.
+    std::optional<int64_t> blockTime = std::nullopt;
 };
 
 struct NamedSchedule {
@@ -312,6 +343,129 @@ std::vector<TimelockVec> makeVectors() {
          "release 0 here -- which is exactly the defect this family shipped "
          "with.",
          /* subjectIsCoinbase = */ true},
+
+        // ---- the largest height-mode nLockTime ----
+        {"lock_height_mode_max", "empty", VecKind::Locktime,
+         /* a = */ 499'999'999, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 500'000'000,
+         {{1'000'000, false}, {499'999'999, false}, {500'000'000, true}}, {},
+         "The largest height-mode nLockTime (LOCKTIME_THRESHOLD - 1). It is "
+         "compared in ticks, T(b) > 600 * 499,999,999 = 299,999,999,400 (a "
+         "product that needs more than 32 bits), and releases at block "
+         "500,000,000 on the 600-tick schedule. An implementation that "
+         "treated this value as time-mode would never release it here, where "
+         "no block time is supplied; lock_time_mode_min in timeModeVectors "
+         "is the value one higher."},
+
+        // ---- nSequence: zero relative lock ----
+        {"seq_post_n0_fund_Ha", "activation_1M", VecKind::Sequence, 1'000'000,
+         0, 0, 1'000'000,
+         {{999'999, false}, {1'000'000, true}, {1'000'001, true}},
+         {{999'999, true}, {1'000'000, true}},
+         "relativeLock 0 with BIP 68 enforced (version 2, disable flag "
+         "clear): mature in the funding block itself, T(b) - T(fundingBlock) "
+         ">= 0, and false only below it (the underflow guard). The mempool "
+         "check at tip 999,999 is the next block being the funding block."},
+
+        // ---- coinbase maturity: mempool at tip = H_a ----
+        {"mat_post_mempool_tip_Ha", "activation_1M", VecKind::Maturity, 999'901,
+         0, 0, 1'000'010,
+         {{1'000'000, false}, {1'000'001, false}, {1'000'009, false},
+          {1'000'010, true}},
+         {{1'000'000, false}, {1'000'008, false}, {1'000'009, true}},
+         "coinbase created 99 blocks before H_a: T(999,901) = 599,940,600, so "
+         "it matures at tick 600,000,600 = block 1,000,010. The mempool check "
+         "at tip = H_a evaluates block H_a + 1 with T(H_a + 1) = 600,000,060 "
+         "from the schedule, 59,460 ticks after creation: not spendable. Both "
+         "wrong forms accept it there: the block count (1,000,001 - 999,901 = "
+         "100) and T(tip) + tau(tip) = 600,000,600."},
+    };
+}
+
+// Time-mode locktime vectors, emitted as the separate top-level array
+// `timeModeVectors`. Every row carries a blockTime, and this is the only list
+// in which expectedReleaseBlock may be NO_RELEASE; `vectors` keeps its original
+// shape (no blockTime, releaseBlock always a number), so a consumer written
+// against it is unaffected.
+//
+// lock_coinbase_time_mode in makeVectors() reaches the pre-activation
+// time-mode arm with nBlockTime = 0. These rows supply a nonzero cutoff.
+//
+// What they can and cannot model: the cutoff is one constant per vector, and
+// the exemption is gated by height (b > H_a), independently of it. In a node
+// the two are the same quantity -- the parent's median-time-past is both the
+// lock-time cutoff and what switches the upgrade on -- so at H_a + 1 a real
+// cutoff is at least the activation time. A consumer must therefore set its
+// activation gate separately from the cutoff it passes for these rows.
+std::vector<TimelockVec> makeTimeModeVectors() {
+    return {
+        {"lock_coinbase_time_mode_above", "activation_1M", VecKind::Locktime,
+         /* a = */ FAR_LOCKTIME, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 1'000'001,
+         {{999'999, false}, {1'000'000, false}, {1'000'001, true},
+          {1'000'002, true}}, {},
+         "Time-mode nLockTime 2,000,000,001 (2033), far above the supplied "
+         "cutoff of 1,800,000,000 and above any cutoff a chain can have "
+         "around the upgrade, with a non-final input sequence. At H_a the "
+         "upgrade is not active, the time-mode arm runs and the lock is not "
+         "below the cutoff: the coinbase is non-final and block H_a is "
+         "invalid. At H_a + 1 the same coinbase is final, and only the "
+         "exemption can be what frees it: the ordinary rule still rejects "
+         "it, as lock_noncoinbase_time_mode_twin shows. The value is far "
+         "past activation on purpose. In a node the cutoff at H_a + 1 is the "
+         "median-time-past that activated the upgrade, so a lock just above "
+         "1,800,000,000 would be final there by the ordinary rule and would "
+         "not test the exemption.",
+         /* subjectIsCoinbase = */ true, /* blockTime = */ CUTOFF},
+
+        {"lock_coinbase_time_mode_equal", "activation_1M", VecKind::Locktime,
+         /* a = */ 1'800'000'000, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 1'000'001,
+         {{1'000'000, false}, {1'000'001, true}}, {},
+         "Pins the strict comparison at H_a, not the exemption: nLockTime "
+         "equal to the supplied cutoff is still non-final there (final iff "
+         "lockTime < cutoff), which is what tells < from <=. The result at "
+         "H_a + 1 is by exemption in this harness, which holds the cutoff "
+         "constant; under a real post-activation cutoff, which is above "
+         "1,800,000,000, the ordinary rule would make it final as well.",
+         /* subjectIsCoinbase = */ true, /* blockTime = */ CUTOFF},
+
+        {"lock_coinbase_time_mode_below", "activation_1M", VecKind::Locktime,
+         /* a = */ 1'799'999'999, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 0,
+         {{0, true}, {999'999, true}, {1'000'000, true}, {1'000'001, true}},
+         {},
+         "The other side of the strict comparison at H_a: nLockTime one "
+         "second below the supplied cutoff is final at H_a by the ordinary "
+         "time-mode rule, with no exemption involved, and still final after "
+         "it. Because the vector supplies the same cutoff at every block, "
+         "the release block is 0; the check that matters is the one at H_a.",
+         /* subjectIsCoinbase = */ true, /* blockTime = */ CUTOFF},
+
+        {"lock_noncoinbase_time_mode_twin", "activation_1M", VecKind::Locktime,
+         /* a = */ FAR_LOCKTIME, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ NO_RELEASE,
+         {{1'000'000, false}, {1'000'001, false}, {1'000'002, false},
+          {2'000'000, false}},
+         {{1'000'000, false}},
+         "Non-coinbase twin of lock_coinbase_time_mode_above: identical "
+         "fields and cutoff, only the subject differs. It stays non-final "
+         "above H_a, in blocks and in the mempool, so the exemption does not "
+         "relax the time-mode arm for anyone else; with nLockTime "
+         "2,000,000,001 that holds for any cutoff a chain can have around "
+         "the upgrade, not only the one supplied. Under a constant cutoff "
+         "below nLockTime no block releases it, so releaseBlock is null.",
+         /* subjectIsCoinbase = */ false, /* blockTime = */ CUTOFF},
+
+        {"lock_time_mode_min", "empty", VecKind::Locktime,
+         /* a = */ 500'000'000, 0, /* inputSeq = */ 0xfffffffe,
+         /* release = */ 0,
+         {{0, true}, {1'000'000, true}, {500'000'000, true}}, {},
+         "The smallest time-mode nLockTime (LOCKTIME_THRESHOLD): compared "
+         "against the supplied cutoff of 1,800,000,000 and so final at every "
+         "block, where lock_height_mode_max in `vectors`, one lower, is "
+         "height-mode and not final below block 500,000,000.",
+         /* subjectIsCoinbase = */ false, /* blockTime = */ CUTOFF},
     };
 }
 
@@ -345,12 +499,12 @@ TxSpec makeTx(VecKind k, uint64_t a, uint64_t n, uint32_t inputSeq) {
 // and the evaluators run. Keeping the short circuit here rather than in
 // timelock_ticks.h is the point -- the predicates stay coinbase-agnostic.
 bool evalTicks(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t b,
-               bool subjectIsCoinbase) {
+               bool subjectIsCoinbase, int64_t blockTime) {
     if (subjectIsCoinbase && isUpgradeActive(b)) {
         return true;    // exemption in force: final regardless of both fields
     }
     switch (k) {
-        case VecKind::Locktime: return timelock_ticks::IsFinalTxTicks(bt, tx, b, 0);
+        case VecKind::Locktime: return timelock_ticks::IsFinalTxTicks(bt, tx, b, blockTime);
         case VecKind::Sequence: return timelock_ticks::SequenceMatureTicks(bt, tx, b, 0);
         case VecKind::Maturity: return timelock_ticks::CoinbaseMatureTicks(bt, tx, b);
     }
@@ -360,8 +514,9 @@ bool evalTicks(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t b,
 
 // A coinbase never enters the mempool, so exempt vectors carry no mempool
 // checks; the flag stays false here rather than being plumbed.
-bool evalMempool(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t tip) {
-    return evalTicks(bt, k, tx, tip + 1, /*subjectIsCoinbase=*/false);
+bool evalMempool(const BlockTicks& bt, VecKind k, const TxSpec& tx, uint64_t tip,
+                 int64_t blockTime) {
+    return evalTicks(bt, k, tx, tip + 1, /*subjectIsCoinbase=*/false, blockTime);
 }
 
 // Fixed-width, 0x-prefixed hex for 32-bit sequence values. These are hex
@@ -390,7 +545,32 @@ void reportMismatch(VerifyResult& r, const char* name, const char* what,
 VerifyResult verifyAll(bool verbose) {
     VerifyResult r;
     const auto scheds = makeSchedules();
-    const auto vecs = makeVectors();
+    auto vecs = makeVectors();
+
+    // Shape guards for the two lists: `vectors` never carries a blockTime or a
+    // NO_RELEASE, every timeModeVectors row is a locktime vector with a
+    // blockTime, and NO_RELEASE is used only where the argument for it holds.
+    for (const auto& v : vecs) {
+        if (v.blockTime || v.expectedReleaseBlock == NO_RELEASE) {
+            reportMismatch(r, v.name, "shape", "no blockTime, numeric release",
+                           "time-mode fields in `vectors`");
+        }
+    }
+    for (const auto& v : makeTimeModeVectors()) {
+        if (v.kind != VecKind::Locktime || !v.blockTime) {
+            reportMismatch(r, v.name, "shape", "locktime with blockTime",
+                           "missing");
+        }
+        if (v.expectedReleaseBlock == NO_RELEASE &&
+            !(v.kind == VecKind::Locktime && v.blockTime &&
+              !v.subjectIsCoinbase && v.inputSeq != SEQUENCE_FINAL &&
+              v.a >= timelock_ticks::LOCKTIME_THRESHOLD &&
+              static_cast<int64_t>(v.a) >= *v.blockTime)) {
+            reportMismatch(r, v.name, "shape", "NO_RELEASE preconditions",
+                           "not met");
+        }
+        vecs.push_back(v);
+    }
 
     auto findSched = [&](const char* name) -> const NamedSchedule& {
         for (const auto& s : scheds) {
@@ -408,20 +588,53 @@ VerifyResult verifyAll(bool verbose) {
         const auto& s = findSched(v.schedule);
         BlockTicks bt(s.entries);
         const TxSpec tx = makeTx(v.kind, v.a, v.n, v.inputSeq);
+        const int64_t blockTime = v.blockTime.value_or(0);
         bool ok = true;
 
         // First-release scan with the shared evaluator: the first block where
         // the predicate holds must equal the hand-derived release block.
+        // A NO_RELEASE vector instead scans every block up to the highest one
+        // it spot-checks and requires the predicate to hold at none of them.
+        // That is not an exhaustive check of "holds at no block"; the rest is
+        // argued, and the argument is sound for the rows allowed to use it:
+        // the vector is a non-coinbase time-mode lock with a non-final
+        // sequence, its cutoff is constant and not above nLockTime (both
+        // asserted below), and the time-mode predicate does not read the
+        // block, so its value is the same at every height.
+        uint64_t scanEnd = v.expectedReleaseBlock;
+        if (v.expectedReleaseBlock == NO_RELEASE) {
+            scanEnd = 0;
+            for (const auto& sc : v.blockChecks) scanEnd = std::max(scanEnd, sc.at);
+            for (const auto& sc : v.mempoolChecks) scanEnd = std::max(scanEnd, sc.at + 1);
+        }
+        // A release block beyond SCAN_LIMIT (lock_height_mode_max, at
+        // 500,000,000) is not scanned block by block: the first SCAN_LIMIT
+        // blocks are, and then the block just below the release block and the
+        // release block itself. T(b) is strictly increasing, so a predicate
+        // that is false at release - 1 is false at everything below it.
+        constexpr uint64_t SCAN_LIMIT = 4'000'000;
+        const bool longScan =
+            v.expectedReleaseBlock != NO_RELEASE && scanEnd > SCAN_LIMIT;
         uint64_t rb = UINT64_MAX;
-        for (uint64_t b = 0; b <= v.expectedReleaseBlock; ++b) {
-            if (evalTicks(bt, v.kind, tx, b, v.subjectIsCoinbase)) {
+        for (uint64_t b = 0; b <= (longScan ? SCAN_LIMIT : scanEnd); ++b) {
+            if (evalTicks(bt, v.kind, tx, b, v.subjectIsCoinbase, blockTime)) {
                 rb = b;
                 break;
             }
         }
+        if (longScan && rb == UINT64_MAX) {
+            for (uint64_t b : {scanEnd - 1, scanEnd}) {
+                if (evalTicks(bt, v.kind, tx, b, v.subjectIsCoinbase, blockTime)) {
+                    rb = b;
+                    break;
+                }
+            }
+        }
         if (rb != v.expectedReleaseBlock) {
             reportMismatch(r, v.name, "releaseBlock",
-                           u64s(v.expectedReleaseBlock),
+                           v.expectedReleaseBlock == NO_RELEASE
+                               ? std::string("none")
+                               : u64s(v.expectedReleaseBlock),
                            rb == UINT64_MAX ? std::string("none") : u64s(rb));
             ok = false;
         }
@@ -438,7 +651,8 @@ VerifyResult verifyAll(bool verbose) {
         if (!v.subjectIsCoinbase &&
             (v.kind == VecKind::Sequence || v.kind == VecKind::Maturity)) {
             for (uint64_t b = 0; b < v.a; ++b) {
-                if (evalTicks(bt, v.kind, tx, b, /*subjectIsCoinbase=*/false)) {
+                if (evalTicks(bt, v.kind, tx, b, /*subjectIsCoinbase=*/false,
+                              blockTime)) {
                     reportMismatch(r, v.name, "preFundingGuard", "false",
                                    "true at block " + u64s(b));
                     ok = false;
@@ -448,7 +662,8 @@ VerifyResult verifyAll(bool verbose) {
         }
 
         for (const auto& sc : v.blockChecks) {
-            const bool got = evalTicks(bt, v.kind, tx, sc.at, v.subjectIsCoinbase);
+            const bool got = evalTicks(bt, v.kind, tx, sc.at, v.subjectIsCoinbase,
+                                       blockTime);
             if (got != sc.expected) {
                 reportMismatch(r, v.name, "block",
                                sc.expected ? "true" : "false",
@@ -457,7 +672,7 @@ VerifyResult verifyAll(bool verbose) {
             }
         }
         for (const auto& sc : v.mempoolChecks) {
-            const bool got = evalMempool(bt, v.kind, tx, sc.at);
+            const bool got = evalMempool(bt, v.kind, tx, sc.at, blockTime);
             if (got != sc.expected) {
                 reportMismatch(r, v.name, "mempool",
                                sc.expected ? "true" : "false",
@@ -503,6 +718,10 @@ json vecJson(const TimelockVec& v) {
             j["kind"] = "locktime";
             args = {{"lockTime", u64s(v.a)},
                     {"inputSequence", hex32(v.inputSeq)}};
+            // Only the timeModeVectors rows carry it; `vectors` never does.
+            if (v.blockTime) {
+                args["blockTime"] = std::to_string(*v.blockTime);
+            }
             break;
         case VecKind::Sequence:
             j["kind"] = "sequence";
@@ -519,7 +738,11 @@ json vecJson(const TimelockVec& v) {
     j["subjectIsCoinbase"] = v.subjectIsCoinbase;
 
     json expected;
-    expected["releaseBlock"] = u64s(v.expectedReleaseBlock);
+    if (v.expectedReleaseBlock == NO_RELEASE) {
+        expected["releaseBlock"] = nullptr; // the predicate holds at no block
+    } else {
+        expected["releaseBlock"] = u64s(v.expectedReleaseBlock);
+    }
 
     json bcs = json::array();
     for (const auto& sc : v.blockChecks) {
@@ -570,9 +793,31 @@ int runGenerator(const std::string& outPath) {
         "gated on the upgrade boundary at H_a + 1, and "
         "lock_noncoinbase_bip54_twin pins that an identical non-coinbase is "
         "still bound. Coinbase maturity is unaffected, because it reads the "
-        "spent output's height and a coinbase spends none. MTP-mode comparison "
-        "and the LOCKTIME_THRESHOLD split are "
-        "unchanged and out of scope. Every expected value is a hand-derived "
+        "spent output's height and a coinbase spends none. The time-mode "
+        "comparison and the LOCKTIME_THRESHOLD split are unchanged. `vectors` "
+        "holds the height-mode vectors: no row there carries a blockTime, "
+        "the time-mode arm is evaluated with block time 0 (so every "
+        "time-mode locktime is treated as not yet reached), and releaseBlock "
+        "is always a decimal string. `timeModeVectors` is a separate list "
+        "with the same row layout plus `args.blockTime`, which applies only "
+        "there: the value the time-mode arm compares against (final iff "
+        "lockTime < blockTime), supplied unchanged at every block and "
+        "mempool check of that vector. Under BIP 113 a node passes the "
+        "median-time-past of the evaluated block's parent (for the mempool, "
+        "of the tip) there, not the block's own timestamp. In these vectors "
+        "the exemption gate is by height (b > H_a) and independent of "
+        "blockTime, whereas a node derives both from the same "
+        "median-time-past; a consumer must set its activation gate "
+        "separately from the cutoff. The supplied 1,800,000,000 is before "
+        "activation for an activation time of 15 May 2027 (1,810,382,400, "
+        "mainnet); a consumer that derives its activation gate from the same "
+        "time must use parameters whose activation time is later than the "
+        "cutoff (so not chipnet's earlier activation time, 1,794,744,000), or "
+        "set the gate by height as these vectors do. It is not the cutoff a "
+        "chain has at H_a + 1, which is why the rows that pin the exemption use an nLockTime "
+        "far past activation. In `timeModeVectors` releaseBlock is the "
+        "smallest block at which the predicate holds given that constant "
+        "blockTime, or null if it holds at no block. Every expected value is a hand-derived "
         "golden pin; the generator verifies the shared reference evaluators "
         "(timelock_ticks.h) against the pins and refuses to emit on any "
         "mismatch. All integer values are decimal strings to preserve full "
@@ -596,6 +841,12 @@ int runGenerator(const std::string& outPath) {
         vecArr.push_back(vecJson(v));
     }
     out["vectors"] = vecArr;
+
+    json tmArr = json::array();
+    for (const auto& v : makeTimeModeVectors()) {
+        tmArr.push_back(vecJson(v));
+    }
+    out["timeModeVectors"] = tmArr;
 
     const std::string text = out.dump(2) + "\n";
     if (outPath.empty()) {

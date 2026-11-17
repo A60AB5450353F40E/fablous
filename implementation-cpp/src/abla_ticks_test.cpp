@@ -874,7 +874,10 @@ std::vector<CfgValVec> makeCfgValVectors() {
 struct StateValVec {
     const char *name;
     uint64_t blockSize, eps, beta, tau;
-    bool defaultCtor = false; // pin the default-constructed State instead
+    // Pin the default-constructed State instead. The four fields above then
+    // hold the values State{} actually has (0, 0, 0, 600), which the
+    // self-check compares against State{}.ToTuple().
+    bool defaultCtor = false;
     bool accept;
     const char *note;
 };
@@ -894,7 +897,7 @@ std::vector<StateValVec> makeStateValVectors() {
         {"state_beta_max_plus1_reject", 0, 16'000'000,
          9'459'868'755'748'488'065u, 600, false, false,
          "beta == betaMax + 1"},
-        {"state_default_ctor_reject", 0, 0, 0, 0, true, false,
+        {"state_default_ctor_reject", 0, 0, 0, 600, true, false,
          "the default-constructed State is NOT a valid consensus state "
          "(control 0 < epsilon0); use State(config, size) or FromTuple"},
         {"state_tau_zero", 0, 16'000'000, 16'000'000, 0, false, false,
@@ -1271,6 +1274,15 @@ void verifyValidation(VerifyResult &r, bool verbose) {
             ? abla_ticks::State{}
             : abla_ticks::State::FromTuple(
                   {v.blockSize, v.eps, v.beta, v.tau});
+        if (v.defaultCtor &&
+            st.ToTuple() != std::tuple(v.blockSize, v.eps, v.beta, v.tau)) {
+            const auto [bs, eps, beta, tau] = st.ToTuple();
+            reportMismatch(r, v.name, "State{}.ToTuple",
+                           (u64s(v.blockSize) + "," + u64s(v.eps) + "," +
+                            u64s(v.beta) + "," + u64s(v.tau)),
+                           (u64s(bs) + "," + u64s(eps) + "," + u64s(beta) +
+                            "," + u64s(tau)));
+        }
         const char *err = nullptr;
         const bool got = st.IsValid(cfg, &err);
         if (got != v.accept) {
