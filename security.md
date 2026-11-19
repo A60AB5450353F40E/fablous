@@ -748,7 +748,7 @@ Both lock-ins are at 2,400 ticks, ~40 minutes.
 
 **Table:** Probability that the attacker has `n + m` blocks before the rest of the network finds `m` more.
 Rows with `n + m <= 3` apply to both rules; the rows below the break apply to the CHIP's rule only.
-`n = 0` is the double-spend race of the [next section](#security-against-double-spend-attack).
+With `n = 0` the attacker starts level, as in the double-spend race of the [next section](#security-against-double-spend-attack), which follows that race to finalization.
 
 n | m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
@@ -908,127 +908,131 @@ This was likely a one-off occurrence, and we do not expect such extreme events t
 
 A double-spender pays a recipient `X`, mines a secret chain that omits the payment, waits until the recipient has seen enough confirmations to release the goods, then publishes his chain to reverse the payment.
 Anyone who controls hashpower and can commit the capital can try.
-In the model used below, a recipient who scales the wait to the same wall-clock time (ten 1-minute confirmations for each 10-minute one) is safer than today against attackers below a crossing hashpower and less safe above it (see [Double Spend: Today Versus the CHIP's Rule](#double-spend-today-versus-the-chips-rule)).
+In the model used below, a recipient who scales the wait to the same wall-clock time (ten 1-minute confirmations for each 10-minute one) is safer than today against attackers below a crossing hashpower and less safe above it: about 49% of the hashpower for waits short of the lock-in and about 66% from the lock-in on (see [Double Spend: Today Versus the CHIP's Rule](#double-spend-today-versus-the-chips-rule)).
 
 Notation is that of [the previous section](#the-sniping-race), with `n = 0`: the attacker starts mining his secret chain while the payment is still in the mempool, so there is no starting handicap.
+In addition, `z` is the number of confirmations the recipient waits for, `m` here counts the blocks the honest network has found since the payment was made, which is also the payment's confirmation count, and `f` the blocks the attacker has found.
 
 ##### The Double-Spend Race
 
-The recipient releases the goods after `m - 1` confirmations.
-The attacker must let the honest chain reach `m - 1` blocks and hold a chain with more work at reveal time; the earliest win is to mine `m` blocks before the network mines `m`.
+The recipient releases the goods when the payment has `z` confirmations.
+The attacker wins if, at any moment from then on, his chain has the work that [parking](./readme.md#block-parking-and-unparking) asks of a chain that reorganizes the honest one: `a(m)` blocks against the honest chain's `m`.
+
+- Today (10-minute blocks): `a(m) = m + 1` for `m <= 2`, `a(3) = 5`, and `a(m) = 2 * m + 1` from `m = 4`.
+- The CHIP's rule (1-minute blocks): `a(m) = m + 1 + floor(m / 8)` for `m <= 39`, and `a(m) = 2 * m + 1` from `m = 40`.
+
+The race ends when the payment's block is finalized, with 10 blocks on top of it today and 100 under the CHIP's rule.
 
 This is harder than sniping:
 
 1. It is not opportunistic.
 It needs a deliberate set-up and committed capital, the value sent to the target.
 2. The attacker cannot win early.
-Even when ahead he must keep mining until he has `m` blocks, with more chainwork at risk and a chance of falling behind.
+Meeting the requirement before the honest chain reaches `z` blocks gains him nothing: he must keep mining, with more chainwork at risk, and the requirement that counts is the one at the release depth or later.
 3. He can only bail out early: revealing a leading chain recovers the coinbase revenue but not the prize, because the recipient never releases the goods.
-4. The honest chain keeps growing during the secret mining, raising the chainwork to beat and the attacker's risk if the race runs past `m` blocks.
+4. The honest chain keeps growing during the secret mining, raising the chainwork to beat and, from the lock-in on, doubling it.
 
-The [Bitcoin whitepaper](https://nakamotoinstitute.org/library/bitcoin/#calculations) analysis applies unchanged: success probability decreases exponentially with `m` for a minority attacker.
+The [Bitcoin whitepaper](https://nakamotoinstitute.org/library/bitcoin/#calculations) analysis applies unchanged: success probability decreases exponentially with `z` for a minority attacker.
 That analysis is unbounded and ignores the attacker's costs: he never gives up, however far behind.
 It shows that a minority attacker cannot expect to double-spend a recipient who waits for enough confirmations, and that, given enough time, a 51% attacker double-spends any transaction with certainty.
 Real attackers are bounded, and on Bitcoin Cash parking places obstacles at its thresholds and finalization a hard boundary.
 
-The tables below are the *bounded* race: the attacker must win by the recipient's release depth and is assumed to give up otherwise.
-The unbounded form, in which a patient attacker may fall behind and still catch up, is strictly larger by that tail (2.8% against 5.1% at `q = 0.1` and `m = 2`).
+The tables below are the race as just described, computed exactly: each next block is the attacker's with probability `q`, and every path is followed until he wins or the payment's block is finalized (`doubleSpendRace` in [stone_all_attacks.py](./extras/stone/stone_all_attacks.py); `--ds-tables` prints the tables).
+The model assumes constant hashpower shares and equal work per block, and leaves out the second finalization gate, two hours of header age, which makes no material difference here: with the attacker's hashpower withheld the honest chain is slower, and against an attacker with more than about 16% of the hashpower it takes longer than two hours on average to bury the payment.
+The simplest win is at the moment of release, when the attacker has `a(z)` blocks before the network finds block `z + 1`: `I_q(a(z), z + 1)`.
+The race adds the paths on which he gets there later: at `z = 1` and `q = 0.33` it gives 31% against 25%; the same race with no parking and no finalization gives 38%.
 
 ##### Double-Spend Success Probability
 
-**Before the lock-in.**
-When the attacker reveals `m` blocks the defending chain is `m - 1` deep.
-A one-block lead suffices, and `P(overtake) = I_q(m, m)`, for `m <= 3` today and for `m <= 8` under the CHIP's rule.
-Under the CHIP's rule, for `9 <= m <= 40` the attacker needs `a = m + floor((m - 1) / 8)` blocks and `P(overtake) = I_q(a, m)`.
-Under today's rule `m = 4` needs a two-block lead, `I_q(5, 4)`, and `m >= 5` is past the lock-in.
+**Table:** Probability to double-spend a recipient who waits for `z` confirmations, today's rule on 10-minute blocks; `a` is the number of blocks the attacker needs at the release depth, `a(z)`.
 
-**Table:** Probability to double-spend a recipient who waits for `m - 1` confirmations, before the honest network reaches `m` blocks; `a` is the number of blocks the attacker needs.
-Rows 1 to 3 apply to both rules, rows 4 to 12 to the CHIP's rule only.
-
-m | a | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
--- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-1 | 1 | 10% | 25% | 33% | 40% | 51% | 60% | 67% | 75% | 90% | 100%
-2 | 2 | 3% | 16% | 25% | 35% | 51% | 65% | 75% | 84% | 97% | 100%
-3 | 3 | 1% | 10% | 20% | 32% | 52% | 68% | 80% | 90% | 99% | 100%
-4 | 4 | 0% | 7% | 17% | 29% | 52% | 71% | 83% | 93% | 100% | 100%
-5 | 5 | 0% | 5% | 14% | 27% | 52% | 73% | 86% | 95% | 100% | 100%
-6 | 6 | 0% | 3% | 12% | 25% | 53% | 75% | 88% | 97% | 100% | 100%
-7 | 7 | 0% | 2% | 10% | 23% | 53% | 77% | 90% | 98% | 100% | 100%
-8 | 8 | 0% | 2% | 8% | 21% | 53% | 79% | 92% | 98% | 100% | 100%
-9 | 10 | 0% | 1% | 4% | 13% | 44% | 74% | 90% | 98% | 100% | 100%
-10 | 11 | 0% | 0% | 3% | 13% | 45% | 76% | 91% | 99% | 100% | 100%
-11 | 12 | 0% | 0% | 3% | 12% | 45% | 77% | 93% | 99% | 100% | 100%
-12 | 13 | 0% | 0% | 3% | 11% | 46% | 79% | 94% | 99% | 100% | 100%
-
-**After losing the race to the lock-in.**
-If the honest chain reaches the lock-in first, the attacker's chain is parked on release.
-Should he continue, his chance is the sniper's `I_q(l + 2 * k, k)`, tabulated in [the previous section](#sniping-success-probability); to the precision shown, its `q = 0.50` column also holds for `q = 0.51`.
-A 67% attacker cannot be certain of a double spend against 4 confirmations on 10-minute blocks or 40 on 1-minute blocks, and only a 90% attacker is near certain if he races to the end of the finalization window.
-After finalization the odds are 0% whatever the hashpower.
-
-**Waits past the lock-in.**
-A recipient who waits longer (`m >= 5` today, `m >= 41` under the CHIP's rule) faces an attacker who must produce double the chainwork from the start:
-
-    P(overtake) = I_q(2 * m, m)
-
-**Table:** Probability for a parked tip to double-spend `m - 1` confirmations before the honest network reaches `m` blocks (10-minute blocks).
-
-m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
+z | a | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-5 | 0% | 0% | 0% | 2% | 10% | 28% | 49% | 74% | 99% | 100%
-6 | 0% | 0% | 0% | 1% | 8% | 26% | 49% | 77% | 100% | 100%
-7 | 0% | 0% | 0% | 1% | 7% | 25% | 49% | 79% | 100% | 100%
-8 | 0% | 0% | 0% | 0% | 6% | 24% | 49% | 80% | 100% | 100%
-9 | 0% | 0% | 0% | 0% | 5% | 23% | 50% | 82% | 100% | 100%
-10 | 0% | 0% | 0% | 0% | 4% | 21% | 50% | 83% | 100% | 100%
-11 | 0% | 0% | 0% | 0% | 3% | 20% | 50% | 85% | 100% | 100%
+1 | 2 | 3.0% | 19% | 31% | 44% | 63% | 82% | 92% | 98% | 100%
+2 | 3 | 0.86% | 11% | 22% | 34% | 55% | 77% | 90% | 98% | 100%
+3 | 5 | 0.04% | 2.7% | 8.6% | 18% | 39% | 67% | 85% | 97% | 100%
+4 | 9 | 0% | 0.11% | 0.95% | 4.0% | 18% | 49% | 75% | 94% | 100%
+5 | 11 | 0% | 0.03% | 0.43% | 2.4% | 14% | 45% | 72% | 93% | 99.9%
+6 | 13 | 0% | 0.01% | 0.20% | 1.4% | 11% | 40% | 69% | 92% | 99.9%
+8 | 17 | 0% | 0% | 0.04% | 0.51% | 6.6% | 33% | 63% | 90% | 99.9%
+10 | 21 | 0% | 0% | 0.01% | 0.17% | 3.5% | 25% | 55% | 87% | 99.9%
 
-Even a 51% attacker faces slim odds here; the tipping point is 67%, at ~50%.
+**Table:** Probability to double-spend a recipient who waits for `z` confirmations, the CHIP's rule on 1-minute blocks.
+
+z | a | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90
+-- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
+1 | 2 | 3.1% | 21% | 37% | 56% | 85% | 99% | 99.9% | 100% | 100%
+2 | 3 | 0.95% | 14% | 30% | 49% | 82% | 99% | 99.9% | 100% | 100%
+3 | 4 | 0.30% | 9.2% | 24% | 44% | 80% | 99% | 99.9% | 100% | 100%
+5 | 6 | 0.03% | 4.3% | 16% | 36% | 77% | 98% | 99.9% | 100% | 100%
+7 | 8 | 0% | 1.9% | 10% | 29% | 73% | 98% | 99.9% | 100% | 100%
+8 | 10 | 0% | 0.75% | 6.3% | 23% | 69% | 98% | 99.9% | 100% | 100%
+10 | 12 | 0% | 0.39% | 4.5% | 19% | 67% | 98% | 99.9% | 100% | 100%
+20 | 23 | 0% | 0.01% | 0.63% | 7.7% | 55% | 96% | 99.9% | 100% | 100%
+30 | 34 | 0% | 0% | 0.09% | 3.1% | 45% | 95% | 99.9% | 100% | 100%
+39 | 44 | 0% | 0% | 0.01% | 1.1% | 33% | 92% | 99.7% | 100% | 100%
+40 | 81 | 0% | 0% | 0% | 0% | 0.02% | 12% | 80% | 99.9% | 100%
+50 | 101 | 0% | 0% | 0% | 0% | 0% | 8.1% | 77% | 99.9% | 100%
+60 | 121 | 0% | 0% | 0% | 0% | 0% | 5.6% | 74% | 99.9% | 100%
+80 | 161 | 0% | 0% | 0% | 0% | 0% | 2.7% | 68% | 99.9% | 100%
+100 | 201 | 0% | 0% | 0% | 0% | 0% | 0.91% | 56% | 99.9% | 100%
+
+Under today's rule the requirement goes from a two-block lead to double work between the 3rd and the 4th confirmation, and an attacker with half the hashpower falls from 39% to 18%.
+Under the CHIP's rule the step is between the 39th and the 40th confirmation, and it is sharper: from 33% to 0.02% at half the hashpower and from 92% to 12% at 60%.
+Short of the lock-in the 12.5% of extra work does not stop an attacker with half the hashpower or more, who has until the 39th block to get one block in eight ahead.
+From the lock-in on, under the CHIP's rule, an attacker needs close to two thirds of the hashpower, enough to out-work the network two to one, for more than a small chance (12% at 60%); under today's rule the coarser blocks still leave 49% at 60% and 18% at half the hashpower at 4 confirmations.
+After finalization the odds are 0% whatever the hashpower.
 
 ##### Double-Spend Break-Even
 
 As with sniping, a feasible attack must also be worth the risk.
-The break-even ratio under the forfeited-confirmations convention is `X / C = (m - 1) / P(overtake)`.
+Measured against mining honestly with the same hashpower, the attacker loses the reward `C` of every block on a chain he abandons, loses nothing if he publishes a chain that meets the parking requirement before the release (he keeps the block rewards but not `X`), and gains `X` if he wins.
+At every point of the race he continues or stops, whichever is worth more to him.
+The break-even ratio `X / C` is the smallest payment, in block rewards, for which starting the attack has a positive expected value; below it no strategy pays (`doubleSpendBreakEven` in the script).
 
-**Table:** Break-even ratio `X / C` for a double spend against `m - 1` confirmations before the honest network reaches `m` blocks (* indicates a ratio above 10,000).
-Rows as in the probability table: 1 to 3 for both rules, 4 to 12 for the CHIP's rule only.
+**Table:** Break-even ratio `X / C` for a double spend against `z` confirmations, today's rule on 10-minute blocks (* indicates a ratio above 10,000).
 
-m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
--- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0
-2 | 36 | 6 | 4 | 3 | 2 | 2 | 1 | 1 | 1 | 1
-3 | 234 | 19 | 10 | 6 | 4 | 3 | 3 | 2 | 2 | 2
-4 | 1,100 | 43 | 18 | 10 | 6 | 4 | 4 | 3 | 3 | 3
-5 | 4,490 | 82 | 29 | 15 | 8 | 5 | 5 | 4 | 4 | 4
-6 | * | 146 | 43 | 20 | 9 | 7 | 6 | 5 | 5 | 5
-7 | * | 247 | 61 | 26 | 11 | 8 | 7 | 6 | 6 | 6
-8 | * | 405 | 84 | 33 | 13 | 9 | 8 | 7 | 7 | 7
-9 | * | 1,476 | 197 | 59 | 18 | 11 | 9 | 8 | 8 | 8
-10 | * | 2,283 | 257 | 71 | 20 | 12 | 10 | 9 | 9 | 9
-11 | * | 3,483 | 331 | 83 | 22 | 13 | 11 | 10 | 10 | 10
-12 | * | 5,253 | 420 | 96 | 24 | 14 | 12 | 11 | 11 | 11
+z | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90
+-- | -- | -- | -- | -- | -- | -- | -- | -- | --
+1 | 4.3 | 1.3 | 0.81 | 0.56 | 0.31 | 0.16 | 0.09 | 0.03 | 0.00
+2 | 22 | 4.0 | 2.2 | 1.4 | 0.73 | 0.34 | 0.16 | 0.05 | 0.00
+3 | 508 | 26 | 11 | 5.0 | 1.8 | 0.60 | 0.24 | 0.07 | 0.00
+4 | * | 624 | 99 | 28 | 6.0 | 1.3 | 0.41 | 0.09 | 0.00
+5 | * | 2,196 | 227 | 51 | 9.6 | 1.7 | 0.48 | 0.10 | 0.00
+6 | * | 7,563 | 509 | 92 | 14 | 2.1 | 0.54 | 0.10 | 0.00
+8 | * | * | 2,433 | 273 | 28 | 3.0 | 0.65 | 0.11 | 0.00
+10 | * | * | * | 819 | 53 | 4.0 | 0.73 | 0.11 | 0.00
 
-**Table:** Break-even ratio `X / C` for a parked tip double spend against `m - 1` confirmations before the honest network reaches `m` blocks (10-minute blocks; * indicates a ratio above 10,000).
+**Table:** Break-even ratio `X / C` for a double spend against `z` confirmations, the CHIP's rule on 1-minute blocks (* indicates a ratio above 10,000).
 
-m | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.51 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
--- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
-5 | * | * | 1,076 | 228 | 39 | 14 | 8 | 5 | 4 | 4
-6 | * | * | 2,944 | 472 | 60 | 19 | 10 | 7 | 5 | 5
-7 | * | * | 7,653 | 928 | 87 | 24 | 12 | 8 | 6 | 6
-8 | * | * | * | 1,762 | 123 | 30 | 14 | 9 | 7 | 7
-9 | * | * | * | 3,260 | 170 | 35 | 16 | 10 | 8 | 8
-10 | * | * | * | 5,912 | 231 | 42 | 18 | 11 | 9 | 9
-11 | * | * | * | * | 308 | 49 | 20 | 12 | 10 | 10
+z | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90
+-- | -- | -- | -- | -- | -- | -- | -- | -- | --
+1 | 4.3 | 1.3 | 0.81 | 0.52 | 0.26 | 0.07 | 0.00 | 0.00 | 0.00
+2 | 22 | 3.8 | 2.0 | 1.2 | 0.53 | 0.12 | 0.00 | 0.00 | 0.00
+3 | 83 | 8.1 | 3.8 | 2.1 | 0.83 | 0.16 | 0.01 | 0.00 | 0.00
+5 | 883 | 25 | 9.4 | 4.5 | 1.4 | 0.22 | 0.01 | 0.00 | 0.00
+7 | 8,769 | 69 | 20 | 7.9 | 1.9 | 0.27 | 0.01 | 0.00 | 0.00
+8 | * | 196 | 39 | 12 | 2.3 | 0.29 | 0.01 | 0.00 | 0.00
+10 | * | 406 | 60 | 16 | 2.7 | 0.31 | 0.01 | 0.00 | 0.00
+20 | * | * | 522 | 60 | 4.6 | 0.37 | 0.01 | 0.00 | 0.00
+30 | * | * | 3,588 | 167 | 6.5 | 0.39 | 0.01 | 0.00 | 0.00
+39 | * | * | * | 442 | 8.2 | 0.40 | 0.01 | 0.00 | 0.00
+40 | * | * | * | * | 3,548 | 3.7 | 0.02 | 0.00 | 0.00
+50 | * | * | * | * | * | 8.8 | 0.02 | 0.00 | 0.00
+60 | * | * | * | * | * | 16 | 0.02 | 0.00 | 0.00
+80 | * | * | * | * | * | 43 | 0.03 | 0.00 | 0.00
+100 | * | * | * | * | * | 104 | 0.03 | 0.00 | 0.00
 
-With 10-minute blocks the block reward is currently about 3.125 BCH.
-At 1 confirmation (`m = 2`) the break-even ratio for a 51% attacker is 2, about 6.25 BCH, so a recipient is safe against a 51% attacker only while the attacker's total pending double-spend value stays below that figure.
-At 2 confirmations (`m = 3`) the ratio is 4, about 12.5 BCH.
-At 3 confirmations (`m = 4`) today's rule needs a two-block lead: `I_q(5, 4)` is 39% at `q = 0.51`, a ratio of about 7.8, about 24 BCH.
-With 1-minute blocks and a reward of about 0.3125 BCH, 10 confirmations (`m = 11`) give a ratio of 22, about 6.9 BCH.
+The ratios are low at short waits because an attempt is cheap to abandon: the attacker risks a block or two and stops when he falls behind.
+They say whether an attempt pays on average, not how often it succeeds: at `z = 1` an attacker with 10% of the hashpower breaks even at 4.3 block rewards, and succeeds about 2% of the time with the strategy that breaks even and about 3% if he never gives up.
 
-A minority attacker's ratio grows steeply with `m`, so a double spend against higher confirmations is implausible for him.
-A large majority's probability approaches 1 as `m` grows, and his break-even converges to `X / C = m - 1`: the value that makes the attack worthwhile grows linearly with the number of confirmations.
-With 1-minute blocks `C` is one tenth of its 10-minute value, so for a given `X` the recipient should ask for 10 times as many confirmations to keep the same economic security against a 67% attacker.
+With 10-minute blocks the block reward is currently about 3.125 BCH; with 1-minute blocks it is one tenth of that, about 0.3125 BCH, so the same `X` is ten times as many block rewards.
+Against an attacker with half the hashpower, 1 confirmation today covers a payment of up to 0.31 block rewards, about 1.0 BCH, and the 10 one-minute confirmations of the same wall-clock time cover 2.7 block rewards, about 0.8 BCH.
+Against 40% the same two waits cover about 1.7 BCH and 4.9 BCH, and against 33% about 2.5 BCH and 19 BCH.
+At the lock-in the amounts jump: against half the hashpower, 4 confirmations today cover about 19 BCH (6.0 block rewards) and 40 one-minute confirmations about 1,100 BCH (3,548 block rewards).
+
+A minority attacker's ratio grows steeply with `z`, so a double spend against higher confirmations is implausible for him.
+An attacker with two thirds of the hashpower or more has a ratio below 1 at every wait: he is likely enough to win that almost any payment is worth reversing, and no number of confirmations short of finalization prices him out.
 
 The `X` in these thresholds is the attacker's aggregate across all simultaneous targets, not the amount visible to any single recipient.
 Attacking several victims in parallel requires a distinct deposit to each, so the attacker's capital requirement grows with the number of targets.
@@ -1038,55 +1042,68 @@ The number of venues is finite, which bounds the aggregate, but no single recipi
 
 ##### Double Spend: Today Versus the CHIP's Rule
 
-In the model described below, at equal wall-clock time (ten 1-minute confirmations for each 10-minute one) the CHIP's rule gives the attacker a lower success probability than today's rule below a crossing hashpower and a higher one above it.
-The crossing is at 46.73% for 1 vs 10 confirmations, between 47% and 49% for 2 vs 20 to 4 vs 40, and at 52.54%, 58.57% and 66.14% for 5 vs 50, 6 vs 60 and 10 vs 100.
-At the same confirmation count, modeled for 1 vs 1 only, the CHIP's rule is worse than today's wherever the curves differ, by more than 0.001 from 15.30% to 76.64% of the hashpower (0.74 against 0.41 at 50%).
+At equal wall-clock time (ten 1-minute confirmations for each 10-minute one) the CHIP's rule gives the attacker a lower success probability than today's rule below a crossing hashpower and a higher one above it.
+For waits short of the lock-in the crossing is near half the hashpower: 48.76% for 1 vs 10 confirmations, 49.98% for 2 vs 20 and 48.59% for 3 vs 30.
+From the lock-in on, where both rules ask for double work, it is near two thirds: 66.22% for 4 vs 40, rising to 66.90% for 10 vs 100.
+At the same confirmation count, examined for 1 vs 1 only, the CHIP's rule is worse than today's wherever the curves differ, by more than 0.001 from 11.26% to 83.22% of the hashpower (0.85 against 0.63 at 50%).
 
-For a recipient: scaling the wait to the same wall-clock time is safer than today, or equal to within 0.001, against any attacker with less than 46.7% of the hashpower, at every wait examined.
-Against an attacker with half the hashpower it is less safe than today at the waits of 10 to 40 minutes (0.57 against 0.41 at 1 vs 10) and safer at 50, 60 and 100 minutes; against 67% it is less safe at every wait examined.
-Against half the hashpower, matching today's single 10-minute confirmation (0.41) takes 30 one-minute confirmations (0.36); against 67%, only the 100-confirmation wait examined (0.77) does better than today's single confirmation (0.90).
+For a recipient: scaling the wait to the same wall-clock time is safer than today, or equal to within 0.001, against any attacker with less than 48.5% of the hashpower, at every wait examined.
+Against an attacker with half the hashpower it is somewhat less safe than today at 10 and 30 minutes (0.67 against 0.63 at 1 vs 10, 0.45 against 0.39 at 3 vs 30), equal at 20 minutes, and far safer from 40 minutes on (0.0002 against 0.18 at 4 vs 40).
+Against 67% it is less safe at every wait examined: the attacker is near certain to succeed short of the lock-in, where today gives him 0.85 to 0.92, and has 0.80 against 0.75 at 4 vs 40.
+Matching today's 1, 2 and 3 confirmations takes 14, 21 and 35 one-minute confirmations against half the hashpower, and 2, 4 and 8 against a third.
 Waiting for 1 confirmation on 1-minute blocks is less safe than waiting for 1 on 10-minute blocks.
 
 These are results of a model, not properties of the rule.
-It is Stone's limited double spend from "Attacks Against Auto-finalization and Fork Parking", reimplemented in [stone_all_attacks.py](./extras/stone/stone_all_attacks.py), the file behind the fork-matching figure in [Security Against Parking Chain Split](#security-against-parking-chain-split).
-It assumes constant hashpower shares and equal work per block; the attacker mines in secret from the moment of payment and succeeds once his chain is longer than the wait and has the blocks the parking rule requires against the honest chain's depth.
-The race is bounded: it stops at the finalization depth (10 or 100 blocks, doubled when parking is on), and hashpower runs from 1% to 90%.
-The "Satoshi" curve in the figures is the unbounded textbook form and is not comparable point for point with the bounded curves, which are to be compared with each other.
-The script checks its port of Stone's fork-matching model against analytic anchors and his published figures (`verify_stone`; his parking figures reproduce under his main-chain convention). The double-spend recursion has no published figures to check against; only its parking arithmetic is checked (`verify_parking`).
+The model is the race of [The Double-Spend Race](#the-double-spend-race), computed by [stone_all_attacks.py](./extras/stone/stone_all_attacks.py), the file behind the fork-matching figure in [Security Against Parking Chain Split](#security-against-parking-chain-split).
+It assumes constant hashpower shares and equal work per block; hashpower runs from 1% to 90%.
+The grey "unbounded" curves in the figures are the same race with no parking and no finalization, an upper bound on the others.
+The script checks the race against closed forms (`I_q(a(z), z + 1)` when finalization follows the release directly, and the exact unbounded race without parking), against a seeded Monte Carlo run of the game, and against a break-even solved by hand (`verify_double_spend`).
+
+Versions of this document up to v1.1.0 used a port of Stone's limited double spend from "Attacks Against Auto-finalization and Fork Parking" instead.
+It counted the attacker as successful once his own chain was longer than the wait and met the parking requirement, whether or not the honest chain had reached the wait.
+Under parking that counts wins at a shallow depth, before anything has been released, and it made the CHIP's rule look weaker against today's than it is from the lock-in on (crossings of 48.41%, 52.54% and 58.57% for 4 vs 40, 5 vs 50 and 6 vs 60).
+The port also tested for a win only when an honest block arrived, against the depth after that block, drew the attacker's blocks from a Poisson distribution per honest block, and stopped one block before finalization; together these understated the attacker's chance at short waits under both rules (1 confirmation today at half the hashpower: 0.41 against 0.63).
+`--ds-model stone` reproduces those numbers.
 
 **Table:** Double-spend success probability in the model, today's rule against the CHIP's rule.
 "a vs b" is a wait of `a` confirmations on 10-minute blocks against `b` on 1-minute blocks.
 
 Wait | Today at 33% | CHIP at 33% | Today at 50% | CHIP at 50% | Today at 67% | CHIP at 67% | Curves cross at | Success at the crossing
 -- | -- | -- | -- | -- | -- | -- | -- | --
-1 vs 1 | 0.1254 | 0.1649 | 0.4143 | 0.7429 | 0.8974 | 1.0000 | never |
-1 vs 10 | 0.1254 | 0.0094 | 0.4143 | 0.5720 | 0.8974 | 1.0000 | 46.73% | 0.3401
-2 vs 20 | 0.0808 | 0.0005 | 0.3523 | 0.4561 | 0.8817 | 1.0000 | 48.19% | 0.3097
-3 vs 30 | 0.0265 | 0.0000 | 0.2206 | 0.3621 | 0.8350 | 1.0000 | 47.38% | 0.1679
-4 vs 40 | 0.0176 | 0.0000 | 0.1878 | 0.2699 | 0.8203 | 1.0000 | 48.41% | 0.1567
-5 vs 50 | 0.0042 | 0.0000 | 0.0910 | 0.0370 | 0.7518 | 0.9997 | 52.54% | 0.1334
-6 vs 60 | 0.0009 | 0.0000 | 0.0468 | 0.0007 | 0.7066 | 0.9863 | 58.57% | 0.2318
-10 vs 100 | 0.0001 | 0.0000 | 0.0189 | 0.0000 | 0.6600 | 0.7701 | 66.14% | 0.5998
+1 vs 1 | 0.3119 | 0.3712 | 0.6322 | 0.8488 | 0.9197 | 0.9997 | never |
+1 vs 10 | 0.3119 | 0.0452 | 0.6322 | 0.6730 | 0.9197 | 0.9994 | 48.76% | 0.6080
+2 vs 20 | 0.2173 | 0.0063 | 0.5537 | 0.5543 | 0.8990 | 0.9990 | 49.98% | 0.5533
+3 vs 30 | 0.0857 | 0.0009 | 0.3898 | 0.4489 | 0.8467 | 0.9985 | 48.59% | 0.3549
+4 vs 40 | 0.0095 | 0.0000 | 0.1795 | 0.0002 | 0.7478 | 0.7975 | 66.22% | 0.7216
+5 vs 50 | 0.0043 | 0.0000 | 0.1400 | 0.0000 | 0.7194 | 0.7692 | 66.30% | 0.6937
+6 vs 60 | 0.0020 | 0.0000 | 0.1095 | 0.0000 | 0.6912 | 0.7406 | 66.36% | 0.6660
+10 vs 100 | 0.0001 | 0.0000 | 0.0354 | 0.0000 | 0.5496 | 0.5597 | 66.90% | 0.5447
 
-Above each crossing the CHIP's rule stays worse until both curves reach 1, at about 77% to 82% of the hashpower.
+Above each crossing the CHIP's rule stays worse until both curves reach 1, at about 83% to 87% of the hashpower.
 
 Two things likely produce the crossing.
-Ten times as many blocks in the same time hurt a minority attacker and help one near or above half the hashpower: the no-parking curves cross at almost the same point (47.29% for 1 vs 10).
-And below the lock-in the CHIP's rule asks an overtaking chain for 12.5% more work, where today's rule asks for a two-block lead at depth 3 and double work from depth 4.
-Past the lock-in (10 vs 100) both rules ask for double work, which an attacker supplies in expectation with two thirds of the hashpower, and the curves cross at 66.14%.
-The low requirement below the lock-in has the opposite effect in the fork-matching model of [Security Against Parking Chain Split](#security-against-parking-chain-split), where the CHIP's rule never gives the attacker a higher success probability than today's.
+Ten times as many blocks in the same time hurt a minority attacker and help one near or above half the hashpower: the no-parking curves cross at almost the same point (47.51% for 1 vs 10).
+And short of the lock-in the CHIP's rule asks an overtaking chain for 12.5% more work, where today's rule asks for a two-block lead at depth 3 and double work from depth 4.
+From the lock-in on both rules ask for double work, which an attacker supplies in expectation with two thirds of the hashpower, and the curves cross there.
+The low requirement short of the lock-in has the opposite effect in the fork-matching model of [Security Against Parking Chain Split](#security-against-parking-chain-split), where the CHIP's rule never gives the attacker a higher success probability than today's.
+
+That the CHIP's rule is still somewhat worse just above two thirds (0.77 against 0.72 at 5 vs 50 and 67%) is an effect of the finer block interval, not of the parking rule.
+Double work is a threshold at `q = 2/3`, and the more blocks a race has, the less luck decides it and the steeper the curve around the threshold.
+With a 50-minute wait, the attacker's success at 60%, 64%, 70% and 75% of the hashpower is 0.45, 0.60, 0.82 and 0.93 on 10-minute blocks and 0.08, 0.41, 0.96 and 1.00 on 1-minute blocks; a hypothetical 6-second block, with the same rule in ticks, would give 0.00, 0.03, 1.00 and 1.00.
+In the limit the curve is a step from 0 to 1 at two thirds.
+Finer blocks take chance away from both sides: an attacker below the threshold loses, and one above it wins, with more certainty.
 
 <p align="center"><img src="img/double_spend_plot_1_1.png" width="800"></img></p>
 
-**Figure:** Double-spend success with a wait of 1 confirmation on both chains (1 × 10 minutes vs 1 × 1 minute). The CHIP curve is above today's wherever the two differ, by more than 0.001 from 15.30% to 76.64% of the hashpower (CHIP 0.74, today 0.41 at 50%).
+**Figure:** Double-spend success with a wait of 1 confirmation on both chains (1 × 10 minutes vs 1 × 1 minute). The CHIP curve is above today's wherever the two differ, by more than 0.001 from 11.26% to 83.22% of the hashpower (CHIP 0.85, today 0.63 at 50%).
 
 <p align="center"><img src="img/double_spend_plot_1_10.png" width="800"></img></p>
 
-**Figure:** A 1-confirmation wait scaled to equal wall-clock time (1 × 10 minutes vs 10 × 1 minute). The CHIP curve is below today's up to 46.73% of the hashpower, where both give 0.34, and above it beyond (at 33%: CHIP 0.01, today 0.13; at 50%: CHIP 0.57, today 0.41).
+**Figure:** A 1-confirmation wait scaled to equal wall-clock time (1 × 10 minutes vs 10 × 1 minute). The CHIP curve is below today's up to 48.76% of the hashpower, where both give 0.61, and above it beyond (at 33%: CHIP 0.05, today 0.31; at 50%: CHIP 0.67, today 0.63).
 
 <p align="center"><img src="img/double_spend_plot_10_100.png" width="800"></img></p>
 
-**Figure:** A 10-confirmation wait scaled to equal wall-clock time (10 × 10 minutes vs 100 × 1 minute). The CHIP curve is below today's up to 66.14% of the hashpower, where both give 0.60, and above it beyond (CHIP 0.77, today 0.66 at 67%).
+**Figure:** A 10-confirmation wait scaled to equal wall-clock time (10 × 10 minutes vs 100 × 1 minute). The CHIP curve is below today's up to 66.90% of the hashpower, where both give 0.54, and above it beyond (CHIP 0.56, today 0.55 at 67%; CHIP 0.90, today 0.69 at 70%), the steeper curve of the finer block interval.
 In all three figures parking lowers the attacker's success on both chains, the opposite of its effect in the fork-matching figure.
 
 #### Selfish Mining
