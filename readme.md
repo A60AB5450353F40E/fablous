@@ -25,7 +25,7 @@ This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain f
 This CHIP is long because it grew by answering every question and concern raised along the way.
 This guide compresses it into the few claims that matter, and points to where each is supported.
 
-**In one sentence.** Blocks arrive 10× more often; per-block reward, difficulty, and block-size limit each scale down to 1/10th, so coin issuance, throughput, ABLA, timelocks, and the DAA all keep their meaning.
+**In one sentence.** Blocks arrive 10x more often; per-block reward, difficulty, and block-size limit each scale down to 1/10th, so coin issuance, throughput, ABLA, timelocks, and the DAA all keep their meaning.
 It is fundamentally a change to block frequency, and not much else.
 
 A 1-second "tick" unit re-expresses everything that is height-sensitive, so this cadence change — and any future one — is a schedule entry rather than a protocol rewrite.
@@ -36,14 +36,14 @@ This is the baseline improvement; any new users attracted are upside on top of i
 
 **What changes**
 
-- Block frequency rises 10×: a block about every minute instead of every 10.
+- Block frequency rises 10x: a block about every minute instead of every 10.
 - Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
 - The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
 - Coinbase maturity, parking, and finalization are redefined in ticks so their security-budget (maturity), depth (finalization), and chainwork (parking) meaning and wall-clock thresholds are preserved exactly.
 - Below the ~40-minute lock-in, parking's penalty becomes a flat 12.5% of the defending branch's work instead of count-keyed tiers; from the lock-in it stays at double work, and the escalation it guards now runs 40 lower-variance blocks rather than 4 higher-variance ones.
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
 - The future time limit on a header's timestamp drops from two hours to twelve minutes ahead of the node's own clock, which peer reports no longer adjust. See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
-- Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
+- Header chain growth rises 10x, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
 - Partitions heal differently: in the partition model, conflicting finalization at an even split is rarer than today up to 75 minutes and more frequent from 80 (90.5% against 53.4% at 100 minutes). See [Security Analysis](#security-analysis).
 - Coinbase timelock finality is the one rule that widens rather than rescales: a coinbase transaction is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input. Without it, tick normalization would start rejecting BIP-54-stamped templates — which BTC pool software now emits — from the second block after `H_a`. See [Coinbase Exemption](#coinbase-exemption).
@@ -51,9 +51,9 @@ This is the baseline improvement; any new users attracted are upside on top of i
 **What does not change**
 
 - The 21M coin schedule and halving timing, by design — enforced by an activation grid-alignment guard; the only deviation is the integer-division shortfall (1–9 sats less per 10-minute block) documented in [Block Subsidy](#block-subsidy).
-- No already-set `nLocktime` / `nSequence` lock releases early; height-mode values keep the old 10-minute scale (the field is redefined for future values — see [Why Normalize...](#why-normalize-height-mode-locktime-and-sequence-rather-than-preserve-raw-height)).
+- No already-set `nLockTime` / `nSequence` lock releases early; height-mode values keep the old 10-minute scale (the field is redefined for future values — see [Why Normalize...](#why-normalize-height-mode-locktime-and-sequence-rather-than-preserve-raw-height)).
 - ASERT's timewarp-resistance properties, which depend only on timestamps.
-- Finalization still fires at ~120 minutes, and parking's 2× lock-in still lands at ~40 minutes.
+- Finalization still fires at ~120 minutes, and parking's 2x lock-in still lands at ~40 minutes.
 - Attack thresholds: an even-money share of ~33.3% to maintain a parked split once it is past the lock-in, and ~67% to execute a finalization split, both chainwork-scaled.
 - The security model: Nakamoto consensus, hashpower economics, chainwork accumulation per unit time.
 
@@ -61,7 +61,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 
 1. Double-spend attackers below about 47% of the hashpower face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo the modeled success probability is below today's up to a crossing hashpower and above it beyond; the crossing is 46.7% at 1 vs 10 confirmations, 47–49% from 2 vs 20 to 4 vs 40, and 66.1% at 10 vs 100.
 2. Parking-split initiation gets harder: in the fork-matching model the even-odds hashpower threshold rises from ~53.8% to ~57.4%, and the 10%-success threshold from ~35.6% to ~47.5%.
-3. Accidental escalation to parking becomes 32× less likely at equal hashpower, because a one-block lead stops sufficing only at the 8th block rather than the 3rd.
+3. Accidental escalation to parking becomes 32x less likely at equal hashpower, because a one-block lead stops sufficing only at the 8th block rather than the 3rd.
 4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
 
 **The five questions people often ask**
@@ -70,7 +70,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
 The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
-*Can light wallets afford 10× more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size.
+*Can light wallets afford 10x more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size.
 Dogecoin has run 1-minute blocks since 2013 with continuous indexer and wallet support.
 See [Header Chain Growth](#header-chain-growth).
 
@@ -104,12 +104,12 @@ See [Security Analysis](./security.md).
 
 ## Introduction
 
-Bitcoin's 10 minute block time has been an ingrained and mostly unquestioned part of its design since inception.
+Bitcoin's 10-minute block time has been an ingrained and mostly unquestioned part of its design since inception.
 In the Bitcoin whitepaper ([Section 7. Reclaiming Disk Space](https://github.com/ibz/bitcoin-whitepaper-markdown/blob/master/bitcoin-whitepaper.md#7-reclaiming-disk-space)), it was only mentioned once, when discussing node memory requirements:
 
 >A block header with no transactions would be about 80 bytes. If we suppose blocks are generated every 10 minutes, 80 bytes * 6 * 24 * 365 = 4.2MB per year. With computer systems typically selling with 2GB of RAM as of 2008, and Moore's Law predicting current growth of 1.2GB per year, storage should not be a problem even if the block headers must be kept in memory.
 
-When the paper was first revealed on Cryptography Mailing List, it was also mentioned only once, alongside an explanation of Bitcoin's difficulty adjustment algorithm (DAA):
+When the paper was first revealed on the Cryptography Mailing List, it was also mentioned only once, alongside an explanation of Bitcoin's difficulty adjustment algorithm (DAA):
 
 >> Further, your description of events implies restrictions
 >> on timing and coin generation - that the entire network
@@ -120,7 +120,7 @@ When the paper was first revealed on Cryptography Mailing List, it was also ment
 >
 >Every block includes its creation time. If the time is off by more than 36 hours, other nodes won't work on it. If the timespan over the last 6*24*30 blocks is less than 15 days, blocks are being generated too fast and the proof-of-work difficulty doubles. Everyone does the same calculation with the same chain data, so they all get the same result at the same link in the chain.
 
-Only later, in [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi-archive/emails/mike-hearn/9/#selection-25.3372-25.4009), did Satoshi hint at his reasoning, to describe what we now call orphan races and selfish mining:
+Only later, in an [e-mail exchange with Mike Hearn](https://www.bitcoin.com/satoshi-archive/emails/mike-hearn/9/#selection-25.3372-25.4009), did Satoshi hint at his reasoning, to describe what we now call orphan races and selfish mining:
 
 >>Another is the 10 minute block target. I understand this was chosen to
 >>allow transactions to propagate through the network. However existing
@@ -138,11 +138,11 @@ We will lean on the same reasoning as Satoshi and use a more conservative orphan
 
 Deployment of this specification is proposed for the May 2027 upgrade.
 
-- Activation is proposed for `1794744000` MTP, (`2026-11-15T12:00:00.000Z`) on `chipnet`.
-- Activation is proposed for `1810382400` MTP, (`2027-05-15T12:00:00.000Z`) on the BCH network (`mainnet`), `testnet3`, `testnet4`, and `scalenet`.
+- Activation is proposed for `1794744000` MTP (`2026-11-15T12:00:00.000Z`) on `chipnet`.
+- Activation is proposed for `1810382400` MTP (`2027-05-15T12:00:00.000Z`) on the BCH network (`mainnet`), `testnet3`, `testnet4`, and `scalenet`.
 - `regtest` carries the same activation time as `mainnet`, following the existing convention that it inherits the network upgrade schedule rather than defining its own.
 
-There are related actions that can be done at any time, ahead or after changing consensus rules:
+There are related actions that can be done at any time, before or after changing consensus rules:
 
 - Implement use of `tick` instead of `height` in APIs, see [Blockchain Height Abstraction](#blockchain-height-abstraction) and [Recommended API Changes](#recommended-api-changes)
 - Implement header pruning for SPV-verifying wallets, see:
@@ -157,37 +157,37 @@ There are related actions that can be done at any time, ahead or after changing 
 With 0-conf transactions, the BCH user experience (UX) is instantaneous, so why does confirmation time even matter?
 There are many situations where 0-conf transactions won't be accepted, such as:
 
-- **Risky transactions.** Not all 0‑conf transactions are made equal. Transactions with non‑P2PKH inputs or those for which a double spend proof (DSP) has been emitted carry a greater risk of being reversed. Even an otherwise safe P2PKH payment can be downgraded if it spends from an unconfirmed DeFi transaction (non‑P2PKH ancestor): the parent’s risk cascades, dropping the DSP score to zero. In all these cases the receiver must fall back to 1‑conf even if they normally accept 0‑conf (e.g., [Bitgree](read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
-The fallback is not a rare corner; it is the designed response to the first risk signal. Bitgree, a BCH merchant that accepts 0‑conf by default, documents it explicitly: "If a double-spend attempt appears during the 4-second waiting period, Bitgree simply displays the 1 confirmation required message, just as it did before. The same applies if double-spend proofs are not applicable to a specific transaction due to technical criteria."
-- **Mempool desync.** With public‑access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
-These contracts normally depend on 0‑conf chains for a near‑instantaneous user experience.
-When an [accidental mempool desync](https://t.me/cauldronDEX/1440) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0‑conf UX into a 1‑conf wait.
+- **Risky transactions.** Not all 0-conf transactions are made equal. Transactions with non-P2PKH inputs or those for which a double-spend proof (DSP) has been emitted carry a greater risk of being reversed. Even an otherwise safe P2PKH payment can be downgraded if it spends from an unconfirmed DeFi transaction (non-P2PKH ancestor): the parent's risk cascades, dropping the DSP score to zero. In all these cases the receiver must fall back to 1-conf even if they normally accept 0-conf (e.g., [Bitgree](https://read.cash/@bitgree/bitgree-now-uses-bitcoin-cash-double-spend-proofs-b0f864ec)).
+The fallback is not a rare corner; it is the designed response to the first risk signal. Bitgree, a BCH merchant that accepts 0-conf by default, documents it explicitly: "If a double-spend attempt appears during the 4-second waiting period, Bitgree simply displays the 1 confirmation required message, just as it did before. The same applies if double-spend proofs are not applicable to a specific transaction due to technical criteria."
+- **Mempool desync.** With public-access covenants (DeFi), many users may be trying to interact with the same contract at nearly the same time.
+These contracts normally depend on 0-conf chains for a near-instantaneous user experience.
+When an [accidental mempool desync](https://t.me/cauldronDEX/1440) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0-conf UX into a 1-conf wait.
 The race can be avoided with alternative dapp architectures, each with its own trade-offs; see [Motivation: DeFi UTXO Contention](./motivation.md#defi-utxo-contention).
 - **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwap DEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
 These are most sensitive to reversals because the other side of the trade will be irreversible.
 - **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) (merchant network of 130k businesses globally) and [Moonpay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) (35M verified accounts) won't complete checkout until at least 1-conf.
 - **Multi-coin wallets and services.** These simply refuse to implement real-time mempool monitoring, because they simultaneously support hundreds of networks and it would be impractical for them to monitor all mempools.
 Instead, their backend will poll all blockchains on regular intervals and update user interfaces only when a transaction gets at least 1 confirmation.
-For example, Trust wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
+For example, Trust Wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
 
 Even the most advanced 0-conf hardening tools leave the same gap.
 Double-spend proofs (DSPs) detect an attack but do not prevent it, while zero-confirmation forfeits (ZCF) and zero-confirmation escrows (ZCE) deter reversal by having the payer post locked collateral that is slashed only if they sign two conflicting versions of the same spend — a highly localized proof-of-stake (see [Evaluation of Alternatives: Zero-confirmation Transactions](#zero-confirmation-transactions)).
 All three mechanisms require all-P2PKH inputs, so none covers a payment funded by a DeFi or smart-contract transaction: exactly the cases that already fall back to 1-conf today.
 
-Importantly, everyone wants to be a 0‑conf user, but, once a payment has been made, the decision rests entirely with the receiver.
-Even at places that usually accept 0‑conf, a single risk signal or a mempool desync event can downgrade the user to a 1‑conf wait without warning: suddenly the user is stuck with a 10‑minute wait.
-Because these scenarios force a fallback to on‑chain confirmations, the 10‑minute block time becomes the user‑visible speed limit.
+Everyone wants to be a 0-conf user, but, once a payment has been made, the decision rests entirely with the receiver.
+Even at places that usually accept 0-conf, a single risk signal or a mempool desync event can downgrade the user to a 1-conf wait without warning: suddenly the user is stuck with a 10-minute wait.
+Because these scenarios force a fallback to on-chain confirmations, the 10-minute block time becomes the user-visible speed limit.
 With 10-minute block time, the 1-conf UX is already slow enough to frustrate users when their user experience is downgraded from 0-conf to 1-conf.
 
 To make matters worse, individual block wait times vary due to the random nature of proof-of-work (PoW) mining.
-Even with steady hash power, about one in four transactions waits over 14 minutes, and one in seven waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
+Even with steady hashpower, about one in four transactions waits over 14 minutes, and one in seven waits over 20 minutes ([Poisson distribution](https://en.wikipedia.org/wiki/Poisson_distribution)), further aggravating the user who is expecting a 10-minute wait.
 
 Real-world wait tolerance supports this: a 2014 American Express survey pegs 13 minutes as the maximum acceptable wait, while a 2017 Arise study says two-thirds of customers want two minutes or less ([source](https://www.icmi.com/resources/2017/what-do-customers-really-think-about-long-wait-times)).
 These studies are from 2014 and 2017: as digital payment latency fell, consumer patience fell with it, so the figures above likely overstate users' wait tolerance.
 
-For services where on‑chain confirmations are mandatory, the only available unit of time is the 10‑minute block.
-There is no way to specify, for example, a 2‑minute or 5‑minute confirmation target because every wait must be a multiple of 10 minutes.
-This forces a coarse trade‑off between speed and security, and the high variance of the exponential distribution means even a single confirmation risks turning into a 20‑minute wait.
+For services where on-chain confirmations are mandatory, the only available unit of time is the 10-minute block.
+There is no way to specify, for example, a 2-minute or 5-minute confirmation target because every wait must be a multiple of 10 minutes.
+This forces a coarse trade-off between speed and security, and the high variance of the exponential distribution means even a single confirmation risks turning into a 20-minute wait.
 
 A detailed quantitative breakdown and further scenarios (variance tables, hitchhiker's paradox, DeFi-commerce friction, MEV analysis, and an interactive block interval game) are available in [Motivation: Detailed Analysis](./motivation.md).
 
@@ -197,7 +197,7 @@ In this section, all 1-confirmation analyses are predicated on services that pre
 
 All the n-confirmation analyses are predicated on the worst-case situation where services increase their confirmation requirements 10x.
 
-Note that even the worst-case reading still carries a benefit: a service that scales its confirmation requirement 10× gets the same probabilistic security, but the same wall-clock target completes with a fraction of the variance (see Table 4 below), and progress updates arrive ten times more often, so user-visible stalls and uncertainty shrink even though the expected wait is unchanged.
+Even the worst-case reading still carries a benefit: a service that scales its confirmation requirement 10x gets the same probabilistic security, but the same wall-clock target completes with a fraction of the variance (see Table 4 below), and progress updates arrive ten times more often, so user-visible stalls and uncertainty shrink even though the expected wait is unchanged.
 
 Faster blocks are best understood as a sliding scale rather than a single trade-off: they are sometimes a benefit to speed, sometimes a benefit to security, and essentially never a downgrade on either. A service may choose the same wall-clock confirmation policy and get the same security with less variance, or a finer-grained policy across transaction sizes, or keep the same count and accept that narrower window deliberately — in none of these cases is the network worse off at the service's chosen point than it is today.
 
@@ -211,7 +211,7 @@ As users and merchants get used to faster confirmations, it could reinforce 0-co
 **Table 3: Updated Likelihood of 1-Conf Wait Time Exceeding Listed Durations**
 <p align="center"><img src="img/1conf-wait.png"></img></p>
 
-Take a practical example: A user swaps tokens on a BCH DeFi app for $1000 in BCH, then wants to buy a laptop from an online store requiring 1-conf.
+Take a practical example: A user swaps tokens on a BCH DeFi app for $1,000 in BCH, then wants to buy a laptop from an online store requiring 1-conf.
 Today, there is a 25% chance they get "lucky" and wait 20+ minutes for that confirmation, long enough to get annoyed and complain on social media.
 With 1-minute blocks, wait times under 3 minutes become the norm, fast enough to keep the transaction seamless.
 This fluidity between DeFi and cash not only retains users but also attracts merchants, who see BCH as both quick and reliable.
@@ -237,7 +237,7 @@ Holding funds on a CEX is the path of least resistance, with the trade-off being
 Faster confirmations weaken that trade-off in three complementary ways:
 
 - **On-chain DEXes run smoother.**
-Cauldron, Fex.cash, BCH Bull, and similar venues benefit from faster UTXO contention recovery (see [DeFi UTXO Contention](#defi-utxo-contention)) and lower DeFi-to-cash transition friction (see [DeFi-to-Commerce Transition Friction](#defi-to-commerce-transition-friction)).
+Cauldron, Fex.cash, BCH Bull, and similar venues benefit from faster UTXO contention recovery (see [DeFi UTXO Contention](./motivation.md#defi-utxo-contention)) and lower DeFi-to-cash transition friction (see [DeFi-to-Commerce Transition Friction](./motivation.md#defi-to-commerce-transition-friction)).
 A user trading on-chain experiences less variance, fewer stuck states, and faster recovery from mempool contention.
 - **Cross-chain DEXes become more responsive.**
 Protocols like Thorswap perform non-custodial cross-chain swaps but still require a number of source-chain confirmations before releasing destination-chain funds.
@@ -347,7 +347,7 @@ During periods of market volatility and heightened attention, this consistent bl
 ### Reduced Memory Requirements
 
 Typically, nodes and other software will keep the whole block in memory while processing it or serving it.
-Current block size limit of 32 MB seems negligible compared to the amount of RAM typically available in today's devices.
+The current block size limit of 32 MB seems negligible compared to the amount of RAM typically available in today's devices.
 However, nodes may want to serve clients requesting whole blocks as JSON, which amplifies the memory footprint 3-4x.
 Then, if multiple clients simultaneously request different blocks, the RAM requirement grows with the number of simultaneous requests.
 
@@ -465,7 +465,7 @@ and tick height would continue to progress at the new target interval durations:
 
 Alternatively, ticks could be implemented as per-block state, but that is not necessary: once the schedule is set, it is a fixed list of switching points, so a block's tick is a pure function of its height (see [Activation and schedule solidification](#activation-and-schedule-solidification)).
 
-This tick-based system replaces raw height in consensus rules (e.g., DAA, nLocktime, ABLA), allowing future block time adjustments without breaking dependencies.
+This tick-based system replaces raw height in consensus rules (e.g., DAA, nLockTime, ABLA), allowing future block time adjustments without breaking dependencies.
 If exposed via external node APIs, it allows downstream consumers to become forward-compatible with future block time adjustments.
 It is a one-time change for long-term adaptability, with ticks serving as a consistent measure of idealized time.
 
@@ -496,7 +496,7 @@ Four accessor conventions follow from the definition and are normative (restated
 `HeightToTick(h)` returns the cumulative ticks of block `h`, inclusive of its own interval, and `TickToHeight(t)` returns the greatest height whose cumulative ticks do not exceed `t`.
 The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); its own target interval is the default 600, since no schedule entry precedes it, so `GetBlockIntervalTime(0)` returns 600 by convention. `GetNextBlockIntervalTime(0)` is the target interval of block 1.
 
-Throughout this document `tau(x)` shorthand denotes the target interval of block `x`, the interval used to mine `x`, so `tau(x)` is exactly what `GetBlockIntervalTime(x)` returns, and `tau(x + 1)` matches `GetNextBlockIntervalTime(x)`.
+Throughout this document the shorthand `tau(x)` denotes the target interval of block `x`, the interval used to mine `x`, so `tau(x)` is exactly what `GetBlockIntervalTime(x)` returns, and `tau(x + 1)` matches `GetNextBlockIntervalTime(x)`.
 The shorthand `T(x)` denotes the tick at height `x`, inclusive of the block's own contribution and is exactly what `HeightToTick(x)` returns.
 
 #### Activation and schedule solidification
@@ -513,7 +513,7 @@ Until solidification, the discovery rule is the only way a node syncing from gen
 
 The discovery rule makes `H_a` branch-local until solidification: a reorg across the activation boundary can produce two branches with different activation heights and different interval patterns after their common ancestor.
 This is sound because no consensus rule compares tick values across branches.
-Every tick-dependent rule is evaluated within a single branch — as a distance between two blocks of that branch (parking's divergence depth, finalization's depth gate, the `nSequence` funding-to-spend span), as a block's own tick against a fixed threshold (`nLocktime`, the subsidy chunk grid), as a branch-internal schedule lookup (ABLA's and ASERT's per-block intervals), or as a block's own height against the branch's activation height (the BIP-34 shape rule).
+Every tick-dependent rule is evaluated within a single branch — as a distance between two blocks of that branch (parking's divergence depth, finalization's depth gate, the `nSequence` funding-to-spend span), as a block's own tick against a fixed threshold (`nLockTime`, the subsidy chunk grid), as a branch-internal schedule lookup (ABLA's and ASERT's per-block intervals), or as a block's own height against the branch's activation height (the BIP-34 shape rule).
 
 Chain selection itself never inspects absolute ticks: competing branches are compared on chainwork exactly as before, so a boundary reorg resolves through the same first-seen and parking mechanics as any other reorg, with each branch's tick-delta quantities computed under its own schedule.
 
@@ -530,7 +530,7 @@ This matters wherever the interval changes at the height in question, which is e
 ### Block Subsidy
 
 Using the tick-based system, we maintain the block subsidy schedule in alignment with Satoshi Nakamoto's original 21M plan (e.g., 1/10th subsidy per block with 1-minute blocks).
-The below example code shows how subsidy is calculated agnostic of block height and target block time.
+The example code below shows how subsidy is calculated agnostic of block height and target block time.
 
     // Subsidy is cut in half every chunksPerEra chunks = 600 * chunksPerEra
     // ticks, which will occur approximately every 4 years. chunksPerEra is a
@@ -551,7 +551,7 @@ Note: The pseudocode assumes a type wide enough for the full tick range, e.g. 64
 
 The halving shift is applied before the interval scaling, matching the [reference implementation](./implementation-cpp/src/subsidy_ticks.h) and the deployed node.
 The order is normative.
-For every conforming `tau` the opposite order gives identical results, since `tau` divides 600 makes both reduce to `floor(50e8 / (k * 2^halvings))` with `k = 600 / tau`.
+For every conforming `tau` the opposite order gives identical results, since `tau` divides 600, both reduce to `floor(50e8 / (k * 2^halvings))` with `k = 600 / tau`.
 Stating it anyway fixes one answer rather than leaving each implementation to establish that equivalence, and it keeps the result identical across implementations for any interval a node may be handed, including one outside the schedule constraints, where the two orders can differ by one satoshi and the guarantees above do not apply.
 It also keeps the sketch a plain halving of the 50 BCH base.
 
@@ -635,14 +635,14 @@ Bitcoin Cash's ASERT DAA targets the block interval using the following formula,
 
 where:
 
-- `anchor_target` is the unsigned 256 bit integer equivalent of the `nBits` value in the header of the anchor block, which is unchanged — the existing fixed anchor at the ASERT activation height.
+- `anchor_target` is the unsigned 256-bit integer equivalent of the `nBits` value in the header of the anchor block, which is unchanged — the existing fixed anchor at the ASERT activation height.
 - `time_delta` is the difference, in signed integer seconds, between the timestamp in the header of the current block and the timestamp in the parent of the anchor block.
 - `anchor_ideal_block_time` is a per-network constant and MUST NOT be derived using the tick schedule, therefore it is constant 600 on all BCH networks.
-- `next_ideal_block_time` is the target block times, in seconds, of the block being computed, obtained from the tick schedule at that block's height.
-- `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
+- `next_ideal_block_time` is the target block time, in seconds, of the block being computed, obtained from the tick schedule at that block's height.
+- `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is a per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
 - `halflife` is a constant parameter with a value of 172800 (seconds) on mainnet.
 
-Defining `anchor_tick` and `anchor_ideal_block_time` as constants, and having the `tick_delta < 0` guard is preventing a specific scenario where an adversary forks a pre-ASERT block and activates 1-minute blocks before ASERT height by setting timestamps after the upgrade MTP.
+Defining `anchor_tick` and `anchor_ideal_block_time` as constants, and having the `tick_delta < 0` guard prevents a specific scenario where an adversary forks a pre-ASERT block and activates 1-minute blocks before ASERT height by setting timestamps after the upgrade MTP.
 
 Throughout this subsection, **`current` is the tip being extended — the parent of the block being computed — and never the block being computed itself.**
 `T(current) = HeightToTick(height(current))` is the tip's already-known tick.
@@ -650,7 +650,7 @@ The block being computed has no tick until it is mined; if it were needed it wou
 Every input to the formula above is therefore fixed before the block is attempted: `time_delta` and `tick_delta` read the current block's header and tick, and `next_ideal_block_time` is looked up at the height of the block being computed.
 
 `tick_delta + anchor_ideal_block_time` replaces the original formula's `ideal_block_time * (height_delta + 1)` and equals it on a uniform 600-tick chain, because it measures the idealized elapsed time between the current block and the anchor's parent, with `anchor_ideal_block_time` supplying the `+ 1` offset.
-The ratio `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) rescales the anchor's target to the block's own interval, matching the 1/10th interval time, 1/10th difficulty and 1/10th subsidy of the post-activation steady state, so hash power remains stable across the transition rather than drifting until the DAA corrects it.
+The ratio `anchor_ideal_block_time / next_ideal_block_time` (e.g., 10 for 60-second blocks) rescales the anchor's target to the block's own interval, matching the 1/10th interval time, 1/10th difficulty and 1/10th subsidy of the post-activation steady state, so hashpower remains stable across the transition rather than drifting until the DAA corrects it.
 The tick schedule's divisor rule, together with an anchor interval of 600, keeps `anchor_ideal_block_time / next_ideal_block_time` an integer on every conforming schedule, so this step is an exact integer scale rather than a general rational rescale.
 `time_delta` and `halflife` are unchanged, so responsiveness is intact: difficulty doubles if 2 days ahead and halves if 2 days behind, at any block time.
 
@@ -736,13 +736,13 @@ The effective per-block decay rate at target time t<sub>n-1</sub> is &theta; &sd
 - &delta; (delta) is the elastic buffer "gearing ratio", unitless and independent of target time;
 - &sigma; is the `INTERNAL_SCALING_FACTOR` (1), optionally used to expand internal state precision.
 
-In summary, the only structural change is that input, output, and rate parameters are all expressed relative to the base target block time t<sub>0</sub>, so that the algorithm's per-unit-time behavior is preserved across target time changes.
+The only structural change is that input, output, and rate parameters are all expressed relative to the base target block time t<sub>0</sub>, so that the algorithm's per-unit-time behavior is preserved across target time changes.
 With t<sub>n</sub> = t<sub>n-1</sub> = t<sub>0</sub> and &sigma; = 1, the algorithm reduces exactly to the original ABLA formulation.
-If INTERNAL_SCALING_FACTOR is maintained at default value of 1 (as proposed), then the parametrized algorithm will exactly match the non-parametrized algorithm when target block time is constant 600.
+If `INTERNAL_SCALING_FACTOR` is maintained at default value of 1 (as proposed), then the parametrized algorithm will exactly match the non-parametrized algorithm when target block time is constant 600.
 
-At the activation height the ABLA internal state (&epsilon;, &beta;) continues unchanged; only the block‑by‑block scaling of input, output, and rate parameters changes from that point forward.
+At the activation height the ABLA internal state (&epsilon;, &beta;) continues unchanged; only the block-by-block scaling of input, output, and rate parameters changes from that point forward.
 The first block whose state is produced by a transition is therefore block n<sub>0</sub> + 1, and that transition reads the interval of block n<sub>0</sub> itself, exactly as the equations' t<sub>n-1</sub> term reads the interval of the block being responded to for every later transition.
-The value is `GetBlockIntervalTime(n<sub>0</sub>)` from the schedule, which is 600 on every deployed network because ABLA activated long before any interval change, and an implementation MUST NOT assume 600 where that does not hold.
+The value is <code>GetBlockIntervalTime(n<sub>0</sub>)</code> from the schedule, which is 600 on every deployed network because ABLA activated long before any interval change, and an implementation MUST NOT assume 600 where that does not hold.
 
 #### Per-Unit-Time Invariance
 
@@ -769,7 +769,7 @@ This is the intended behavior: the algorithm targets a network throughput rate, 
 #### Internal Precision
 
 With &gamma; = 1 / 37938, &zeta; = 1.5, and `INTERNAL_SCALING_FACTOR = 1` it takes a ~101 kB step above neutral block size to move the internal state by 1.
-Below neutral the step is 4× finer (~25 kB, at the initial floor state), since only the growth direction is damped by the elastic buffer.
+Below neutral the step is 4x finer (~25 kB, at the initial floor state), since only the growth direction is damped by the elastic buffer.
 
 For reference, the minimum deviation from the neutral point (&zeta; &sdot; x' = &epsilon;) that moves the control function (&epsilon;) by one unit is (integer arithmetic lands within a byte or two of these closed forms):
 
@@ -826,7 +826,7 @@ For convenience, restated for the base target block time t<sub>0</sub>:
 - (&beta;<sub>n</sub> / &epsilon;<sub>n</sub>)<sub>max</sub> = 3.33 ;
 - buffer half-life = 26,296 base intervals = ~183 days.
 
-At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are near-identical, with some minor differences due to integer arithmetics.
+At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are near-identical, with some minor differences due to integer arithmetic.
 
 One such difference is visible on chipnet (the 2 MB-floor network with a dynamic configuration): at its scale ten full 60-tick blocks grow the internal state about 25% slower than one full 600-tick block, because each per-block step truncates the ~1.3-internal-unit quotient to 1.
 It is accepted as a low-throughput artifact — chipnet is a test surface, not a high-TPS chain — and `INTERNAL_SCALING_FACTOR` is the documented remedy should a future network need finer response.
@@ -860,7 +860,7 @@ No additional floor is introduced: the chain-level minimum block size scales wit
 On networks whose base floor is 2 MB per 10-minute block (testnet4, chipnet), the post-activation floor is 200 KB, preserving those networks' designed transaction throughput rather than increasing it.
 testnet3 is a 32 MB fixed-size network, so its floor scales to 3.2 MB and it keeps its total throughput; it is not subject to the 199 KB consequence below.
 
-Consequences, accepted: post-activation usable non-coinbase space on those networks is roughly 199 KB -- until ABLA grows it under sustained load, so at most one maximum-size standard (100 KB) transaction fits per block, and consensus-valid non-standard transactions larger than that — or, in principle, transactions at vm-limits' maximal structural sigcheck density — cannot be mined there.
+Consequences, accepted: post-activation usable non-coinbase space on those networks is roughly 199 KB — until ABLA grows it under sustained load, so at most one maximum-size standard (100 KB) transaction fits per block, and consensus-valid non-standard transactions larger than that — or, in principle, transactions at vm-limits' maximal structural sigcheck density — cannot be mined there.
 This mirrors the situation on Bitcoin prior to 2013, where a consensus-valid maximum-size transaction likewise could not fit a maximum-size block.
 The per-block signature-check budget (size/141) scales with block size, so CPU load per second is preserved on every network.
 Networks that need higher throughput for testing should adjust ABLA configuration rather than overriding the floor.
@@ -887,7 +887,7 @@ All `/` is truncating integer division.
 `min` clamps to the smaller operand.
 `B7 = 128`.
 
-The reference uses `muldiv(x, y, z)` for every multiply-then-divide; the pseudocode calls out where a 128-bit intermediate is required, and nowhere else is needed.
+The reference uses `muldiv(x, y, z)` for every multiply-then-divide; the pseudocode calls out where a 128-bit intermediate is required, and it is needed nowhere else.
 
 ```cpp
 // Upper bound on epsilon + beta after `k` more full blocks at `interval`.
@@ -1017,7 +1017,7 @@ Every other operation truncates downward, but the control step does not: the buf
 
 `interval` is the interval of the blocks being bounded, and the bound is read back in that interval's units.
 It is not required to be the base interval.
-A caller that passes the interval the blocks ahead will actually have -- which the schedule supplies through `GetNextBlockIntervalTime`, as [Candidate block ticks](#candidate-block-ticks) already requires -- gets a tight bound on the per-block limit those blocks face.
+A caller that passes the interval the blocks ahead will actually have — which the schedule supplies through `GetNextBlockIntervalTime`, as [Candidate block ticks](#candidate-block-ticks) already requires — gets a tight bound on the per-block limit those blocks face.
 From a 60-tick state at a 60-tick interval, ten full blocks give a bound 48 bytes above the exact drive on a 3.2 MB limit, about 0.0015%.
 
 Passing the base interval instead asks a different question: what the limit would be if the blocks ahead were 600 ticks long.
@@ -1038,7 +1038,7 @@ The relative slack from the dropped decay is unaffected, because it is a per-uni
 ### Median Time Past (MTP)
 
 The MTP definition is unchanged: it is the median timestamp of the past 11 blocks.
-Consensus still requires that a block's own header timestamp be strictly greater than the MTP of its 11 predecessors, and a time-mode `nLocktime` is only binding when it is not below that MTP — a lock set strictly below the current MTP is already final and releases immediately (it is admissible to the mempool and may be mined in an upcoming block), while a lock equal to the current MTP is still non-final and releases once a later block's MTP exceeds it.
+Consensus still requires that a block's own header timestamp be strictly greater than the MTP of its 11 predecessors, and a time-mode `nLockTime` is only binding when it is not below that MTP — a lock set strictly below the current MTP is already final and releases immediately (it is admissible to the mempool and may be mined in an upcoming block), while a lock equal to the current MTP is still non-final and releases once a later block's MTP exceeds it.
 
 Because the 11-block (10 intervals) window covers less wall-clock time at a 1-minute target, MTP trails real time by about 5.5 minutes on average rather than about 55 minutes.
 
@@ -1060,7 +1060,7 @@ MaxTime(mtp_prev, now):
 
 where `now` is the validating node's own clock, in seconds. The lower bound is unchanged.
 
-| `mtp_prev` − `now` | bound | behaviour |
+| `mtp_prev` − `now` | bound | behavior |
 |---|---|---|
 | `<= 720` | `now + 720` | the limit; at exactly `720` no timestamp is valid for one second |
 | `721` … `7199` | `mtp_prev + 1` | transition floor: the chain stays extendable while a lead drains |
@@ -1084,7 +1084,7 @@ where `now` is the validating node's own clock, in seconds. The lower bound is u
 
 **Activation.** The `mtp_prev`-based arms apply to `H_a + 1` and above; because the predicate reads the parent, the boundary falls between `H_a` and `H_a + 1`. Reading the clock without a peer adjustment is a release-level change rather than an activation one and applies immediately, moving the pre-activation bound from `adjusted + 7200` to `now + 7200`; the evidence above bounds what that costs.
 
-**Unchanged.** MTP remains the median of eleven timestamps and the only lower bound, so its granularity and the cost of manipulating it are untouched. The bound remains node-local, so the weak subjectivity in [Security Analysis: Future Time Limit and Network Adjusted Time](./security.md#future-time-limit-and-network-adjusted-time) is unchanged in kind; what moves is the magnitude a node's own error can cost it, and the fact that no peer can move it.
+**Unchanged.** MTP remains the median of eleven timestamps and the only lower bound, so its granularity and the cost of manipulating it are untouched. The bound remains node-local, so the weak subjectivity in [Security Analysis: Future Time Limit and Network-Adjusted Time](./security.md#future-time-limit-and-network-adjusted-time) is unchanged in kind; what moves is the magnitude a node's own error can cost it, and the fact that no peer can move it.
 
 ### UTXO Database
 
@@ -1099,11 +1099,11 @@ It also supplies the funding coin's tick, which the height-mode `nSequence` pred
 
 ### Transaction Locktime and Input Sequence
 
-Height-mode `nLocktime` and `nSequence` are normalized to the 10-minute scale: values are compared against ticks, not raw height.
+Height-mode `nLockTime` and `nSequence` are normalized to the 10-minute scale: values are compared against ticks, not raw height.
 
-Writing `L` for a height-mode `nLocktime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a non-coinbase transaction is final in block `b` if `T(b) > 600 * L`.
+Writing `L` for a height-mode `nLockTime` value and `T(b)` for the tick of block `b` inclusive of its own contribution, a non-coinbase transaction is final in block `b` if `T(b) > 600 * L`.
 The comparison is exact and MUST NOT be floored or otherwise rounded, because the predicate is on the tick itself rather than on the tick's normalized quotient.
-As today, `nLocktime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLocktime`; the absolute locktime binds only when at least one input opts in with a non-final sequence.
+As today, `nLockTime = 0` is final at every block, and a transaction whose inputs all have `nSequence = 0xffffffff` (`SEQUENCE_FINAL`) is final regardless of its `nLockTime`; the absolute locktime binds only when at least one input opts in with a non-final sequence.
 The mempool applies the same predicate to the upcoming block, using `T(tip + 1)` from the schedule rather than `T(tip) + tau(tip)`.
 For both predicates the mempool gate is this same test applied to the block being assembled, never a looser or tighter variant, so the mempool view cannot diverge from block validation at the boundary.
 
@@ -1112,7 +1112,7 @@ The comparison is exact and MUST NOT be floored or otherwise rounded.
 The mempool applies the same predicate to the upcoming block; an input spending an unconfirmed parent is treated as if the parent were mined in the upcoming block, so its `T(c)` is `T(tip + 1)`.
 
 The two predicates are deliberately asymmetric, and the difference is not an inconsistency.
-`nLocktime` is absolute and names the last block in which the transaction is non-final, so release is the block after it: a strict comparison.
+`nLockTime` is absolute and names the last block in which the transaction is non-final, so release is the block after it: a strict comparison.
 `nSequence` is relative and names a wait counted from the funding block, so release is the funding block plus the wait: a weak comparison.
 Both are ported verbatim from the height-based rules; using a strict comparison for `nSequence` would add one interval of delay to every deployed relative lock and would break the requirement that a 600-tick schedule reproduces existing vectors unmodified.
 
@@ -1125,7 +1125,7 @@ Because every interval is at least 1 tick and at most 600 ticks, a normalized `n
 This is the reason the 600-tick ceiling is normative rather than merely a safety margin on the tick machinery.
 
 Time-mode locks are unchanged: median-time-past is already in seconds and is compared directly against the field value.
-Height mode is the only encoding of a relative quantity of blockchain progression — time-mode `nSequence` meters in 512-second MTP steps, so a ~26-minute (three-step) window only imposes a one block floor: it can take a single block — if MTP jumps when the median flips past a timestamp cliff — or many blocks — if MTP is slowed with low mined timestamps.
+Height mode is the only encoding of a relative quantity of blockchain progression — time-mode `nSequence` meters in 512-second MTP steps, so a ~26-minute (three-step) window only imposes a one-block floor: it can take a single block — if MTP jumps when the median flips past a timestamp cliff — or many blocks — if MTP is slowed with low mined timestamps.
 An absolute height-mode lock names a position, not a delay, so the number of blocks between funding and release depends on when the funding transaction is mined — exactly as today; a coin funded at or after the named boundary is already released: the mempool accepts the spend at that tip and it is valid in the next block, because every block adds at least one tick, so `T(tip+1) > 600·L`.
 
 With every interval equal to 600 both predicates reduce to the current height-mode rules (`b > L`, `b - c >= n`), so no already-deployed lock releases early: each still denominates 600 ticks per unit — a `600·L`-tick boundary for an absolute lock, a `600·n`-tick span for a relative one.
@@ -1145,11 +1145,11 @@ The boundary semantics and the failure modes are argued in [Why Normalize...](#w
 |1,000,010|1,000,001.0|600,000,600|
 |1,000,011|1,000,001.1|600,000,660|
 
-Someone reading height 1,000,010 and setting `nLocktime = 1,000,011` does not unlock after one block: the value names the 600,006,600-tick boundary, first crossed by block 1,000,111 — about 101 minutes after the tip.
+Someone reading height 1,000,010 and setting `nLockTime = 1,000,011` does not unlock after one block: the value names the 600,006,600-tick boundary, first crossed by block 1,000,111 — about 101 minutes after the tip.
 The mistake fails loudly at broadcast, so the wallet must be fixed before the transaction mines.
 
 App-layer software that sets new locks from the live tip height must convert to normalized units.
-A [community survey](https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878) run for this CHIP found that most wallets already set `nLocktime = 0` and are unaffected, while Electron Cash and BCHN currently default to tip height and must change before activation.
+A [community survey](https://bitcoincashresearch.org/t/wallet-default-nlocktime-practices/1878) run for this CHIP found that most wallets already set `nLockTime = 0` and are unaffected, while Electron Cash and BCHN currently default to tip height and must change before activation.
 The anti-fee-sniping rationale for that default was never analyzed against BCH's conditions, and setting the field to 0 is the simplest fix (see [Security Against Targeted Tip Rewrite](./security.md#security-against-targeted-tip-rewrite-sniping)).
 
 A contract that works purely in field units keeps its meaning: a +1 offset is still one normalized 10-minute interval, enforced against the same scale, though the field gains no finer granularity.
@@ -1168,7 +1168,7 @@ Relaxing the rule has a small benefit as a side-effect: it gives miners uncondit
 #### Why Normalize Height-Mode Locktime and Sequence Rather Than Preserve Raw Height?
 
 Height-mode locktime and sequence are where this CHIP changes semantics rather than merely re-expresses them: a deliberate redefinition.
-No already-set lock releases early: value `L` names the 600·L-tick boundary, and the transaction is final in the first block whose tick exceeds it, the same idealized ten-minute instant on any schedule.
+No already-set lock releases early: value `L` names the `600·L`-tick boundary, and the transaction is final in the first block whose tick exceeds it, the same idealized ten-minute instant on any schedule.
 It becomes mempool-eligible one block before that, at the tip whose upcoming block is the release block, because the mempool gate is the same test applied to the block being assembled rather than to the tip: `T(tip + 1) > 600·L`.
 
 What is dropped is the literal block-count reading of post-activation values, replaced by ten-minute (600-tick) units; every other meaning survives.
@@ -1236,13 +1236,13 @@ Unparking is the gate, not a preceding step: the candidate is already the highes
 
 **Branch locality.** All quantities key on the defending branch, and the penalty is proportional to `D`, its whole work since the fork. Branch-local MTP activation means the rule keys on that branch: while its tip is at or before `H_a` (`height(def) <= H_a`) the count-keyed penalty applies; once it contains `H_a + 1`, the ratio applies to every competing candidate.
 
-**Same-height hysteresis.** The shallowest parked depth is two blocks, which falls below the lock-in at either cadence — `d = 120` at 60 ticks, `d = 1,200` at 600 — so both face `P = D/8 = W/4`. The flat ratio makes the shallow end independent of block count. Clearing it needs 12.5% more work across the span, evaluated exactly as `E > D + (D >> 3)` and so rounded down by less than one unit; under ASERT that is a timestamp deviation of `halflife * log2(1.125)`, about 8.2 hours. A branch's advance is bounded by the future-time limit of 720 seconds plus the median-time-past breadth it can sit below that limit, a reachable window of roughly 1,100 seconds — a margin of about 27×, against which a single extra block `W` clears the penalty outright. Drift cannot clear the penalty at two blocks, so the depth-2 tie is settled by a whole work unit.
+**Same-height hysteresis.** The shallowest parked depth is two blocks, which falls below the lock-in at either cadence — `d = 120` at 60 ticks, `d = 1,200` at 600 — so both face `P = D/8 = W/4`. The flat ratio makes the shallow end independent of block count. Clearing it needs 12.5% more work across the span, evaluated exactly as `E > D + (D >> 3)` and so rounded down by less than one unit; under ASERT that is a timestamp deviation of `halflife * log2(1.125)`, about 8.2 hours. A branch's advance is bounded by the future time limit of 720 seconds plus the median-time-past breadth it can sit below that limit, a reachable window of roughly 1,100 seconds — a margin of about 27x, against which a single extra block `W` clears the penalty outright. Drift cannot clear the penalty at two blocks, so the depth-2 tie is settled by a whole work unit.
 
 **Deep reorg protection.** Since `P = floor(D/8) = floor(mW/8)` for a span of `m` blocks, `P` reaches `W` at exactly `m = 8` whatever the interval: both the penalty and one block's work are proportional to the interval, so the crossing is cadence-invariant. The 8th block is therefore the first depth at which a competing chain must hold more than one block of extra work, and the first at which a one-block lead stops sufficing. From `d = 2400` the penalty is the full `D`, so the challenge needs `E > 2D`, carrying the ~33.3% even-money share and the ~40-minute wall-clock milestone; being a ratio, it is independent of block time.
 
 **Monotonicity.** `(D + P) / D` is `9/8` short of the lock-in and `2` at it, so the requirement never decreases and has no sawtooth. A side that establishes a lead becomes progressively more entrenched, and the trailing side's rational move is to concede early rather than fight a race whose terms keep worsening. The only discontinuity is at the lock-in, which is where the milestone is.
 
-**Ratio, lead and milestone.** With `d = m * interval_time` for a defending span of `m` blocks, the test is `E > D + P` with `E = fW` against `D = mW`. The `P/D` column is therefore a ratio on the span, while the lead is the block count realising it, `f - m`, which is `1 + floor(m/8)` short of the lock-in and `m + 1` at it.
+**Ratio, lead and milestone.** With `d = m * interval_time` for a defending span of `m` blocks, the test is `E > D + P` with `E = fW` against `D = mW`. The `P/D` column is therefore a ratio on the span, while the lead is the block count realizing it, `f - m`, which is `1 + floor(m/8)` short of the lock-in and `m + 1` at it.
 
 | `d` (ticks) | wall clock at 60 ticks | `P / D` | competing lead needed | even-money share |
 |---|---|---|---|---|
@@ -1250,7 +1250,7 @@ Unparking is the gate, not a preceding step: the candidate is already the highes
 | `480` to `< 2400` | `8` to `< 40 min` | `1/8` | `1 + floor(m/8)` | `~47.1%` |
 | `>= 2400` | `>= 40 min` | `1` | `m + 1` | `~33.3%` |
 
-The share column is `1 / (2 + P/D)`: while the weaker side holds at least that fraction, neither side out-works the other's penalty in expectation; luck still can, see [Partition Healing Model](./security.md#partition-healing-model). It does not vary within a band, because it is a ratio on the span; what varies below the cap is the block count needed to realise the ratio, granularity rather than a different requirement. The share falls at the lock-in, which is what makes the cap favour the party already ahead.
+The share column is `1 / (2 + P/D)`: while the weaker side holds at least that fraction, neither side out-works the other's penalty in expectation; luck still can, see [Partition Healing Model](./security.md#partition-healing-model). It does not vary within a band, because it is a ratio on the span; what varies below the cap is the block count needed to realize the ratio, granularity rather than a different requirement. The share falls at the lock-in, which is what makes the cap favor the party already ahead.
 
 ### Block Finalization (Rolling Checkpoints)
 
@@ -1315,7 +1315,7 @@ A UTXO commitment in the coinbase, or any change that forces coinbases into a sh
 
 ### Signature Check Limits
 
-The per-block signature check limit is already specified to scale with block size limit, so it will adjust together with modified adaptive blocksize limit algorithm without needing any change in specification.
+The per-block signature check limit is already specified to scale with block size limit, so it will adjust together with the modified adaptive blocksize limit algorithm without needing any change in specification.
 
 ### Peer-to-peer Layer Changes
 
@@ -1333,11 +1333,11 @@ Multiple scenarios can cause excess growth:
 
 1. Mining variance: new transactions are created at a rate below network's current capacity but the next block is taking too long (~5% chance for the next block taking 40 minutes) so mempool accumulates enough transactions to fill 1 to 4 blocks.
 2. Burst of activity: a sudden inflow of a great number of transactions creates a bigger backlog but inflow subsides and mempool is cleared after a number of blocks.
-   This could be organic (popular token mint, large business batch operation) or adversarial (spam attack), or a side-effect of a re-org returning transactions from orphaned blocks.
+   This could be organic (popular token mint, large business batch operation) or adversarial (spam attack), or a side-effect of a reorg returning transactions from orphaned blocks.
 3. Steady-state increase in inflow: network's usage pattern has changed, current capacity can't accommodate the inflow.
 
 Nodes don't have infinite RAM so they have to limit their mempool size else they would crash on overflow.
-Current limit hasn't been changed [since Bitcoin Core days](https://github.com/bitcoin/bitcoin/pull/6722), and is [set to 300 MB](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-910d89612d74e91ae70ed40289b3910b1c1a09b1f5a1bb0b15849f70760cbba2R55).
+The current limit hasn't been changed [since Bitcoin Core days](https://github.com/bitcoin/bitcoin/pull/6722), and is [set to 300 MB](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-910d89612d74e91ae70ed40289b3910b1c1a09b1f5a1bb0b15849f70760cbba2R55).
 This doesn't map to 300 MB worth of blocks, because the in-memory data structures include some overheads, and [the relationship is ~3.2x](https://bitcoincashresearch.org/t/discussion-of-default-dynamic-size-limit-default-mempool-of-320mb-serialized-mempool-of-100mb/1284/2), which means the effective size is ~94 MB.
 
 What happens if it overflows?
@@ -1362,7 +1362,7 @@ However, 300 MB is absurdly small for 2026 hardware and can cause frustrating mi
 [There's an outstanding BCHN issue to raise the default mempool size](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/518).
 
 With this in mind, we recommend defining and re-implementing it in terms of hours it would take to clear it if mining full blocks, and then set it to 2 hours worth of full blocks.
-With the current block size limit (32 MB at 10-minute blocks, or 3.2 MB at 1-minute blocks) two hours of full blocks is 384 MB serialized, which the node holds at roughly 3.2x in-memory overhead, i.e. about 1229 MB of default mempool.
+With the current block size limit (32 MB at 10-minute blocks, or 3.2 MB at 1-minute blocks) two hours of full blocks is 384 MB serialized, which the node holds at roughly 3.2x in-memory overhead, i.e. about 1,229 MB of default mempool.
 The recommendation is defined in units of hours-of-full-blocks so it grows automatically with ABLA.
 
 ### Recommended API Changes
@@ -1433,8 +1433,8 @@ With this, using the genesis block timestamp (1231006505) and `ticks`, we can ca
 Note that the example block's mined timestamp corresponds to August 18th 2025, 02:39:13.
 This is due to timestamp drift, a consequence of past and current DAA mechanics.
 
-Services that target a specific confirmation duration could monitor the `confirmations_ticks` field and accept the deposit once it reaches the desired threshold (e.g. 7200 ticks for a 2-hour window, equivalent to today's 12-confirmation policy at 10-minute blocks).
-This is forward-compatible with any future target time change: the threshold remains 7200 ticks regardless of how many actual blocks accumulate in that interval.
+Services that target a specific confirmation duration could monitor the `confirmations_ticks` field and accept the deposit once it reaches the desired threshold (e.g. 7,200 ticks for a 2-hour window, equivalent to today's 12-confirmation policy at 10-minute blocks).
+This is forward-compatible with any future target time change: the threshold remains 7,200 ticks regardless of how many actual blocks accumulate in that interval.
 See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-thresholds) for the caveat that a tick threshold preserves chainwork but not confirmation count, and the guidance to keep a confirmation-count floor alongside it.
 
 ### Confirmation Count vs Tick Thresholds
@@ -1486,7 +1486,7 @@ The second condition is a grid-alignment guard.
 The 600-tick interval divides the tick timeline into a fixed grid, and the halving schedule — 126,000,000 ticks per halving, i.e. 210,000 ten-minute block-equivalents — is pinned to that grid.
 Requiring every schedule change to land on a grid boundary guarantees halvings continue to fall exactly on the original `600 * N` schedule for any future target block time, matching the factor and alignment constraints in [Block Subsidy](#block-subsidy).
 
-On every activation network, pre-activation blocks each contribute 600 ticks, so grid-alignment is satisfied automatically on all activation networks: each pre-activation block's tick count is a multiple of 600, and the condition selects the same block the MTP condition alone would.
+On every activation network, pre-activation blocks each contribute 600 ticks, so grid-alignment is satisfied automatically: each pre-activation block's tick count is a multiple of 600, and the condition selects the same block the MTP condition alone would.
 
 For this upgrade the grid clause is therefore vacuous, and the predicate reduces to the MTP test alone — the activation predicate BCHN already implements for MTP upgrades (`IsUpgrade...Enabled` and its `isupgrade…enabled` fixture, which this activation reuses).
 The grid clause is load-bearing only for *subsequent* schedule changes, which do not begin from a uniform 600-tick past and must therefore be snapped up to the nearest height whose tick is a multiple of 600.
@@ -1558,13 +1558,13 @@ Each rule either states the complete rule or explicitly designates its linked su
   `next_target = max(1, min(powLimit, anchor_target * 2**((time_delta - (tick_delta + anchor_ideal_block_time)) / halflife) * anchor_ideal_block_time / next_ideal_block_time))`, with the halflife unchanged.
   The integer procedure guards the shift step and the interval-ratio multiply, and both reproduce what an exact-width computation of the same integer procedure would produce.
   `anchor_ideal_block_time` is a per-network constant and MUST NOT be derived using the tick schedule, therefore it is constant 600 on all BCH networks.
-  `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
+  `tick_delta` is `T(current) - anchor_tick`, where `T(x)` is the cumulative tick of block `x` including its own interval. Anchor tick is a per-network constant and MUST NOT be derived using the tick schedule, therefore `anchor_tick = anchor_height * 600` on all BCH networks. If ASERT is active then headers with `tick_delta < 0` MUST be rejected.
   On networks with the minimum-difficulty rule, a block is eligible for minimum difficulty when its timestamp exceeds its parent's by more than `2 * next_ideal_block_time` — 1,200 s at the 600-tick schedule, 120 s at the 60-tick schedule — with the threshold derived from the schedule rather than held constant.
   See [Difficulty Adjustment Algorithm (DAA)](#difficulty-adjustment-algorithm-daa).
 - **Adaptive blocksize limit.**
   The normative rule is the algorithm specified in [Adaptive Blocksize Limit Algorithm (ABLA)](#adaptive-blocksize-limit-algorithm-abla) — the state-transition equations, input/output/rate scaling, configuration constants, and Implementation Notes — applied with `INTERNAL_SCALING_FACTOR = 1`; integer arithmetic per [Arithmetic](#arithmetic).
 - **Locktime and sequence.**
-  Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLocktime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`: a non-coinbase transaction is final in block `b` if `T(b) > 600 * L`, and an input in a non-coinbase transaction is mature in block `b` if `T(b) - T(c) >= 600 * n`.
+  Writing `T(x)` for the tick of block `x` inclusive of its own contribution, `L` for a height-mode `nLockTime` value, and `n` for a height-mode `nSequence` value on an input whose coin was created in block `c`: a non-coinbase transaction is final in block `b` if `T(b) > 600 * L`, and an input in a non-coinbase transaction is mature in block `b` if `T(b) - T(c) >= 600 * n`.
   As today, `nLockTime = 0` is final at every block, and a transaction whose inputs all have `nSequence = SEQUENCE_FINAL` is final regardless of `nLockTime`; the absolute locktime binds only when at least one input has a non-final sequence.
   A coinbase transaction is exempt from both predicates: it is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input, and a validator MUST treat it as final regardless of those fields. Coinbase maturity is a separate rule and is unaffected.
   The exemption applies to blocks after `H_a`; blocks at or before `H_a` are validated under the pre-activation rules.
@@ -1588,7 +1588,7 @@ Each rule either states the complete rule or explicitly designates its linked su
 
   See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 - **Future time limit.**
-  Let `mtp_prev` be the median time past of the parent of the block being validated, and `now` the validating node's own clock in Unix seconds. A header's timestamp `t` MUST exceed `mtp_prev` and MUST not exceed:
+  Let `mtp_prev` be the median time past of the parent of the block being validated, and `now` the validating node's own clock in Unix seconds. A header's timestamp `t` MUST exceed `mtp_prev` and MUST NOT exceed:
 
   ```
   MaxTime(mtp_prev, now):
@@ -1618,7 +1618,7 @@ Each rule either states the complete rule or explicitly designates its linked su
 
 Non-consensus normative parameter: the NODE_NETWORK_LIMITED serving window is re-expressed as 172,800 ticks — see [Technical Description: Peer-to-peer Layer Changes](#peer-to-peer-layer-changes).
 
-Node MUST NOT treat a header it considers too new as peer misbehaviour: the header is valid, and it is the node's own bound that will move.
+A node MUST NOT treat a header it considers too new as peer misbehavior: the header is valid, and it is the node's own bound that will move.
 
 [Recommended API Changes](#recommended-api-changes) and [Recommended Mempool Size](#recommended-mempool-size) are recommendations, not consensus rules.
 
@@ -1633,7 +1633,7 @@ Parking's sub-cap arm is a right shift of the span work by three followed by an 
 
 Full analysis is [provided as a stand-alone document](./security.md), and an executive summary is provided below.
 
-#### Executive Summary: Security Analysis
+### Executive Summary: Security Analysis
 
 This proposal preserves Bitcoin Cash's fundamental security model while adjusting operational parameters to accommodate 1-minute blocks.
 
@@ -1666,12 +1666,12 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 | 51% censorship | Defenders can sprint for parking with peak power | Same chainwork to parking (2,400 ticks); sprint duration unchanged (~40 min at target cadence); the lock-in is 40 blocks away instead of 4, so a lucky short sweep no longer reaches it; the defender's even-money share is ~47.1% below the lock-in and the unchanged ~33.3% from it; defenders win fewer sprints than today, so the finalization frontier advances more slowly under a sustained majority. |
 | Finalization chain split | Requires ~67% hashpower, split-second timing | Unchanged; ~201 blocks required instead of ~21, same wall-clock cost |
 | Parking chain split | Initiation possible for a lucky minority; requires ~33% hashpower to keep a parked fork alive to finalization | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); 10x finer progress granularity; harder to initiate with minority hash because the race to the lock-in runs 40 blocks instead of 4; the even-money share is ~47.1% below the 2,400-tick lock-in and the unchanged ~33.3% at it. In the fork-matching model the attacker's success at 50% hashpower falls from 0.40 to 0.18, the even-odds hashpower threshold rises from ~53.8% to ~57.4% and the 10%-success threshold from ~35.6% to ~47.5%; the success curve is never above today's. |
-| Sniping (tip rewrite) | A one-block lead stops sufficing at 3 confirmations (~30 minutes); double work from 4 (~40 minutes) | A one-block lead stops sufficing at 8 one-minute confirmations (~8 minutes), but below the ~40-minute lock-in the CHIP asks for less extra work than today (12.5% against 33% at depth 3 and double work from depth 4), so a sniper's odds are higher from 3 blocks of depth to the lock-in; the handicap grows 10× faster in wall-clock time; absolute fee threshold drops 10× because the coinbase shrinks while a fixed-value target does not — the one place the "reduced variance cuts both ways" objection has real force, and it is bounded by parking and the rarity of such anomalies. |
-| Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Whitepaper race odds per confirmation are unchanged; against majority attackers, 10× more confirmations to finalization. With parking and finalization included (double-spend model), at an equal wall-clock embargo the success probability is below today's under a crossing hashpower and above it beyond: the crossing is 46.7% at 1 vs 10 confirmations, between 47% and 49% from 2 vs 20 to 4 vs 40, and rises to 66.1% at 10 vs 100. At the same confirmation count (1 vs 1) it is above today's wherever the two differ (0.74 against 0.41 at 50%). |
+| Sniping (tip rewrite) | A one-block lead stops sufficing at 3 confirmations (~30 minutes); double work from 4 (~40 minutes) | A one-block lead stops sufficing at 8 one-minute confirmations (~8 minutes), but below the ~40-minute lock-in the CHIP asks for less extra work than today (12.5% against 33% at depth 3 and double work from depth 4), so a sniper's odds are higher from 3 blocks of depth to the lock-in; the handicap grows 10x faster in wall-clock time; absolute fee threshold drops 10x because the coinbase shrinks while a fixed-value target does not — the one place the "reduced variance cuts both ways" objection has real force, and it is bounded by parking and the rarity of such anomalies. |
+| Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Whitepaper race odds per confirmation are unchanged; against majority attackers, 10x more confirmations to finalization. With parking and finalization included (double-spend model), at an equal wall-clock embargo the success probability is below today's under a crossing hashpower and above it beyond: the crossing is 46.7% at 1 vs 10 confirmations, between 47% and 49% from 2 vs 20 to 4 vs 40, and rises to 66.1% at 10 vs 100. At the same confirmation count (1 vs 1) it is above today's wherever the two differ (0.74 against 0.41 at 50%). |
 | Selfish mining | Profitability threshold set by connectivity (&gamma;) and hashpower share, not block time, under uniform per-block reward | No change under the block-reward regime; the &gamma;-only result does not extend to the fee-dominant regime, where a value-based variant requires neither connectivity nor meaningful hashpower |
-| Fee-dominant regime (undercutting, petty-compliant tie-breaking, mining gaps) | Not applicable today; coinbase is ~100% of revenue | Undercutting and tie-breaking surfaces invariant under rescaling, and ABLA's 2.2–2.3× headroom already keeps us below the paper's unconstrained worst case; mining gap shrinks with the interval while fixed curtailment latency does not, making the attack harder at 1 minute |
+| Fee-dominant regime (undercutting, petty-compliant tie-breaking, mining gaps) | Not applicable today; coinbase is ~100% of revenue | Undercutting and tie-breaking surfaces invariant under rescaling, and ABLA's 2.2–2.3x headroom already keeps us below the paper's unconstrained worst case; mining gap shrinks with the interval while fixed curtailment latency does not, making the attack harder at 1 minute |
 | Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.12% vs +1.21% lower bound); the future time limit drops from 2 hours to 12 minutes on the node's own clock; no new vectors |
-| Network Partitions | Auto-healing for splits under finalization; ~80 min response window | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window at normal cadence, longer on the weaker branch of a split under either block time); shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 (at target cadence), and a 30-minute sample of 1-minute blocks yields 10× more hashrate observations per competing tip, giving a much tighter estimate of which side has majority support. In the partition model, conflicting finalization is rarer than today for partitions up to 75 minutes at an even split (90 minutes at 60/40) and more frequent from 80 minutes (95 at 60/40); the cost is in partitions past the lock-in whose weaker side holds more than about a third. |
+| Network Partitions | Auto-healing for splits under finalization; ~80 min response window | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window at normal cadence, longer on the weaker branch of a split under either block time); shallow-split signs surface ~10x sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 (at target cadence), and a 30-minute sample of 1-minute blocks yields 10x more hashrate observations per competing tip, giving a much tighter estimate of which side has majority support. In the partition model, conflicting finalization is rarer than today for partitions up to 75 minutes at an even split (90 minutes at 60/40) and more frequent from 80 minutes (95 at 60/40); the cost is in partitions past the lock-in whose weaker side holds more than about a third. |
 
 **Key Findings**
 
@@ -1680,10 +1680,10 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 2. **Security against minority attackers is reached faster.**
   Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
 3. **Parking and finalization keep their wall-clock milestones under faster blocks.**
-  Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes 32× less likely at equal hashpower: reaching the first depth where one block no longer settles the tie now costs 7 deliberate refusals instead of 2 (at most 0.5^7 ≈ 0.78% versus 0.5^2 = 25%), with the full 2× lock-in 32 blocks further on.
+  Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes 32x less likely at equal hashpower: reaching the first depth where one block no longer settles the tie now costs 7 deliberate refusals instead of 2 (at most 0.5^7 ≈ 0.78% versus 0.5^2 = 25%), with the full 2x lock-in 32 blocks further on.
   The flat ratio also keeps the shallowest parked divergence settled by work rather than by difficulty drift: clearing the penalty takes 12.5% more work across the span, which under ASERT needs about 8.2 hours of timestamp deviation against a reachable window of roughly 1,100 seconds. The cost is in long partitions where the weaker side holds more than about a third of the hashpower (finding 11).
 4. **Split-maintenance thresholds are unchanged, though above one third a split persists more reliably than today (finding 11); initiating a parking split gets much harder.**
-  The ~33.3% even-money share for keeping an already-parked fork alive to finalization, and the ~67% share for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: a minority miner who could occasionally luck through three rounds at 4 blocks must now carry a streak through eight blocks to the first depth where a one-block lead stops sufficing, and through 40 to the full 2× lock-in. Measured end-to-end in Stone's fork-matching model (a drip attacker, depth-only finalization without the 120-minute aging gate, and the abandonment test keyed on the fork for both rules; Stone's published 0.48 for today's rule keys it on the main chain), the attacker's success at 50% hashpower falls from 0.40 to 0.18, the even-odds threshold rises from ~53.8% to ~57.4% of hashpower, and the 10%-success threshold from ~35.6% to ~47.5%; the success curve is never above today's.
+  The ~33.3% even-money share for keeping an already-parked fork alive to finalization, and the ~67% share for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: a minority miner who could occasionally luck through three rounds at 4 blocks must now carry a streak through eight blocks to the first depth where a one-block lead stops sufficing, and through 40 to the full 2x lock-in. Measured end-to-end in Stone's fork-matching model (a drip attacker, depth-only finalization without the 120-minute aging gate, and the abandonment test keyed on the fork for both rules; Stone's published 0.48 for today's rule keys it on the main chain), the attacker's success at 50% hashpower falls from 0.40 to 0.18, the even-odds threshold rises from ~53.8% to ~57.4% of hashpower, and the 10%-success threshold from ~35.6% to ~47.5%; the success curve is never above today's.
 5. **Rent-a-hash temporary-majority attacks are unchanged in cost and bounded by the same defenses as today.**
   On a ~0.3% SHA256d chain, an attacker can rent enough hash to temporarily become the favorite, and reduced variance makes such an attacker's win more predictable. But the defenses that matter in that regime — honest miners and exposed parties redirecting hash to defend (the 2018 hash-war precedent), chainwork-scaled parking and finalization, and the invariant per-hour cost of holding majority — are all untouched by block time.
 6. **Selfish mining is not made easier.**
@@ -1697,7 +1697,7 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 10. **The fundamental defense remains economic.**
   Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
 11. **Short network partitions heal more often than today; long ones heal less often when the weaker side holds more than about a third of the hashpower.**
-  In a partition more uneven than 33:67 the weaker side is out-worked more than two to one in expectation; in the model a weaker side with 30% of the hashpower or less is abandoned before finalization in at least 93% of partitions up to four hours. In the partition model (two groups mining apart at constant hashpower, no difficulty adjustment, no operator action), conflicting finalization is rarer than today for partitions up to 75 minutes at an even split and up to 90 minutes at 60/40, and more frequent from 80 and 95 minutes: at an even split, 11.7% against today's 26.0% after 60 minutes and 90.5% against 53.4% after 100. At 70/30 it is rarer at every duration examined, 20 to 120 minutes. The tail follows from the gap between the 2,400-tick lock-in and the 6,000-tick finalization depth; removing it would mean moving the lock-in toward finalization, and the 40-minute mark is kept deliberately. Faster blocks do not change the parking or finalization thresholds, but they reveal a partition earlier: a 3-deep divergence becomes visible in roughly 3 minutes instead of 30 (subject to natural block-time variance and the slowdown from hashpower being split across both tips), and the sharper per-tip hashrate estimate from 10× more block samples within any fixed window is itself an additional signal that something is wrong.
+  In a partition more uneven than 33:67 the weaker side is out-worked more than two to one in expectation; in the model a weaker side with 30% of the hashpower or less is abandoned before finalization in at least 93% of partitions up to four hours. In the partition model (two groups mining apart at constant hashpower, no difficulty adjustment, no operator action), conflicting finalization is rarer than today for partitions up to 75 minutes at an even split and up to 90 minutes at 60/40, and more frequent from 80 and 95 minutes: at an even split, 11.7% against today's 26.0% after 60 minutes and 90.5% against 53.4% after 100. At 70/30 it is rarer at every duration examined, 20 to 120 minutes. The tail follows from the gap between the 2,400-tick lock-in and the 6,000-tick finalization depth; removing it would mean moving the lock-in toward finalization, and the 40-minute mark is kept deliberately. Faster blocks do not change the parking or finalization thresholds, but they reveal a partition earlier: a 3-deep divergence becomes visible in roughly 3 minutes instead of 30 (subject to natural block-time variance and the slowdown from hashpower being split across both tips), and the sharper per-tip hashrate estimate from 10x more block samples within any fixed window is itself an additional signal that something is wrong.
 
 ## Implementations
 
@@ -1720,7 +1720,7 @@ December), so there is more than a month available for final polish.
 ### Knuth
 
 Knuth implements the CHIP in [PR #752](https://github.com/k-nuth/kth/pull/752), a single commit (`7d72f99d`, 97
-files) written against CHIP revision `bf058dfa`. It draws the division of labour this specification asks for: height stays
+files) written against CHIP revision `bf058dfa`. It draws the division of labor this specification asks for: height stays
 the block index, and ticks govern only the timing-dependent rules — ASERT, subsidy, maturity, height-mode locks,
 parking, finalization — while BIP-34 keeps committing the raw height, per
 [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
@@ -1728,7 +1728,7 @@ Interval-aware ABLA state is carried through validation, persistence, branch rec
 part a single-interval implementation never has to face and the mechanism this specification deliberately leaves to
 the node.
 
-It also adds the operational surface a 10× cadence needs: a `tempnet` identity, the `ticks` and `target_time` fields
+It also adds the operational surface a 10x cadence needs: a `tempnet` identity, the `ticks` and `target_time` fields
 from [Recommended API Changes](#recommended-api-changes), and template refresh that does not block on validation.
 Activation reuses the existing upgrade-time setting, matching
 [Activation and tick schedule](#activation-and-tick-schedule). Five pre-existing defects found during review are fixed
@@ -1777,7 +1777,7 @@ under a *stricter* shape rule and under a locktime-enforcing coinbase predicate,
 both of which the current rules loosen, so passing is partly forced by
 monotonicity rather than by anything about those blocks.
 
-Both node implementations draw the division of labour the specification asks for:
+Both node implementations draw the division of labor the specification asks for:
 height stays the block index and ticks govern only the timing-dependent rules,
 BIP-34 keeps committing the raw height, and interval-aware ABLA state is carried
 through validation, persistence, branch recovery and mining limits — the part a
@@ -1963,13 +1963,13 @@ A clear marker on charts spanning the activation point is recommended.
 
 Platforms like Cauldron, Badgers Cash, BCH Pump, BasicSwap DEX, and other DeFi and smart contract applications are affected in several areas:
 
-- **On-chain time-locked contracts** using `nLocktime`, `nSequence`, `OP_CHECKLOCKTIMEVERIFY`, or `OP_CHECKSEQUENCEVERIFY`: legacy contracts continue to behave identically in wall-clock terms due to height-mode normalization.
+- **On-chain time-locked contracts** using `nLockTime`, `nSequence`, `OP_CHECKLOCKTIMEVERIFY`, or `OP_CHECKSEQUENCEVERIFY`: legacy contracts continue to behave identically in wall-clock terms due to height-mode normalization.
 No changes required for existing contracts.
 - **Height-mode semantics for new contracts.** Smart contract developers must be aware that one unit of height-mode locktime or sequence now corresponds to 10 real blocks post-activation, not 1.
 A contract locking funds for "100 blocks" in height mode will unlock after 1,000 real blocks (still ~1,000 minutes in wall-clock terms), so any application logic that compares contract-level height against the chain's real block count must account for the 10x factor.
 - **New contracts** can take advantage of finer MTP granularity for more precise time-based locks.
 - **Application-level block-counting heuristics** (e.g., watchtower alarms, off-chain protocol state machines, "wait N blocks before retrying") will fire 10x faster post-activation and should be migrated to time-based or tick-based measurements.
-- **UTXO contention recovery logic** benefits from faster blocks (see the [DeFi UTXO Contention](#defi-utxo-contention) section in Motivation), but should be tested at the new cadence.
+- **UTXO contention recovery logic** benefits from faster blocks (see the [DeFi UTXO Contention](./motivation.md#defi-utxo-contention) section in Motivation), but should be tested at the new cadence.
 
 #### Application Developers Generally
 
@@ -2017,7 +2017,7 @@ The tick abstraction is specifically designed to give downstream software a forw
 
 ### Increased Orphan Rate
 
-As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hash rate by making low-margin hardware unprofitable, prompting miners to shut it down.
+As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hashrate by making low-margin hardware unprofitable, prompting miners to shut it down.
 In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.41% and 1.94% with 1-minute blocks.
 From the network's perspective, this translates to purchasing 0.41% to 1.94% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
@@ -2186,11 +2186,11 @@ With 1-minute blocks:
 The net result is approximately 10x increase in small control messages with near-zero change in heavy payload traffic.
 For continuously connected clients, this adds modest protocol overhead (approximately 200 KB/day in headers and control messages).
 For mobile wallets that sync periodically, the P2P protocol already supports efficient batch requests: a single `getdata` message can request thousands of `merkleblock` items, with the server streaming responses as fast as disk I/O allows.
-A wallet offline for 2 days requests 2880 blocks instead of 288, but these can be batched (e.g. 10 or 100 per `getdata` message) to reduce number of requests; the bottleneck is server disk read speed, not network latency.
-Notably, Flowee Pay [uses batch size of 10](https://codeberg.org/Flowee/thehub/src/branch/master/libs/p2p/Peer.cpp#L373) for its merkleblock queries, and changing this to 100 would prevent doing more round-trips than before.
+A wallet offline for 2 days requests 2,880 blocks instead of 288, but these can be batched (e.g. 10 or 100 per `getdata` message) to reduce the number of requests; the bottleneck is server disk read speed, not network latency.
+Notably, Flowee Pay [uses a batch size of 10](https://codeberg.org/Flowee/thehub/src/branch/master/libs/p2p/Peer.cpp#L373) for its merkleblock queries, and changing this to 100 would prevent doing more round-trips than before.
 This was tested during this CHIP's development and resulted in lifting the measured sync rate from about 5 blocks per second to about 50 blocks per second.
 
-Header synchronization is similarly efficient: the P2P `getheaders` message returns up to 2000 headers per request.
+Header synchronization is similarly efficient: the P2P `getheaders` message returns up to 2,000 headers per request.
 A wallet catching up on 2 days of 1-minute blocks needs 2 round-trips instead of 1, a negligible difference.
 
 Similar to Electrum, to mitigate block header storage, [node P2P services could be extended with header merkle roots](https://gitlab.com/0353F40E/mmr#p2p-protocol-extension-for-simplified-header-verification).
@@ -2210,7 +2210,7 @@ A wallet importing keys from 2020 does not need to wait for P2P sync of 200,000+
 For example, the [February 2026 Ubuntu release](https://launchpad.net/~flowee/+archive/ubuntu/ppa/+sourcepub/18114803/+listing-archive-extra) ships with 850,000 headers bundled in the package (a 68 MB `blockheaders` file).
 At the time of this writing the height is 939,296, so the wallet syncs an additional 89,296 headers (~7.14 MB, ~620 blockchain days) from P2P network.
 If Bitcoin Cash had 1-minute blocks from the start, that would be a 680 MB file shipping with the release, and an additional P2P sync of 71.4 MB.
-Note that the Android app ships with only 2,000 headers (February 2026 release shipped with headers 850,000 through 851,999), and downloads earlier headers as needed via HTTP based on wallet start height, while syncing new headers via P2P network.
+The Android app ships with only 2,000 headers (February 2026 release shipped with headers 850,000 through 851,999), and downloads earlier headers as needed via HTTP based on wallet start height, while syncing new headers via P2P network.
 
 This CHIP would increase storage requirements for this wallet, with the impact compounding over time.
 
@@ -2234,7 +2234,7 @@ The architecture could be extended to fetch header merkle proofs from Electrum s
 This would introduce an ongoing reliance on Electrum (vs one-time, only for imports and sweeps), so it is not ideal for a P2P-focused wallet.
 Later, should the node P2P protocol be extended with header merkle proof messages, the wallet could switch to P2P as the source.
 
-Note that implementing header merkle proofs at the node P2P layer would be beneficial even with 10-minute blocks, as it would relieve wallets of having to store headers unrelated to their transactions.
+Implementing header merkle proofs at the node P2P layer would be beneficial even with 10-minute blocks, as it would relieve wallets of having to store headers unrelated to their transactions.
 
 #### BIP-157/158 Compact Block Filters (Neutrino)
 
@@ -2304,7 +2304,7 @@ BIP-37 is this same model with extra machinery.
 With a shared tweak and a standardized number of hash functions, a server can precompute each element's bit positions once and keep a bit-to-clients index, making per-block work independent of client count too — at the cost of seven 32-bit index entries per address instead of one 64-bit hash.
 The per-client tweak was the only thing preventing that cross-client sharing, and it bought little, since a server that scans for you sees your matches regardless.
 
-Neutrino uses the same substrate from the client side: each element is SipHash'd to a 64-bit value, the values are sorted, and the gaps between them are delta-coded with Golomb-Rice for transmission ([BIP 158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki)).
+Neutrino uses the same substrate from the client side: each element is SipHash'd to a 64-bit value, the values are sorted, and the gaps between them are delta-coded with Golomb-Rice for transmission ([BIP-158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki)).
 Its only difference from the explicit form is that the 64-bit values are first folded into a smaller range `[0, N·M)` — accepting a `1/M` false-positive rate — to shrink them further, where the position list keeps the full 64-bit range and is exact to ~2⁻⁶⁴ at the cost of more bytes per element.
 The encoding is direction-agnostic: the same sorted-hash, delta-coded list could carry a client's watch set to a server in a BIP-37-style protocol just as it carries a block's contents to a client, the only difference being the fold factor that trades false positives against size.
 
@@ -2324,7 +2324,7 @@ Would changing the target block time weaken its claim to the Bitcoin title?
 Would it harm Bitcoin Cash's reputation?
 Here, we address these community concerns.
 
-Discussions have shown some view the 10-minute target time as central to Bitcoin Cash’s identity, concern illustrated by one commenter [linking](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/14) the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
+Discussions have shown some view the 10-minute target time as central to Bitcoin Cash's identity, a concern illustrated by one commenter [linking](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/14) the 10-minute target to Bitcoin Cash's soul: "If BCH goes to 2-minute blocks, it might win some short-term attention but lose its 'soul' in the process."
 The CHIP author [challenged](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513/15) this by highlighting block time variance:
 
 >20% of BCH blocks had durations shorter or equal than 2 minutes, are they soulless blocks? Nobody seems to complain about those when their TX happens to be in them.
@@ -2333,7 +2333,7 @@ The CHIP author [challenged](https://bitcoincashresearch.org/t/chip-2025-03-fast
 >Only about 8% of the blocks had durations of 10±1 minutes, do those have just the right amount of soul?
 
 These concerns are not rooted in technical issues with block time, so technical arguments alone will not resolve them.
-Instead, we examine the social impact of protocol upgrades, particularly to the blockchain’s heartbeat: the difficulty adjustment algorithm (DAA).
+Instead, we examine the social impact of protocol upgrades, particularly to the blockchain's heartbeat: the difficulty adjustment algorithm (DAA).
 
 The DAA sits at the heart of Bitcoin Cash, governing block time and thus the protocol's rhythm.
 Its history offers lessons.
@@ -2353,8 +2353,8 @@ Poor changes in DAA damaged BCH's image in the past:
 
 - The Emergency DAA (2017) caused days of fast blocks (~2-minute daily averages) but also days of slow blocks (~30-minute averages) and accelerated emission (~131k BCH released ahead of schedule).
 It is still being used today as an example of a poor design ([OPNEXT 2025 presentation](https://x.com/blockspacepod/status/1911050474293166286?t=2465s)).
-- The CW-144 DAA (2017-2020) was less disruptive but still triggered hash-rate swings, causing periods of faster and slower blocks.
-Some still mistakenly attribute slow blocks to these swings rather than PoW’s natural variance.
+- The CW-144 DAA (2017-2020) was less disruptive but still triggered hashrate swings, causing periods of faster and slower blocks.
+Some still mistakenly attribute slow blocks to these swings rather than PoW's natural variance.
 
 By contrast, the ASERT DAA (2020 onwards) earned praise, becoming a point of pride for the community.
 
@@ -2365,7 +2365,7 @@ Through a [rigorous evidence-based process](https://read.cash/@mtrycz/how-i-envi
 
 This process has since delivered successes.
 Native tokens ("CashTokens," 2023) faced heated debates in lead-up to the proposal but activated smoothly, becoming a celebrated feature.
-The adaptive blocksize limit algorithm (“ABLA,” 2024) also overcame initial debates, activated cleanly, and boosted BCH's reputation.
+The adaptive blocksize limit algorithm ("ABLA," 2024) also overcame initial debates, activated cleanly, and boosted BCH's reputation.
 
 Why should this upgrade be any different?
 
@@ -2392,7 +2392,7 @@ Wouldn't it be absurd to let BCH's critics steer its upgrades?
 
 Meanwhile, relations between the BTC and BCH communities have warmed recently.
 For example, BCH community members attended a BTC developer conference (OPNEXT 2025), [live-streaming with BTC guests](https://x.com/TheBCHPodcast/status/1910798157187096782), enjoying a positive exchange.
-This shift stems from BCH’s evolution, both technical and cultural:
+This shift stems from BCH's evolution, both technical and cultural:
 
 - Smart contract and native token upgrades, attracting interest from BTC developers seeking covenants.
 - Renewed BTC interest in blocksize limits, with neutral mention of BCH's algorithm in a recent [presentation](https://www.youtube.com/watch?v=REmsKPYyV_M&t=967s).
@@ -2440,14 +2440,14 @@ It continued to be supported by [major exchanges](https://coinmarketcap.com/curr
     - https://bitinfocharts.com/comparison/zcash-confirmationtime.html#alltime
     - https://zips.z.cash/zip-0208
     - https://z.cash/upgrade/blossom/
-3. Now in 2026, Zcash is proposing to again change its block time, now from 75s to 25s:
+3. Now in 2026, Zcash is proposing to again change its block time, from 75s to 25s:
     - https://forum.zcashcommunity.com/t/proposal-lower-zcash-block-target-spacing-to-25s/54577
     - https://forum.zcashcommunity.com/t/zcash-block-time-reduction-appears-safe-for-nu7-w-zebra-only-devnet/55586
 4. Nervos uses a [variable target block time](https://explorer.nervos.org/charts/average-block-time) targeting a [2.5% average network orphan rate](https://explorer.nervos.org/charts/uncle-rate) and is supported by [major exchanges](https://coinmarketcap.com/currencies/nervos-network/#Markets) and [mining pools](https://miningpoolstats.stream/nervos).
 5. Kaspa, a blockDAG with variable block times that can be as low as 1 second, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
 
 These examples demonstrate there is no cause for concern in this regard.
-Zcash changing the block time a 2nd time and calling it a “small upgrade” is reassuring.
+Zcash changing the block time a 2nd time and calling it a "small upgrade" is reassuring.
 It can be seen as a signal that there were no big issues with the first one in 2019.
 
 ### Silent Assumptions
@@ -2458,11 +2458,11 @@ The binding assumption downstream services make is **confirmation semantics** �
 
 There are three ways a service can be wrong about this, and only one has real consequence:
 
-- **The service consumes the node's RPC and scales its counts.** This is the common case the [Exchanges](#exchanges) section assumes, and it is the one with genuine consequence: an exchange that continues to credit at 1 confirmation is now crediting at 1/10th the previous chainwork, and every block-count timer — watchtowers, escrow-release "after N blocks" logic, covenant meters — fires 10× sooner for the same reason. This is not a bug — the RPC and the node keep working — but it is a policy change imposed on a service that did not make it. Likelihood is high for a service that does nothing at all; consequence is bounded by the per-deposit exposure, not by the network. This is precisely why the upgrade is announced, why the tick fields exist, and why the `confirmations_ticks` field gives a forward-compatible way to express the policy the service actually intended.
+- **The service consumes the node's RPC and scales its counts.** This is the common case the [Exchanges](#exchanges) section assumes, and it is the one with genuine consequence: an exchange that continues to credit at 1 confirmation is now crediting at 1/10th the previous chainwork, and every block-count timer — watchtowers, escrow-release "after N blocks" logic, covenant meters — fires 10x sooner for the same reason. This is not a bug — the RPC and the node keep working — but it is a policy change imposed on a service that did not make it. Likelihood is high for a service that does nothing at all; consequence is bounded by the per-deposit exposure, not by the network. This is precisely why the upgrade is announced, why the tick fields exist, and why the `confirmations_ticks` field gives a forward-compatible way to express the policy the service actually intended.
 - **The service tracks height as a proxy for time.** It is wrong by construction post-activation, but the consequences are cosmetic — estimated wait times, "blocks per day" widgets, halving-countdown displays. The wrong number is visible, and its cost is a support ticket, not a loss.
 - **The service runs in height-locktime mode and already-normalized contracts continue to function.** The CHIP deliberately preserves this. A service that never touched the chain's newer APIs keeps working, because the normalization is the compatibility layer.
 
-The precedents above bound the likelihood from the empirical side: Monero and Zcash each shipped block-time changes under a live third-party ecosystem — exchanges, pools, explorers, wallets — and continued to be supported, with no reported funding loss from confirmation misreads. To be precise, those prior changes were smaller in magnitude (a factor of two, not ten), so they bound rather than fully transfer; they show the ecosystem-wide silent-misread failure did not materialize at the smaller magnitudes, not that a 10× change is identical.
+The precedents above bound the likelihood from the empirical side: Monero and Zcash each shipped block-time changes under a live third-party ecosystem — exchanges, pools, explorers, wallets — and continued to be supported, with no reported funding loss from confirmation misreads. To be precise, those prior changes were smaller in magnitude (a factor of two, not ten), so they bound rather than fully transfer; they show the ecosystem-wide silent-misread failure did not materialize at the smaller magnitudes, not that a 10x change is identical.
 
 So the "long tail of silent breakage" is largely the long tail of cosmetic drift, plus a well-identified policy question around confirmation counting, which is a protocol-visible question the ecosystem has answered on every previous upgrade — by announcing the change, scaling policy, and letting stakeholders confirm readiness through the same coordination the upgrade already uses.
 
@@ -2480,10 +2480,10 @@ Thus, 0-conf remains essential for seamless transactions, ensuring its adoption 
 
 ### Mining Centralization Risk
 
-Reducing a blockchain’s target block time increases its orphan rate, where normal network delays cause competing blocks to be mined and one is discarded ("orphaned").
+Reducing a blockchain's target block time increases its orphan rate, where normal network delays cause competing blocks to be mined and one is discarded ("orphaned").
 This impact varies across mining pools, creating uneven consequences.
 Larger pools experience fewer orphan losses, enhancing their profitability relative to smaller pools.
-This advantage can attract a disproportionate hash rate, risking a centralization spiral that concentrates mining power and creates a larger moat against new entrants.
+This advantage can attract a disproportionate hashrate, risking a centralization spiral that concentrates mining power and creates a larger moat against new entrants.
 
 This analysis will explore the technical mechanism, determine the impact of orphan rates on miner profitability, and establish a tolerable orphan rate.
 Then, we will analyze the current state of networking to determine limit conditions under which the tolerable orphan rate must not be exceeded.
@@ -2497,22 +2497,22 @@ The likelihood that the network mines a competing block before our observed pool
 
 The formula assumes an edge case with the following conditions:
 
-- Our pool has negligible hash rate (~0% chance of mining the next block).
-- The network's hash rate matches the difficulty and target time.
-- The network's hash rate remains constant during the propagation window.
+- Our pool has negligible hashrate (~0% chance of mining the next block).
+- The network's hashrate matches the difficulty and target time.
+- The network's hashrate remains constant during the propagation window.
 - All other pools receive our pool's block simultaneously and immediately switch to mining on top of it.
 - All other pools have zero propagation time when announcing blocks to each other.
 
 In practice, an observed pool's orphan rate will be lower than this formula predicts because:
 
-- If the pool has non-negligible hash rate, the probability is reduced because only the remaining hash power could mine a competing block.
+- If the pool has non-negligible hashrate, the probability is reduced because only the remaining hashpower could mine a competing block.
 - The pool favors its own block and can win the orphan race if it finds the next block before the rest of the network.
 - Other block producers receive the pool's block at different times; those receiving it sooner may mine on top of it, improving our pool's chances of winning the race.
 - Competing blocks face their own propagation delays, affecting race outcomes and improving our pool's chances.
 
 Thus, this formula provides a conservative upper bound for a minority pool's expected orphan rate.
 
-We can account for a pool having non-negligible hash rate to get a tighter approximation:
+We can account for a pool having non-negligible hashrate to get a tighter approximation:
 
     p_orphan_race = 1 - e^((1 - pool_relative_hash_rate) * (-block_propagation_time / block_interval))
 
@@ -2520,30 +2520,30 @@ This gives us the probability that an orphan race will occur against our pool's 
 
 **Network Orphan Rate**
 
-Note that the above formula gives us the probability of a single pool entering an orphan race, not the network's overall orphan rate.
-The network's orphan rate depends on the number of pools and the hash rate distribution.
-A single pool with 100% hash rate would produce zero orphans, since there are no competitors to race against.
-Conversely, many pools with equal hash power would maximize the network's orphan rate, since every block faces maximum competition during propagation.
+The above formula gives us the probability of a single pool entering an orphan race, not the network's overall orphan rate.
+The network's orphan rate depends on the number of pools and the hashrate distribution.
+A single pool with 100% hashrate would produce zero orphans, since there are no competitors to race against.
+Conversely, many pools with equal hashpower would maximize the network's orphan rate, since every block faces maximum competition during propagation.
 The takeaway is counterintuitive: a more centralized network will exhibit a lower orphan rate.
 However, this should not be mistaken for an argument in favor of centralization; the security and censorship-resistance benefits of decentralization far outweigh the cost of a modest orphan rate.
 At the same time, an excessively high orphan rate in a decentralized network creates incentive to centralize.
 
 To calculate the network's expected orphan race rate, we consider that each pool's contribution is weighted by its probability of mining a block.
-If pool `i` has hash rate share `pool_hash_rate[i]`, it mines a block with probability `pool_hash_rate[i]`, and faces orphan race probability `(1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval))`.
+If pool `i` has hashrate share `pool_hash_rate[i]`, it mines a block with probability `pool_hash_rate[i]`, and faces orphan race probability `(1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval))`.
 The network's expected orphan race rate is therefore:
 
     network_orphan_race_rate = sum(pool_hash_rate[i] * (1 - e^(-(1 - pool_hash_rate[i]) * block_propagation_time / block_interval)), for all i)
 
 We can verify the edge cases:
 
-- A single pool with 100% hash rate yields `network_orphan_race_rate = 1 * (1 - e^0) = 0`, as expected.
-- As the number of equal-sized pools approaches infinity, the formula converges to `network_orphan_race_rate = 1 - e^(-block_propagation_time / block_interval)`, matching the original formula for negligible hash rate.
+- A single pool with 100% hashrate yields `network_orphan_race_rate = 1 * (1 - e^0) = 0`, as expected.
+- As the number of equal-sized pools approaches infinity, the formula converges to `network_orphan_race_rate = 1 - e^(-block_propagation_time / block_interval)`, matching the original formula for negligible hashrate.
 
-This confirms that hash rate centralization reduces the network's orphan rate, while a highly distributed hash rate maximizes it.
+This confirms that hashrate centralization reduces the network's orphan rate, while a highly distributed hashrate maximizes it.
 
 **Pool's Orphan Loss Rate**
 
-If our pool had negligible hash rate, then our orphan race rate would match the probability of also losing the race.
+If our pool had negligible hashrate, then our orphan race rate would match the probability of also losing the race.
 Even if the rest of the network finds a competing block and starts an orphan race, our pool will favor its own block until the next block is mined, and with negligible hashpower the chance of winning it is ~0%.
 But if our pool has some meaningful share of hashpower, then it has a chance of helping its block win the race by mining another one before the rest of the network.
 We can refine the expression further to include the probability of an orphan race occurring AND our pool losing it because the rest of the network finds the next block first:
@@ -2556,20 +2556,20 @@ This further skews things in favor of larger pools, who will not only have a low
 
 <p align="center"><img src="img/fig-orphan-skew.png"></img></p>
 
-The table above holds the current Bitcoin pool distribution, block size, and propagation time constant while shortening the block interval, so only the `block_propagation_time / block_interval` ratio changes: 600s is the observed baseline, 60s the proposed target, 6s the next 10× step for continuity, and 2s an extreme to illustrate the centralization pressure of skewed orphan loss rates.
+The table above holds the current Bitcoin pool distribution, block size, and propagation time constant while shortening the block interval, so only the `block_propagation_time / block_interval` ratio changes: 600s is the observed baseline, 60s the proposed target, 6s the next 10x step for continuity, and 2s an extreme to illustrate the centralization pressure of skewed orphan loss rates.
 
 The table's estimates are still conservative because they assume competing blocks propagate instantly to the entire network.
 In practice, our pool's block will reach some mining nodes faster than others.
-Suppose our pool has 20% hash rate, and our block reaches half the remaining hash power in 50ms, and the other half in 250ms.
-During the first 50ms, 80% of hash power could start a race against us.
-During the next 200ms, only 40% could, since the closer half is already mining on our block.
-The odds of losing a race are even better than this suggests: if a competitor finds a block in the first 50ms, he is likely close to us in network topology, meaning he is also far from the more distant half of the hash power.
+Suppose our pool has 20% hashrate, and our block reaches half the remaining hashpower in 50 ms, and the other half in 250 ms.
+During the first 50 ms, 80% of hashpower could start a race against us.
+During the next 200 ms, only 40% could, since the closer half is already mining on our block.
+The odds of losing a race are even better than this suggests: if a competitor finds a block in the first 50 ms, he is likely close to us in network topology, meaning he is also far from the more distant half of the hashpower.
 Both blocks will race to be first-seen by the remaining 40%, with some joining us and some joining our competitor.
 The actual orphan loss rate will therefore be lower than the formula predicts, especially for pools with good network connectivity.
 
 At Bitcoin's small block size the effect of bandwidth is minimized and network latency dominates.
 For the same conditions, the 60s column shows our proposed target holding the network orphan race rate to 0.38% and the largest-to-smallest gap to 0.19%.
-Because the block size is held at BTC's small baseline, shortening the interval also raises throughput — 10×, 10×, then 3× from 6s to 2s — so this progression doubles as an illustration of the alternative growth path (shrink time at fixed size), which runs into the speed-of-light floor rather than the constant-throughput rescaling this CHIP takes.
+Because the block size is held at BTC's small baseline, shortening the interval also raises throughput — 10x, 10x, then 3x from 6s to 2s — so this progression doubles as an illustration of the alternative growth path (shrink time at fixed size), which runs into the speed-of-light floor rather than the constant-throughput rescaling this CHIP takes.
 BCH plans to scale, so we will need to examine the impact of bigger blocks as well — the 60s column is a latency-heavy reading, distinct from the Impact Assessment's larger-block rows that add the network bandwidth component back in.
 
 Before examining the impact of bigger blocks, we must first answer the question: how much of a gap is tolerable?
@@ -2618,7 +2618,7 @@ For example:
 Orphan rates hit low-profit miners hardest, akin to a uniform price drop.
 Unlike market price, however, orphan rates vary by miner, further exacerbating the difference.
 Equal orphan rates across all miners would balance out and not create any centralization pressure.
-The risk lies in asymmetry: one miner’s orphan is another’s gain.
+The risk lies in asymmetry: one miner's orphan is another's gain.
 
 We analyze this via an edge case: some miners face orphans while others optimize to avoid them.
 Impact on real-world margins from the [CoinShares Q2 Mining Report (2024)](https://blog.coinshares.com/coinshares-q3-mining-report-23a06177291a) provides insight:
@@ -2660,12 +2660,12 @@ Others face orphans, widening Bitdeer's gap by 2.43%, 6.27%, or 13.24% instead o
 What is tolerable?
 
 A 2% orphan rate on a 20.99% base margin reduces it by 1.61 percentage points (8% relative drop).
-The top 85% see ≤1.61% hits; the next 10% take up to 1.95% (44% relative drop) but stay positive; Bitdeer’s -19.14% worsens to -21.57%.
-Bitcoin’s [>2% daily volatility](https://bitbo.io/volatility/) routinely exceeds this, with miners adapting to swings that dwarf a 2% revenue hit.
+The top 85% see ≤1.61% hits; the next 10% take up to 1.95% (44% relative drop) but stay positive; Bitdeer's -19.14% worsens to -21.57%.
+Bitcoin's [>2% daily volatility](https://bitbo.io/volatility/) routinely exceeds this, with miners adapting to swings that dwarf a 2% revenue hit.
 We conclude that 2% is a tolerable threshold, as it is within operational norms and unlikely to have meaningful impact on centralization.
 
 Bitcoin's orphan rates are typically below 0.05%, well under our 2% tolerable threshold.
-Yet mining pool market shares remain uneven, with the top 8 pools controlling over 90% of hash rate ([Mempool](https://mempool.space/graphs/mining/pools), 2025-04-01).
+Yet mining pool market shares remain uneven, with the top 8 pools controlling over 90% of hashrate ([Mempool](https://mempool.space/graphs/mining/pools), 2025-04-01).
 This suggests that factors beyond orphan rates drive mining consolidation.
 Other factors, such as ASIC hardware accessibility, logistics, energy prices, workforce, regulatory environment, and legacy money friction (costs are still paid in local currencies), must play a much larger role in miners' profitability, as evidenced by current margin differences.
 
@@ -2734,12 +2734,12 @@ If we assume the same `isMissingTXs`, `missing_transactions_factor`, and `relay_
 where `path_round_trip_time = round_trip_time_0 + round_trip_time_1 + ...`, and
 `effective_bandwidth = 1 / (1 / peer_bandwidth_0 + 1 / peer_bandwidth_1 + ...)`.
 
-Note the above is assuming unsolicited `block` or `cmpctblock` pushes.
-If the block has to be first requested by peers, then that adds an additional round-trip time (send `header` or `inv` first, receive `getdata`, and then send `block` or `cmctblock`).
+The above assumes unsolicited `block` or `cmpctblock` pushes.
+If the block has to be first requested by peers, then that adds an additional round-trip time (send `headers` or `inv` first, receive `getdata`, and then send `block` or `cmpctblock`).
 BIP-152 requires peers to opt in to receiving unsolicited `cmpctblock` messages, by sending `sendcmpct(1)` first.
-Also, BIP-152 suggests to send unsolicited `cmpctblock` messages to maximum 3 peers, and only send `header` or `inv` to others.
+Also, BIP-152 suggests to send unsolicited `cmpctblock` messages to maximum 3 peers, and only send `headers` or `inv` to others.
 
-To actually estimate propagation time and orphan rates, and estimate impact of changing the target block time, we must first determine all the unknowns in above expressions, which we will do in following sections.
+To actually estimate propagation time and orphan rates, and estimate impact of changing the target block time, we must first determine all the unknowns in the above expressions, which we will do in the following sections.
 
 ##### Graphene
 
@@ -2786,7 +2786,7 @@ This framing also leaves headroom for future blocksize growth without re-derivat
 Global ping times ([WonderNetwork, 2025-05-31](https://wondernetwork.com/pings)) remain under 320 ms for ~20,000 km antipodal routes (e.g., Spain to New Zealand), dropping below 160 ms for ~10,000 km routes (e.g., Spain to Singapore), 80 ms for ~5,000 km routes (e.g., Spain to Saudi Arabia), and 60 ms for ~2,500 km routes (e.g., Spain to Finland).
 
 Ping data on Bitcoin nodes is available from [KIT Institute](https://www.kit.edu/english/index.php), which has been gathering and analyzing Bitcoin network data since 2015 (["Characterization of the Bitcoin Peer-to-Peer Network (2015-2018)", KIT](https://publikationen.bibliothek.kit.edu/1000091933)).
-Page 18 Fig. 10. features an interesting plot showing both ping and geographical distance (data from 2017-07-01), reproduced below.
+Page 18 Fig. 10 features an interesting plot showing both ping and geographical distance (data from 2017-07-01), reproduced below.
 
 <p align="center"><img src="img/fig-geoping.png"></img></p>
 
@@ -2820,17 +2820,17 @@ The top 1% have speeds often exceeding 150 Mbps, more in line with expectations 
 ##### Network Topology
 
 Not all nodes are equal.
-[Miller A., et al., "Discovering Bitcoin’s Public Topology and Influential Nodes", 2015](https://www.cs.umd.edu/projects/coinscope/coinscope.pdf), found a subset of nodes closely tied to hash power:
+[Miller A., et al., "Discovering Bitcoin’s Public Topology and Influential Nodes", 2015](https://www.cs.umd.edu/projects/coinscope/coinscope.pdf), found a subset of nodes closely tied to hashpower:
 
 >Interestingly, the set of influential nodes have entirely benign topological and protocol features: they don't have exceptionally high degree, don't form an exclusive community, don’t have a unique version string, or are even particularly long lived in the network, making it difficult to find and track these nodes.
 >However, these nodes provide an exceptional network advantage for broadcast: as long as a transaction (block) reaches these nodes, it is far more likely to be included in a block (extended in the block chain).
 
-At the time, they found ~100 influential nodes accounted for over 75% of the network’s hash power.
+At the time, they found ~100 influential nodes accounted for over 75% of the network's hashpower.
 
 This finding has been recently replicated.
-[Crypt-iQ, "Mempool Partitioning and Identifying Mining Nodes", 2025](https://github.com/Crypt-iQ/crypt-iq.github.io/blob/master/coinscope-post.md#mempool-partitioning-and-identifying-mining-nodes) used the same method (albeit with fewer trials) and identified a set of ~200 influential nodes accounting for about 50% of the network’s hash power.
+[Crypt-iQ, "Mempool Partitioning and Identifying Mining Nodes", 2025](https://github.com/Crypt-iQ/crypt-iq.github.io/blob/master/coinscope-post.md#mempool-partitioning-and-identifying-mining-nodes) used the same method (albeit with fewer trials) and identified a set of ~200 influential nodes accounting for about 50% of the network's hashpower.
 
-This means that a new miner should optimize his connections to have fastest reach to a subset of network nodes closest to hash power, rather than blindly broadcast to all peers.
+This means that a new miner should optimize his connections to have fastest reach to a subset of network nodes closest to hashpower, rather than blindly broadcast to all peers.
 
 ##### Relay Delay
 
@@ -2882,7 +2882,7 @@ Then, they can use the cached block to efficiently send `cmpctblock` and `blockt
 However, relaying is still blocked by validation.
 The problem is that a [single thread processes all network messages](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/840173c825f6618d720d39f35bb83d76b1deae38/src/net.cpp#L1999), and block validation will block that thread.
 The high bandwidth compact block relaying (`cmpctblock`) can still go through because that is [relayed as part of received block processing](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp?ref_type=heads#L4114), just before starting validation.
-But if peers have to request even just 1 transaction (`getblocktxns`), or have to request the block first (`getdata` after seeing an `inv`), then propagation will be slowed down by validation, and the fast relay path can be used only for the case of 0 transactions missing.
+But if peers have to request even just 1 transaction (`getblocktxn`), or have to request the block first (`getdata` after seeing an `inv`), then propagation will be slowed down by validation, and the fast relay path can be used only for the case of 0 transactions missing.
 
 This has significant impact on block propagation, because the worst case of validating all transactions in a 32 MB BCH block would add ~1 second to every hop.
 We can estimate node relay delay when propagating a new block in both cases.
@@ -2953,7 +2953,7 @@ This stability arises because, with CBR, good mempool synchronization, and flat 
 Analysis by Chin et al. (2024) ([Springer](https://link.springer.com/article/10.1007/s11227-024-06468-0)) confirms that mempool synchronization in Bitcoin typically exceeds 99%.
 Over 95% of requests involve 19 or fewer missing transactions (≤4 kB total), and over 59% of blocks propagate without requiring an additional round-trip to fetch missing transactions.
 
-Bitcoin mining is geographically divided into two major clusters with nearly equal hash rates ([World Population Review, 2025-05-31](https://worldpopulationreview.com/country-rankings/bitcoin-mining-by-country)): North America (USA and Canada, 44.32%) and Asia (Russia, Kazakhstan, and China, 38.99%).
+Bitcoin mining is geographically divided into two major clusters with nearly equal hashrates ([World Population Review, 2025-05-31](https://worldpopulationreview.com/country-rankings/bitcoin-mining-by-country)): North America (USA and Canada, 44.32%) and Asia (Russia, Kazakhstan, and China, 38.99%).
 This means that some new miner's orphan rate will be mostly determined by how fast his block can reach those two clusters.
 
 The KIT Institute, located in Germany, is conveniently roughly equidistant from both North America and Asia.
@@ -2962,7 +2962,7 @@ Recall that CBR limits "high-bandwidth" push announcements to the three best pee
 Other nodes require an additional round-trip, resulting in 225 ms (1.5 * RTT) for synced mempools or 375 ms (2.5 * RTT) if transactions are missing.
 Based on this, we expect the median propagation time to 50% of nodes to be 225 ms, as mempools are typically synchronized, and most nodes require the additional round-trip.
 
-Current propagation stats ([KIT](https://www.dsn.kastel.kit.edu/bitcoin/index.html#propagation)) show that blocks propagate to 50% of peers faster than 109 ms in 20% of cases, faster than 250 ms in 50% of cases, faster than 507 ms in 80% of cases, faster than 786 ms in 90% of cases, and faster than 1322 ms in 95% of cases.
+Current propagation stats ([KIT](https://www.dsn.kastel.kit.edu/bitcoin/index.html#propagation)) show that blocks propagate to 50% of peers faster than 109 ms in 20% of cases, faster than 250 ms in 50% of cases, faster than 507 ms in 80% of cases, faster than 786 ms in 90% of cases, and faster than 1,322 ms in 95% of cases.
 The median propagation time of 250 ms is close to our predicted 225 ms, suggesting a median round-trip time of 167 ms along propagation routes reaching 50% of nodes geographically near Germany.
 
 Orphan rates depend solely on reaching other mining nodes, and we assume most mining pools are connected via "high-bandwidth" routes, yielding an average propagation time of 152 ms based on a 59:41 split between 0.5 * RTT and 1.5 * RTT cases.
@@ -2973,20 +2973,20 @@ The picture changes for larger blocks, as the relay delay tables show.
 
 #### Impact Assessment
 
-With Bitcoin and Bitcoin Cash mining matured into a consolidated industry, a new entrant's orphan rate hinges on fast propagation to the top pools, which control most of the hash rate.
+With Bitcoin and Bitcoin Cash mining matured into a consolidated industry, a new entrant's orphan rate hinges on fast propagation to the top pools, which control most of the hashrate.
 
 We will assume that a new pool can afford to set up one VPS node with a 1 Gbps link (median VPS offering) and be 4 hops away from other pool nodes of same or better capability.
 With high-bandwidth relaying to 3 peers per hop, this fan-out reaches up to 3^4 = 81 nodes after 4 hops in the idealized no-overlap case.
 In practice, peer-set overlap reduces this somewhat, but reaching the major pools' nodes is reliable because they maintain dense interconnection.
 
-Recall that Bitcoin mining is geographically divided into two large clusters that are roughly equal in hash rate.
+Recall that Bitcoin mining is geographically divided into two large clusters that are roughly equal in hashrate.
 This conveniently makes orphan race outcomes between them even out on average, rather than give one side an advantage.
 This is also convenient for small miners at any location.
 A new miner closer to one of them could see 1st hop ping of 50 ms to one area and 250 ms to the other, or 150 ms to each if equidistant.
 Because hashrates of both clusters are roughly equal, the average orphan rate would be about the same in either case, making orphan rates for small miners invariant of their location.
 We model a 4-hop path from the new pool to the broader mining network.
 The first hop is a long international link (150 ms, e.g., from a regional VPS to a node in a far cluster), followed by shorter intra-cluster hops (80, 50, 40 ms).
-For the orphan rate formula, we will assume our new pool has ~0% hash rate.
+For the orphan rate formula, we will assume our new pool has ~0% hashrate.
 
 **Table: Block Propagation (10 minutes, 32 MB)**
 
@@ -3118,13 +3118,13 @@ Considering the complexities of space, expected profit would have to be so high 
 Earth orbit mining thrives with 1-minute blocks, with GEO rates mirroring terrestrial expectations.
 Lunar mining caps at 2.43%, slightly above 2%, trimming margins.
 In a future with near-zero lunar energy costs, this might not deter miners, as profit could still justify it.
-For Bitcoin Cash with 1-minute blocks, space hash power integrates smoothly, with lunar orphans akin to a distant pool's lag.
+For Bitcoin Cash with 1-minute blocks, space hashpower integrates smoothly, with lunar orphans akin to a distant pool's lag.
 
 If block times were reduced further, lunar latency (fixed at 1.35 seconds) could cap the minimum achievable block time.
 
 ### System Rigidity and Catastrophic Resilience
 
-A recurring concern is that shorter block times reduce the system's safety margin: a fixed network-latency component that is a small fraction of a 10-minute interval becomes a 10× larger fraction of a 1-minute interval, so a severe degradation of the internet — undersea cable cuts, routing collapse, a Carrington-type event — would hurt a faster chain more than a slow one.
+A recurring concern is that shorter block times reduce the system's safety margin: a fixed network-latency component that is a small fraction of a 10-minute interval becomes a 10x larger fraction of a 1-minute interval, so a severe degradation of the internet — undersea cable cuts, routing collapse, a Carrington-type event — would hurt a faster chain more than a slow one.
 This is a real consideration and worth stating plainly, but it does not change the failure mode in the way the framing implies.
 
 **Latency events are not hashpower events.** A degraded internet slows propagation; it does not split hashpower.
@@ -3135,10 +3135,10 @@ A *permanent* split into two coins requires a sustained hashpower split — a gr
 The [Network Partitions](./security.md#network-partitions) analysis works through the timing: at a 10:90 hashpower split the minority chain is abandoned automatically on reconnection, unless the partition outlasts the minority's own finalization; once the weaker side's own chain is past the 2,400-tick lock-in (about 80 minutes into an even split), a split with the weaker side above about a third risks escalation to manual intervention.
 Parking and finalization are chainwork-scaled — 2,400 ticks and 6,000 ticks respectively, matching their 10-minute-block equivalents exactly — so the ~80-minute response window and ~120-minute finalization horizon are unchanged by block time (a split stretches both under either block time; see [Interaction with Parking and Finalization](./security.md#interaction-with-parking-and-finalization)).
 A storm that doubles or quadruples latency degrades us; it does not fracture us.
-More frequent blocks also spread confirmed throughput across 10× more points in time, which Jason notes would "meaningfully harden node security and tx censorship resistance" — resilience improves with this change rather than being traded away by it.
+More frequent blocks also spread confirmed throughput across 10x more points in time, which Jason notes would "meaningfully harden node security and tx censorship resistance" — resilience improves with this change rather than being traded away by it.
 
 **The margin is quantifiable and stays within Satoshi's own anchor.** The worst-case orphan model (1.94% at 1-minute blocks) already includes the fixed terms at issue: full block download, 100% of transactions missing from the peer's mempool, the ~25 ms internal relay constant, and `getblocktxn` / `blocktxn` processing overhead.
-Multiplying propagation times by 2–4× — a severe, sustained degradation — pushes the worst case to roughly 4–8%, still inside the ~10% Satoshi [reasoned with](https://bitcointalk.org/index.php?topic=134451.msg1432372#msg1432372) as acceptable when he justified the 10-minute choice.
+Multiplying propagation times by 2–4x — a severe, sustained degradation — pushes the worst case to roughly 4–8%, still inside the ~10% Satoshi [reasoned with](https://bitcointalk.org/index.php?topic=134451.msg1432372#msg1432372) as acceptable when he justified the 10-minute choice.
 
 **Base rates.** In the ~17 years since Bitcoin's launch, there has been no catastrophic global network outage, and peer chains running 1-minute or faster blocks — Dogecoin since 2013, and others — have operated continuously under the same class of latency events without fracturing.
 A 1-minute interval also means a transient disruption resolves in minutes, not hours, so the exposure window per event is a fraction of what it would be at 10 minutes.
@@ -3191,8 +3191,8 @@ These concerns are addressed in detail in the above [Risk Assessment](#risk-asse
 - Censorship Resistance Risk
 - Viability of Space Mining
 
-In [Security Analysis](#security-analysis) section, we have shown how security fundamentals have been preserved, and in some cases even improved.
-In [Ongoing Costs](#ongoing-costs) section, we have shown that the main burden on the ecosystem is in increased block headers size, where impact on nodes will be negligible and mitigations exists for SPV light wallet clients.
+In the [Security Analysis](#security-analysis) section, we have shown how security fundamentals have been preserved, and in some cases even improved.
+In the [Ongoing Costs](#ongoing-costs) section, we have shown that the main burden on the ecosystem is in increased block headers size, where impact on nodes will be negligible and mitigations exist for SPV light wallet clients.
 In [Technical Description](#technical-description) we have shown how there exist well-reasoned solutions to all technical challenges like adjusting emission and halving schedule, DAA, ABLA, locktime, etc.
 
 We believe we have convincingly shown that the particular choice of 1-minute block time is not a risky push at technological limits, but is something that our network can comfortably achieve while staying as safe and decentralized as it was with 10-minute blocks, and that faster blocks are well aligned with the "peer-to-peer electronic cash system" mission.
@@ -3331,7 +3331,7 @@ Networks like Nervos demonstrate that shorter times are possible (10-second bloc
 If future improvements to our tech stack (validation propagation, relay technology) reduce propagation times further, we can adjust the target block time downward.
 This upgrade introduces the "ticks" abstraction specifically to enable such future adjustments without disrupting downstream software.
 
-Note that BCH's DeFi capabilities create potential for greater mempool divergence than simpler payment-focused chains like Dogecoin.
+BCH's DeFi capabilities create potential for greater mempool divergence than simpler payment-focused chains like Dogecoin.
 This is accounted for in our worst-case analysis, which assumes full block download rather than relying on compact block efficiency.
 
 **Why Not 2 Minutes or Longer?**
@@ -3389,7 +3389,7 @@ Ticks are an internal engineering choice, not a consensus requirement: a node th
 
 The difference is concentrated in every rule evaluated against a block span:
 
-- `nLocktime` — a user-set span from genesis;
+- `nLockTime` — a user-set span from genesis;
 - `nSequence` — a user-set span from coin creation;
 - coinbase maturity — span of 100 from coin creation;
 - halving interval — spans of 210,000;
@@ -3415,8 +3415,8 @@ The subchain approach embeds a faster chain within the existing blockchain struc
 Between regular blocks, subblocks are mined at reduced difficulty (1/K for a K-times speedup).
 
 Old nodes see only the original blocks and remain compatible, while upgraded nodes see and validate the full subchain for faster confirmations.
-Sub-chain coinbase rewards and transaction hashes are rolled up into original blocks, and the soft-fork rule enforces correctness.
-The accumulated PoW of the sub-chain would be treated as "aux PoW" by soft-fork rules for the original block.
+Subchain coinbase rewards and transaction hashes are rolled up into original blocks, and the soft-fork rule enforces correctness.
+The accumulated PoW of the subchain would be treated as "aux PoW" by soft-fork rules for the original block.
 For this to be a pure soft-fork, the difficulty of original blocks would have to be tapered to 1/K rather than hard-forking a step change, and CTOR ordering would have to remain.
 We can give credit to Vitalik Buterin for [originally pondering the idea](https://old.reddit.com/r/btc/comments/428tjl/softforking_the_block_time_to_2_min_my_primarily/) of faster blocks as a soft fork.
 However, this detail is less relevant here since BCH regularly upgrades via hard-forks.
@@ -3493,9 +3493,9 @@ This CHIP therefore proposes the hard-fork direct approach: reducing the target 
 
 ### Tailstorm
 
-Note that Tailstorm ([Keller P., Glickenhaus B., Bissias G., Griffith G., "Tailstorm: A Secure and Fair Blockchain for Cash Transactions", 2023](https://arxiv.org/abs/2306.12206)) draws upon prior work on which it improves: Storm ([awemany, "Using weak proof-of-work for instant confirmations on Bitcoin Cash", 2019](https://github.com/awemany/storm-sim/tree/master/whitepaper)) and Bobtail ([Bissias G., Levine B.N., "Bobtail: A Proof-of-Work Target that Minimizes Blockchain Mining Variance", 2020](https://www.ndss-symposium.org/ndss-paper/bobtail-improved-blockchain-security-with-low-variance-mining/)).
+Tailstorm ([Keller P., Glickenhaus B., Bissias G., Griffith G., "Tailstorm: A Secure and Fair Blockchain for Cash Transactions", 2023](https://arxiv.org/abs/2306.12206)) draws upon prior work on which it improves: Storm ([awemany, "Using weak proof-of-work for instant confirmations on Bitcoin Cash", 2019](https://github.com/awemany/storm-sim/tree/master/whitepaper)) and Bobtail ([Bissias G., Levine B.N., "Bobtail: A Proof-of-Work Target that Minimizes Blockchain Mining Variance", 2020](https://www.ndss-symposium.org/ndss-paper/bobtail-improved-blockchain-security-with-low-variance-mining/)).
 For readers familiar with either of those prior proposals, this section should apply the same.
-The summary here is based on [discussions held on Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357).
+The summary here is based on [discussions held on the Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/tailstorm-a-secure-and-fair-blockchain-for-cash-transactions/1357).
 
 Tailstorm is a parallel proof-of-work consensus mechanism that subdivides block intervals into multiple "subblocks" that form a tree structure, with periodic "summary blocks" consolidating them.
 The mechanism merges would-be-orphan branches and their compatible transactions rather than discarding them.
@@ -3656,7 +3656,7 @@ Most of the synergies run **Sunlight → faster blocks** — Sunlight's tip visi
 - **Memory coupling (faster blocks → Sunlight).**
   This is the main benefit running from faster blocks back to Sunlight, and it is stronger than linear: quadratic.
   Because this CHIP holds maximum TPS constant (the blocksize limit scales inversely with block time) and Sunlight targets a constant share interval, both the number of outstanding shares and each template's size scale with block time — so outstanding share data scales as approximately `TPS × block_interval² / share_interval`.
-  At 1-second shares, a 600-second block implies roughly 100× the outstanding share data of a 60-second block (600 × 32 MB versus 60 × 3.2 MB), not 10×.
+  At 1-second shares, a 600-second block implies roughly 100x the outstanding share data of a 60-second block (600 × 32 MB versus 60 × 3.2 MB), not 10x.
   Keeping even one block-interval of reserve is cheap at 60 seconds and ruinous at 600.
 - **Orphan aftermath (Sunlight → faster blocks).**
   Work-only shares expose within seconds which competing tip is accumulating more hash.
@@ -3677,7 +3677,7 @@ Most of the synergies run **Sunlight → faster blocks** — Sunlight's tip visi
 Sunlight is not a competing alternative to this CHIP; the two reinforce each other.
 This CHIP proceeds independently and does not depend on Sunlight, and Sunlight in turn does not substitute for consensus-enforced confirmations — its role is to make the first confirmation, and the seconds leading up to it, far more informative.
 The parts left unspecified are the parameters of its enforcement rule, not the existence of enforcement.
-If anything, moving from 600-second to 60-second blocks makes Sunlight more practical to specify, because memory coupling shrinks its state by roughly 100×, and more valuable, because a short block interval is exactly where published visibility of competing work matters most.
+If anything, moving from 600-second to 60-second blocks makes Sunlight more practical to specify, because memory coupling shrinks its state by roughly 100x, and more valuable, because a short block interval is exactly where published visibility of competing work matters most.
 
 ### Avalanche Pre-consensus
 
@@ -3743,7 +3743,7 @@ The security model remains unchanged: Nakamoto consensus with current proof-of-w
 BlockDAG protocols generalize Nakamoto Consensus by allowing blocks to reference multiple predecessors, forming a directed acyclic graph rather than a linear chain.
 This structure permits higher block creation rates with reduced orphan penalties compared to chain-based systems, as parallel blocks are merged rather than discarded.
 
-Note that this family of protocols builds upon earlier work: GHOST ([Sompolinsky Y., Zohar A., "Secure High-Rate Transaction Processing in Bitcoin", 2015](https://eprint.iacr.org/2013/881)) introduced the Greedy Heaviest Observed Subtree chain selection rule, which Ethereum adopted along with uncle block rewards to compensate miners for orphaned blocks.
+This family of protocols builds upon earlier work: GHOST ([Sompolinsky Y., Zohar A., "Secure High-Rate Transaction Processing in Bitcoin", 2015](https://eprint.iacr.org/2013/881)) introduced the Greedy Heaviest Observed Subtree chain selection rule, which Ethereum adopted along with uncle block rewards to compensate miners for orphaned blocks.
 The DAG protocols discussed here extend these ideas further, moving from a tree structure with uncle references to a full DAG where all blocks contribute to consensus.
 
 The DAG KNIGHT protocol ([Sutton M., Sompolinsky Y., "The DAG KNIGHT Protocol: A Parameterless Generalization of Nakamoto Consensus", 2023](https://eprint.iacr.org/2022/1494)) represents the current state of the art in this family.
@@ -3781,7 +3781,7 @@ If BlockDAG protocols demonstrate clear advantages in production over the coming
 ### Nested Proof of Work
 
 Nested Proof of Work ([Shadow Of Harbringer, "Nested Proof Of Work using an intermittent blockchain", 2024](https://gitlab.com/ShadowOfHarbringer/infrastructureblocks)) proposes mining "infrastructure blocks" at 1/60 difficulty between standard 10-minute blocks, creating a faster inner chain for transactions requiring quick finality.
-The summary here is based on [discussions held on Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378).
+The summary here is based on [discussions held on the Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378).
 
 The scheme uses a "mirrored block" structure where each block contains two sub-containers: one for standard blocks and one for infrastructure blocks.
 When a miner finds a solution, its difficulty determines which container is active: full difficulty activates the standard block, 1/60 difficulty activates the infrastructure block.
@@ -3816,25 +3816,25 @@ The orphan rate tradeoffs are the same either way; the nested approach merely ob
 
 ### Industry Competitors
 
-Bitcoin was launched with 10 minute block times, and the very first competitor Litecoin (LTC) included as its flagship change a reduced block time of 2.5 minutes.
+Bitcoin was launched with 10-minute block times, and the very first competitor Litecoin (LTC) included as its flagship change a reduced block time of 2.5 minutes.
 Later Dogecoin (DOGE) launched with 1-minute block time.
 This was all before 2014, when there was no compact block relay to bring orphan rates down and [global broadband Internet speeds were in 10-20 Mbit/s range](https://dazeinfo.com/2014/07/27/global-internet-average-connectivity-speed-india-china-japan-singapore-south-korea-q1-2014/).
 
-Since then, blockchain projects have only shown ever decreasing block times.
-In 2015, Ethereum (ETH) launched as a 15-second Proof-of-Work blockchain.
-It [later moved to 12-second "slot" time](https://ethereum.stackexchange.com/questions/149349/why-are-ethereum-slots-12-seconds) with the Proof-of-Stake Merge in 2022, and there has even been [interest in reducing it further](https://vitalik.eth.limo/general/2024/06/30/epochslot.html).
-The lower bound is set by competitors like Solana (SOL, 0.4 seconds) & Arbitrum (ARB, 0.25 seconds).
-While these projects may not be directly comparable due to alternative consensus mechanisms and/or increased centralisation tolerance, these choices have driven a public perception of the importance of fast confirmations.
+Since then, blockchain projects have only shown ever-decreasing block times.
+In 2015, Ethereum (ETH) launched as a 15-second proof-of-work blockchain.
+It [later moved to 12-second "slot" time](https://ethereum.stackexchange.com/questions/149349/why-are-ethereum-slots-12-seconds) with the proof-of-stake Merge in 2022, and there has even been [interest in reducing it further](https://vitalik.eth.limo/general/2024/06/30/epochslot.html).
+The lower bound is set by competitors like Solana (SOL, 0.4 seconds) and Arbitrum (ARB, 0.25 seconds).
+While these projects may not be directly comparable due to alternative consensus mechanisms and/or increased centralization tolerance, these choices have driven a public perception of the importance of fast confirmations.
 
-Among comparable cash-focused Proof-of-Work blockchain alternatives, Litecoin (LTC, 2.5 minutes), Dogecoin (DOGE, 1 minute) & Monero (XMR, 2 minutes) show a 1-minute BCH block time is relatively unremarkable.
-Among other Proof-of-Work networks, Nervos (CKB, ~10 seconds) and Kaspa (KAS, ~1 second, blockDAG) have been pushing the limits of block times.
+Among comparable cash-focused proof-of-work blockchain alternatives, Litecoin (LTC, 2.5 minutes), Dogecoin (DOGE, 1 minute) and Monero (XMR, 2 minutes) show a 1-minute BCH block time is relatively unremarkable.
+Among other proof-of-work networks, Nervos (CKB, ~10 seconds) and Kaspa (KAS, ~1 second, blockDAG) have been pushing the limits of block times.
 
 Interestingly, there are zero examples of notable blockchain projects with a longer block time than Bitcoin's 10 minutes.
 While it is not conclusive of itself, it's certainly curious that no Bitcoin competitors ever felt slower blocks would be an advantage.
 
 ## Discussions
 
-### 2015 (Gavin Andersen)
+### 2015 (Gavin Andresen)
 
 First discussions about changing Bitcoin's block time date back to 2015:
 
@@ -3845,12 +3845,12 @@ The opening post brought up the same relevant points discussed in this CHIP:
 - Header overheads and impact on SPV wallets
 - Increased stale block rate ("orphan rate")
 
-Notably, [Gavin Andersen showed his support for 1-minute block time](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr4wk0g/), as well as ["ProHashing"](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr5h9hc/), a well-known miner.
+Notably, [Gavin Andresen showed his support for 1-minute block time](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr4wk0g/), as well as ["ProHashing"](https://old.reddit.com/r/Bitcoin/comments/35hpkt/please_remind_me_once_again_why_we_cant_decrease/cr5h9hc/), a well-known miner.
 
 >I think 1-minute blocks is a good idea. The best time to roll that out would be the next subsidy halving (makes the code much simpler).
 >We still need a bigger max block size, though.
 
--- Gavin Andersen
+-- Gavin Andresen
 
 ### 2016 (Vitalik Buterin)
 
@@ -3860,12 +3860,12 @@ Vitalik Buterin suggested faster blocks as a soft-fork, primarily as an academic
 
 ### 2019 (Chinese Community)
 
-Members of Chinese community voicing their preference for shorter block times:
+Members of the Chinese community voicing their preference for shorter block times:
 
 - https://old.reddit.com/r/btc/comments/cfu99n/the_block_time_of_bch_should_be_shorten%E5%BB%BA%E8%AE%AE%E7%BC%A9%E7%9F%ADbch%E5%87%BA%E5%9D%97%E6%97%B6%E9%97%B4/
 - https://old.reddit.com/r/btc/comments/chjwao/statement_on_the_discussion_of_shortening_block/
 
-Also, there was a [blog post](https://medium.com/@ChangyongLiu/proposal-to-shorten-the-block-time-of-bch-1d7e8e897497) by professor Liu Changyong, saying Jihan Wu was in support and proposal gained traction among Chinese community, even after initial opposition:
+Also, there was a [blog post](https://medium.com/@ChangyongLiu/proposal-to-shorten-the-block-time-of-bch-1d7e8e897497) by professor Liu Changyong, saying Jihan Wu was in support and the proposal gained traction among the Chinese community, even after initial opposition:
 
 >On November 30, 2017, Jihan Wu suggested in the Chinese community to shorten block time, and immediately met with opposition from most people. But after a year, most people turned to support him. The survey of Chinese core communities shows that more than 61% of the supporters of shortening block time were initially opposed and turned to the supporters afterwards.
 
@@ -3921,8 +3921,10 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
+- v1.1.1 (WIP)
+    - Text only: typos, grammar, broken links, spelling and typography. No rule, number or test vector changes.
 - v1.1.0 ([`eee1f05`](https://gitlab.com/0353F40E/fablous/-/commit/eee1f05c1880d9826a9275a2d8245c012e75b7d5), Nov 19th)
-    - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
+    - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2,400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
     - Future time limit: `now + 720 s` on the node's own clock, replacing network-adjusted time and the two-hour limit. Rationale: closes timejacking, narrows the band in which time-mode locks can be forced early from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), and the 77,002-block sample holds only two deviations above 461 s (+780 s, +1,850 s).
     - Peer policy: a header refused only as `time-too-new` is not scored, and the headers before it are still fetched.
     - Recommended API changes: `getblocktemplate` reports `maxtime` and refuses a template when no timestamp is valid at the node's clock.

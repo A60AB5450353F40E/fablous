@@ -2,7 +2,7 @@
 
 ### Proof-of-Work (PoW) Security Fundamentals
 
-Before discussing impact on particular attack scenarios, we will go over Bitcoin Cash PoW Security mechanisms and examine impact of faster blocks on each.
+Before discussing impact on particular attack scenarios, we will go over Bitcoin Cash PoW Security mechanisms and examine the impact of faster blocks on each.
 
 #### Summary of Impact on PoW Security Mechanisms
 
@@ -16,14 +16,14 @@ The following table summarizes what changes and what remains invariant:
 | Hashpower | Difficulty/coinbase ratio, hashpower scarcity dynamics, attacker running costs calculations | Block difficulty (1/10th per block, same per hour) |
 | Probabilistic finality | Whitepaper per confirmation finality calculations | |
 | Economic | BCH emission rate, fee revenue rate, mining revenue rate | Disbursement granularity (smaller, more frequent payments) |
-| Coinbase maturity | Wall clock time (~1000 min) | Block count (100 blocks → 1000 blocks) |
+| Coinbase maturity | Wall-clock time (~1,000 min) | Block count (100 blocks → 1,000 blocks) |
 | Bandwidth | Transactions per second capacity, bandwidth load | Block size (1/10th per block, same throughput) |
 | ABLA | Growth and decay rates per unit time | Per block adjustment magnitude (1/10th per block) |
-| MTP | 11 block window (10 intervals), running cost of timestamp manipulation | Wall clock span (~100 min → ~10 min), one-time manipulation cost reduced |
+| MTP | 11 block window (10 intervals), running cost of timestamp manipulation | Wall-clock span (~100 min → ~10 min), one-time manipulation cost reduced |
 | FTL | Node-local upper bound on header timestamps; the 2 hour limit remains the outer cap | Limit (2 hours → 12 minutes), clock (network-adjusted time → the node's own clock) |
 | DAA | Response rate per unit time, ASERT half life (in seconds) | Blocks between adjustments (more frequent recalculation) |
 | Tie-breaking | "First seen" tie-breaking method for competing chains | |
-| Parking | Wall-clock lock-in unchanged at ~40 min, specified as 2,400 ticks (4 ten-minute block-equivalents); 2× requirement at and beyond it | Block count (4 blocks → 40 blocks); penalty below the lock-in (count-keyed tiers → a flat 12.5% of the defending work) |
+| Parking | Wall-clock lock-in unchanged at ~40 min, specified as 2,400 ticks (4 ten-minute block-equivalents); 2x requirement at and beyond it | Block count (4 blocks → 40 blocks); penalty below the lock-in (count-keyed tiers → a flat 12.5% of the defending work) |
 | Finalization | Wall-clock time (~120 min via the aging gate), chainwork threshold | Block count (10 blocks → 100 blocks) |
 | Orphan races | Acceptable threshold (<2%), transaction inclusion across competing blocks | Natural rate (modest increase due to ping fraction of block interval) |
 
@@ -34,7 +34,7 @@ The only change is the *granularity of work*: the network adds transactions and 
 The network mints currency via the block reward schedule, accumulates transactions with fees in nodes' mempools, and offers both as payment for hashes: computational work that secures the chain by increasing the *cost-to-undo* of all blocks buried by the new tip.
 This cost is typically referred to as "chainwork" and expressed as the expected number of hashes.
 
-If there are multiple versions of blocks that are **deemed valid by the node's consensus rules**, and that extend the chain from the same ancestor block, then the version with highest cumulative proof-of-work (blockchain tip's chainwork) shall be considered as the correct version.
+If there are multiple versions of blocks that are **deemed valid by the node's consensus rules**, and that extend the chain from the same ancestor block, then the version with the highest cumulative proof-of-work (blockchain tip's chainwork) shall be considered as the correct version.
 This is commonly known as the "longest chain" rule, and is the defining feature of [Nakamoto Consensus](https://bitcoin.stackexchange.com/a/118315/137501).
 
 An individual block's chainwork contribution is proportional to its difficulty, which is calculated from [block target](https://bitcoin.stackexchange.com/questions/105213/how-is-cumulative-pow-calculated-to-decide-between-competing-chains/105224#105224) and set by the difficulty adjustment algorithm (DAA).
@@ -46,7 +46,7 @@ Chainwork represents what has already been spent, but an attacker must also *acq
 A miner cannot even begin a 51% attack unless he can command more hashpower than the honest network.
 This hashpower must come from somewhere: either existing mining hardware redirected from other uses, or new hardware manufactured and deployed.
 
-Since introduction of Bitcoin in 2009, SHA256d production has evolved from CPU mining to ASIC mining.
+Since the introduction of Bitcoin in 2009, SHA256d production has evolved from CPU mining to ASIC mining.
 During the CPU era, any CPU in the world was a potential source of hashpower, but not anymore.
 With SHA256d ASIC development, all the best hardware is now busy extracting and selling hashes to the only category of buyers: SHA256d blockchains.
 The whole mining industry depends on their main buyers continuing to have purchasing power, which means that survival and growth of all SHA256d blockchains is in the interest of all SHA256d ASIC owners, because there's nobody else buying their product.
@@ -124,7 +124,7 @@ What changes is the disbursement schedule: miners receive smaller, more frequent
 
 The same principle applies to ABLA: its control parameters scale with block time.
 When block time decreases by a factor of 10, the per-block adjustment rate decreases by the same factor.
-Ten consecutive full 1-minute blocks adjust the limit by the same percentage as one full 10-minute block, preserving the same growth and decay rates over wall clock time.
+Ten consecutive full 1-minute blocks adjust the limit by the same percentage as one full 10-minute block, preserving the same growth and decay rates over wall-clock time.
 
 #### Gaps Left by Nakamoto Consensus
 
@@ -134,9 +134,9 @@ The DAA not only maintains blockchain cadence, but also maps chainwork cost of b
 This is because miners are oracles, feeding external information into the consensus system:
 
 - Directly feeding in [block timestamps](https://nakamotoinstitute.org/library/bitcoin/#timestamp-server)
-- Indirectly revealing the price of hashes in blockchain's native currency (satoshis per hash, derivable from block target and coinbase amount)
+- Indirectly revealing the price of hashes in the blockchain's native currency (satoshis per hash, derivable from block target and coinbase amount)
 
-Price of hashes indirectly maps to real-world value of the network, because producing hashes costs real-world resources, assuming the coinbase amount must be at least worth the production costs.
+The price of hashes indirectly maps to the real-world value of the network, because producing hashes costs real-world resources, assuming the coinbase amount must be at least worth the production costs.
 The DAA works as an AMM, and through their operations miners are arbitraging between real-world exchanges (where Bitcoin trades for fiat) and on-chain exchange of Bitcoin for their hashes.
 The DAA is the beating heart of the system, and remarkably, the Bitcoin whitepaper gave it [little attention](https://nakamotoinstitute.org/library/bitcoin/#proof-of-work).
 Other than the DAA, the whitepaper also underspecified the tie-breaking mechanism.
@@ -146,7 +146,7 @@ The ["first seen" tie-breaker rule](https://nakamotoinstitute.org/library/bitcoi
 
 Block timestamps are self-reported by miners and only loosely constrained by consensus rules.
 A block's timestamp must be greater than the median of the previous 11 blocks ("median time past", or MTP), and must not exceed a node-local future time limit (FTL).
-Today nodes reject blocks with timestamps [more than 2 hours ahead of the node's network-adjusted time](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3764); this proposal lowers the limit to 12 minutes ahead of the node's own clock, as described in [Future Time Limit and Network Adjusted Time](#future-time-limit-and-network-adjusted-time).
+Today nodes reject blocks with timestamps [more than 2 hours ahead of the node's network-adjusted time](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3764); this proposal lowers the limit to 12 minutes ahead of the node's own clock, as described in [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 
 Within these bounds, miners can report inaccurate timestamps without violating consensus.
 
@@ -158,7 +158,7 @@ There has been [independent research](https://github.com/zawy12/difficulty-algor
 Among its recommendations are that nodes read time from their own clock only and that the FTL be much smaller; this proposal adopts the first, and lowers the FTL tenfold in seconds though not in block intervals.
 
 The MTP rule (median of previous 11 blocks) remains unchanged in block count.
-With 1-minute blocks, MTP spans approximately 10 minutes of wall clock time rather than 100 minutes (11 blocks, 10 intervals).
+With 1-minute blocks, MTP spans approximately 10 minutes of wall-clock time rather than 100 minutes (11 blocks, 10 intervals).
 A majority attacker setting timestamps to MTP+1 second advances MTP by approximately 1 second per 6 blocks.
 With 10-minute blocks this means ~1 second per hour; with 1-minute blocks, ~10 seconds per hour.
 This "frozen clock" edge case remains regardless of target block time, though faster blocks make the frozen clock advance slightly faster.
@@ -184,7 +184,7 @@ The effect on the DAA is discussed in [Timewarp Attacks](#timewarp-attacks).
 
 The two bounds on a block's timestamp are not the same kind of quantity.
 The lower bound, median-time-past (MTP), is chain-derived: every node holding the same blocks computes the same value and rejects the same blocks as too old.
-The upper bound, the future-time limit (FTL), is node-local, and therefore subjective.
+The upper bound, the future time limit (FTL), is node-local, and therefore subjective.
 
 **Today.**
 The FTL is the node's network-adjusted time plus a fixed two-hour margin ([`MAX_FUTURE_BLOCK_TIME`](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/chain.h#L38)), applied in [contextual header validation](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3816).
@@ -250,7 +250,7 @@ This design assumes hashpower changes slowly and that Bitcoin would remain the d
 These assumptions proved problematic.
 The two-week window responds slowly to rapid hashpower changes, creating periods of abnormally fast or slow blocks.
 Additionally, sampling only at 2016-block intervals creates perverse incentives: miners can manipulate the single timestamp that determines the next adjustment.
-This is made worse by the fact the intervals are non-overlapping: next interval's starting point is the block *after* the previous interval's endpoint, so miners can manipulate both start and end points.
+This is made worse by the fact that the intervals are non-overlapping: the next interval's starting point is the block *after* the previous interval's endpoint, so miners can manipulate both start and end points.
 More critically, a slow DAA creates a feedback loop for minority chains.
 
 Perhaps this was intentional, since Satoshi's own writings reinforced the "one chain" philosophy.
@@ -269,13 +269,13 @@ Academic research ([Kawaguchi](https://papers.ssrn.com/sol3/papers.cfm?abstract_
 
 ASERT's difficulty calculation depends on the difference between actual and scheduled timestamps, measured in seconds.
 The half-life is also specified in seconds.
-Neither parameter depends on block count; they depend on wall clock time.
+Neither parameter depends on block count; they depend on wall-clock time.
 Reducing block time to 1 minute increases block frequency but does not change the difficulty response to a given timestamp deviation.
 
 ##### Tie Breaker Rule
 
 If two chain tips have the exact same height and chainwork, which tip should be favored?
-As described in [Bitcoin whitepaper](https://nakamotoinstitute.org/library/bitcoin/#network), nodes will stick to the "first seen" tip, which is subjective: each node's view depends on which block it received first.
+As described in the [Bitcoin whitepaper](https://nakamotoinstitute.org/library/bitcoin/#network), nodes will stick to the "first seen" tip, which is subjective: each node's view depends on which block it received first.
 It follows that in the case of orphan races, a miner will favor his own local tip even if globally that tip was slightly late.
 Only when the next block is found will there be an objective measure giving more weight to one tip, and even the losing miner, if honest and rational, is expected to accept defeat and switch over.
 This dynamic is why orphan rates matter: each orphan race represents a period where the network temporarily lacked consensus on the correct tip.
@@ -291,7 +291,7 @@ Even a minority tip could plausibly get lucky with 1 block.
 
 Block arrival times are an *indirect* measure of real hashpower, which [Jason Lopp has written about](https://blog.lopp.net/hunting-the-real-bitcoin-network-hashrate/) in depth.
 Normally this will resolve quickly, and after a 2-block advantage it will be clear which tip has majority support.
-It could take longer only at some extreme where two pools decide to engage in a hash war and where other pools will flip-flop to automatically back whomever is in the lead.
+It could take longer only at some extreme where two pools decide to engage in a hash war and where other pools will flip-flop to automatically back whoever is in the lead.
 Normally, there is no incentive to attempt this because the expected payoff is negative even for a winning contender.
 
 In any case, the hash war will be resolved and there will be an objectively correct tip.
@@ -323,44 +323,44 @@ An attacker performing a double spend attack faces the same probabilistic calcul
 Selfish mining relies on a miner intentionally delaying his own block to cause other miners to waste work, skewing relative profitability to gain an advantage over the competition.
 He can delay the block to achieve the same percentage of waste to others regardless of target block time, and his success probability is governed by his relative share of hashpower, not the natural orphan rate.
 
-For 10 minute blocks with sub-second propagation (achievable with modern relay protocols), the orphan rate is negligible.
-For 1 minute blocks with the same propagation time, the propagation time becomes a larger fraction of the interval, increasing the natural orphan rate.
+For 10-minute blocks with sub-second propagation (achievable with modern relay protocols), the orphan rate is negligible.
+For 1-minute blocks with the same propagation time, the propagation time becomes a larger fraction of the interval, increasing the natural orphan rate.
 
 However, "propagation time" is not a fixed constant.
 It depends on block size, network topology, and relay protocol efficiency.
-With 1 minute blocks at 1/10th the size, raw data transmission time scales down almost proportionally.
+With 1-minute blocks at 1/10th the size, raw data transmission time scales down almost proportionally.
 Modern relay protocols (compact blocks, Graphene) further reduce propagation time by transmitting only transaction references rather than full transaction data, since most transactions are already in recipients' mempools.
 
 What does not change is the ping (network latency), and with 1/10th block time the ping will have a 10x larger influence on the orphan rate.
-Our analysis suggests that orphan rates below 2% are achievable with 1 minute blocks under realistic conditions.
+Our analysis suggests that orphan rates below 2% are achievable with 1-minute blocks under realistic conditions.
 This is within tolerable bounds: miners absorb a modest increase in variance, and the network maintains effective consensus.
 
 What the orphan rate affects is fairness of payouts (not everyone gets paid the same for the same work produced) and user experience (occasional confirmation reversals during races).
 However, since both competing blocks are typically built from the same mempool, a user's transaction will usually be confirmed at the same height regardless of which block wins the race.
 At sub-2% rates, these effects remain modest and do not materially impact network operation.
-The impact on mining profitability and risk to decentralization is discussed in [Mining Centralization Risk](./readme.md#mining-centralization-risk) and its [Tolerable Orphan Rate](./readme.md#tolerable-orphan-rate) analysis, and impact of selfish mining is discussed below.
+The impact on mining profitability and risk to decentralization is discussed in [Mining Centralization Risk](./readme.md#mining-centralization-risk) and its [Tolerable Orphan Rate](./readme.md#tolerable-orphan-rate) analysis, and the impact of selfish mining is discussed below.
 
 ### Nakamoto Consensus Modifications in Bitcoin Cash
 
 In [Bitcoin ABC v0.18.5 (Nov 2018)](https://www.reddit.com/r/btc/comments/9yy7e6/bitcoin_abc_0185_has_been_released_this_release/), anticipating the BCH/BSV hard fork and facing the threat of hostile BSV miners, the former ABC team introduced ["parking"](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/321b2b6363c2df70c7427bd1618fdfbe2de81b2d) and ["finalization"](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/917d65774c40c6bfad500a660e581c8ea5e20df0) as defense mechanisms against deep reorganizations.
 
 Below we will see how parking makes deep double-spend attacks harder and forces quicker resolution of hash wars while maintaining post-hoc objectivity even though it changes the "longest chain" rule.
-Finalization puts a constraint on the duration of a hash-war and introduces [weak subjectivity](https://blog.ethereum.org/2014/11/25/proof-stake-learned-love-weak-subjectivity): an offline node catching up will stick to the first-seen checkpoint even if the other tip accumulates more chainwork.
+Finalization puts a constraint on the duration of a hash war and introduces [weak subjectivity](https://blog.ethereum.org/2014/11/25/proof-stake-learned-love-weak-subjectivity): an offline node catching up will stick to the first-seen checkpoint even if the other tip accumulates more chainwork.
 
 ##### Block Parking
 
 When a node receives a block that would cause a reorganization deeper than one block, the node "parks" the incoming block, holding it in a special state rather than immediately switching to it.
 For shallow reorgs the unparking penalty is deliberately small: at depths 1–2 a competing chain needs half a block of extra work to unpark, and at depth 3 one full block, so normal reorg dynamics still apply.
 These amounts are measured in the defending chain's recent block work; since the unpark check is a strict inequality over continuously-varying chainwork, a competing tip whose blocks carry slightly more work than the defending chain's, from faster solvetimes or timestamp drift under ASERT, can clear the depth-3 threshold with one block less, making it one or two blocks of extra work in practice.
-This shallow tier is a re-expression of the legacy first-seen behaviour through the parking formulation: a competing same-height tip cannot displace the defending tip on a luckier hash, it must out-work it by half a block, so it always needs the extra block that first-seen would have required.
-It is not designed as a defence against fee-based tie-breaking, and no analysis here establishes that it functions as one; that surface is discussed in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking).
+This shallow tier is a re-expression of the legacy first-seen behavior through the parking formulation: a competing same-height tip cannot displace the defending tip on a luckier hash, it must out-work it by half a block, so it always needs the extra block that first-seen would have required.
+It is not designed as a defense against fee-based tie-breaking, and no analysis here establishes that it functions as one; that surface is discussed in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking).
 
 The critical threshold is at depth 4 (2,400 ticks).
 Once a competing chain would cause a reorg of 4 or more blocks, the unparking penalty jumps dramatically: the parked chain must exceed twice the defending tip's work since the fork point.
 This is primarily designed to defend against secret mining attacks, where an attacker builds a hidden chain and broadcasts it later to perform a double spend or sniping attack.
 In that scenario, the parking mechanism forces the attacker to demonstrate overwhelming hashpower and chainwork, raising the stakes for his attack.
 
-This is summarized in the below penalty table.
+This is summarized in the penalty table below.
 
 Defender work | Required work | Lead to unpark (block count)
 -- | -- | --
@@ -383,7 +383,7 @@ Under default node policy, an orphan race cannot accidentally escalate to depth 
 When one side breaks a tie by finding a block, the other side sees a chain with more work, auto-unparks it, and switches.
 The losing miner accepts defeat and mines on the winning tip like everyone else.
 
-The numbers here are today's 600-tick schedule; the post-activation equivalents (8 blocks to the first whole-block penalty, 40 to the 2× lock-in) are in [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks).
+The numbers here are today's 600-tick schedule; the post-activation equivalents (8 blocks to the first whole-block penalty, 40 to the 2x lock-in) are in [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks).
 
 For the race to continue, the losing side must *deliberately refuse to yield to a higher chainwork tip*, ignoring default policy and continuing to mine their own tip despite seeing a valid heavier chain.
 The defender, too, must *deliberately refuse to yield*, because the default policy would switch him to the attacker's winning tip.
@@ -402,7 +402,7 @@ Consider what it takes to reach the lock-in depth:
 | 6 | 104 | 103 | A +1 | B must ignore A's lead, keep mining |
 | 7 | 104 | 104 | Tie | Depth 4 reached, parking lock-in |
 
-Each "must ignore" step is a deliberate choice to deviate from default policy and refuse to yield to heavier chain.
+Each "must ignore" step is a deliberate choice to deviate from default policy and refuse to yield to the heavier chain.
 
 Crucially, *both sides* must have intent to fight.
 If either party follows default policy and accepts a +1 loss, the race ends immediately.
@@ -418,7 +418,7 @@ Once lock-in occurs, the network splits:
 
 - **A's followers**: Stick to chain A, see chain B as parked
 - **B's followers**: Stick to chain B, see chain A as parked
-- **Observers**: Stick with first side to reach 4 blocks
+- **Observers**: Stick with the first side to reach 4 blocks
 
 From here on, the losing side would have to double their hashpower to have any chance of flipping the observers.
 Instead of 51:49 they'd need 67:33.
@@ -433,7 +433,7 @@ In later sections, we will examine these attack scenarios with more detail.
 The CHIP replaces the count-keyed tiers with one ratio of the defending tip's work since the fork point, `D`: a parked chain is accepted only if its work over the same span exceeds `D + (D >> 3)` while the divergence is shallower than 2,400 ticks, and `2D` from 2,400 ticks on (specified in [Block Parking and Unparking](./readme.md#block-parking-and-unparking)).
 The trigger is unchanged and stays block-count based: any block that would reorganize more than one block of the active tip is parked, at any interval.
 
-Because 2,400 ticks is exactly four 10-minute block-equivalents, the 2× lock-in stays at ~40 minutes of wall-clock time, and it now spans 40 blocks instead of 4.
+Because 2,400 ticks is exactly four 10-minute block-equivalents, the 2x lock-in stays at ~40 minutes of wall-clock time, and it now spans 40 blocks instead of 4.
 Below the lock-in the two rules differ:
 
 | | Today (10-minute blocks) | CHIP (1-minute blocks) |
@@ -465,7 +465,7 @@ A reorg shallower than the lock-in is therefore easier to complete than today fo
 
 The even-money share is `1 / (2 + P/D)`: while the weaker side holds at least that share of the hashpower, neither side out-works the other's penalty in expectation.
 It is a ratio on expected rates, not an attack-success probability; the probabilities are in [Security Against Parking Chain Split](#security-against-parking-chain-split) and [Partition Healing Model](#partition-healing-model).
-The 1/3 at the lock-in follows from the 2× requirement alone and does not depend on block time.
+The 1/3 at the lock-in follows from the 2x requirement alone and does not depend on block time.
 
 Accidental escalation becomes far less likely.
 The race stays a coin flip only while a single block still settles it: at a mutual tie at depth `d`, one side mining one more block displaces the other iff `(d + 1) * W > d * W + P(d)`, i.e. iff `P(d) < W`. The penalty first reaches a whole block of work at `d = 3` today and `d = 8` under the CHIP, so those are the depths at which one block stops sufficing. Reaching a mutual tie at depth `d` takes `d - 1` deliberate refusals, so at equal hashpower the chance of arriving at that depth with the tie still live is `0.5^2 = 25%` today against `0.5^7 ≈ 0.78%` under the CHIP, a factor of 32. Today the lock-in is one block past the first bite (`0.5^3 = 12.5%`); under the CHIP it is 32 blocks past it, so 0.78% bounds the chance of an accidental escalation rather than stating it.
@@ -525,7 +525,7 @@ Holding the aging gate at 120 minutes preserves the wall-clock response window f
 ###### Recommendation for Exchanges
 
 Because auto-finalization fires on `max(depth, age)`, a block is not guaranteed finalized the instant it reaches the depth threshold.
-Note also that finalization is a property of the block containing the deposit, so the embargo counts that block plus the blocks needed on top of it to clear both gates.
+Finalization is a property of the block containing the deposit, so the embargo counts that block plus the blocks needed on top of it to clear both gates.
 Under normal cadence the 120-minute aging gate binds, so a deposit's block is not finalized until roughly 12 blocks sit on top of it with 10-minute blocks, or roughly 120 blocks with 1-minute blocks.
 Counting the depositing block itself, services that release funds only on finalized transactions should wait at least 13 confirmations under 10-minute blocks, or 121 confirmations under 1-minute blocks.
 This embargo is wall-clock equivalent in both regimes (~120 minutes), so faster blocks do not change how long such an exchange must wait, only the confirmation count it reports.
@@ -563,13 +563,13 @@ The cost and duration of each sprint are unchanged by faster blocks: reaching th
 What changes is the race below the lock-in, and both changes favor the side with more hashpower, which in this scenario is the attacker.
 The race now spans 40 one-minute blocks instead of 4 ten-minute blocks, so a defender with less than half the hashpower reaches the lock-in first on a lucky streak less often than today.
 A defender who does lead imposes a smaller handicap: the trailing chain needs 12.5% more work, against 25% or 33% today, so holding the lead in expectation takes 8/17 (47.1%) of the hashpower, against 4/9 and 3/7 at today's depths 2 and 3.
-From the lock-in the handicap is the same 2× as today, and holding takes the same 1/3.
+From the lock-in the handicap is the same 2x as today, and holding takes the same 1/3.
 Defenders therefore win fewer sprints than today, and under a sustained majority attack the finalization frontier advances more slowly.
 
 #### Security Against Finalization Chain Split
 
 The block parking and finalization features protect the network from deep reorgs, but finalization created an attack vector which could split the network.
-Suppose an attacker mines a secret tip and then times the release to coincide with the honest tip trying to finalize a different key block, marked with * in the below diagram.
+Suppose an attacker mines a secret tip and then times the release to coincide with the honest tip trying to finalize a different key block, marked with * in the diagram below.
 
          /-[*1]-[2]-[3]-[4]-[5]-[6]-[7]-[8]-[9]-[10]-[11]  attacker (secret)
         /
@@ -589,10 +589,10 @@ This is why finalization cannot stand alone, and why parking is its necessary co
 It is the parking handicap, not the aging gate, that forces the ~21-block (or ~201-block) requirement analyzed below.
 
 Soon after BCH's introduction of parking and finalization, [BitMEX Research (2018)](https://www.bitmex.com/blog/bitcoin-cash-abcs-rolling-10-block-checkpoints) recognized the trade-off: security against double-spend but introduction of a chain split attack vector.
-Their analysis has an off-by-one error (the attacker needs to time his attack around the network's 11th block after the common block, not 10th), and they did not consider the impact of the parking mechanism.
+Their analysis has an off-by-one error (the attacker needs to time his attack around the network's 11th block after the common block, not the 10th), and they did not consider the impact of the parking mechanism.
 
 Block parking penalizes the secret chain: the attacker's chain will be parked if it causes a deep reorg, requiring roughly double the chainwork to overcome.
-To execute the attack, the attacker needs approximately 21 blocks worth of chainwork with 10-minute target or ~201 blocks with 1-minute target, produced within the ~2h window before the honest chain finalizes on the aging gate.
+To execute the attack, the attacker needs approximately 21 blocks worth of chainwork with a 10-minute target or ~201 blocks with a 1-minute target, produced within the ~2h window before the honest chain finalizes on the aging gate.
 This requires roughly 67% of total network hashrate (approximately double the honest hashrate) for a 50% chance of preparing his secret chain on time, making the attack significantly harder than a standard 51% attack.
 
 The attack remains impractical regardless of target block time: success requires overwhelming hashpower to even prepare, then requires split-second timing across a globally distributed network, and failure wastes ~2 hours of mining at double hashrate.
@@ -619,7 +619,7 @@ After activation the same diagram reads 40 one-minute blocks instead of 4 ten-mi
 
 If the attacker mistimes the release, the consequences are asymmetric.
 
-- Too early (before the honest tip has locked in): the network simply switches to the attacker's longer chain and no stable split forms, recovering at best the ordinary reward.
+- Too early (before the honest tip has locked in): the network simply switches to the attacker's longer chain and no stable split forms; the attacker recovers at best the ordinary reward.
 - Too late (after the honest tip has parked the attacker's chain): the reveal is ignored, and the attacker's work is stranded unless he pivots to a finalization chain split.
 
 If the timing is right, the network splits: nodes that saw the attacker's tip block first stay with it, and the rest stay with the honest tip.
@@ -687,7 +687,7 @@ Parking and the aging gate together force the dripping model, for two complement
 - It is the combination — parking forcing the slow drip and aging forcing per-node timing precision across that drip — that makes the split genuinely hard to execute.
 
 **Detection, response, and the coordination game.**
-A fork at or near the 2× lock-in depth is conspicuous: surprise reorgs of that depth (4 blocks before activation, 40 after) do not happen by accident, and a drip reads as a prolonged orphan race that refuses to resolve.
+A fork at or near the 2x lock-in depth is conspicuous: surprise reorgs of that depth (4 blocks before activation, 40 after) do not happen by accident, and a drip reads as a prolonged orphan race that refuses to resolve.
 Once detected, the network has until finalization to respond, and the wall-clock timescales are the same by design in both regimes: parking lock-in at ~40 minutes, finalization at ~120 minutes on the aging gate, and an ~80-minute response window.
 Faster blocks do not move these milestones; what they change is resolution.
 The tenfold-finer block cadence yields ten times more samples of each competing tip per unit time, so a forming split is identified sooner and its hashpower balance is read with far greater statistical certainty — the divergence of the two tips' block-production rates is itself the signal that a partition is underway.
@@ -869,7 +869,7 @@ l | k | q = 0.10 | 0.25 | 0.33 | 0.40 | 0.50 | 0.60 | 0.67 | 0.75 | 0.90 | 1.00
 5 | 7 | * | * | * | * | 1,215 | 107 | 24 | 1 | -6 | -6
 
 A negative value means the attacker is favored to profit without any extra reward `X`, because continuing salvages the sunk cost (win +3 by continuing, lose -3 by abandoning, a difference of 6).
-Against the previous table, the ratio needed to keep racing rises steeply once the loser faces the 2× handicap: 362 or more at `q = 0.50` and 23 or more at `q = 0.67`, so continuing is viable only from about 75% of the hashpower.
+Against the previous table, the ratio needed to keep racing rises steeply once the loser faces the 2x handicap: 362 or more at `q = 0.50` and 23 or more at `q = 0.67`, so continuing is viable only from about 75% of the hashpower.
 The 1-minute case is not tabulated: with `l = 41` the probability of recovery is 0% up to `q = 0.60` and at most 3% at `q = 0.67`.
 
 ##### Sniping: Today Versus the CHIP's Rule
@@ -888,7 +888,7 @@ A sniper who reacts ten minutes after the target block was mined faces `n = 1` t
 - **The value worth sniping for is ten times lower in BCH.**
 At `q = 0.40`, one block behind, the break-even ratio is about 11.
 With a 3.125 BCH reward that is about 34 BCH today; with one tenth of the reward per block it is about 3.4 BCH.
-An attempt is more plausible at that level, but a fee above 3.4 BCH is still a rare outlier: only 2803 blocks in the chain's history have had one, 3 of them above height 500,000.
+An attempt is more plausible at that level, but a fee above 3.4 BCH is still a rare outlier: only 2,803 blocks in the chain's history have had one, 3 of them above height 500,000.
 
 Sniping is therefore expected to stay extremely rare.
 The first depth at which a one-block lead stops sufficing comes earlier in wall-clock time, 8 confirmations (~8 minutes) against 3 (~30 minutes), but the step there is smaller, and the hard stop is the lock-in at ~40 minutes under both rules.
@@ -897,7 +897,7 @@ A minority sniper's odds fall with every block in the meantime (9% at `d = 8` fo
 **Implications for Bitcoin Cash**
 
 Because BCH is a minority buyer of SHA256d hashes, there is a possibility, however unlikely, of some pool temporarily redirecting its hashpower allocated to BTC towards BCH in order to pull off the 2x attack to quickly "steal" a tempting transaction.
-In case of BTC, the 2x attack is infeasible because there is nowhere to acquire this power from.
+In the case of BTC, the 2x attack is infeasible because there is nowhere to acquire this power from.
 Even so, success probability decays exponentially with increasing `n`, and the struggle would resolve when `n` grows enough to reduce potential payoff below profitability.
 Attempts to strong-arm a high fee transaction beyond a few confirmations would result in a costly hash war for everyone involved with uncertain outcomes, which should serve as enough of a deterrent.
 
@@ -1117,7 +1117,7 @@ A claim that faster blocks reduce the threshold is therefore, exactly, a claim t
 | 1/2 (random tie-break) | 25.0% |
 | 1 (full Sybil control) | 0% |
 
-Note that even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces *&gamma;* = 1/2 and raises the threshold to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
+Even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces *&gamma;* = 1/2 and raises the threshold to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
 
 **What the threshold is and is not.** It is a threshold for *profitable revenue extraction and mining centralization* — a pool that exceeds it earns more than its fair share and rationally attracts more hashpower. It is **not** a threshold for double-spending, censorship, or reversing payments. Those attacks are governed by the whitepaper's confirmation analysis and by the parking/finalization bounds above; a selfish miner above this threshold still cannot double-spend a confirmed transaction.
 
@@ -1126,20 +1126,20 @@ Note that even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majorit
 - **Withholding and strategic reveal.** The attacker controls when to publish and can delay arbitrarily; there is no protocol bound on this delay. The only cost of withholding is the risk that the honest chain overtakes during the delay, and that risk depends on the delay *relative to the block interval*. A delay of 10% of the interval gives the honest network roughly a 9.5% chance of finding a block during the delay (1 - e^(-0.1) ≈ 9.5%), whether 10% is 6 seconds (1-minute blocks) or 60 seconds (10-minute blocks) — and the block reward at stake scales down by the same factor. The optimal withholding strategy is invariant under a uniform rescaling of block time.
 - **Poison transactions (novel, slow-to-validate payloads).** An attacker can fill their block with transactions that are expensive to validate, attempting to buy a head start on the next block while honest miners work through the block body. Two mechanisms bound this, and neither depends on block time:
   - **Worst-case validation cost is consensus-bounded.** BCH's VM limits and per-block signature-check limits cap the validation budget, so the attacker cannot make a block arbitrarily expensive to validate. This bound survives into a fee-dominated regime, where it becomes the primary defense.
-  - **The CHIP rescales size and interval together.** Validation time is dominated by per-byte costs (script execution, signature checks, UTXO reads), and the block size limit drops 10× (32 MB → 3.2 MB) alongside the 10× interval reduction. The worst-case validation time for a full block therefore drops ~10×, keeping the *fraction of the interval* consumed by validating a worst-case block unchanged. The reward scales down by the same factor, so the validation cost per unit of reward is also invariant.
+  - **The CHIP rescales size and interval together.** Validation time is dominated by per-byte costs (script execution, signature checks, UTXO reads), and the block size limit drops 10x (32 MB → 3.2 MB) alongside the 10x interval reduction. The worst-case validation time for a full block therefore drops ~10x, keeping the *fraction of the interval* consumed by validating a worst-case block unchanged. The reward scales down by the same factor, so the validation cost per unit of reward is also invariant.
 
   Header-first mining additionally insulates honest miners from validation delay *today*, but that protection only holds while the coinbase subsidy dominates; in a fee-dominated regime it is the consensus-bounded validation budget and the linear rescaling, not header-first behavior, that keep the vector contained. The one component that does not scale — fixed network latency — is the same effect already analyzed under orphan rates and *&gamma;* above, and is not specific to this vector.
 - **Strategic publishing to different miners.** This is *&gamma;* again — the propagation race, whose timescale is network latency, not the mining interval.
 
 **Validity assumption.** The Eyal–Sirer analysis assumes propagation is negligible compared to the mining interval. At 1-minute blocks, propagation (seconds) is ~1–3% of the interval, versus ~0.3% at 10 minutes. Both sit comfortably inside the regime the model requires; the state machine does not break down at 1 minute.
 
-**Direction of *&gamma;* under this CHIP.** Two effects pull in opposite directions and neither is settled enough to sign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10× so honest blocks propagate faster in absolute terms, and the 10× finer cadence provides more independent samples per unit time. The claim elsewhere in this document that selfish-mining risk increases "modestly" is the conservative worst-case reading, not a derived result. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
+**Direction of *&gamma;* under this CHIP.** Two effects pull in opposite directions and neither is settled enough to sign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10x so honest blocks propagate faster in absolute terms, and the 10x finer cadence provides more independent samples per unit time. The claim elsewhere in this document that selfish-mining risk increases "modestly" is the conservative worst-case reading, not a derived result. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
 
 **What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the fork-matching model's thresholds *rise*: hash needed for 50% success rises from ~54% to ~57%, and hash needed for 10% success rises from ~36% to ~48% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
 
 **Bottom line.** Under the Eyal–Sirer assumptions — uniform per-block reward, non-atomic miners, vanilla selfish mining — the threshold is a function of *&gamma;*, connectivity and tie-breaking, not of target block time, and any claim that faster blocks reduce it under those assumptions must demonstrate that faster blocks raise *&gamma;*.
 The uniform-reward assumption is what makes this a *&gamma;*-only statement, and it is the assumption Carlsten et al. relax: in the fee-dominant regime a selfish miner can profit with arbitrarily low hashpower and arbitrarily poor connectivity by choosing which blocks to withhold based on their fee content, so *&gamma;* is no longer the binding constraint.
-That regime is characterised in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking), including its distance from today's regime and the ways this proposal either preserves or improves its properties.
+That regime is characterized in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking), including its distance from today's regime and the ways this proposal either preserves or improves its properties.
 Until fees dominate, the honest-baseline orphan-rate cost (0.41–1.94%) remains the only item of this class that the CHIP actually changes.
 
 #### The Fee-Dominant Regime: Undercutting and Tie-Breaking
@@ -1149,7 +1149,7 @@ Carlsten et al. ([Carlsten M., Kalodner H., Weinberg S.M., Narayanan A., "On the
 Three findings are relevant here:
 
 - **Petty-compliant tie-breaking.** "First seen" is client policy, not consensus.
-Once fees dominate, a miner is strictly better off breaking a same-height tie in favour of the block that *claimed the fewest fees*, because that leaves more for their own block.
+Once fees dominate, a miner is strictly better off breaking a same-height tie in favor of the block that *claimed the fewest fees*, because that leaves more for their own block.
 Benign on its own, it is the coordination prerequisite for what follows.
 - **Undercutting.** If a block's own fee content `Gap_H` exceeds the fees accumulated since it was mined (`Rem(Most_H)`), a miner is better off forking its parent and re-mining the same height with a *smaller* block than extending it.
 The fork must leave more unclaimed than the incumbent to win the tie-break, so it can never be the fuller block.
@@ -1167,15 +1167,15 @@ The same coinbase-per-hour and the same cost-per-hour are in play, so the same s
 |---|---|---|
 | Undercut / petty-compliant decisions per unit of chainwork | invariant | no change |
 | Temptation window, in blocks | invariant | no change |
-| Temptation window, in wall-clock | ÷ k | 10× shorter |
-| Extra wait per undercut confirmation | ÷ k | 10× shorter |
-| Θ(√n) backlog delay at fixed wall-clock horizon | ÷ √k | ~3.2× shorter |
+| Temptation window, in wall-clock | ÷ k | 10x shorter |
+| Extra wait per undercut confirmation | ÷ k | 10x shorter |
+| Θ(√n) backlog delay at fixed wall-clock horizon | ÷ √k | ~3.2x shorter |
 | Chain advance rate, as a fraction of target | invariant | no change |
 
 **Our limit bounds the worst case, but only where it binds.**
-The paper analyses an unconstrained block size, where miners can always include every available fee; a size limit can only suppress the undercut trigger, since it caps the tip's own fee content while leaving a truncated remainder in the pool the trigger compares against.
+The paper analyzes an unconstrained block size, where miners can always include every available fee; a size limit can only suppress the undercut trigger, since it caps the tip's own fee content while leaving a truncated remainder in the pool the trigger compares against.
 That is the axis the paper's own caveat points at when it notes that a binding constraint would leave its qualitative results intact but "mitigate" the quantitative impact, so our exposure is bounded above by its model rather than equal to it.
-The bound is not tight in steady state, though: ABLA deliberately maintains headroom, settling at roughly **2.2–2.3×** average block size (the ABLA CHIP's scenarios 17 and 18, in [Evaluation of Alternatives: Based on Past Blocksizes](https://gitlab.com/0353F40E/ebaa#based-on-past-blocksizes)), which leaves the limit binding only on intervals beyond ~2.2× the mean — about `e^−2.2 ≈ 11%` of them under exponential intervals.
+The bound is not tight in steady state, though: ABLA deliberately maintains headroom, settling at roughly **2.2–2.3x** average block size (the ABLA CHIP's scenarios 17 and 18, in [Evaluation of Alternatives: Based on Past Blocksizes](https://gitlab.com/0353F40E/ebaa#based-on-past-blocksizes)), which leaves the limit binding only on intervals beyond ~2.2x the mean — about `e^−2.2 ≈ 11%` of them under exponential intervals.
 The headroom ratio is invariant under this proposal's rescaling, so whatever mitigation exists is a property of ABLA's configuration and survives the change rather than depending on the target time.
 The paper also finds the equilibrium mildest for atomic miners, since a miner can still win outright by finding two blocks in a row.
 
@@ -1183,7 +1183,7 @@ The paper also finds the equilibrium mildest for atomic miners, since a miner ca
 The gap a miner must wait out before mining becomes profitable again is `p·c` intervals, and because effective hashpower is capped at `c ≤ 1/p`, that gap is bounded at roughly one interval — so in wall-clock terms it cannot exceed the target time and shrinks tenfold when the target does.
 The cost of toggling does not shrink with it: per-miner curtailment and recovery take roughly 15 seconds round-trip (~5 s down, ~10 s up), and site-wide ramp is minutes, both being properties of hardware and shared electrical infrastructure rather than of block cadence.
 At the 60-second target the fixed cost is a material fraction of a gap that can never exceed 60 seconds, whereas at 600 seconds it is a rounding error against a gap that can run to 600, so a strategy that is marginal under the paper's idealized zero-latency assumption becomes uneconomic in practice.
-This is a genuine argument in favour of faster blocks, and it rests on real-world engineering limits rather than on the theory the paper develops.
+This is a genuine argument in favor of faster blocks, and it rests on real-world engineering limits rather than on the theory the paper develops.
 
 **What bounds the risk.** Three things.
 First, this is not today's regime and not an imminent one: under the [subsidy schedule](./readme.md#block-subsidy), the coinbase does not become negligible for at least a few decades, and this proposal leaves issuance per hour unchanged.
@@ -1195,13 +1195,13 @@ Third, the paper's own prescription, permanent inflation to keep the block rewar
 Parking is not a different kind of object: it is a chain-selection policy in the same sense that first-seen is, so it is the same thing the coordination attack targets rather than a barrier standing in front of it.
 A miner willing to deviate from first-seen is equally willing to deviate from the parking out-work requirement, and swapping in a fee-minimizing criterion is the same move Theorem 5.1 already models — parking decides which tip wins a tie, but the choice of tie-break rule stays a miner-local policy that a third of hashpower can switch.
 Parking therefore does not raise the cost of undercutting; it relocates the knob, and everything the analysis above says about first-seen applies to it verbatim.
-This holds for pure undercutting, which never diverges deeper than one block and so never reaches the parking penalty at all; the 2× region would bind only if undercutting were compounded with withholding to build a private fork, and the paper explicitly excludes that combination from its model.
+This holds for pure undercutting, which never diverges deeper than one block and so never reaches the parking penalty at all; the 2x region would bind only if undercutting were compounded with withholding to build a private fork, and the paper explicitly excludes that combination from its model.
 
 #### Timewarp Attacks
 
 ##### Timewarp with Original Bitcoin DAA
 
-Classic timewarp attack on Bitcoin's original DAA exploits two properties: intermittent sampling and boundary discontinuity.
+The classic timewarp attack on Bitcoin's original DAA exploits two properties: intermittent sampling and boundary discontinuity.
 Adjustments are done every 2016 blocks by taking timestamps just from the start and end of each interval.
 The intervals do not overlap: each window's start point is the block immediately after the previous window's end point.
 
@@ -1210,15 +1210,15 @@ The intervals do not overlap: each window's start point is the block immediately
 The ends of adjustment windows are spaced 2016 blocks apart, but each window actually contains 2015 blocks so they do not link up by having a shared point.
 This means that whoever can manipulate just those 2 blocks' timestamps can disproportionately affect the next window's difficulty.
 
-Block timestamps are bounded by median-time-past (MTP) and future-time-limit (FTL), but only FTL advances in real-time (in Bitcoin, 2 hours ahead of the node's network-adjusted time).
+Block timestamps are bounded by median-time-past (MTP) and future time limit (FTL), but only FTL advances in real-time (in Bitcoin, 2 hours ahead of the node's network-adjusted time).
 Setting the start or end to FTL while keeping the other end honest could adjust difficulty only by 2/336 (~0.6%).
-If MTP is honest it will typically lag behind real time for ~1 hour, so sticking start or end to MTP could adjust difficulty only by 1/336 (~0.3%).
-This means that a minority miner getting lucky with one or both timestamps can't do much, best he can hope for is ~0.9% move in desired direction.
+If MTP is honest it will typically lag behind real time by ~1 hour, so sticking start or end to MTP could adjust difficulty only by 1/336 (~0.3%).
+This means that a minority miner getting lucky with one or both timestamps can't do much: the best he can hope for is a ~0.9% move in the desired direction.
 
 However, with enough dishonest hashpower MTP could be frozen in time even if end points are being set to FTL because one timestamp doesn't change the median.
 This enables manipulations for maximum adjustment (by a factor of 1/4 or 4).
 The extreme increase can be done in one window, but the extreme reduction relies on freezing the clock across windows, long enough for MTP to lag whole days behind real time.
-That would require a sustained 51% attack, because any honest streak of 6 blocks can reset the frozen clock to correct time and undo all the malicious work.
+That would require a sustained 51% attack, because any honest streak of 6 blocks can reset the frozen clock to the correct time and undo all the malicious work.
 A lucky dishonest streak of 6 blocks could only increase MTP's lag by 1 hour, so a short burst of hashpower can't do much: it must be sustained long enough for it to have any meaningful impact.
 
 ##### Timewarp with Bitcoin Cash ASERT DAA
@@ -1258,7 +1258,7 @@ With Bitcoin's original DAA, freezing the clock could be done for free because i
 But with ASERT, freezing the clock becomes costly because it progressively increases difficulty, making such mining less and less profitable.
 
 But what if that is the intent?
-What if attacker is ready to burn money to disrupt the network by slowing it down and making mining less profitable for everyone?
+What if the attacker is ready to burn money to disrupt the network by slowing it down and making mining less profitable for everyone?
 
 He must mine at least 6 of every 11 blocks at increased difficulty to maintain the freeze (since 6 blocks shift the median), while mining not more than 5 at decreased difficulty.
 He must also time his tip publication so the honest network always faces the increased difficulty.
@@ -1295,7 +1295,7 @@ From then on timestamps can be honest again, and with the clock set straight dif
 | Difficulty once the clock is set straight, 2<sup>FTL/&tau;</sup> | +2.93% | +0.29% |
 
 Either way, this would make mining on the way back less profitable.
-The manipulation would not provide any additional profit, miners would just be borrowing it and returning it.
+The manipulation would not provide any additional profit; miners would just be borrowing it and returning it.
 Or, if mining indefinitely at FTL, they'd be rolling over their "debt", but they couldn't "borrow" more than the FTL allows, 2.85% today and 0.29% under this proposal, and the price would be somewhat riskier mining.
 There is not much to gain by doing this, and it only creates coordination risks, which is probably why we do not see it happening.
 
@@ -1316,11 +1316,11 @@ This proposal does not go that far: the FTL is twelve block intervals before and
 
 #### Timejacking Attack
 
-The subjectivity described in [Future Time Limit and Network Adjusted Time](#future-time-limit-and-network-adjusted-time) is exploitable today, and was identified in 2011 by Alex Boverman in [Timejacking & Bitcoin](http://culubas.blogspot.com/2011/05/timejacking-bitcoin_802.html).
+The subjectivity described in [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time) is exploitable today, and was identified in 2011 by Alex Boverman in [Timejacking & Bitcoin](http://culubas.blogspot.com/2011/05/timejacking-bitcoin_802.html).
 The attack needs no consensus rule broken and no majority of hashpower; it needs only that one node's notion of "now" be moved away from everyone else's.
 
 **Today.**
-The attacker must get addresses it controls dialled by the victim early in the victim's uptime, since only [outbound connections are sampled](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/99146608de09e5208ca1811a3b06bd1fd141b288) and a long-running node's estimate is frozen.
+The attacker must get addresses it controls dialed by the victim early in the victim's uptime, since only [outbound connections are sampled](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/99146608de09e5208ca1811a3b06bd1fd141b288) and a long-running node's estimate is frozen.
 If it pushes the victim's network-adjusted time back by the full cap, the victim's FTL sits 70 minutes below the honest network's.
 A block stamped inside that window, by the attacker or by a miner whose own offset is skewed forward, is accepted by the network.
 The victim refuses that block until its own bound passes the block's timestamp, and cannot connect any descendant meanwhile.
@@ -1358,11 +1358,11 @@ This is the same concentration effect the Stone fork-matching model quantifies a
 
 **Predictable attack costs are symmetric.** An attacker renting hash for a fixed window can predict their block count more accurately with 1-minute blocks — but so can the honest network, and the race outcome is governed by relative hashpower, not by either party's absolute count. More events per unit time means the law of large numbers applies sooner, and the law of large numbers favors the majority. The only party whose outcome becomes more predictable in a useful way is the party that was going to win anyway.
 
-**Cheaper individual disruptions are an artifact of counting blocks instead of work.** Reorging one 1-minute block costs 1/10th the hashwork of reorging one 10-minute block, but the block being reorged carries 1/10th the transactions and value at constant throughput. The cost to reverse a given transaction at a given chainwork is invariant: the attacker mines 10× more blocks at 1/10th the work each. What changes is granularity — ten small disruptions instead of one large one — and the wall-clock time each race takes to resolve, which is shorter. An attacker who wants the same total disruption pays the same total cost.
+**Cheaper individual disruptions are an artifact of counting blocks instead of work.** Reorging one 1-minute block costs 1/10th the hashwork of reorging one 10-minute block, but the block being reorged carries 1/10th the transactions and value at constant throughput. The cost to reverse a given transaction at a given chainwork is invariant: the attacker mines 10x more blocks at 1/10th the work each. What changes is granularity — ten small disruptions instead of one large one — and the wall-clock time each race takes to resolve, which is shorter. An attacker who wants the same total disruption pays the same total cost.
 
-**Fixed-size "juicy" targets are the one real exception.** A transaction or output whose absolute value does not scale with block time — a segwit-recovery-style anyone-can-spend, a single whale fee — becomes 10× more attractive relative to the coinbase, because the coinbase shrinks while the target does not. This is conceded in [Security Against Targeted Tip Rewrite (Sniping)](#security-against-targeted-tip-rewrite-sniping): the absolute fee threshold for a profitable snipe drops 10× (e.g., ~34 BCH to ~3.4 BCH). The mitigations are the same as there: such anomalies are rare (three blocks above the 3.4 BCH threshold since height 500,000), and the 2× lock-in at ~40 minutes still bounds any attempt that goes deep; below it the CHIP's rule asks for less extra work than today's (see [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks)). For steady-state fee sniping, where the target is a block's worth of ordinary fees, the target scales down with the block and the ratio is invariant.
+**Fixed-size "juicy" targets are the one real exception.** A transaction or output whose absolute value does not scale with block time — a segwit-recovery-style anyone-can-spend, a single whale fee — becomes 10x more attractive relative to the coinbase, because the coinbase shrinks while the target does not. This is conceded in [Security Against Targeted Tip Rewrite (Sniping)](#security-against-targeted-tip-rewrite-sniping): the absolute fee threshold for a profitable snipe drops 10x (e.g., ~34 BCH to ~3.4 BCH). The mitigations are the same as there: such anomalies are rare (three blocks above the 3.4 BCH threshold since height 500,000), and the 2x lock-in at ~40 minutes still bounds any attempt that goes deep; below it the CHIP's rule asks for less extra work than today's (see [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks)). For steady-state fee sniping, where the target is a block's worth of ordinary fees, the target scales down with the block and the ratio is invariant.
 
-**False confidence is a transition risk, not a steady-state property.** A 1-minute confirmation is a weaker synchronization point than a 10-minute one, and the CHIP does not hide this. The risk that an application treats it as equivalent is exactly the confirmation-misread case analyzed in [Silent Assumptions](./readme.md#silent-assumptions): the `confirmations_ticks` field exists so a service can express the chainwork it actually intended, and the chipnet run ahead of mainnet exists so misreads surface before they can cost money. A service that scales its confirmation count 10× gets the same chainwork with less variance; a service that does not scale is making a policy choice with its eyes open, not being tricked.
+**False confidence is a transition risk, not a steady-state property.** A 1-minute confirmation is a weaker synchronization point than a 10-minute one, and the CHIP does not hide this. The risk that an application treats it as equivalent is exactly the confirmation-misread case analyzed in [Silent Assumptions](./readme.md#silent-assumptions): the `confirmations_ticks` field exists so a service can express the chainwork it actually intended, and the chipnet run ahead of mainnet exists so misreads surface before they can cost money. A service that scales its confirmation count 10x gets the same chainwork with less variance; a service that does not scale is making a policy choice with its eyes open, not being tricked.
 
 **What this means for the "it is just a re-expression" reading.** In the invariant dimensions — throughput, coinbase per hour, chainwork per hour, attack cost per unit of chainwork — the objection is right: 1-minute blocks are a re-expression of 10-minute blocks, and the CHIP does not claim otherwise. In the variant dimensions — user wait-time variance, confirmation granularity, and the underdog's variance advantage — the change is real, and it points in the defender's direction. The honest summary is: faster blocks do not buy more security per hour against a majority attacker (nothing does, short of more hashpower); they buy better user experience, finer confirmation granularity, and a measurable reduction in the sub-majority attacker's odds — at the cost of a higher orphan rate and a one-time transition.
 
@@ -1390,13 +1390,13 @@ Under normal conditions (hashpower matching difficulty), the thresholds are give
 
 | Threshold | 10-minute blocks | 1-minute blocks | Wall-clock time |
 |-----------|------------------|-----------------|-----------------|
-| Parking 2× lock-in | 4 blocks | 40 blocks | ~40 min |
+| Parking 2x lock-in | 4 blocks | 40 blocks | ~40 min |
 | Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min |
 | Finalization aging gate | 120 min | 120 min | ~120 min |
 
 Auto-finalization fires on `max(depth, aging)`, so under normal cadence the 120-minute aging gate binds and finalization occurs at ~120 minutes in both regimes.
 
-Note that if hashpower is split, both tips become slower, extending the runway to parking and finalization.
+If hashpower is split, both tips become slower, extending the runway to parking and finalization.
 In that scenario, reduced hashpower pushes time-to-depth above the 120-minute aging gate, so the depth gate binds instead.
 ASERT lowers each branch's difficulty while it runs behind schedule, which shortens both waits; the figures below include that relief.
 Because the parking lock-in (2,400 ticks) and the finalization depth floor (6,000 ticks) are both chainwork-scaled, the lock-in falls at the same wall-clock time in both block-time regimes (4 blocks against 40).
@@ -1405,7 +1405,7 @@ Both gates are read against the weaker branch, so that is the clock the table us
 
 **Table: A split partition's timeline, on the weaker branch**
 
-| Split | Partition start → 2× lock-in | 2× lock-in → finalization | Total to conflicting finalization |
+| Split | Partition start → 2x lock-in | 2x lock-in → finalization | Total to conflicting finalization |
 | -- | -- | -- | -- |
 | 10:90 | 384 min | 530 min | ~914 min |
 | 33:67 | 120 min | 179 min | ~299 min |
@@ -1417,7 +1417,7 @@ The lock-in is at $u = 40$ and finalization at $u = 101$: the first block of the
 They are not the output of the [Partition Healing Model](#partition-healing-model), which has no difficulty adjustment and therefore reaches the same depths later (about 206, 306 and 1,010 minutes at 49:51, 33:67 and 10:90); its percentages are what compare the two rules, and this table is only about how much wall-clock time a split costs.
 
 **The response window.** On an unpartitioned chain finalization fires on the 120-minute aging gate, 80 minutes after the 40-minute lock-in, so operators have about 80 minutes between the two.
-A partition stretches that, because the weaker branch mines more slowly: once the 2× lock-in is visible — the point at which both tips see each other as parked outright and neither yields without double work — a 49:51 split leaves about 122 minutes before conflicting finalization.
+A partition stretches that, because the weaker branch mines more slowly: once the 2x lock-in is visible — the point at which both tips see each other as parked outright and neither yields without double work — a 49:51 split leaves about 122 minutes before conflicting finalization.
 That is the worst case for planning, because the near-even split is both the one that most needs intervention and the one with the shortest window; more uneven splits leave longer (179 minutes at 33:67, 530 at 10:90) but are also the ones the stronger side out-works without help.
 
 What happens on reconnection follows from the unparking rule, applied by each side to the other's chain:
@@ -1467,7 +1467,7 @@ The CHIP's rule heals short partitions better than today's, and long ones worse 
 - At 70/30 it is better at every duration examined, 20 to 120 minutes.
 
 The crossover comes about where the weaker side reaches the lock-in before the partition ends.
-Both rules then demand 2× at the same wall-clock depth, but today's requirement is a lead of 5 ten-minute blocks, which luck still delivers fairly often, while the CHIP's is a lead of 41 one-minute blocks, which it rarely does.
+Both rules then demand 2x at the same wall-clock depth, but today's requirement is a lead of 5 ten-minute blocks, which luck still delivers fairly often, while the CHIP's is a lead of 41 one-minute blocks, which it rarely does.
 The tail follows from the gap between the 2,400-tick lock-in and the 6,000-tick finalization depth: healing partitions of that length would require moving the lock-in closer to finalization, and this proposal keeps the 40-minute mark.
 
 <p align="center"><img src="img/partition_by_share.png" width="1000"></img></p>
@@ -1508,7 +1508,7 @@ This is extremely difficult, and miners would detect unusual network behavior we
 
 **What improves:**
 
-- Shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 at target cadence, though the slowdown from hashpower being split across both tips stretches this in practice.
+- Shallow-split signs surface ~10x sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 at target cadence, though the slowdown from hashpower being split across both tips stretches this in practice.
 - The tenfold-finer block cadence yields ten times more hashrate samples per competing tip in any fixed window, so the two tips' block-production rates diverge measurably sooner and the side with majority support is identified with greater statistical certainty.
 - Partitions that end well before the weaker side reaches the lock-in heal more often than today at every split (in the model, every split at 40 and 60 minutes).
 - Partitions past the lock-in heal more often than today when the weaker side holds 30% of the hashpower or less (in the model, for partitions up to 300 minutes).
@@ -1519,7 +1519,7 @@ This is extremely difficult, and miners would detect unusual network behavior we
 
 **What remains unchanged:**
 
-- Parking and finalization wall-clock thresholds (~40 minutes to the 2× lock-in, ~120 minutes to finalization, ~80-minute response window), since both are chainwork-scaled on an unpartitioned chain; a split stretches the window, see [Interaction with Parking and Finalization](#interaction-with-parking-and-finalization).
+- Parking and finalization wall-clock thresholds (~40 minutes to the 2x lock-in, ~120 minutes to finalization, ~80-minute response window), since both are chainwork-scaled on an unpartitioned chain; a split stretches the window, see [Interaction with Parking and Finalization](#interaction-with-parking-and-finalization).
 - The one-third share below which a partition past the lock-in resolves automatically in expectation.
 - Manual intervention for partitions past the lock-in whose weaker side holds more than about a third of the hashpower, and for any partition that outlasts finalization.
 
@@ -1568,14 +1568,14 @@ At 10% of normal hashrate:
 
 The 1-minute target network remains usable during a crisis, producing blocks at what was previously considered normal cadence.
 Users experience delays, but the network continues processing transactions and accumulating chainwork.
-With 10-minute target, the same hashrate drop renders the network nearly unusable for casual transactions.
+With a 10-minute target, the same hashrate drop renders the network nearly unusable for casual transactions.
 
 #### Recovery from Low Hashrate
 
 When hashrate drops and blocks slow down, ASERT continuously reduces difficulty to compensate.
 Recovery is easier on the miners with 1-minute blocks, as the lower absolute difficulty means fewer hashes are needed to produce the blocks that bring the network back to normal cadence.
 
-Each recovery block with 1-minute target requires 1/10th the chainwork of a recovery block with 10-minute target.
+Each recovery block with a 1-minute target requires 1/10th the chainwork of a recovery block with a 10-minute target.
 This lowers the amount of hashes needed to mine a block, update ASERT with a new timestamp, and continue the feedback loop toward normal operation.
 
 #### Security Implications

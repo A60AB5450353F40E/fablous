@@ -99,7 +99,7 @@ rejection across 21,583 blocks; the loosened conditions are pinned by
 `bip34_test` and by `timelock_ticks_test`'s coinbase vectors instead.
 
 What the replay does not check: Script and VM execution, sigchecks, parking and
-finalization (linear replay has one tip), the future-time limit (it is evaluated
+finalization (linear replay has one tip), the future time limit (it is evaluated
 against the validating node's own clock, which a replay has no access to — its
 arithmetic is pinned by `ftl_test` instead), and orphaned blocks (only the active
 chain is dumped).
