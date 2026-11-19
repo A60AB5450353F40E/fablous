@@ -2192,7 +2192,8 @@ itself (`lock_height_mode_max` in `vectors`, and the `timeModeVectors` list).
   (`lock_height_mode_max`), a zero relative lock (`seq_post_n0_fund_Ha`), and
   a maturity mempool check at tip `H_a` (`mat_post_mempool_tip_Ha`), where
   the block count and `T(tip) + tau(tip)` both accept a spend the schedule
-  rejects.
+  rejects, and a relative lock funded at `H_a - 1` whose span crosses `H_a`
+  (`seq_post_cross_Ha_n2`).
 - `timeModeVectors`: time-mode `locktime` vectors, kept in a list of their own
   so that `vectors` keeps its shape. The row layout is the same, plus
   `args.blockTime`, which is absent from `vectors` and applies only here: the

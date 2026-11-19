@@ -370,6 +370,23 @@ std::vector<TimelockVec> makeVectors() {
          ">= 0, and false only below it (the underflow guard). The mempool "
          "check at tip 999,999 is the next block being the funding block."},
 
+        // ---- nSequence: lock crossing H_a ----
+        {"seq_post_cross_Ha_n2", "activation_1M", VecKind::Sequence, 999'999,
+         2, 0, 1'000'010,
+         {{1'000'000, false}, {1'000'001, false}, {1'000'009, false},
+          {1'000'010, true}},
+         {{1'000'000, false}, {1'000'008, false}, {1'000'009, true}},
+         "funded one block before H_a with n=2: T(999,999) = 599,999,400, so "
+         "the lock needs tick 600,000,600 = block 1,000,010. The 1,200 ticks "
+         "are block H_a (600) plus ten 1-minute blocks; seq_post_straddle "
+         "stops at H_a and never mixes the two intervals. Both wrong forms "
+         "accept it early: the block count at block 1,000,001 (1,000,001 - "
+         "999,999 = 2), and T(tip) + tau(tip) = 600,000,600 in the mempool "
+         "at tip = H_a. seq_post_fund_Ha_n1 catches those two as well. Only "
+         "this row catches converting n into a block count with a single "
+         "interval: that of the block after funding releases it at "
+         "1,000,001, that of the spend block at 1,000,019."},
+
         // ---- coinbase maturity: mempool at tip = H_a ----
         {"mat_post_mempool_tip_Ha", "activation_1M", VecKind::Maturity, 999'901,
          0, 0, 1'000'010,
