@@ -23,7 +23,8 @@ CMake 3.16+, C++20. CLI11 v2.6.2 and nlohmann/json v3.11.3 are fetched by
 | `asert_ticks.{h,cpp}` | tick-aware ASERT; `asert_common.h` is its 256-bit arithmetic |
 | `abla_ticks.{h,cpp}` | interval-aware ABLA, including the closed-form lookahead |
 | `timelock_ticks.h` | height-mode locktime, sequence, coinbase maturity |
-| `parking_finalization_ticks.h` | parking penalty ramp, finalization gate |
+| `parking_finalization_ticks.h` | parking ratio and unpark threshold, finalization gate and walk |
+| `ftl.h` | header timestamp bound: legacy arm, transition floor, 720-second limit |
 | `bip34.h` | coinbase shape rule, named-txid ban |
 | `sha256.h` | stand-alone SHA-256, used by the tests only |
 
@@ -51,3 +52,9 @@ interactively, `abla_equiv` re-runs a pinned vector under a finer schedule, and
   reference choice, not a consensus requirement — the header says so.
 - `CbShape` has no default member initialisers on purpose: an under-specified
   call site warns rather than silently meaning `nSequence = 0`.
+- `ftl.h` takes the node's clock as an argument and never reads one. It is
+  `constexpr` and pure, so the same header serves a validator, a test, and
+  `getblocktemplate`'s `maxtime`.
+- The parking arm is arithmetic on two numbers, span work and tick depth. It has
+  no notion of a block's work or a block's interval, which is what keeps a span
+  straddling activation well defined.

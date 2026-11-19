@@ -29,79 +29,73 @@
 //
 // The divergence depth d is measured in ticks -- the defending branch's tip
 // tick minus the fork point's tick, both read on that branch's schedule -- not
-// in blocks. Writing D for the defending tip's work since the fork point, the
-// penalty P added on top of the defending tip's chainwork is the saturated
-// parabola
+// in blocks. Writing D for the defending tip's work since the fork point and E
+// for the competing branch's work over the same span, the parked chain is
+// accepted iff
 //
-//   P = D * clamp(d, 600, 2400)^2 / 5,760,000
+//   E > D + P,    P = D >> 3   for d < 2400
+//                 P = D        for d >= 2400
 //
-// with the quotient floored, which is the same rule as
+// Two arms, no interpolation: a flat ratio of the defending span short of the
+// lock-in, and the whole span at it and beyond. D >> 3 is floor(D / 8) on
+// unsigned arithmetic, so floor is the only rounding, it is applied once, and
+// a span of fewer than eight units of work carries no penalty at all. The
+// comparison is the same strict > as validation.cpp, so exact equality stays
+// parked. Expressed on chainwork totals, as validation.cpp does, the test is
+// competingChainWork > tipChainWork + P, because the fork's chainwork cancels.
 //
-//   P = D / 16                  for d < 600
-//   P = D * d^2 / 5,760,000     for 600 <= d < 2400
-//   P = D                       for d >= 2400
+// For integer D, floor(9D / 8) == D + floor(D / 8), so E > 9D/8, 8E > 9D and
+// E > D + (D >> 3) are the same predicate on integer E. The shift-and-add form
+// is the one used here: it needs no division and no widening, and unlike 9 * D
+// it cannot wrap for any D the cap arm can also handle.
 //
-// because 600^2 / 5,760,000 is exactly 1/16, so the clamped form floors to
-// floor(D / 16) below the knee and to D at and above the cap. The competing
-// chain is accepted iff its chainwork strictly exceeds tipChainWork + P (the
-// same strict > as validation.cpp, so exact equality stays parked).
+//   d < 2400    ->  P = floor(D / 8)   E must exceed D by 12.5%, rounded down
+//   d >= 2400   ->  P = D              the 2x rule, E > 2D
 //
-// The requirement is therefore never more than E > 2D, and the ramp is read at
-// depth anchors of a quarter-turn each:
+// The requirement is therefore never more than E > 2D, and (D + P) / D steps
+// once, from 9/8 to 2 at the lock-in, so it never decreases with depth.
 //
-//   d = 600    ->  P = D/16      the floor
-//   d = 1200   ->  P = D/4
-//   d = 1800   ->  P = D*9/16
-//   d = 2400   ->  P = D         the 2x rule
-//   d > 2400   ->  P = D         saturated
+// With m equal-work blocks of work W on the defending side, D = mW and
+// P = floor(mW / 8) reaches W at exactly m = 8 whatever the interval, so the
+// eighth block is the first depth at which a one-block lead stops sufficing:
+// the competing chain needs 1 + floor(m / 8) more blocks than the defender
+// short of the lock-in, and m + 1 more at it.
 //
-// P/D = (clamp(d,600,2400)/2400)^2 is non-decreasing in d, so the ramp is
-// monotone in the quantity the acceptance test constrains: no sawtooth, no
-// mid-ramp dip. The floor is supplied by the clamp rather than by an additive
-// constant, so the shallow end never reaches zero.
-//
-// At the 600-tick schedule D = (d / 600) * W for one block's work W, so the
-// anchors reproduce the legacy amounts at d = 1200 (D/4 = W/2) and d >= 2400
-// (D = 2x-since-fork), and strengthen d = 1800 (9/16 of a three-block
-// span = 1.6875 W against the legacy one W, which also clears that tier off the
-// whole-block boundary that ASERT drift used to decide). The first discrete
-// depth at which a one-block lead no longer suffices is the 12th 60-tick block,
-// where P = 1.08 W > W; the continuous crossing P = W sits at d = 702, between
-// the 11th (d = 660, P = 0.83 W) and 12th. At the 60-tick schedule the
-// shallowest parked divergence is two blocks (d = 120), which sits on the floor
-// at P = D/16 = W/8.
-//
-// Integer procedure: multiply first, then divide, and floor once. The factor is
-// at most 5,760,000 < 2^23, so D * d^2 stays below 2^256 while D < 2^233, a
-// bound no reachable chainwork approaches; it is a property of the domain
-// rather than a case to handle, so the direct multiply is used with no runtime
-// branch and no debug assert. Reading only (D, d) is the point:
+// Integer procedure: one subtraction, one right shift (sub-cap arm only), one
+// addition. Nothing is multiplied, so the only way to wrap is the final
+// tipChainWork + P, which stays below 2^256 while forkChainWork + 2D does;
+// that is a property of the domain (no reachable chainwork approaches 2^255)
+// rather than a case to handle, so there is neither a runtime branch nor a
+// debug assert for it. The vectors pin D = 2^255 - 1 on both arms to show the
+// arithmetic is exact right up to that edge. Reading only (D, d) is the point:
 // the rule needs no notion of a block's work or of a block's interval, and a
 // span whose depth straddles a schedule entry -- the activation boundary most
 // of all -- is still well defined, because d is a difference of two cumulative
 // ticks on one branch. A fork at height 999 against a tip at 1001 on the
-// 1-minute schedule reads d = 660, not the 720 two 60-tick blocks or the 1,200
-// two 600-tick blocks would suggest.
+// 1-minute schedule reads d = 660, not the 120 two 60-tick blocks or the 1,200
+// two 600-tick blocks would suggest; a fork four blocks below such a tip reads
+// d = 1,860 and is still short of the lock-in, where a block count of four
+// would not be.
 //
 // The deep-reorg parking trigger (AcceptBlock's
 // `pindexFork->nHeight + 1 < m_chain.Height()`) remains block-count-based and
 // is unchanged by this proposal; only the unpark penalty is tick-scaled.
 //
-// Activation is branch-local, and the handover is the caller's business: the ramp
-// applies once H_a + 1 is part of the defending branch (height(def) >= H_a + 1),
-// and the legacy count-keyed penalty applies while the tip is still at or below
-// H_a (height(def) <= H_a). Exactly one case is therefore out of scope for this
-// module: a defending branch whose tip is at or below H_a. The legacy arm is
-// deliberately not modeled here, because its tiers key on the work of the first
-// block(s) after the fork point rather than on the span's total, so they need
-// ancestry work that the ramp's (D, d) signature cannot express -- and because it
-// is deployed BCHN code, where upstream's own tests are more authoritative than a
-// re-derivation here. A caller that must evaluate such a branch applies
-// validation.cpp's switch verbatim, as quoted above.
+// Activation is branch-local, and the handover is the caller's business: the
+// ratio applies once H_a + 1 is part of the defending branch
+// (height(def) >= H_a + 1), and the legacy count-keyed penalty applies while
+// the tip is still at or below H_a (height(def) <= H_a). Exactly one case is
+// therefore out of scope for this module: a defending branch whose tip is at or
+// below H_a. The legacy arm is deliberately not modeled here, because its tiers
+// key on the work of the first block(s) after the fork point rather than on the
+// span's total, so they need ancestry work that the (D, d) signature cannot
+// express -- and because it is deployed BCHN code, where upstream's own tests
+// are more authoritative than a re-derivation here. A caller that must evaluate
+// such a branch applies validation.cpp's switch verbatim, as quoted above.
 //
 // A span that straddles the activation boundary but whose *tip* is
 // post-activation is in scope and is covered by the vectors: the branch is on
-// the ramp, and d simply sums 600-tick intervals below the seam and 60-tick
+// the ratio, and d simply sums 600-tick intervals below the seam and 60-tick
 // intervals above it.
 //
 // ==== Finalization ====
@@ -151,61 +145,38 @@ namespace parking_ticks {
 // Parking
 // ---------------------------------------------------------------------------
 
-// Ramp geometry, in ticks. Both edges are absolute tick amounts sized to the
-// base 600-tick interval; because every schedule interval is at most 600 ticks
-// the clamped argument advances by at most one anchor step per block and
-// cannot skip the knee.
-inline constexpr uint64_t PARKING_FLOOR_TICKS = 600;
+// The lock-in depth, in ticks: four 600-tick blocks, forty 60-tick blocks. It
+// is an absolute tick amount, so it is the same wall-clock milestone on every
+// schedule. Short of it the penalty is the defending span shifted right by
+// PARKING_SUB_CAP_SHIFT, i.e. floor(D / 8); at it and beyond, the whole span.
 inline constexpr uint64_t PARKING_LOCK_IN_TICKS = 2400;
-inline constexpr uint32_t PARKING_RAMP_DENOMINATOR = 2400u * 2400u;
-
-static_assert(PARKING_RAMP_DENOMINATOR ==
-                  PARKING_LOCK_IN_TICKS * PARKING_LOCK_IN_TICKS,
-              "the ramp denominator must be the lock-in depth squared");
-
-// The ramp's clamped tick argument, clamp(tickDepth, 600, 2400). Exposed so
-// callers and vectors can pin the two knees independently of the chainwork
-// arithmetic; the square of this value is the ramp's numerator factor.
-inline uint32_t ParkingRampTicks(uint64_t tickDepth) {
-    if (tickDepth < PARKING_FLOOR_TICKS) {
-        return uint32_t(PARKING_FLOOR_TICKS);
-    }
-    if (tickDepth > PARKING_LOCK_IN_TICKS) {
-        return uint32_t(PARKING_LOCK_IN_TICKS);
-    }
-    return uint32_t(tickDepth);
-}
+inline constexpr unsigned int PARKING_SUB_CAP_SHIFT = 3;
 
 // The depth-dependent penalty P alone, in the units the acceptance test uses.
 // Exposed separately so vectors can pin `penalty` and `requiredWork` as distinct
 // values, and so callers can report the handicap without re-deriving it.
 //
 // Precondition: tipChainWork >= forkChainWork, since the fork point is an
-// ancestor of the tip and the subtraction must not underflow. The direct
-// multiply needs D < 2^233, which holds by construction (see the file header);
-// nothing here checks it.
+// ancestor of the tip and the subtraction must not underflow. Nothing here can
+// wrap: the result is at most D.
 inline arith_uint256 ParkingPenalty(const arith_uint256 &tipChainWork,
                                     const arith_uint256 &forkChainWork,
                                     uint64_t tickDepth) {
-    const arith_uint256 workSinceFork = tipChainWork - forkChainWork;
-    const uint32_t rampTicks = ParkingRampTicks(tickDepth);
-    const uint32_t rampTicksSquared = rampTicks * rampTicks;
-
-    // Multiply first, then divide: floor(D * x^2 / 5,760,000), never
-    // D * floor(x^2 / 5,760,000).
-    // The product cannot wrap: x^2 <= 5,760,000 < 2^23, so staying below
-    // 2^256 needs only D < 2^233, and no reachable chainwork approaches that.
-    // It is a property of the domain rather than a case to handle, so there is
-    // neither a runtime branch nor a debug assert here.
-    return (workSinceFork * rampTicksSquared) /
-           arith_uint256(PARKING_RAMP_DENOMINATOR);
+    arith_uint256 penalty = tipChainWork - forkChainWork;   // D
+    if (tickDepth < PARKING_LOCK_IN_TICKS) {
+        // Short of the lock-in: floor(D / 8), one shift, no division.
+        penalty >>= PARKING_SUB_CAP_SHIFT;
+    }
+    // At the lock-in and beyond: the whole span, unshifted.
+    return penalty;
 }
 
 // The automatic-unparking threshold, in the exact shape validation.cpp uses:
 // the defending tip's full chainwork plus the depth-dependent penalty. Reads
 // only the two chainwork totals and the divergence depth in ticks.
 //
-// Preconditions as for ParkingPenalty above.
+// Preconditions as for ParkingPenalty above, plus the domain bound from the
+// file header: forkChainWork + 2D < 2^256, so the addition cannot wrap.
 inline arith_uint256 RequiredWorkToUnpark(const arith_uint256 &tipChainWork,
                                           const arith_uint256 &forkChainWork,
                                           uint64_t tickDepth) {

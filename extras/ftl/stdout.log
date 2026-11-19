@@ -1,0 +1,63 @@
+77002 blocks, 900229..977438, 208 missing heights
+
+forward excursion  timestamp - accepted_at (s), positive = stamped ahead
+       p50     -18.9
+       p90      -3.5
+       p99      62.0
+     p99.9     288.4
+       max    1849.6
+  (n = 77002: reliable to about p100.00; anything finer is a top-order statistic)
+
+config: margin 12 min, cap 0 min -> window 720 s (12 min)
+  threshold (min)  blocks above
+              1.0           817
+              2.0           278
+              3.0           134
+              4.0            99
+              5.0            70
+              6.0            38
+              7.0            11
+              8.0             2
+              9.0             2
+             10.0             2
+             11.0             2
+             12.0             2  <- this config
+             13.0             1
+             14.0             1
+
+  blocks above the window: 2 of 77002 (0.003%)
+  projected at 60 ticks: 14/year
+
+D = timestamp - MTP_prev(11), 76697 blocks (confounded by the MTP lag; compare D - median(D))
+       p50    3375.0
+       p90    5699.0
+       p99    8221.0
+       max   14543.0
+
+accepted_at - MTP_prev median = 3394.8s (MTP lag at this cadence)
+  projected at 60-tick cadence: 339s = 5.7 min
+
+most forward-stamped blocks:
+    height    timestamp       lag    D-med
+    964103   1786746623   -1849.6     4816
+    953441   1780287034    -779.9     2145
+    958410   1783302183    -460.6     1125
+    960693   1784715522    -453.1      394
+    943799   1774398343    -448.8     5207
+    948325   1777142150    -443.3     -141
+    914303   1756782830    -433.4    -1238
+    926304   1763890963    -431.2     2712
+    950166   1778261453    -429.0     1346
+    955508   1781582592    -427.5     1381
+    946667   1776139918    -420.7     1711
+    939331   1771646358    -415.6     -170
+    956276   1782054326    -414.3     -695
+    962391   1785736731    -413.5     2378
+    960969   1784876116    -412.7     -160
+    950494   1778453197    -405.0     -803
+    951756   1779242882    -403.5     -238
+    947489   1776635619    -399.6      572
+    955260   1781429113    -399.5    -1206
+    963715   1786521726    -395.2      409
+
+Figure saved to ./receive_times_fwd_hist.png

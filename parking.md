@@ -1,198 +1,195 @@
 # Rationale: Block Unparking Penalty
 
-Parking stops a chain from being replaced by one that merely matches its work: a competing chain must beat the active tip by a margin that grows with the depth of the reorg.
-This document argues for the CHIP's chosen shape of that margin.
+Parking holds back a chain that would reorganize more than one block of the active tip; unparking accepts it once it out-works the tip by a penalty.
+The rule is specified in [Block Parking and Unparking](./readme.md#block-parking-and-unparking).
 
-Notation, used sparingly: `d` is the divergence depth in ticks, `D` the defending chain's work since the fork, `P` the extra work a competing chain must produce, and `W` one block's work at the tip's difficulty.
-At constant difficulty `D` grows in proportion to `d`, which is what makes the ratio `P/D` the interesting quantity.
+Today's rule is keyed on block count: half a block of extra work at depths 1 and 2, one block at depth 3, the whole defending span from depth 4.
+Kept as is on 1-minute blocks, its tiers would fall at 1, 2, 3 and 4 minutes instead of 10, 20, 30 and 40, so a rule keyed on ticks had to be chosen.
+This document records the search: the criteria, the shapes that were tried, how each scores, why the CHIP specifies a flat 1/8 ratio with the full-span cap at 2,400 ticks, and what that costs.
 
-## The current rule has no answer between its sample points
+Notation: `d` is the divergence depth in ticks and `m` the same depth in blocks, `D` the defending chain's work since the fork, `E` the competing chain's, `P` the penalty in `E > D + P`, `W` one block's work, and `ρ` one tick's work, so `D = ρd` at constant difficulty.
+The lead is the number of blocks the competing chain needs beyond the defender's `m`.
 
-The pre-CHIP rule is a step in *block counts*: half a block of extra work at depths 1–2, one block at depth 3, twice the defending span from depth 4 on.
-It was written for a chain where one block is one 600-tick interval, so it only ever gets evaluated at 600, 1200, 1800 and 2400 ticks.
-Read those depths as ticks on a one-minute chain and they become 10, 20, 30 and 40 blocks; read them as block counts and the lock-in arrives at four blocks — four minutes.
+## Criteria
 
-So "keep the current rule" is underdetermined, and there are four defensible readings of it:
+The earlier evaluation, which selected a parabolic ramp, used five criteria: the lock-in depth, a requirement that rises with each confirmation, a requirement that never falls with depth, the shallow tie, and the rule's inputs.
+It did not consider partition healing.
+It also treated grading with depth as a goal in itself, without measuring what grading costs, and used the attack models as a sanity check only.
+The refined criteria are each a property that can be checked:
 
-| candidate | how it extends the old rule | lock-in lands at |
-|---|---|---|
-| **CHIP-1** | run the block-count switch unchanged | 4 blocks (240 ticks) |
-| **wip1** | same switch, but read depth in 600-tick units, and halve the span | 2400 ticks |
-| **CHIP-2** | keep the old values, re-key the thresholds to ticks | 2400 ticks |
-| **CHIP-3** | replace the step with a smooth curve | 2400 ticks |
+| | criterion | measured by | kind |
+|---|---|---|---|
+| a | One-block tie-break hysteresis: a depth-2 tie is settled by work, not by timestamp drift | `P/D` at two blocks, as the ASERT timestamp deviation that would clear it, `172,800 × log2(1 + P/D)` seconds, against the reachable window of roughly 1,100 seconds | rule |
+| b | No weakening against deep reorganizations, and no earlier lock-in | depth from which `P = D`; today 2,400 ticks | rule |
+| c | The requirement never falls with depth | `(D + P)/D` non-decreasing in `d` | rule |
+| d | Accidental escalation: ordinary orphan races resolve before more than a one-block lead is needed | first depth `m` needing a lead above 1; a mutual tie at depth `m` takes `m - 1` deliberate refusals, so at equal hashpower the race gets there with probability `0.5^(m-1)` | rule |
+| e | Chain split by fork matching | Stone model: attacker success at 50% hashpower, and hashpower for 10% success | model |
+| f | Double spend at equal wall-clock time | Stone model, 1 confirmation at 10 minutes against 10 at 1 minute: hashpower below which the candidate beats today | model |
+| g | Partition healing | partition model: longest partition for which the candidate ends in conflicting finalization less often than today, at 50/50 and 60/40 | model |
+| h | Simple, exact arithmetic | inputs read; operations needed on the work values | rule |
 
-The first three reproduce the old rule exactly at 600-tick sampling.
-CHIP-3 deliberately does not: it differs at depth 3 (see below), and its depth-1 value also differs, though that tier is never reached because a depth-1 reorg is not parked.
-So sampling cannot choose between them.
-The first discriminator is therefore not the shape of the ramp but *where the lock-in sits*: CHIP-1 moves the ~40-minute milestone to ~4 minutes, and is set aside for that reason alone.
+"Rule" rows are arithmetic on `P`; "model" rows are results of a model.
+The [Stone](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) models hold the attacker's hashpower share fixed, count every block as equal work, and bound the race by the finalization depth (10 blocks at 10 minutes, 100 at 1 minute; doubled in the double-spend model when parking is on).
+The abandonment test is keyed on the fork for every rule; Stone's published 0.48 for today's rule keys it on the main chain, and under the fork convention it is 0.40.
+The partition model cuts the network in two for a given time, then lets each side re-test the other's chain under the parking rule until one switches or both finalize (6,000 ticks and 2 hours).
+It has constant hashpower, equal work per block and no difficulty adjustment (50,000 trials per cell; standard error at most 0.22 points), so its percentages compare rules and are not forecasts.
 
-<p align="center"><img src="img/parking_penalty.png" width="560"></img></p>
+## Candidates
 
-**Figure:** Penalty `P` against divergence depth, in units of `ρ` (one tick's work).
-CHIP-1's lock-in arrives at `d = 240`; every other candidate holds it at `d = 2400`.
-The flat-then-jump candidate is introduced below.
+Every candidate is for the 1-minute chain and applies `P = D` from its lock-in.
+The mode name reproduces the candidate in the scripts.
 
-## The three questions that decide the rest
+| candidate | mode | `P` below the lock-in | intent |
+|---|---|---|---|
+| unscaled tiers | `chip1` | `W/2` at 1–2 blocks, `W` at 3; lock-in at 4 blocks (240 ticks) | today's rule run unchanged |
+| window-halving port | `wip1` | `0` below 600 ticks, `ρd/2` to 1,200, `ρ(d − 600)/2` to 2,400 | today's code with depth read as `floor(d / 600)` |
+| tick-scaled tiers | `chip2` | `30ρ` below 600 ticks, `300ρ` to 1,800, `600ρ` to 2,400 | today's values with the thresholds re-keyed to ticks, plus `30ρ` below 600 ticks |
+| fixed half block | `halfblock` | `30ρ` | today's shallowest tier, half a block, held to the lock-in |
+| flat ratio 1/32 | `flatratio32` | `D/32` | the same idea as a ratio of the span |
+| **flat ratio 1/8** | `flatratio8` | `D >> 3` | **the CHIP's rule** |
+| parabola | `chip3` | `D × clamp(d, 600, 2400)² / 2400²` | `(d/2400)²` of the span: half a 10-minute block's work at 1,200 ticks and `D` at 2,400, floored at `D/16` below 600 |
+| linear ramp | `chip4` | `D × max(32 × (min(d, 2400) − 1500), 900) / 28,800` | `D/32` up to about 1,500 ticks, then linear through today's depth-3 value to `D` |
 
-Three different attacks care about the penalty, and they do not want the same thing.
+<p align="center"><img src="img/parking_penalty_all.png" width="560"></img></p>
 
-| question | what it needs from the rule |
-|---|---|
-| **What does an attack cost?** | the lock-in at the intended wall-clock depth |
-| **Can a hidden chain overtake a confirmed payment?** | the requirement to rise with each confirmation, and to stop rising into a cap |
-| **Will a public race drag on?** | each additional block to make the race harder, not easier |
+**Figure:** Penalty `P` against divergence depth, in units of `ρ`.
+Today's rule (blue) exists only at the dots; the CHIP's rule is the thick red line.
+The unscaled tiers reach `P = D` at `d = 240`; every other curve reaches it at `d = 2400`.
+The tick-scaled tiers lie on today's line from 600 ticks on, and the fixed half block, the 1/32 ratio and the linear ramp are hard to separate below 1,500 ticks.
 
-The first is about end-to-end cost.
-The second and third are both about race length, differing only in who sets it: the recipient's confirmation policy fixes it in one case, and either side can extend it in the other.
-They are worth keeping apart, because a curve can pass one and fail another.
+<p align="center"><img src="img/parking_required_multiple_all.png" width="560"></img></p>
 
-### Cost
+**Figure:** Required multiple `(D + P)/D`, the quantity the acceptance test constrains.
+The two flat ratios are level at 1.125 and 1.031 and step to 2; the parabola and the linear ramp rise to 2; the tiers saw-tooth; the window-halving port drops at `d = 1200`; the fixed half block decays toward 1 before the step.
 
-Parking's practical value is that holding a competing chain alive to maintain a split requires sustained hashpower, and the power requirement falls as the parking penalty falls.
-The lock-in depth fixes how long the maximum requirement lasts: at 2400 ticks an attacker must hold their share for roughly forty minutes; at 240 ticks, roughly four.
-The same success probability at one tenth the price is not the same security.
-This eliminates CHIP-1, whose end-to-end probability curve is otherwise fine.
+## Evaluation
 
-### Secret reorganisations
+| candidate | a: `P/D` at 2 blocks (drift to clear) | b: lock-in, ticks | c: never falls | d: first `m` with lead above 1 (lead) | e: success at 50% / hashpower for 10% | f: beats today below | g: beats today up to, 50/50 / 60/40 | h: inputs; operations |
+|---|---|---|---|---|---|---|---|---|
+| today, 10-minute chain | 1/4 (15.5 h) | 2,400 | no | 3 (2) | 0.4013 / 35.55% | | | count, `W` |
+| unscaled tiers | 1/4 (15.5 h) | 240 | no | 3 (2) | 0.4011 / 37.32% | 66.84% | never / never | count, `W` |
+| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.2345 / 45.37% | 52.01% | never / 50 to 85 min only | `d`, `W` |
+| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2241 / 46.01% | 50.70% | never / 40 to 90 min only | `d`, `W` |
+| fixed half block | 1/4 (15.5 h) | 2,400 | no | 40 (41) | 0.1253 / 49.23% | 43.28% | 80 / 90 min | `d`, `W` |
+| flat ratio 1/32 | 1/32 (2.1 h) | 2,400 | yes | 32 (2) | 0.1308 / 49.05% | 43.39% | 80 / 90 min | `D`, `d`; shift, add |
+| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.1843 / 47.52%** | **46.73%** | **75 / 90 min** | **`D`, `d`; shift, add** |
+| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2065 / 46.16% | 46.89% | 20 / 20 min | `D`, `d`; multiply, divide |
+| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.1535 / 48.22% | 43.79% | 50 / 60 min | `D`, `d`; multiply, divide |
 
-A double-spend does not choose its minimum race length; the recipient's confirmation policy does.
-The recipient releases at `m-1` confirmations, so the race is at least `m` blocks long and at most the finalization cut-off long, and the only question is whether the attacker can out-produce the requirement at that depth before the target block is finalized.
+Lower is better in column e, higher in f and g; `m` is in blocks, so today's 3 is 30 minutes and the candidates' `m` is minutes.
+For today and the unscaled tiers the "no" in column c comes from the depth-1 tier (1.5), which is never parked; from depth 2 their multiple rises (1.25, 1.333, 2).
+The grid of the partition model is 20 to 120 minutes, in 5-minute steps from 60 to 100 and 10-minute steps elsewhere.
+At a 70/30 split every candidate except the unscaled tiers is below today at every duration examined.
+With no parking the 1-minute chain scores 0.0796 / 50.52% in column e.
 
-That needs two things.
+**Unscaled tiers.**
+The lock-in moves from 40 minutes to 4.
+That gives the best double-spend figure, because a 10-block embargo is already past the lock-in, and little else: fork matching equals today's from about 47% hashpower, a two-block lead is needed from the third minute (25% for an even race), and 80.29% of even 20-minute partitions end in conflicting finalization against today's 1.80%.
 
-First, the requirement must rise with every confirmation, or waiting buys no extra security on top of classic Nakamoto.
-This is what eliminates **wip1**: its penalty halves at 1200 ticks, so a payment with 20 confirmations is protected *less* than one with 19.
+**Window-halving port and tick-scaled tiers.**
+The port has no penalty below 600 ticks, so a divergence shorter than ten blocks is left to drift.
+The tiers' requirement falls inside each band and the port's drops at 1,200 ticks; both jump to a six-block lead at the tenth block, and both are worse than today in an even partition at every duration.
 
-Second, the protection must be graded across the depths a recipient might plausibly choose, not a step.
-Here the flat-fix candidate is instructive: a single half-block for everything below the lock-in, then a jump to the full 2×.
-Its penalty never decreases, so the first test passes — but because it is a fixed amount, its *relative* requirement shrinks as the span grows:
+**Parabola and linear ramp.**
+Both pass a to d, and on the criteria considered earlier the parabola passed all five.
+Their grading is what fails criterion g: the lead that a healing partition has to produce grows through the range below the lock-in.
+At 30 blocks it is 17 for the parabola and 11 for the linear ramp, against 4 for the flat 1/8 ratio.
+The parabola is worse than today from about 30 minutes on (12.04% against 5.60% at 30 minutes and 75.31% against 26.02% at 60, at 50/50); the linear ramp from 60 minutes at 50/50 and 65 at 60/40.
+Without its `D/16` floor the parabola also fails criterion a: at two blocks `P/D = (120/2400)² = 1/400`, which 622 seconds of drift clears.
 
-| confirmations (60-tick blocks) | flat rule | smooth curve |
-|---|---|---|
-| 20 | 1.025 × D | 1.25 × D |
-| 30 | 1.017 × D | 1.56 × D |
-| 39 | 1.013 × D | 1.95 × D |
-| 40 | 2 × D | 2 × D |
-
-Every policy short of the lock-in gets almost nothing extra, then one extra confirmation doubles the requirement.
-A service wanting a twenty- or thirty-minute window — an entirely reasonable policy — sits inside the less protected band.
-The smooth curve instead approaches the cap gradually, so the deeper the reorg attempted, the closer the wall sits.
-
-The ramp's shape matters least at the extremes.
-At one confirmation every candidate that imposes any positive penalty gives the same answer, because a sub-block penalty rounds up to one extra block; at and beyond the lock-in every candidate has the same 2× rule.
-It matters in between.
-What shapes a given policy's curve there is not only the penalty at its depth, but how many blocks separate that depth from the 2× threshold and from finalization, since those two distances set how much runway the attacker has to converge.
-Convergence improves above-hashpower-threshold attacker's odds, and reduces below-threshold attacker's odds.
-
-### Public races
-
-In an open race neither side has a minimum race length nor a fixed finishing line except finalization, so what matters is whether extending the race helps or hurts the attacker.
-If the requirement grows with depth, the side that establishes a lead becomes progressively more entrenched, and the trailing side's rational move is to concede early rather than fight a race whose terms keep worsening.
-If it shrinks, dragging it out remains an option.
-
-This eliminates **CHIP-2**, whose flat bands make the requirement fall across each band (the "sawtooth"), and the flat-then-jump candidate, whose requirement is constant across the whole shallow range and then collapses onto the 2× rule on a single block.
-
-<p align="center"><img src="img/parking_required_multiple.png" width="560"></img></p>
-
-**Figure:** Required multiple `E/D = 1 + P/D`, the quantity the acceptance test actually constrains.
-CHIP-3 rises monotonically toward 2; CHIP-2 sawtooths across its bands; the flat-then-jump candidate decays across the shallow range and then steps; wip1 dips at `d = 1200`; CHIP-1 sits at 2 from its early lock-in.
-
-## The shallow end: keeping ties decided by work
-
-The base rule is that most work wins, with first-seen breaking a tie.
-Two blocks sharing a parent also share the parent's target — ASERT derives it from the parent's timestamp — so they carry identical work, and a depth-1 race is an exact tie: a challenger needs a full block of extra work, never parity.
-That margin is what stops ties being settled by luck.
-
-It was free under Bitcoin's original DAA, where difficulty was constant across the 2,016-block window.
-cw-144 made difficulty adjust every block, and ASERT kept it that way: siblings still tie, but once a one-behind tip catches up the two equal-height tips have different parents and may carry different work, so parity stops meaning "tie" and drift alone can flip a tip.
-The legacy rule's shallow tiers — half a block, half a block, one block — are plausibly an attempt to restore that margin.
-That is an inference about function, not a documented intent.
-
-A curve whose shallow penalty is zero or negligible loses it again.
-**wip1** has no penalty below 600 ticks, so the first ten one-minute blocks of a divergence are unprotected and drift decides.
-The unsaturated parabola fails for the same reason: at two blocks its penalty is about `W/200`, which a timestamp deviation of roughly twenty minutes can clear — well inside the reachable window.
-
-Restoring the margin by comparing ticks directly — requiring `T(comp) > T(def)` — was considered and set aside: it is a schedule-dependent comparison rather than a work penalty, and belongs in a tip-selection proposal of its own.
-
-The saturated parabola keeps a floor of `D/16`, which at the shallowest parked depth is `W/8`.
-That is enough: clearing it requires 6.25% more work across the span, which under ASERT needs about four hours of timestamp drift, whereas the reachable window is bounded by a median-time-past floor of about five minutes and a future-time-limit ceiling of two hours — just over two hours in total, well short of four.
-Drift cannot reach it, so the tie is settled by work — which is all the shallow end has to do.
-
-## The sanity check
-
-The fork-matching model asks a fourth question: given an attacker with a sustained share of hashpower, what is their probability of success?
-Parking *helps* the attacker in this model, because the 2× tolerance lets a split survive while behind on raw chainwork.
-Every parking rule scores worse than no parking at 50% hashpower; that is the price of the maintenance floor, not a regression.
-
-Read that way, it confirms rather than ranks:
-
-| 1-minute chain | success at 50% hash | hashpower for 10% success |
-|---|---|---|
-| today's rule, rescaled (CHIP-1) | 47% | 36% |
-| no parking | 8% | 51% |
-| CHIP-3 | 22% | 46% |
-
-No candidate is worse than today, and the rescaled ones are stronger.
-The spread among the rescaled curves is small — much smaller than the gap to no parking — which is exactly why the decision rests on the questions above rather than on this model.
-The model holds hashpower fixed and integrates a race; it has no term for how long that hashpower must be rented, which is the cost question, and no term for deterrence, which is the race question.
+**Fixed half block and flat ratio 1/32.**
+These score best in e and g and worst where a penalty is supposed to act: a one-block lead suffices until the 40th and the 32nd block, so against a double spend they add little to no parking (success at 50% hashpower 0.7374 and 0.7239 for 1 against 10 confirmations; 0.8389 with no parking, 0.5720 for the 1/8 ratio, 0.4143 today).
+The fixed half block also fails c and needs a block's work, which has no clean meaning for a span that straddles activation.
 
 <p align="center"><img src="img/fork_attack_plot_all.png" width="560"></img></p>
 
-**Figure:** Fork-matching success for all five candidates, at depth-consistent finalization (100 one-minute blocks against 10 ten-minute blocks).
-The parking curves sit above the no-parking pair throughout the middle of the range, which is the model telling on itself: it measures split maintenance, not overall security.
-
-### Double-spend configurations
-
-The same model run for three confirmation policies, included for completeness.
-The first holds the count fixed and is the wall-clock trade-off of faster blocks rather than a property of the penalty shape; the other two scale the count to preserve wall clock, which is the policy-equivalent comparison.
-
-<p align="center"><img src="img/double_spend_plot_1_1_all.png" width="560"></img></p>
-
-**Figure:** Confirmation count held fixed at 1 (no scaling).
+**Figure:** Fork-matching success, fork convention.
+Today's rule is the upper solid blue line, and the unscaled tiers (dotted) join it from about 47% hashpower.
+The other seven candidates lie in a narrow band between the two dashed no-parking curves and can barely be told apart between 45% and 60%; the CHIP's rule is the thick red line.
+Above about 74% all curves coincide.
 
 <p align="center"><img src="img/double_spend_plot_1_10_all.png" width="560"></img></p>
 
-**Figure:** Scaled to equal wall clock: 1 × 10-minute against 10 × 1-minute confirmations.
+**Figure:** Double spend at equal wall-clock time: 1 confirmation at 10 minutes against 10 at 1 minute.
+The candidates fan out between 40% and 70% hashpower, the unscaled tiers far to the right; the fixed half block and the 1/32 ratio are one line.
+The CHIP's rule (thick red) crosses today's (solid blue) at 46.73%.
 
-<p align="center"><img src="img/double_spend_plot_10_100_all.png" width="560"></img></p>
+Two further double-spend figures separate less.
+With the confirmation count held at 1 ([figure](img/double_spend_plot_1_1_all.png)) no candidate is visibly better than today: the unscaled tiers coincide with it up to about 57% hashpower, and the rest lie together above it.
+At 10 against 100 confirmations ([figure](img/double_spend_plot_10_100_all.png)) all eight candidates are a single line, because a 100-block embargo is past every candidate's lock-in; they cross today's curve at 66.14%.
 
-**Figure:** Scaled at ten confirmations: 10 × 10-minute against 100 × 1-minute.
+<p align="center"><img src="img/partition_split_all.png" width="840"></img></p>
 
-## Why this curve
+**Figure:** Share of partitions ending in conflicting finalization, by duration, at three splits.
+Today is the solid blue line with round markers and the CHIP's rule the solid red line; the earlier candidates are all dashed and differ by color only.
+At 50/50 and 60/40 the fixed half block and the 1/32 ratio run at or below the CHIP's rule and merge with it from about 100 minutes, and every 1-minute curve ends above today's.
+At 70/30 all 1-minute curves except the unscaled tiers stay below today's.
 
-Three anchors carry the old rule's intent: no penalty at zero depth, half a block at depth 2 (1200 ticks), the full 2× at depth 4 (2400 ticks).
-The lowest-order curve through them is the parabola, `P/D = (d/2400)²`, held flat below 600 ticks at its own value there (`D/16`) so the shallow end never reaches zero.
+## The choice
 
-Two further properties fall out and matter more than the elegance:
+Three candidates beat today on g beyond an hour at both splits: the fixed half block and the two flat ratios.
+The fixed half block fails c and h, and the 1/32 ratio leaves a one-block lead sufficient until the 32nd block.
+The CHIP specifies the 1/8 ratio.
+From the rule:
 
-- **It reads only two numbers**, the span's work `D` and its depth `d`.
-  The step rules need a block's worth of work and a block's interval, which have no clean meaning for a span that straddles the activation boundary — the launch-day case.
-- **It is smooth everywhere**, so no confirmation policy sits on a cliff edge.
+- **Tie-break.** At two blocks the penalty is `D/8`; clearing it takes 29,363 seconds (8.2 hours) of timestamp deviation, about 27 times the reachable window.
+- **Lock-in.** `P = D` from 2,400 ticks, as today.
+- **Monotone.** The required multiple is 9/8, to within one unit of work, and then 2.
+- **Escalation.** The lead is `1 + floor(m/8)`: one block through the 7th, two from the 8th (`0.5^7 ≈ 0.78%`), whatever the block interval.
+- **Arithmetic.** `E > D + (D >> 3)` reads `D` and `d` only, is exact, and needs no multiplication, division or widening; it has no block count or block work in it, so it is defined for a span that straddles activation.
 
-One legacy artefact is worth a footnote: on a 600-tick chain the old rule's depth-3 penalty sat exactly on a whole block of work, so a hair of difficulty drift decided whether the fork needed four blocks or five.
-The parabola puts that depth comfortably between one and two blocks.
-This only matters for a 600-tick chain, which is not the one being deployed, so it is a remark rather than an argument.
+From the models:
 
-## Verdict
+- **Fork matching.** Success at 50% hashpower is 0.1843 against today's 0.4013, and 10% success needs 47.52% hashpower against 35.55%; the curve is never above today's.
+- **Double spend.** At equal wall-clock time it beats today below a crossing hashpower, given under Costs.
+- **Partitions.** It beats today up to 75 minutes at 50/50 (11.67% against 26.02% at 60 minutes), up to 90 minutes at 60/40, and at every duration to 120 minutes at 70/30; it is worse from 80 and 95 minutes at the first two (see Costs).
 
-| candidate | cost | secret reorg | public race | shallow tie | needs only `D`, `d` |
-|---|---|---|---|---|---|
-| CHIP-1 | **fails** (4 min lock-in) | yes | yes | yes | no |
-| wip1 | yes | **fails** (penalty halves) | **fails** | **fails** (no floor) | no |
-| CHIP-2 | yes | yes | **fails** (sawtooth) | yes | no |
-| flat-then-jump | yes | **fails** (ungraded) | **fails** (cliff) | yes | no |
-| **CHIP-3** | yes | yes | yes | yes | yes |
+Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 43.39% to 46.73%; it gives up 0.05 in column e and five minutes at 50/50 in column g.
 
-Each rejection has a distinct cause, and none of them is "it is weaker against an attacker" — on the one model available, all the rescaled candidates are comparable and all improve on today.
-The choice is about *where the protection sits*, *whether it is graded*, and *whether the shallow end survives drift* — not about the size of the final number.
+The flat shape gives up grading below the lock-in.
+The requirement is 1.125 × `D` at every depth short of 2,400 ticks, where the parabola asked 1.25 × `D` at 20 minutes and 1.56 × `D` at 30, and the lead steps from 5 blocks at `m = 39` to 41 at `m = 40`.
+This was accepted because every graded candidate heals partitions worse than today from 65 minutes at the latest, and the step is at the lock-in, where today's rule has it too.
 
-Note:
+## Costs
 
-- A tick-tallness rule (`T(comp) > T(def)`) was considered as a means to have the 1-block hysteresis.
-  It was quickly dismissed as it is a schedule-dependent comparison rather than a work penalty, and offers no benefit over the saturated approach.
+**Long partitions heal worse than today when the weaker side holds more than about one third of the hashpower.**
+At 50/50 the rule is worse from 80 minutes (44.01% against 41.15%), and at 100 and 120 minutes it is 90.50% and 99.66% against 53.40% and 63.32%.
+At 60/40 it is worse from 95 minutes (43.19% against 37.47%) and reaches 84.94% against 46.73% at 120.
+This follows from the gap between the 2,400-tick lock-in and 6,000-tick finalization: once the weaker side's own chain is past the lock-in, the other side needs more than double its work, a lead of 41 blocks or more at 1-minute blocks against 5 or more today.
+Staying under today's curve there would require moving the lock-in closer to finalization; the 40-minute mark is kept deliberately.
+Once the weaker side is past the lock-in, the share that matters is about one third.
+At 240 minutes a weaker side with 40%, 33.3% and 30% of the hashpower ends in conflicting finalization 97.39%, 36.60% and 6.18% of the time, against today's 68.88%, 41.25% and 27.12%; the two rules cross between 33.3% and 35%.
+No share is safe once the partition outlasts the weaker side's own finalization, about `101 / share` minutes: at 30% and 360 minutes, 77.34% against today's 57.42%.
 
-## Appendix
+**Double spends are worse than today above a crossing hashpower.**
 
-- Shape tables and plots: `./extras/unparking/unparking.py --tables`.
-- Attack numbers: `./extras/stone/stone_all_attacks.py --parking all`.
-- The deployed rule needs `(D, d)` only; the block-work and interval arguments in the reference exist for the rejected curves.
+| confirmations, 10-minute vs 1-minute | 1 vs 10 | 2 vs 20 | 3 vs 30 | 4 vs 40 | 5 vs 50 | 6 vs 60 | 10 vs 100 |
+|---|---|---|---|---|---|---|---|
+| better than today below | 46.73% | 48.19% | 47.38% | 48.41% | 52.54% | 58.57% | 66.14% |
+
+At 50% hashpower and 1 against 10 confirmations the attacker succeeds 0.5720 of the time against today's 0.4143.
+At 67% the rule is worse at every pair, and 1.0000 to four decimals up to 4 against 40 where today gives 0.82 to 0.90.
+At the same confirmation count (1 against 1) it is worse at every hashpower where the two differ, 0.7429 against 0.4143 at 50%; every candidate that keeps the lock-in at 40 minutes is above today here, and only the unscaled tiers, locked in at 4 blocks, match it.
+
+**Any parking rule makes fork matching easier than no parking.**
+On the 1-minute chain the rule gives 0.1843 at 50% hashpower against 0.0796 with no parking; today's gives 0.4013 against 0.2455 on the 10-minute chain.
+
+**The shallow penalty is a smaller share of the span.**
+Below the lock-in the rule asks for 12.5% more work, where today asks for 25% at depth 2 and 33% at depth 3.
+More than a one-block lead is first needed at the 8th minute instead of the 30th.
+
+## Reproduction
+
+From the repository root (numpy and matplotlib):
+
+```sh
+./extras/unparking/unparking.py --curves all --suffix _all --tables   # shape figures; columns a to c
+./extras/stone/stone_all_attacks.py --bch-parking chip1 --parking all --suffix _all --out-dir img   # columns e, f; fork and double-spend figures
+./extras/stone/stone_all_attacks.py --no-plots   # today against the CHIP's rule: the crossing table under Costs
+./extras/unparking/partition.py --parking all --suffix _all --img-dir img   # column g; partition figure
+./extras/unparking/partition.py --by-share --cut-shares 50 40 35 33.3 30 --durations 240 360 --no-plots   # partitions by share under Costs
+```
+
+The fork convention is the default; `verify_stone` checks Stone's published values, the parking ones under the main-chain convention, before any figure is written.
+Leads (column d) are `penalty_blocks(m) − m` in the Stone script.
+Drift values are `172,800 × log2(1 + P/D)` seconds, with 172,800 the ASERT half-life.

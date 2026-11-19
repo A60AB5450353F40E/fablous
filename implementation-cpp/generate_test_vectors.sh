@@ -9,7 +9,8 @@ cd ..    || exit 1
   ./build/parking_finalization_ticks_test && ./build/parking_finalization_ticks_test --generate --out ../tests/parking_finalization/parking_finalization.json &&
   ./build/ticks_test && ./build/ticks_test --generate --out ../tests/ticks/ticks.json &&
   ./build/timelock_ticks_test && ./build/timelock_ticks_test --generate --out ../tests/timelock/timelock.json &&
-  ./build/subsidy_ticks_test && ./build/subsidy_ticks_test --generate --out ../tests/subsidy/subsidy.json
+  ./build/subsidy_ticks_test && ./build/subsidy_ticks_test --generate --out ../tests/subsidy/subsidy.json &&
+  ./build/ftl_test && ./build/ftl_test --generate --out ../tests/ftl/ftl.json
 ) || { echo "ERROR: not all vectors generated"; exit 1; }
 
 echo "all vectors generated"

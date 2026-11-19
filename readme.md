@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Accepted
-        Last Edit Date: 2026-11-15
+        Last Edit Date: 2026-11-19
 
 ## Contents
 
@@ -40,10 +40,12 @@ This is the baseline improvement; any new users attracted are upside on top of i
 - Block difficulty and reward drop to 1/10th per block; the per-hour rate is unchanged.
 - The adaptive block size limit drops to 1/10th per block; throughput in bytes per minute is unchanged.
 - Coinbase maturity, parking, and finalization are redefined in ticks so their security-budget (maturity), depth (finalization), and chainwork (parking) meaning and wall-clock thresholds are preserved exactly.
-- Parking's penalty becomes a single continuous function of tick depth instead of count-keyed tiers, so its wall-clock lock-in stays at ~40 minutes while the escalation it guards now runs 40 lower-variance blocks rather than 4 higher-variance ones.
+- Below the ~40-minute lock-in, parking's penalty becomes a flat 12.5% of the defending branch's work instead of count-keyed tiers; from the lock-in it stays at double work, and the escalation it guards now runs 40 lower-variance blocks rather than 4 higher-variance ones.
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
+- The future time limit on a header's timestamp drops from two hours to twelve minutes ahead of the node's own clock, which peer reports no longer adjust. See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 - Header chain growth rises 10×, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
 - Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
+- Partitions heal differently: in the partition model, conflicting finalization at an even split is rarer than today up to 75 minutes and more frequent from 80 (90.5% against 53.4% at 100 minutes). See [Security Analysis](#security-analysis).
 - Coinbase timelock finality is the one rule that widens rather than rescales: a coinbase transaction is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input. Without it, tick normalization would start rejecting BIP-54-stamped templates — which BTC pool software now emits — from the second block after `H_a`. See [Coinbase Exemption](#coinbase-exemption).
 
 **What does not change**
@@ -52,14 +54,14 @@ This is the baseline improvement; any new users attracted are upside on top of i
 - No already-set `nLocktime` / `nSequence` lock releases early; height-mode values keep the old 10-minute scale (the field is redefined for future values — see [Why Normalize...](#why-normalize-height-mode-locktime-and-sequence-rather-than-preserve-raw-height)).
 - ASERT's timewarp-resistance properties, which depend only on timestamps.
 - Finalization still fires at ~120 minutes, and parking's 2× lock-in still lands at ~40 minutes.
-- Attack threshold floors: ~33% to maintain a parked split, ~67% to execute a finalization split, both chainwork-scaled.
+- Attack thresholds: an even-money share of ~33.3% to maintain a parked split once it is past the lock-in, and ~67% to execute a finalization split, both chainwork-scaled.
 - The security model: Nakamoto consensus, hashpower economics, chainwork accumulation per unit time.
 
 **What gets safer**
 
-1. Minority double-spend attackers face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo, the end-to-end success curve sits strictly below today's across the sub-majority range.
-2. Parking-split initiation gets harder: the even-odds hashpower threshold rises from ~51% to ~58%, and the 10%-success threshold from ~33% to ~46%.
-3. Accidental escalation to parking becomes vanishingly unlikely (0.5¹² ≈ 0.02% versus 0.5³ = 12.5% at equal hashpower), because a one-block lead stops sufficing only at the 12th block rather than the 3rd.
+1. Double-spend attackers below about 47% of the hashpower face prohibitive odds sooner in wall-clock time: at an equal wall-clock embargo the modeled success probability is below today's up to a crossing hashpower and above it beyond; the crossing is 46.7% at 1 vs 10 confirmations, 47–49% from 2 vs 20 to 4 vs 40, and 66.1% at 10 vs 100.
+2. Parking-split initiation gets harder: in the fork-matching model the even-odds hashpower threshold rises from ~53.8% to ~57.4%, and the 10%-success threshold from ~35.6% to ~47.5%.
+3. Accidental escalation to parking becomes 32× less likely at equal hashpower, because a one-block lead stops sufficing only at the 8th block rather than the 3rd.
 4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
 
 **The five questions people often ask**
@@ -93,7 +95,7 @@ See [Security Analysis](./security.md).
 | Variance math and UX scenarios | [Benefits](#benefits), [Motivation: Detailed Analysis](./motivation.md) |
 | Tick mechanics and the activation grid | [Blockchain Height Abstraction](#blockchain-height-abstraction), [Specification](#specification) |
 | Subsidy, DAA, ABLA | respective [Technical Description](#technical-description) sections |
-| Parking ramp and escalation thresholds | [Block Parking and Unparking](#block-parking-and-unparking), [Rationale: Block Unparking Penalty](./parking.md) |
+| Parking penalty and escalation thresholds | [Block Parking and Unparking](#block-parking-and-unparking), [Rationale: Block Unparking Penalty](./parking.md) |
 | Orphan rates and mining centralization | [Mining Centralization Risk](#mining-centralization-risk) |
 | Header chain growth and SPV mitigations | [Header Chain Growth](#header-chain-growth) |
 | Image and "still Bitcoin?" | [Bitcoin Cash Image Risks](#bitcoin-cash-image-risks) |
@@ -1038,25 +1040,51 @@ The relative slack from the dropped decay is unaffected, because it is a per-uni
 The MTP definition is unchanged: it is the median timestamp of the past 11 blocks.
 Consensus still requires that a block's own header timestamp be strictly greater than the MTP of its 11 predecessors, and a time-mode `nLocktime` is only binding when it is not below that MTP — a lock set strictly below the current MTP is already final and releases immediately (it is admissible to the mempool and may be mined in an upcoming block), while a lock equal to the current MTP is still non-final and releases once a later block's MTP exceeds it.
 
-Because the 11-block (10 intervals) window covers less wall-clock time at a 1-minute target, MTP trails real time by about 5 minutes on average rather than about 50 minutes.
+Because the 11-block (10 intervals) window covers less wall-clock time at a 1-minute target, MTP trails real time by about 5.5 minutes on average rather than about 55 minutes.
 
 During the transition the MTP-to-wall-clock gap closes as 1-minute blocks replace 10-minute blocks in the window, in up to five steps of roughly 9 minutes each.
 These are smaller than the jumps that already occur from natural block-time variance and are not expected to cause issues.
 
 ### Future Time Limit and Network-Adjusted Time
 
-This proposal alters neither constant on the timestamp surface: the two-hour margin that turns network-adjusted time into the future-time limit (FTL), nor the 70-minute cap on the peer-derived offset applied to the local clock.
-The mechanism behind those constants, and its weak subjectivity, are described in [Security Analysis: Future Time Limit and Network Adjusted Time](./security.md#future-time-limit-and-network-adjusted-time).
+A header's timestamp has a chain-derived lower bound — median time past (MTP), identical on every node holding the same blocks — and a node-local upper bound. This proposal lowers the upper bound from two hours to twelve minutes and reads it from the node's own clock instead of a time adjusted from peer reports.
 
-What changes is the distance between the two bounds.
-MTP is the median of eleven timestamps, so when timestamps are pinned near FTL it settles five intervals below it: 50 minutes below at 600 ticks, 5 minutes below at 60 ticks.
-The FTL itself does not move, so at a one-minute cadence the MTP-derived release ceiling sits roughly 115 minutes ahead of real time instead of roughly 70.
+A header is accepted iff its timestamp `t` exceeds its parent's median `mtp_prev` and does not exceed
 
-That widens the band of time-mode locks an adversary able to pin timestamps near FTL can make mature early, from "shorter than ~70 minutes" to "shorter than ~115 minutes".
-The incentive structure and the hashpower required are unchanged: advancing the median takes six of every eleven timestamps in either regime, since five leave it unmoved.
-Locks below ~70 minutes were already outside the security-bearing range, so the additional 45 minutes are the practical loss.
+```
+MaxTime(mtp_prev, now):
+    if the 2027 rules are not yet active on the parent:  return now + 7200
+    if mtp_prev > now + 720:                             return min(now + 7200, mtp_prev + 1)
+    otherwise:                                           return now + 720
+```
 
-Tightening the margin, the offset cap, or both is deferred to a separate CHIP; see the closing note of [Security Analysis: Timewarp Attacks](./security.md#timewarp-attacks).
+where `now` is the validating node's own clock, in seconds. The lower bound is unchanged.
+
+| `mtp_prev` − `now` | bound | behaviour |
+|---|---|---|
+| `<= 720` | `now + 720` | the limit; at exactly `720` no timestamp is valid for one second |
+| `721` … `7199` | `mtp_prev + 1` | transition floor: the chain stays extendable while a lead drains |
+| `>= 7200` | `now + 7200` | nothing is valid, as before the upgrade |
+
+**The floor.** At activation the median may already be ahead of the clock: a pre-activation miner may stamp up to `now + 7200`, so eleven such blocks put `mtp_prev` at the old ceiling, and pushing the median forward is also what triggers activation. A hard limit would leave no valid timestamp at all, because a header must post-date the median while the limit sits below it. Only the clock could end that halt. The floor admits exactly one timestamp, `mtp_prev + 1`, and only where the alternative is a stall. It also covers a node whose clock steps backwards.
+
+**Why it cannot ratchet.** The excess changes by one second per block minus that block's solvetime, so it grows only when blocks arrive faster than one per second — sixty times the target rate — and otherwise falls at roughly the real-time rate, clearing a drained lead in about as long as it took to build. The `7200` cap, applied outermost, keeps the old ceiling in force: nothing the old rule refused becomes acceptable, and the dead second at the top is unreachable without that sixty-fold rate.
+
+**Own clock.** Peer reports MUST NOT influence the bound. Which peers a node dials is an implementation detail; whether they can move this bound is not. Correctly-clocked nodes then differ only by their own error, so agreement on acceptance becomes a matter of running NTP rather than of whom the node happened to connect to.
+
+**Costs.** Accurate time stops being a courtesy: a node more than 720 seconds slow refuses the newest blocks and cannot mine until corrected. It MUST NOT penalize peers for relaying headers it refuses: those headers are valid chain data that become acceptable once the clock catches up, and a node that drove off the relayers of the chain it cannot yet follow would have removed exactly the peers that could have carried it forward.
+
+**Timelocks.** The band in which time-mode locks may be forced to mature early shrinks from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), with the old ceiling reachable only while a pre-activation lead drains. Locks already released are unaffected.
+
+**Evidence.** Two independent samples, of 26,125 and 77,002 blocks (see [extras/ftl](extras/ftl)), each contain exactly two headers the new bound would refuse, and they are the same two: 953,441 at +780 s and 964,103 at +1,850 s. Ordinary blocks stop at +461 s, so the nearer outlier is not the tail of anything, and the limit sits 259 s beyond the furthest ordinary observation — seconds of clock disagreement cannot convert a normal stamp into a refused one. The rate is one block in 13,000 to 39,000 on either sample: roughly 14 to 40 a year at the 1-minute cadence (1 to 4 at today's), each a block its miner would lose.
+
+<p align="center"><img width="50%" src="extras/ftl/receive_times_fwd_hist.png"></img></p>
+
+**Templates.** `getblocktemplate` reports the bound as `maxtime` and refuses to build a template when no timestamp is valid at the clock. It is a local validity bound, not a safe target: `mintime` is chain data and therefore the same everywhere, while `maxtime` follows the local clock, so a block stamped at it is valid here and may be refused elsewhere. Miners should stamp at their own current time — see [Recommended API Changes](#recommended-api-changes).
+
+**Activation.** The `mtp_prev`-based arms apply to `H_a + 1` and above; because the predicate reads the parent, the boundary falls between `H_a` and `H_a + 1`. Reading the clock without a peer adjustment is a release-level change rather than an activation one and applies immediately, moving the pre-activation bound from `adjusted + 7200` to `now + 7200`; the evidence above bounds what that costs.
+
+**Unchanged.** MTP remains the median of eleven timestamps and the only lower bound, so its granularity and the cost of manipulating it are untouched. The bound remains node-local, so the weak subjectivity in [Security Analysis: Future Time Limit and Network Adjusted Time](./security.md#future-time-limit-and-network-adjusted-time) is unchanged in kind; what moves is the magnitude a node's own error can cost it, and the fact that no peer can move it.
 
 ### UTXO Database
 
@@ -1169,32 +1197,13 @@ With every interval equal to 600 this reduces to `b - c >= 100`, the current rul
 
 ### Block Parking and Unparking
 
-Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it.
-It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later.
-Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP upgrade activation (branch-local until the upgrade solidifies).
-This proposal replaces the pre-existing count-keyed tiers with a single continuous function of tick depth on a defending branch once its tip has connected `H_a + 1` (`height(def) >= H_a + 1`), rather than a simple re-scaling of the rule.
-This approach is justified in [Rationale: Block Unparking Penalty](./parking.md).
+Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it. It is chain-selection policy, not block validity: a parked block is valid, retained, and may be connected later. Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP activation, branch-local until the upgrade solidifies. This proposal replaces the count-keyed tiers with a single ratio of the defending branch's work, applied once that branch's tip has connected `H_a + 1` (`height(def) >= H_a + 1`). The approach is justified in [Rationale: Block Unparking Penalty](./parking.md).
 
-Throughout, `def` is the active (defending) tip, `comp` is the tip of the competing branch under evaluation, `fork` their most recent common ancestor, and `T(x)` the cumulative tick of `x` on the defending branch.
-Then `d = T(def) - T(fork)` is the divergence depth in ticks, and `D` and `E` are the defending and competing work since `fork`.
-`W` is one block's work at the defending tip's difficulty, used only in the exposition below; the rule itself reads `D` and `d`.
-The trigger and the penalty use deliberately different measures: the trigger is block-count, `d` is tick-depth.
+Throughout, `def` is the active (defending) tip, `comp` the competing tip under evaluation, `fork` their most recent common ancestor, and `T(x)` the cumulative tick of `x` on the defending branch. Then `d = T(def) - T(fork)` is the divergence depth in ticks, and `D` and `E` the defending and competing work since `fork`. `W` is one block's work at the defending tip's difficulty, used only in the exposition; the rule reads `D` and `d` alone, so it needs no block's work and no block's interval and stays well defined across a schedule entry. The trigger and the penalty use deliberately different measures: the trigger is block-count, `d` is tick-depth.
 
 #### Mechanism framework
 
-The base rule is common to the old and new mechanisms; this proposal changes only the penalty, treated in the sections that follow.
-
-Most work wins, and first-seen breaks a tie.
-Two blocks sharing a parent also share the parent's required target (ASERT derives it from the parent's timestamp), so they carry identical work.
-A depth-1 race is therefore an exact tie, always resolved by first-seen: a challenger needs a full block of extra work to usurp, never parity.
-That is the one-block hysteresis.
-
-Under Bitcoin's original DAA, difficulty was constant across the 2,016-block window, so the hysteresis was exact throughout.
-Under a per-block DAA, the work varies: siblings still tie, but once a one-behind tip catches up, the two equal-height tips have different parents and may carry different work.
-Height parity stops being a tie, and tips can flip-flop on subtle DAA changes alone.
-The depth-2 trigger restores the hysteresis — conditionally, and only if the penalty exceeds reachable drift.
-
-Three stages: parking flags a candidate; unparking is a gate applied within chain selection; and only if that gate passes does the same selection pass reorg to it.
+Most work wins and first-seen breaks a tie. Two blocks sharing a parent also share the parent's required target, so they carry identical work and a depth-1 race is an exact tie: a challenger needs a full block of extra work, never parity. That is the one-block hysteresis. Under a per-block DAA the work varies, so once a one-behind tip catches up, two equal-height tips may carry different work and parity stops meaning "tie"; the depth-2 trigger restores the hysteresis, conditionally and only if the penalty exceeds reachable drift. Three stages: parking flags a candidate; unparking is a gate within chain selection; only if it passes does the same selection pass reorg to it.
 
 #### Parking trigger
 
@@ -1204,79 +1213,44 @@ With `def` the active tip and `fork` their most recent common ancestor, depth is
 - `fork == def - 1` — depth-1 sibling tie, not parked; first-seen decides.
 - `fork <= def - 2` — depth-2 or deeper; the received block is parked.
 
-Only the received block is flagged; it is still validated and stored, and later descendants inherit a parked ancestor.
-The trigger is block-count and unchanged by this proposal, and is gated by the deep-reorg policy flag.
+Only the received block is flagged; it is validated and stored, and later descendants inherit a parked ancestor. The trigger is block-count, unchanged by this proposal, and gated by the deep-reorg policy flag.
 
 #### Unparking criteria
 
-Chain selection re-tests a parked chain whenever it is the highest-work candidate — in steady state, when it is extended.
-It passes iff:
+Chain selection re-tests a parked chain whenever it is the highest-work candidate — in steady state, when it is extended. It passes iff
 
-    E > D + P
-    P = D * x^2 / 5,760,000
-    x = clamp(d, 600, 2400)
+```text
+E > D + P,    P = D >> 3   for d < 2400
+              P = D        for d >= 2400
+```
 
-with the quotient floored and `5,760,000 = 2400^2`.
-The clamp makes this one expression with no separate arms: `D/16` below 600 ticks, rising quadratically to `D` at 2400.
-Since `P <= D`, the requirement is never more than `E > 2D`, and the comparison is strict, so exact equality stays parked.
+with the comparison strict, so exact equality stays parked. Two arms, no interpolation: a flat ratio of the defending span short of the lock-in, and the whole span at it.
 
-`P` is a 256-bit multiply by the 23-bit factor `x^2` followed by a divide.
-Since `x^2 <= 5,760,000 < 2^23`, the product stays below `2^256` for `D < 2^233`, which is unreachable by an enormous margin — even if every SHA256d network hashed at today's combined rate until the end of the universe, the bound would still hold — so the direct multiply is the specified procedure, and no implementation needs to check, guard, or assert it.
-Work beyond that bound is outside the scope of this specification rather than a case to handle, and a quotient-and-remainder formulation is permitted but not required.
+The shift is not an approximation. For integer `D`, `floor(9D/8)` equals `D + floor(D/8)`, so `E > 9D/8`, `8E > 9D` and `E > D + (D >> 3)` are the same predicate on integer `E`; the shift-and-add form is preferred because it is one shift and one addition, needs no division, and leaves `E` unwidened. At the cap the test is `E > 2D`. Since `P <= D` the requirement is never more than `E > 2D`; below the lock-in a competing chain must out-work the defending tip by 12.5%, rounded down to whole units of work, and at or above it by 100%.
 
 #### After unparking
 
-Unparking is the gate, not a preceding selection step: the candidate is already the highest-work entry, so clearing the flag lets the same selection pass reorg to it.
-The displaced chain is not parked automatically — it becomes a parked candidate again only when next extended.
+Unparking is the gate, not a preceding step: the candidate is already the highest-work entry, so clearing the flag lets the same selection pass reorg to it. The displaced chain is not parked automatically — it becomes a parked candidate again only when next extended.
 
 #### Properties
 
-##### Branch locality
+**Branch locality.** All quantities key on the defending branch, and the penalty is proportional to `D`, its whole work since the fork. Branch-local MTP activation means the rule keys on that branch: while its tip is at or before `H_a` (`height(def) <= H_a`) the count-keyed penalty applies; once it contains `H_a + 1`, the ratio applies to every competing candidate.
 
-All quantities key on the defending branch, and the penalty is proportional to `D`, the whole work since the fork.
+**Same-height hysteresis.** The shallowest parked depth is two blocks, which falls below the lock-in at either cadence — `d = 120` at 60 ticks, `d = 1,200` at 600 — so both face `P = D/8 = W/4`. The flat ratio makes the shallow end independent of block count. Clearing it needs 12.5% more work across the span, evaluated exactly as `E > D + (D >> 3)` and so rounded down by less than one unit; under ASERT that is a timestamp deviation of `halflife * log2(1.125)`, about 8.2 hours. A branch's advance is bounded by the future-time limit of 720 seconds plus the median-time-past breadth it can sit below that limit, a reachable window of roughly 1,100 seconds — a margin of about 27×, against which a single extra block `W` clears the penalty outright. Drift cannot clear the penalty at two blocks, so the depth-2 tie is settled by a whole work unit.
 
-Branch-local MTP activation means the rule keys on the defending branch: while that branch has not yet connected `H_a + 1` (`height(def) <= H_a`) the legacy count-keyed penalty applies, and once `H_a + 1` is part of it (`height(def) >= H_a + 1`) the tick-depth ramp applies to every competing candidate.
+**Deep reorg protection.** Since `P = floor(D/8) = floor(mW/8)` for a span of `m` blocks, `P` reaches `W` at exactly `m = 8` whatever the interval: both the penalty and one block's work are proportional to the interval, so the crossing is cadence-invariant. The 8th block is therefore the first depth at which a competing chain must hold more than one block of extra work, and the first at which a one-block lead stops sufficing. From `d = 2400` the penalty is the full `D`, so the challenge needs `E > 2D`, carrying the ~33.3% even-money share and the ~40-minute wall-clock milestone; being a ratio, it is independent of block time.
 
-##### Same height hysteresis
+**Monotonicity.** `(D + P) / D` is `9/8` short of the lock-in and `2` at it, so the requirement never decreases and has no sawtooth. A side that establishes a lead becomes progressively more entrenched, and the trailing side's rational move is to concede early rather than fight a race whose terms keep worsening. The only discontinuity is at the lock-in, which is where the milestone is.
 
-The shallowest parked depth is two blocks, and the two cadences land differently:
+**Ratio, lead and milestone.** With `d = m * interval_time` for a defending span of `m` blocks, the test is `E > D + P` with `E = fW` against `D = mW`. The `P/D` column is therefore a ratio on the span, while the lead is the block count realising it, `f - m`, which is `1 + floor(m/8)` short of the lock-in and `m + 1` at it.
 
-- 60-tick: `d = 120 < 600`, flat `D/16 = W/8`; clearing it with same-height tip takes a DAA deviation of 6.25%, or `halflife * log2(1.0625)`, about 4.2 hours timestamp deviation with ASERT.
-- 600-tick: `d = 1200`, quadratic `D/4 = W/2`; clearing it takes 25%, about 15.5 hours.
+| `d` (ticks) | wall clock at 60 ticks | `P / D` | competing lead needed | even-money share |
+|---|---|---|---|---|
+| `120` to `< 480` | `2` to `< 8 min` | `1/8` | `+1 block` | `~47.1%` |
+| `480` to `< 2400` | `8` to `< 40 min` | `1/8` | `1 + floor(m/8)` | `~47.1%` |
+| `>= 2400` | `>= 40 min` | `1` | `m + 1` | `~33.3%` |
 
-A single extra block (`W`) clears either.
-The deviation required is hours, against a median-time-past lag of minutes (roughly 5 at 60 ticks, and 50 at 600), and a shallow branch cannot drag MTP down enough without having manipulated the MTP-FTL window first, see [Security Analysis: Timewarp Attacks](./security.md#timewarp-attacks).
-Drift practically cannot clear either penalty, so the depth-2 tie is settled by a whole work unit `W`.
-The flat `D/16` is unreachable at a 600-tick cadence, since the depth-2 trigger puts the shallowest parked divergence at `d = 1200`.
-A one-block lead stops clearing once `P >= W`, the crossing treated under [Deep reorg protection](#deep-reorg-protection).
-
-##### Deep reorg protection
-
-At a 60-tick cadence the penalty exceeds one whole block's work from `d = 702` (the 12th block), serving as an early but small deterrent; at 600 ticks the same crossing is `d = 1512`, inside the third block.
-From `d = 2400` the penalty is the full `D`, so the challenge needs `E > 2D`.
-That ratio carries the roughly 33% maintenance floor and the roughly 40-minute wall-clock milestone.
-This end is unchanged; the CHIP's rewrite is about how the penalty reaches it.
-
-##### Monotonicity
-
-`(D + P) / D = 1 + (x/2400)^2` is non-decreasing in `d`, so there is no sawtooth and no mid-ramp dip — the property the count-keyed step lacked.
-
-##### Shape anchors
-
-The penalty is `P/D = (x/2400)^2`, saturated at its own `d = 600` value: the unique quadratic through `(0, 0)`, `(1200, 1/4)`, and `(2400, 1)`.
-The derivation of those anchors and the comparison against the current rule can be found in [Rationale: Block Unparking Penalty](./parking.md).
-Saturation is what supplies the shallow floor: the raw parabola vanishes at the origin, so a positive shallow penalty would otherwise need a free additive constant, whereas holding the curve at its own `d = 600` value gives it without one.
-
-| d (ticks) | wall clock | P / D | minimum share per side |
-|---|---|---|---|
-| `< 600` | `< 10 min` | `1/16` | `~48.5%` |
-| 1200 | 20 min | `1/4` | `~44.4%` |
-| 1800 | 30 min | `9/16` | `~39.0%` |
-| 2400 | 40 min | `1` | `~33.3%` |
-| `> 2400` | `> 40 min` | `1` | `~33.3%` |
-
-The share column is `1 / (2 + P/D)`: while the weaker side holds at least that fraction, neither side can unpark the other.
-It falls monotonically, which is what makes the penalty favor the party already ahead.
+The share column is `1 / (2 + P/D)`: while the weaker side holds at least that fraction, neither side out-works the other's penalty in expectation; luck still can, see [Partition Healing Model](./security.md#partition-healing-model). It does not vary within a band, because it is a ratio on the span; what varies below the cap is the block count needed to realise the ratio, granularity rather than a different requirement. The share falls at the lock-in, which is what makes the cap favour the party already ahead.
 
 ### Block Finalization (Rolling Checkpoints)
 
@@ -1599,15 +1573,6 @@ Each rule either states the complete rule or explicitly designates its linked su
 - **Coinbase maturity.**
   A coinbase output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000` ticks (100 ten-minute block-equivalents; 1,000 one-minute blocks).
   See [Coinbase Maturity](#coinbase-maturity).
-- **Block parking and unparking.**
-  A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks.
-  With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both on the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where `P = D / 16` for `d < 600`, `P = D * d^2 / 5,760,000` for `600 <= d < 2,400`, and `P = D` for `d >= 2,400`.
-  While the defending branch's tip is at or before `H_a` (`height(def) <= H_a`), the legacy count-keyed penalty applies unchanged; once the branch contains `H_a + 1` (`height(def) >= H_a + 1`), the penalty is the ramp above.
-  The product `D * d^2` stays below 2^256 for `D < 2^233`, a bound that real chainwork cannot approach, so the direct multiply is used without a guard and no check is required; work beyond that bound is outside the scope of this specification.
-  See [Block Parking and Unparking](#block-parking-and-unparking).
-- **Block finalization.**
-  The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
-  See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 - **Coinbase duplicate prevention (BIP-34).**
   Two mechanisms on separate schedules, both independent of the tick schedule. The first names a single transaction ID; the second forbids a shape, defined here once and referenced below.
 
@@ -1622,8 +1587,38 @@ Each rule either states the complete rule or explicitly designates its linked su
     - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `3,708,179` onward; blocks at or below `3,708,178` are exempt. On every other network it is invalid from the first block mined under the new rules (block with height `H_a + 1`).
 
   See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
+- **Future time limit.**
+  Let `mtp_prev` be the median time past of the parent of the block being validated, and `now` the validating node's own clock in Unix seconds. A header's timestamp `t` MUST exceed `mtp_prev` and MUST not exceed:
+
+  ```
+  MaxTime(mtp_prev, now):
+      if the 2027 rules are not yet active on the parent:  return now + 7200
+      if mtp_prev > now + 720:                             return min(now + 7200, mtp_prev + 1)
+      otherwise:                                           return now + 720
+  ```
+
+  The second arm is a transition floor: it admits one timestamp, so a chain whose median is already ahead of the clock can still be extended. The third is hard. When `mtp_prev` equals `now + 720`, nothing is valid until the clock advances, and that dead second is what stops a miner walking the limit forward.
+
+  `now` MUST be read from the node's own clock, never adjusted by peer reports. The last two arms apply to `H_a + 1` and above; `H_a` and below remain under the first.
+
+  See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
+- **Block parking and unparking.**
+  A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks. With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both read from the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where
+
+  ```text
+  P = D >> 3   for d < 2400
+  P = D        for d >= 2400
+  ```
+
+  `D >> 3` is `floor(D / 8)` on unsigned arithmetic: one shift, exact on any width, no division. The comparison is strict, so exact equality stays parked. The new rule applies once the defending branch contains `H_a + 1` (`height(def) >= H_a + 1`), and while its tip is at or before `H_a` the legacy count-keyed penalty applies unchanged. That is one block later than the upgrade's other rules, which govern the block at `H_a + 1` itself; the lag is deliberate, because this gate reads the defending tip rather than the block under evaluation.
+  See [Block Parking and Unparking](#block-parking-and-unparking).
+- **Block finalization.**
+  The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
+  See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 
 Non-consensus normative parameter: the NODE_NETWORK_LIMITED serving window is re-expressed as 172,800 ticks — see [Technical Description: Peer-to-peer Layer Changes](#peer-to-peer-layer-changes).
+
+Node MUST NOT treat a header it considers too new as peer misbehaviour: the header is valid, and it is the node's own bound that will move.
 
 [Recommended API Changes](#recommended-api-changes) and [Recommended Mempool Size](#recommended-mempool-size) are recommendations, not consensus rules.
 
@@ -1632,6 +1627,7 @@ Non-consensus normative parameter: the NODE_NETWORK_LIMITED serving window is re
 All consensus arithmetic is integer-only and performed in the exact order of the reference implementation.
 The DAA exponential and the ABLA transitions approximate their formulas with fixed-size integer operations; the reference implementation is authoritative for the exact procedure (see the implementation notes in the respective sections).
 Tick comparisons, including the locktime and sequence predicates, are exact integer comparisons and are never floored, rounded, or converted to floating point.
+Parking's sub-cap arm is a right shift of the span work by three followed by an addition, so its only rounding is the floor built into the shift; the cap arm is that same work added unshifted and does not round.
 
 ## Security Analysis
 
@@ -1656,9 +1652,10 @@ The core security properties of Nakamoto Consensus are preserved:
 The granularity of work changes: the network adds transactions and purchases chainwork in smaller, more frequent increments.
 
 - Block difficulty and reward reduce to 1/10th per block (same per hour).
-- Parking lock-in remains at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), preserving the ~40-minute wall-clock threshold, though the penalty now ramps continuously in tick depth rather than stepping between count-keyed tiers.
+- Parking lock-in remains at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), preserving the ~40-minute wall-clock threshold; below it the penalty is a flat 12.5% of the defending branch's work rather than count-keyed tiers.
 - Finalization scales from 10 blocks to 100 blocks; the 120-minute aging gate is unchanged and continues to bind, so finalization still fires at ~120 minutes.
 - MTP spans ~10 minutes instead of ~100 minutes (11 blocks, 10 intervals).
+- The future time limit drops from 2 hours to 12 minutes ahead of the node's own clock; peer reports no longer adjust it.
 - Orphan rate increases modestly due to network latency becoming a larger fraction of the block interval.
 This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48.75 at 1% orphan rate, or ~51.5:48.5 at our 2% tolerable threshold).
 
@@ -1666,29 +1663,41 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 
 | Attack | Current Security | Impact of Faster Blocks |
 |--------|------------------|-------------------------|
-| 51% censorship | Defenders can sprint for parking with peak power | Same chainwork to parking (2,400 ticks); sprint duration unchanged (~40 min at target cadence); the lucky four-block sweep is priced out, and the continuous ramp favors the defender, whose even-money share falls monotonically toward the unchanged ~33% as the divergence deepens, so an attacker must command well beyond 51% to keep the embargo closed. |
+| 51% censorship | Defenders can sprint for parking with peak power | Same chainwork to parking (2,400 ticks); sprint duration unchanged (~40 min at target cadence); the lock-in is 40 blocks away instead of 4, so a lucky short sweep no longer reaches it; the defender's even-money share is ~47.1% below the lock-in and the unchanged ~33.3% from it; defenders win fewer sprints than today, so the finalization frontier advances more slowly under a sustained majority. |
 | Finalization chain split | Requires ~67% hashpower, split-second timing | Unchanged; ~201 blocks required instead of ~21, same wall-clock cost |
-| Parking chain split | Initiation possible for a lucky minority; requires ~33% hashpower to keep a parked fork alive to finalization | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); 10x finer progress granularity; harder to initiate with minority hash because a one-block lead stops sufficing at 12 blocks instead of 3, after which the even-money floor falls monotonically along the ramp from ~48.5% at the shallowest parked divergence through ~44.4% and ~39.0% to the unchanged ~33.3% at the 2,400-tick lock-in. End-to-end fork-matching is harder across the entire sub-majority range, with the even-odds hashpower threshold rising from ~51% to ~58% and the 10%-success threshold from ~33% to ~46%. |
-| Sniping (tip rewrite) | Resolves by 4 confirmations (~40 minutes) due to parking | Same hashpower requirements; resolves at the first depth where the ramp's penalty exceeds a whole block, ~12 one-minute confirmations (~12 minutes); absolute fee threshold drops 10× because the coinbase shrinks while a fixed-value target does not — the one place the "reduced variance cuts both ways" objection has real force, and it is bounded by parking and the rarity of such anomalies. |
-| Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Same probabilities per confirmation; against majority attackers, 10× more confirmations to finalization; minority attackers face prohibitive odds faster in wall-clock time. At an equal wall-clock embargo the end-to-end success curve sits strictly below current BCH across the sub-majority range with intercept at ~51% hash-power. |
+| Parking chain split | Initiation possible for a lucky minority; requires ~33% hashpower to keep a parked fork alive to finalization | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); 10x finer progress granularity; harder to initiate with minority hash because the race to the lock-in runs 40 blocks instead of 4; the even-money share is ~47.1% below the 2,400-tick lock-in and the unchanged ~33.3% at it. In the fork-matching model the attacker's success at 50% hashpower falls from 0.40 to 0.18, the even-odds hashpower threshold rises from ~53.8% to ~57.4% and the 10%-success threshold from ~35.6% to ~47.5%; the success curve is never above today's. |
+| Sniping (tip rewrite) | A one-block lead stops sufficing at 3 confirmations (~30 minutes); double work from 4 (~40 minutes) | A one-block lead stops sufficing at 8 one-minute confirmations (~8 minutes), but below the ~40-minute lock-in the CHIP asks for less extra work than today (12.5% against 33% at depth 3 and double work from depth 4), so a sniper's odds are higher from 3 blocks of depth to the lock-in; the handicap grows 10× faster in wall-clock time; absolute fee threshold drops 10× because the coinbase shrinks while a fixed-value target does not — the one place the "reduced variance cuts both ways" objection has real force, and it is bounded by parking and the rarity of such anomalies. |
+| Double-spend | Probabilistic security per confirmation; hard cutoff at finalization | Whitepaper race odds per confirmation are unchanged; against majority attackers, 10× more confirmations to finalization. With parking and finalization included (double-spend model), at an equal wall-clock embargo the success probability is below today's under a crossing hashpower and above it beyond: the crossing is 46.7% at 1 vs 10 confirmations, between 47% and 49% from 2 vs 20 to 4 vs 40, and rises to 66.1% at 10 vs 100. At the same confirmation count (1 vs 1) it is above today's wherever the two differ (0.74 against 0.41 at 50%). |
 | Selfish mining | Profitability threshold set by connectivity (&gamma;) and hashpower share, not block time, under uniform per-block reward | No change under the block-reward regime; the &gamma;-only result does not extend to the fee-dominant regime, where a value-based variant requires neither connectivity nor meaningful hashpower |
 | Fee-dominant regime (undercutting, petty-compliant tie-breaking, mining gaps) | Not applicable today; coinbase is ~100% of revenue | Undercutting and tie-breaking surfaces invariant under rescaling, and ABLA's 2.2–2.3× headroom already keeps us below the paper's unconstrained worst case; mining gap shrinks with the interval while fixed curtailment latency does not, making the attack harder at 1 minute |
-| Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.12% vs +1.21% lower bound); no new vectors |
-| Network Partitions | Auto-healing for splits under finalization; ~80 min response window | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window); shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 (at target cadence), and a 30-minute sample of 1-minute blocks yields 10× more hashrate observations per competing tip, giving a much tighter estimate of which side has majority support |
+| Timewarp | ASERT eliminates classic vectors; manipulation bounded by MTP/FTL | MTP tightens slightly (+0.12% vs +1.21% lower bound); the future time limit drops from 2 hours to 12 minutes on the node's own clock; no new vectors |
+| Network Partitions | Auto-healing for splits under finalization; ~80 min response window | Parking and finalization thresholds unchanged (~40 min to parking; ~120 min to finalization, i.e. ~80 min response window at normal cadence, longer on the weaker branch of a split under either block time); shallow-split signs surface ~10× sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 (at target cadence), and a 30-minute sample of 1-minute blocks yields 10× more hashrate observations per competing tip, giving a much tighter estimate of which side has majority support. In the partition model, conflicting finalization is rarer than today for partitions up to 75 minutes at an even split (90 minutes at 60/40) and more frequent from 80 minutes (95 at 60/40); the cost is in partitions past the lock-in whose weaker side holds more than about a third. |
 
 **Key Findings**
 
-1. **Economic security scales with chainwork, not block count.** For equivalent wall-clock time, faster blocks provide equivalent security against majority hashpower attacks.
-2. **Security against minority attackers is reached faster.** Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
-3. **Parking and finalization interact favorably with faster blocks.** Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes vanishingly unlikely: reaching the first structural lock now costs 12 deliberate refusals instead of 3 (0.5^12 ≈ 0.02% versus 0.5^3 = 12.5% at equal hashpower), with the full 2× lock-in at 40 blocks. The ramp also keeps the shallowest parked divergence settled by work rather than by difficulty drift: clearing the 1/16 floor takes ~6.25% more work across the span, which under ASERT needs about four hours of timestamp drift against a reachable window of just over two.
-4. **Split-maintenance thresholds are unchanged; initiating a parking split gets much harder.** The ~33% hashpower floor for keeping an already-parked fork alive to finalization, and the ~67% floor for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: the race to parking now runs along a continuous ramp whose even-money floor falls from ~48.5% at the shallowest parked divergence to the unchanged ~33.3% at the lock-in, so a minority miner who could occasionally luck through three rounds at 4 blocks can no longer ride a lucky streak through twelve blocks to the first depth where a one-block lead stops sufficing, let alone to the full 2× lock-in at 40 blocks. Reaching the parking-depth tie in the first place now requires near-majority hashpower; measured end-to-end, the fork-matching even-odds threshold rises from ~51% to ~58% of hashpower, and the 10%-success threshold from ~33% to ~46%.
-5. **Rent-a-hash temporary-majority attacks are unchanged in cost and bounded by the same defenses as today.** On a ~0.3% SHA256d chain, an attacker can rent enough hash to temporarily become the favorite, and reduced variance makes such an attacker's win more predictable. But the defenses that matter in that regime — honest miners and exposed parties redirecting hash to defend (the 2018 hash-war precedent), chainwork-scaled parking and finalization, and the invariant per-hour cost of holding majority — are all untouched by block time.
-6. **Selfish mining is not made easier.** The Eyal–Sirer profitability threshold depends on the attacker's connectivity (&gamma;) and hashpower share, not on block time; any claim that faster blocks lower the threshold is really a claim that they raise &gamma;, which must be shown, not assumed. Reduced variance transfers advantage from the underdog to the favorite — and in sub-majority races, the underdog is the attacker.
-7. **Sniping becomes slightly more plausible but remains rare.** The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH fee threshold (break-even for a 40% attacker) since height 500,000.
-8. **Orphan rate increases modestly but remains tolerable.** With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
-9. **ASERT DAA timewarp-resistance properties are unchanged.** Its absolute scheduling approach is independent of block count; only timestamps matter.
-10. **The fundamental defense remains economic.** Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
-11. **Network partitions heal automatically under normal conditions.** Partitions with hashpower splits more uneven than 33:67 resolve automatically before finalization. Faster blocks do not change the parking or finalization thresholds, but they reveal a partition earlier: a 3-deep divergence becomes visible in roughly 3 minutes instead of 30 (subject to natural block-time variance and the slowdown from hashpower being split across both tips), and the sharper per-tip hashrate estimate from 10× more block samples within any fixed window is itself an additional signal that something is wrong.
+1. **Economic security scales with chainwork, not block count.**
+  For equivalent wall-clock time, faster blocks provide equivalent security against majority hashpower attacks.
+2. **Security against minority attackers is reached faster.**
+  Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
+3. **Parking and finalization keep their wall-clock milestones under faster blocks.**
+  Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes 32× less likely at equal hashpower: reaching the first depth where one block no longer settles the tie now costs 7 deliberate refusals instead of 2 (at most 0.5^7 ≈ 0.78% versus 0.5^2 = 25%), with the full 2× lock-in 32 blocks further on.
+  The flat ratio also keeps the shallowest parked divergence settled by work rather than by difficulty drift: clearing the penalty takes 12.5% more work across the span, which under ASERT needs about 8.2 hours of timestamp deviation against a reachable window of roughly 1,100 seconds. The cost is in long partitions where the weaker side holds more than about a third of the hashpower (finding 11).
+4. **Split-maintenance thresholds are unchanged, though above one third a split persists more reliably than today (finding 11); initiating a parking split gets much harder.**
+  The ~33.3% even-money share for keeping an already-parked fork alive to finalization, and the ~67% share for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: a minority miner who could occasionally luck through three rounds at 4 blocks must now carry a streak through eight blocks to the first depth where a one-block lead stops sufficing, and through 40 to the full 2× lock-in. Measured end-to-end in Stone's fork-matching model (a drip attacker, depth-only finalization without the 120-minute aging gate, and the abandonment test keyed on the fork for both rules; Stone's published 0.48 for today's rule keys it on the main chain), the attacker's success at 50% hashpower falls from 0.40 to 0.18, the even-odds threshold rises from ~53.8% to ~57.4% of hashpower, and the 10%-success threshold from ~35.6% to ~47.5%; the success curve is never above today's.
+5. **Rent-a-hash temporary-majority attacks are unchanged in cost and bounded by the same defenses as today.**
+  On a ~0.3% SHA256d chain, an attacker can rent enough hash to temporarily become the favorite, and reduced variance makes such an attacker's win more predictable. But the defenses that matter in that regime — honest miners and exposed parties redirecting hash to defend (the 2018 hash-war precedent), chainwork-scaled parking and finalization, and the invariant per-hour cost of holding majority — are all untouched by block time.
+6. **Selfish mining is not made easier.**
+  The Eyal–Sirer profitability threshold depends on the attacker's connectivity (&gamma;) and hashpower share, not on block time; any claim that faster blocks lower the threshold is really a claim that they raise &gamma;, which must be shown, not assumed. Reduced variance transfers advantage from the underdog to the favorite — and in sub-majority races, the underdog is the attacker.
+7. **Sniping becomes slightly more plausible but remains rare.**
+  The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH fee threshold (break-even for a 40% attacker) since height 500,000.
+8. **Orphan rate increases modestly but remains tolerable.**
+  With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
+9. **ASERT DAA timewarp-resistance properties are unchanged.**
+  Its absolute scheduling approach is independent of block count; only timestamps matter.
+10. **The fundamental defense remains economic.**
+  Growing the network's value makes hashpower scarce relative to attack costs. Faster blocks do not change this dynamic.
+11. **Short network partitions heal more often than today; long ones heal less often when the weaker side holds more than about a third of the hashpower.**
+  In a partition more uneven than 33:67 the weaker side is out-worked more than two to one in expectation; in the model a weaker side with 30% of the hashpower or less is abandoned before finalization in at least 93% of partitions up to four hours. In the partition model (two groups mining apart at constant hashpower, no difficulty adjustment, no operator action), conflicting finalization is rarer than today for partitions up to 75 minutes at an even split and up to 90 minutes at 60/40, and more frequent from 80 and 95 minutes: at an even split, 11.7% against today's 26.0% after 60 minutes and 90.5% against 53.4% after 100. At 70/30 it is rarer at every duration examined, 20 to 120 minutes. The tail follows from the gap between the 2,400-tick lock-in and the 6,000-tick finalization depth; removing it would mean moving the lock-in toward finalization, and the 40-minute mark is kept deliberately. Faster blocks do not change the parking or finalization thresholds, but they reveal a partition earlier: a 3-deep divergence becomes visible in roughly 3 minutes instead of 30 (subject to natural block-time variance and the slowdown from hashpower being split across both tips), and the sharper per-tip hashrate estimate from 10× more block samples within any fixed window is itself an additional signal that something is wrong.
 
 ## Implementations
 
@@ -1729,12 +1738,13 @@ separately and kept out of the PR, which states plainly that its green result is
 
 [implementation-cpp/](./implementation-cpp/readme.md) is a stand-alone C++20
 reference for every consensus rule this CHIP changes: tick mapper, subsidy,
-ASERT, ABLA, height-mode timelocks, parking and finalization, BIP-34. It is not a
-node — no Script, no P2P, no storage — and exists because the
-[Specification](#specification) defers the integer arithmetic to it. The DAA's
-16-bit exponent, ABLA's multiply-then-divide chain and the subsidy's truncation
-order each have one correct answer and no closed form a reader could derive, so
-the code is what a reviewer checks and a second implementation matches.
+ASERT, ABLA, height-mode timelocks, parking and finalization, the future time
+limit, and BIP-34. It is not a node — no Script, no P2P, no storage — and exists
+because the [Specification](#specification) defers the integer arithmetic to it.
+The DAA's 16-bit exponent, ABLA's multiply-then-divide chain and the subsidy's
+truncation order each have one correct answer and no closed form a reader could
+derive, so the code is what a reviewer checks and a second implementation
+matches.
 
 Two properties are enforced rather than asserted. At a 600-tick target with
 scaling factor 1, ABLA and ASERT are bit-for-bit identical to the deployed BCHN
@@ -3122,8 +3132,8 @@ Blocks arrive slower and orphan rate rises, but the chain keeps producing, and w
 This healing is a property of proof-of-work's *gradual* finality, not of block time: as [Jason Dreyzehner argues](https://x.com/bitjson/status/2000944904394920082), a chain that arbitrates over hours rather than seconds can reassemble consensus "even under extreme global conditions," where "even very sporadic, low-bandwidth connectivity heals the network."
 Block time does not change that — the hour-scale finalization gate is what makes recovery possible, and this CHIP leaves it in place.
 A *permanent* split into two coins requires a sustained hashpower split — a group deliberately continuing to mine a minority chain indefinitely — which latency alone does not produce.
-The [Network Partitions](./security.md#network-partitions) analysis works through the timing: at 10:90 or 33:67 hashpower splits, the minority chain is abandoned automatically on reconnection; only near-even splits (49:51) risk escalation to manual intervention.
-Parking and finalization are chainwork-scaled — 2,400 ticks and 6,000 ticks respectively, matching their 10-minute-block equivalents exactly — so the ~80-minute response window and ~120-minute finalization horizon are unchanged by block time.
+The [Network Partitions](./security.md#network-partitions) analysis works through the timing: at a 10:90 hashpower split the minority chain is abandoned automatically on reconnection, unless the partition outlasts the minority's own finalization; once the weaker side's own chain is past the 2,400-tick lock-in (about 80 minutes into an even split), a split with the weaker side above about a third risks escalation to manual intervention.
+Parking and finalization are chainwork-scaled — 2,400 ticks and 6,000 ticks respectively, matching their 10-minute-block equivalents exactly — so the ~80-minute response window and ~120-minute finalization horizon are unchanged by block time (a split stretches both under either block time; see [Interaction with Parking and Finalization](./security.md#interaction-with-parking-and-finalization)).
 A storm that doubles or quadruples latency degrades us; it does not fracture us.
 More frequent blocks also spread confirmed throughput across 10× more points in time, which Jason notes would "meaningfully harden node security and tx censorship resistance" — resilience improves with this change rather than being traded away by it.
 
@@ -3911,7 +3921,13 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.0.0 ([`fafaa4a9`](https://gitlab.com/0353F40E/fablous/-/commit/fafaa4a98b16f7a9daf46173457c69e429a62777), Nov 14th): Frozen consensus specification.
+- v1.1.0 (`<commit>`, Nov 19th)
+    - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
+    - Future time limit: `now + 720 s` on the node's own clock, replacing network-adjusted time and the two-hour limit. Rationale: closes timejacking, narrows the band in which time-mode locks can be forced early from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), and the 77,002-block sample holds only two deviations above 461 s (+780 s, +1,850 s).
+    - Peer policy: a header refused only as `time-too-new` is not scored, and the headers before it are still fetched.
+    - Recommended API changes: `getblocktemplate` reports `maxtime` and refuses a template when no timestamp is valid at the node's clock.
+- v1.0.0 ([`fafaa4a9`](https://gitlab.com/0353F40E/fablous/-/commit/fafaa4a98b16f7a9daf46173457c69e429a62777), Nov 14th)
+    - Frozen consensus specification.
 
 Changes are tracked using [git commits](https://gitlab.com/0353F40E/fablous/-/commits).
 
