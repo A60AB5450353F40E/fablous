@@ -2,10 +2,22 @@
 """
 Fork-matching and double-spend attack probability comparison.
 
-Ports Stone's models from "Attacks Against Auto-finalization and
-Fork Parking" with tick-based parking, comparing BCH as it is today (10-min
-blocks, 10-block finalization) against a 1-min block time with
-wall-clock-scaled parameters (100-block finalization).
+Ports Stone's fork-matching model from "Attacks Against Auto-finalization
+and Fork Parking" with tick-based parking, and models the double-spend race
+exactly, comparing BCH as it is today (10-min blocks, 10-block finalization)
+against a 1-min block time with wall-clock-scaled parameters (100-block
+finalization).
+
+The double spend (doubleSpendRace) is not Stone's recursion. The attacker
+mines in secret from the moment of payment and wins once the honest chain has
+reached the recipient's wait AND he holds the blocks the parking rule asks at
+the honest chain's depth, any time before the payment's block is finalized;
+each next block is his with probability q. Stone's limited double spend, used
+for the numbers published up to v1.1.0, tests the attacker's own chain length
+against the wait instead, which under parking counts wins before anything has
+been released. It is kept as --ds-model stone; see
+limitedDoubleSpendAttack_iter() for the differences. --ds-tables prints the
+success and break-even tables of security.md.
 
 What a run with no options computes
 -----------------------------------
@@ -150,15 +162,17 @@ Reports (console):
     needed for 10% and 50% success, the hashpower range over which the 1-min
     curve is strictly below the 10-min curve, and for each double-spend
     embargo pair the hashpower and success level at which the curves cross.
-  - double-spend figures: the analytic "Satoshi" baseline is the UNBOUNDED
-    gambler's-ruin form (no finalization cutoff), while the simulated curves
-    are bounded by the simulation horizon. See doublespendAttack()'s docstring
-    before comparing the two; part of the vertical gap is the model.
+  - double-spend figures: the grey reference is the same race UNBOUNDED, with
+    no parking and no finalization (doubleSpendUnbounded, exact), so it lies
+    on or above every computed curve. With --ds-model stone it is the
+    whitepaper formula instead; see doublespendAttack()'s docstring.
+  - double-spend self-test (hard failures): the race against closed forms,
+    the unbounded limit, a seeded Monte Carlo and a break-even solved by hand.
 CSV is written per series only with --csv.
 
 Note on reading the two attacks together: fork_dies() is two-sided, so a
 weaker penalty (smaller r) kills a lagging fork sooner and lowers attacker
-success; limitedDoubleSpendAttack_iter() is one-sided (it prices
+success; doubleSpendRace() is one-sided (it prices
 penalty_blocks only, never fork_dies), so the same weaker penalty lowers the
 overtake cost and RAISES success there. That is the model, not a contradiction
 in the rule. For example flatratio8 is safer than flatratio32 in the
@@ -171,8 +185,8 @@ Generates (unless --no-plots), in --out-dir (default: the current directory):
 where <suffix> is --suffix (default: empty; e.g. `--suffix _all`).
 
 Reproducibility: the exact command line is echoed at the top of the run. The
-model is deterministic (no random numbers), so a repeated run writes identical
-files. A --sweep N... option re-reports the comparison edges at several grid
+model is deterministic (the only random numbers are a seeded self-test), so a
+repeated run writes identical files. A --sweep N... option re-reports the comparison edges at several grid
 resolutions (slow at high N) to confirm edge stability.
 
 --continue-on-fail reports verification failures and carries on, so the
@@ -775,12 +789,12 @@ def doublespendAttack(z, q):
     number against the whitepaper table will see "two confirmations"; that is
     the strict-lead shift, not a mismatched embargo.
 
-    No finalization cutoff, so an attacker who falls behind may keep racing and
-    collect the tail past the recipient's release depth. This is therefore an
-    upper envelope over horizons, not the model the double-spend tables in
-    security.md tabulate (bounded I_q(m, m)) nor the DP curves below (bounded at
-    the simulation horizon). Do not compare across these without naming which
-    game each curve plays.
+    No finalization cutoff and no parking. This is the whitepaper's formula,
+    which approximates the attacker's progress by a Poisson count; it is not
+    an envelope of the exact race. Against doubleSpendUnbounded(), the exact
+    count for the same strict lead, it is higher at short waits (z = 1,
+    q = 0.33: 0.53 against 0.38) and lower at long ones (z = 10, q = 0.33:
+    0.074 against 0.078). It is drawn only with --ds-model stone.
     """
     if q > 0.5:
         return 1.0
@@ -794,7 +808,31 @@ def doublespendAttack(z, q):
 def limitedDoubleSpendAttack_iter(q, embargo, maxDepth,
                                   parking=True, ticks_per_block=60,
                                   parking_mode=CHIP_MODE):
-    """Stone's limited double spend as a bottom-up DP (memoized).
+    """Stone's limited double spend as a bottom-up DP (memoized). LEGACY.
+
+    Kept only so the numbers published up to v1.1.0 can be reproduced
+    (--ds-model stone). It differs from the double-spend race, modelled by
+    doubleSpendRace() below, in four ways:
+
+      1. The win test is `f >= need and f > embargo`: the ATTACKER's chain
+         must be longer than the wait, but the honest chain need not have
+         reached it. Without parking that is harmless: a chain longer than
+         the wait still leads when the honest chain reaches the wait. With
+         parking it counts as wins the states where
+         the attacker meets the requirement at a shallow honest depth, before
+         the recipient has released anything; by the time the honest chain
+         reaches the wait the requirement may be double work.
+      2. The attacker finds Poisson(q/p) blocks per honest block. That is the
+         count for an honest block interval of fixed length; with memoryless
+         mining the count is geometric (each next block is the attacker's
+         with probability q).
+      3. The race stops when the honest chain reaches maxDepth blocks, one
+         block before the payment's block has maxDepth blocks on top of it.
+      4. A win is tested only when an honest block arrives, against the depth
+         after that block, so the attacker in effect needs need(m + 1) where
+         the race lets him publish at need(m). This is the largest of the
+         four at short waits and it understates his chance: today's rule,
+         1 confirmation, q = 0.5 gives 0.41 here and 0.63 in the race.
 
     One-sided: prices penalty_blocks() only and never calls fork_dies(), so it
     takes no --fork-dies-convention. The consequence is that a weaker penalty
@@ -829,6 +867,174 @@ def limitedDoubleSpendAttack_iter(q, embargo, maxDepth,
             W[m][f] = acc
 
     return float(W[0][0])
+
+
+# ============================================================
+# Double-spend race (exact, block by block)
+# ============================================================
+def _need_table(finDepth, parking, ticks_per_block, parking_mode):
+    """need[m], m = 0..finDepth: attacker blocks that reorganize an honest
+    chain m blocks deep (penalty_blocks with parking, a one-block lead
+    without)."""
+    if parking:
+        return [penalty_blocks(m, ticks_per_block, parking_mode)
+                for m in range(finDepth + 1)]
+    return [m + 1 for m in range(finDepth + 1)]
+
+
+@lru_cache(maxsize=None)
+def doubleSpendRace(q, wait, finDepth,
+                    parking=True, ticks_per_block=60,
+                    parking_mode=CHIP_MODE):
+    """Success probability of a double spend against `wait` confirmations.
+
+    The game. The attacker starts a secret chain from the tip while the
+    payment is in the mempool. The honest chain confirms the payment in its
+    first block; m is the number of honest blocks since the fork, which is
+    also the payment's confirmation count, and f the number of attacker
+    blocks. The recipient releases the goods when m reaches `wait`. The
+    attacker succeeds if at any moment
+
+        m >= wait  and  f >= need(m),
+
+    where need(m) is the number of blocks the parking rule asks of a chain
+    that reorganizes m blocks (penalty_blocks; m + 1 without parking): he
+    publishes and honest nodes switch. An attacker who meets need(m) before
+    the release cannot cash in yet. He keeps mining in secret, and the
+    requirement at the release depth is the one that counts.
+
+    The race ends when the payment's block is finalized, that is when it has
+    finDepth blocks on top of it (m = finDepth + 1), so the attacker can win at
+    any m <= finDepth. The second finalization gate, two hours of header age,
+    is not modelled.
+
+    Each next block is the attacker's with probability q and the honest
+    network's with probability 1 - q: the exact embedded chain of two
+    memoryless miners with constant shares and equal work per block. Nothing
+    else is approximated; the recursion is evaluated exactly over all
+    (m, f).
+
+    One-sided, like the legacy model: it prices penalty_blocks() only. The
+    attacker's chain is secret, so honest nodes never have a reason to abandon
+    their own.
+    """
+    if wait > finDepth or q >= 1.0:
+        return 0.0          # final before the release / no honest block ever
+    p = 1.0 - q
+    need = _need_table(finDepth, parking, ticks_per_block, parking_mode)
+    cap = max(need)         # with cap blocks he has the requirement at any depth
+    nxt = [0.0] * (cap + 1)                      # m = finDepth + 1: finalized
+    for m in range(finDepth, -1, -1):
+        cur = [0.0] * (cap + 1)
+        cur[cap] = 1.0                           # m will reach `wait` for sure
+        win_from = need[m] if m >= wait else cap
+        for f in range(cap - 1, -1, -1):
+            cur[f] = 1.0 if f >= win_from else q * cur[f + 1] + p * nxt[f]
+        nxt = cur
+    return nxt[0]
+
+
+def _ds_value(q, wait, finDepth, need, cap, X):
+    """Attacker's expected gain, in block rewards, from a double spend worth X
+    under the best stopping strategy; never negative (he need not start)."""
+    p = 1.0 - q
+    nxt = [-float(f) for f in range(cap + 1)]    # finalized: f blocks orphaned
+    for m in range(finDepth, -1, -1):
+        cur = [0.0] * (cap + 1)
+        cur[cap] = X
+        for f in range(cap - 1, -1, -1):
+            if f >= need[m]:
+                if m >= wait:
+                    cur[f] = X                   # publish and take the payment
+                    continue
+                stop = 0.0                       # publish early: blocks kept
+            else:
+                stop = -float(f)                 # abandon: f blocks orphaned
+            cur[f] = max(stop, q * cur[f + 1] + p * nxt[f])
+        nxt = cur
+    return nxt[0]
+
+
+@lru_cache(maxsize=None)
+def doubleSpendBreakEven(q, wait, finDepth,
+                         parking=True, ticks_per_block=60,
+                         parking_mode=CHIP_MODE, ceiling=1e7):
+    """Break-even X / C of the double-spend race: the smallest payment X, in
+    block rewards C, for which the attack has a positive expected gain.
+
+    Accounting, against mining honestly with the same hashpower: a block the
+    attacker mines on his secret chain earns its reward if that chain is
+    published and adopted, and nothing if it is orphaned. He therefore loses
+    f * C when he abandons a chain of f blocks, loses nothing when he
+    publishes a chain that meets the parking requirement before the release
+    (he keeps the block rewards but not the payment), and gains X when he
+    wins. At every state he continues or stops, whichever is worth more; the
+    threshold is where the value of starting turns positive. Below it no
+    strategy pays.
+
+    Returns math.inf above `ceiling`.
+    """
+    if wait > finDepth or q <= 0.0:
+        return math.inf
+    need = _need_table(finDepth, parking, ticks_per_block, parking_mode)
+    cap = max(need)
+
+    def pays(X):
+        return _ds_value(q, wait, finDepth, need, cap, X) > 0.0
+
+    hi = 1.0
+    while not pays(hi):
+        hi *= 2.0
+        if hi > ceiling:
+            return math.inf
+    lo = 0.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if pays(mid):
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def binom_tail(n, q, a):
+    """P(Bin(n, q) >= a), exact summation."""
+    if a <= 0:
+        return 1.0
+    if a > n:
+        return 0.0
+    p = 1.0 - q
+    return sum(math.comb(n, k) * q ** k * p ** (n - k)
+               for k in range(a, n + 1))
+
+
+def I_q(a, b, q):
+    """Probability that the attacker finds a blocks before the rest of the
+    network finds b: P(Bin(a + b - 1, q) >= a), the regularized incomplete
+    beta function I_q(a, b) of security.md."""
+    return binom_tail(a + b - 1, q, a)
+
+
+def doubleSpendUnbounded(wait, q):
+    """Exact unbounded double spend without parking (Rosenfeld's form with a
+    strict lead): the attacker has k blocks when the honest chain reaches
+    `wait` with probability C(wait + k - 1, k) p^wait q^k, and from k he ever
+    gets one block ahead with probability min(1, (q/p)^(wait + 1 - k))."""
+    if q >= 0.5:
+        return 1.0
+    p = 1.0 - q
+    lose = 0.0
+    for k in range(wait + 1):
+        at = math.comb(wait + k - 1, k) * p ** wait * q ** k
+        lose += at * (1.0 - (q / p) ** (wait + 1 - k))
+    return 1.0 - lose
+
+
+def ds_success(model, q, wait, fin, parking, tpb, mode=CHIP_MODE):
+    """Double-spend success under the selected model ('race' or 'stone')."""
+    if model == "stone":
+        return limitedDoubleSpendAttack_iter(q, wait, fin, parking, tpb, mode)
+    return doubleSpendRace(q, wait, fin, parking, tpb, mode)
 
 
 # ============================================================
@@ -961,55 +1167,62 @@ def build_fork_matching(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes,
 
 
 def build_double_spend(BCH_FIN, BCH_TPB, BCH_EMBARGO,
-                       NEW_FIN, NEW_TPB, NEW_EMBARGO, n_points, modes):
+                       NEW_FIN, NEW_TPB, NEW_EMBARGO, n_points, modes,
+                       model="race"):
     """
     `modes` as in build_fork_matching. No convention argument: the double
-    spend prices penalty_blocks() only.
+    spend prices penalty_blocks() only. `model` is 'race' (doubleSpendRace)
+    or 'stone' (the legacy limitedDoubleSpendAttack_iter).
     """
     pairs = as_pairs(modes)
     styles = _curve_styles(pairs)
     x = list(np.linspace(0.01, 0.9, n_points))
 
+    # Reference: the same double spend with no parking and no finalization.
+    # With the race model it is the exact unbounded race; with the legacy
+    # model it stays the whitepaper formula the v1.1.0 figures drew.
+    if model == "stone":
+        ref_name, ref_fn = "Satoshi, unbounded", doublespendAttack
+    else:
+        ref_name, ref_fn = "Unbounded, no parking", doubleSpendUnbounded
     curves = []
     if BCH_EMBARGO == NEW_EMBARGO:
         curves.append(make_curve(
-            f'Satoshi, unbounded ({BCH_EMBARGO}-block embargo, any block time)', x,
-            lambda q: doublespendAttack(BCH_EMBARGO, q),
+            f'{ref_name} ({BCH_EMBARGO}-block embargo, any block time)', x,
+            lambda q: ref_fn(BCH_EMBARGO, q),
             NEUTRAL_COLOR, '-', 1.2))
     else:
         curves.append(make_curve(
-            f'Satoshi, unbounded ({BCH_EMBARGO}-block embargo, '
+            f'{ref_name} ({BCH_EMBARGO}-block embargo, '
             f'{chain_label(BCH_TPB)})', x,
-            lambda q: doublespendAttack(BCH_EMBARGO, q),
+            lambda q: ref_fn(BCH_EMBARGO, q),
             NEUTRAL_COLOR, '-', 1.2))
         curves.append(make_curve(
-            f'Satoshi, unbounded ({NEW_EMBARGO}-block embargo, '
+            f'{ref_name} ({NEW_EMBARGO}-block embargo, '
             f'{chain_label(NEW_TPB)})', x,
-            lambda q: doublespendAttack(NEW_EMBARGO, q),
+            lambda q: ref_fn(NEW_EMBARGO, q),
             NEUTRAL_COLOR, ':', 1.4))
 
-    # Bounded games: these stop at the simulation horizon (maxDepth, doubled
-    # when parking is on) and apply the parking penalty at each depth. The
-    # unbounded Satoshi baseline above does neither, so part of the vertical
-    # gap to it is the model rather than the schedule.
+    # Bounded games: these stop at finalization and apply the parking
+    # requirement at each depth. The unbounded reference above does
+    # neither, so part of the vertical gap to it is the model rather than the
+    # schedule.
     np_bch = make_curve(
         f'{chain_label(BCH_TPB)}, no parking', x,
-        lambda q: limitedDoubleSpendAttack_iter(
-            q, BCH_EMBARGO, BCH_FIN, False, BCH_TPB),
+        lambda q: ds_success(model, q, BCH_EMBARGO, BCH_FIN, False, BCH_TPB),
         *styles["nopark_bch"], pair="nopark", role="bch")
     np_new = make_curve(
         f'{chain_label(NEW_TPB)}, no parking', x,
-        lambda q: limitedDoubleSpendAttack_iter(
-            q, NEW_EMBARGO, NEW_FIN, False, NEW_TPB),
+        lambda q: ds_success(model, q, NEW_EMBARGO, NEW_FIN, False, NEW_TPB),
         *styles["nopark_new"], pair="nopark", role="new")
     curves += [np_bch, np_new]
 
     park_curves, park_pairs = _parking_curves(
         x, pairs, styles,
-        lambda mode: (lambda q: limitedDoubleSpendAttack_iter(
-            q, BCH_EMBARGO, BCH_FIN, True, BCH_TPB, mode)),
-        lambda mode: (lambda q: limitedDoubleSpendAttack_iter(
-            q, NEW_EMBARGO, NEW_FIN, True, NEW_TPB, mode)),
+        lambda mode: (lambda q: ds_success(
+            model, q, BCH_EMBARGO, BCH_FIN, True, BCH_TPB, mode)),
+        lambda mode: (lambda q: ds_success(
+            model, q, NEW_EMBARGO, NEW_FIN, True, NEW_TPB, mode)),
         BCH_TPB, NEW_TPB)
 
     title = (f'Double-spend attack: {BCH_EMBARGO}-block embargo on '
@@ -1339,6 +1552,201 @@ def verify_parking(keep_going=False):
           "halfblock at 600 ticks and separating at m = N; all rescalings "
           "differ at 60 ticks)")
     return 0
+
+
+DS_TABLE_Q = (0.10, 0.25, 0.33, 0.40, 0.50, 0.60, 0.67, 0.75, 0.90)
+
+
+def verify_double_spend(keep_going=False):
+    """
+    Self-test of doubleSpendRace() and doubleSpendBreakEven() against results
+    obtained another way. Returns the number of failures.
+
+      1. Closed form. If finalization comes one block after the release
+         (finDepth == wait) the attacker wins iff he has need(wait) blocks
+         before the honest network has wait + 1: I_q(need(wait), wait + 1).
+      2. Unbounded limit. Without parking and with finalization far away the
+         race tends to the exact unbounded double spend.
+      3. Monte Carlo of the game as stated, fixed seed, 4.5 sigma.
+      4. Break-even: a case solved by hand, and the threshold property (no
+         gain just below, a gain just above).
+    """
+    import random
+    fails = 0
+    checks = 0
+
+    def check(ok, msg):
+        nonlocal fails, checks
+        checks += 1
+        if not ok:
+            fails += 1
+            print(f"  FAIL double-spend race: {msg}")
+            if not keep_going:
+                sys.exit(1)
+
+    for q in (0.1, 0.33, 0.5, 0.67, 0.9):
+        for tpb, modes in ((600, (STATUS_QUO_MODE,)), (60, PARKING_MODES)):
+            for mode in modes:
+                for z in (1, 2, 3, 4, 5, 8, 10, 39, 40, 41, 100):
+                    got = doubleSpendRace(q, z, z, True, tpb, mode)
+                    want = I_q(penalty_blocks(z, tpb, mode), z + 1, q)
+                    check(abs(got - want) < 1e-9,
+                          f"closed form q={q} wait={z} {mode}@{tpb}: "
+                          f"{got!r} vs {want!r}")
+        for z in (1, 3, 10):
+            got = doubleSpendRace(q, z, z, False, 60)
+            check(abs(got - I_q(z + 1, z + 1, q)) < 1e-9,
+                  f"closed form, no parking, q={q} wait={z}")
+
+    for q in (0.1, 0.25, 0.4):
+        for z in (1, 2, 6):
+            got = doubleSpendRace(q, z, 600, False, 60)
+            want = doubleSpendUnbounded(z, q)
+            check(abs(got - want) < 1e-9,
+                  f"unbounded limit q={q} wait={z}: {got!r} vs {want!r}")
+
+    rnd = random.Random(20270515)
+
+    def simulate(q, wait, fin, tpb, mode, trials):
+        wins = 0
+        for _ in range(trials):
+            m = f = 0
+            while m <= fin:
+                if m >= wait and f >= penalty_blocks(m, tpb, mode):
+                    wins += 1
+                    break
+                if rnd.random() < q:
+                    f += 1
+                else:
+                    m += 1
+        return wins / trials
+
+    for q, wait, fin, tpb, mode, trials in (
+            (0.33, 1, 10, 600, STATUS_QUO_MODE, 40000),
+            (0.50, 3, 10, 600, STATUS_QUO_MODE, 40000),
+            (0.67, 5, 10, 600, STATUS_QUO_MODE, 40000),
+            (0.50, 10, 100, 60, CHIP_MODE, 8000),
+            (0.67, 40, 100, 60, CHIP_MODE, 8000)):
+        want = doubleSpendRace(q, wait, fin, True, tpb, mode)
+        got = simulate(q, wait, fin, tpb, mode, trials)
+        sigma = math.sqrt(max(want * (1 - want), 1e-12) / trials)
+        check(abs(got - want) < 4.5 * sigma + 1e-9,
+              f"Monte Carlo q={q} wait={wait} {mode}@{tpb}: "
+              f"{got:.4f} vs {want:.4f} (sigma {sigma:.4f})")
+
+    # By hand, wait = finDepth = 1 without parking: starting pays as soon as
+    # holding one secret block and trying for a second does, at
+    # X / C = p^2 / (q (1 + p)).
+    for q in (0.25, 0.5, 0.75):
+        pq = 1.0 - q
+        got = doubleSpendBreakEven(q, 1, 1, False, 60)
+        want = pq * pq / (q * (1.0 + pq))
+        check(abs(got - want) < 1e-9, f"break-even by hand q={q}: "
+                                      f"{got!r} vs {want!r}")
+    for q, wait, fin, tpb, mode in ((0.4, 2, 10, 600, STATUS_QUO_MODE),
+                                    (0.5, 10, 100, 60, CHIP_MODE)):
+        x = doubleSpendBreakEven(q, wait, fin, True, tpb, mode)
+        need = _need_table(fin, True, tpb, mode)
+        lo = _ds_value(q, wait, fin, need, max(need), x * 0.999)
+        hi = _ds_value(q, wait, fin, need, max(need), x * 1.001)
+        check(lo == 0.0 and hi > 0.0,
+              f"break-even threshold q={q} wait={wait} {mode}@{tpb}: "
+              f"value {lo!r} below, {hi!r} above")
+
+    if fails == 0:
+        print(f"double-spend race: {checks} checks passed (closed forms, "
+              f"unbounded limit, Monte Carlo, break-even)")
+    return fails
+
+
+def _md_table(header, rows):
+    print(" | ".join(header))
+    print(" | ".join("--" for _ in header))
+    for r in rows:
+        print(" | ".join(r))
+    print()
+
+
+def _fmt_pct(v):
+    if v >= 0.99995:
+        return "100%"
+    if v >= 0.9995:
+        return "99.9%"
+    if v >= 0.995:
+        return f"{100 * v:.1f}%"
+    if v < 0.00005:
+        return "0%"
+    if v < 0.0995:
+        return f"{100 * v:.2f}%" if v < 0.00995 else f"{100 * v:.1f}%"
+    return f"{100 * v:.0f}%"
+
+
+def _fmt_ratio(v):
+    if v > 10000:
+        return "*"
+    if v < 0.995:
+        return f"{v:.2f}"
+    if v < 9.95:
+        return f"{v:.1f}"
+    return f"{v:,.0f}"
+
+
+DS_ROWS_BCH = (1, 2, 3, 4, 5, 6, 8, 10)
+DS_ROWS_NEW = (1, 2, 3, 5, 7, 8, 10, 20, 30, 39, 40, 50, 60, 80, 100)
+
+
+def report_ds_tables(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, bch_mode, new_mode,
+                     configs):
+    """The double-spend tables of security.md, as Markdown."""
+    print("\n" + "=" * 96)
+    print("Double-spend race: tables for security.md (Markdown)")
+    print("=" * 96)
+    qhead = [f"q = {DS_TABLE_Q[0]:.2f}"] + [f"{q:.2f}" for q in DS_TABLE_Q[1:]]
+    sides = (("today's rule", BCH_FIN, BCH_TPB, bch_mode, DS_ROWS_BCH),
+             ("the CHIP's rule", NEW_FIN, NEW_TPB, new_mode, DS_ROWS_NEW))
+
+    for name, fin, tpb, mode, waits in sides:
+        waits = [z for z in waits if z <= fin]
+        print(f"\nSuccess probability, {name} on {chain_label(tpb)}; "
+              f"z = confirmations waited, a = blocks needed at release\n")
+        _md_table(["z", "a"] + qhead, [
+            [str(z), str(penalty_blocks(z, tpb, mode))] +
+            [_fmt_pct(doubleSpendRace(q, z, fin, True, tpb, mode))
+             for q in DS_TABLE_Q] for z in waits])
+    for name, fin, tpb, mode, waits in sides:
+        waits = [z for z in waits if z <= fin]
+        print(f"\nBreak-even X / C, {name} on {chain_label(tpb)} "
+              f"(* above 10,000)\n")
+        _md_table(["z"] + qhead, [
+            [str(z)] +
+            [_fmt_ratio(doubleSpendBreakEven(q, z, fin, True, tpb, mode))
+             for q in DS_TABLE_Q] for z in waits])
+
+    print("\nToday's rule against the CHIP's rule\n")
+    xs = list(np.linspace(0.01, 0.99, 197))
+    rows = []
+    for a, b in configs:
+        ft = lambda q, a=a: doubleSpendRace(q, a, BCH_FIN, True, BCH_TPB,
+                                            bch_mode)
+        fc = lambda q, b=b: doubleSpendRace(q, b, NEW_FIN, True, NEW_TPB,
+                                            new_mode)
+        row = [f"{a} vs {b}"]
+        for q in HEADLINE_Q:
+            row += [f"{ft(q):.4f}", f"{fc(q):.4f}"]
+        ca = {"fn": ft, "ys": [ft(q) for q in xs]}
+        cb = {"fn": fc, "ys": [fc(q) for q in xs]}
+        cr = true_crossings(xs, ca, cb, eps=1e-6)
+        if cr:
+            row += [", ".join(f"{q:.2%}" for q, _y in cr),
+                    ", ".join(f"{y:.4f}" for _q, y in cr)]
+        else:
+            row += ["never", ""]
+        rows.append(row)
+    head = ["Wait"]
+    for q in HEADLINE_Q:
+        head += [f"Today at {q:.0%}", f"CHIP at {q:.0%}"]
+    _md_table(head + ["Curves cross at", "Success at the crossing"], rows)
+
 
 
 # ============================================================
@@ -1842,6 +2250,19 @@ def parse_args(argv=None):
                          "failure means the integer shortcuts disagree with "
                          "the exact rationals and the model output cannot be "
                          "trusted.")
+    ap.add_argument("--ds-model", choices=("race", "stone"), default="race",
+                    help="double-spend model (default: race). 'race' is the "
+                         "exact block-by-block race, in which the attacker "
+                         "wins only once the honest chain has reached the "
+                         "wait and he holds the blocks parking asks at that "
+                         "depth (doubleSpendRace). 'stone' is the port of "
+                         "Stone's limited double spend used up to v1.1.0, "
+                         "kept to reproduce those numbers; see its docstring "
+                         "for how it differs.")
+    ap.add_argument("--ds-tables", action="store_true",
+                    help="print the double-spend success and break-even "
+                         "tables of security.md as Markdown (first pair of "
+                         "rules; always the race model)")
     ap.add_argument("--bch-fin", type=int, default=10)
     ap.add_argument("--bch-tpb", type=int, default=600)
     ap.add_argument("--new-fin", type=int, default=100)
@@ -1895,6 +2316,10 @@ def repro_command(args):
               "--x-targets", *[f"{v:g}" for v in args.x_targets],
               "--y-targets", *[f"{v:g}" for v in args.y_targets],
               "--tol", f"{args.tol:g}"]
+    if args.ds_model != "race":
+        parts += ["--ds-model", args.ds_model]
+    if args.ds_tables:
+        parts.append("--ds-tables")
     if args.continue_on_fail:
         parts.append("--continue-on-fail")
     if args.sweep:
@@ -1934,6 +2359,7 @@ def main():
         print(f"  {curve_label(bch_mode, BCH_TPB)}   vs   "
               f"{curve_label(new_mode, NEW_TPB)}")
     print(f"fork-dies convention: {convention}")
+    print(f"double-spend model: {args.ds_model}")
     if args.continue_on_fail:
         print("continue-on-fail: enabled (verification failures are non-fatal)")
     print("=" * 96)
@@ -1952,6 +2378,7 @@ def main():
         verify_failures += verify_stone(pin_modes, "main",
                                         args.continue_on_fail)
     verify_failures += verify_parking(args.continue_on_fail)
+    verify_failures += verify_double_spend(args.continue_on_fail)
     if verify_failures:
         print("=" * 96)
 
@@ -1965,7 +2392,8 @@ def main():
     for bch_embargo, new_embargo in EMBARGO_CONFIGS:
         series_list.append(build_double_spend(
             BCH_FIN, BCH_TPB, bch_embargo,
-            NEW_FIN, NEW_TPB, new_embargo, args.n_points, pairs))
+            NEW_FIN, NEW_TPB, new_embargo, args.n_points, pairs,
+            args.ds_model))
         print(f"  built: {series_list[-1]['name']}")
 
     if not args.no_plots or args.csv:
@@ -1984,6 +2412,10 @@ def main():
     report_intercepts(series_list, args.x_targets, args.y_targets)
     report_compare(series_list, tol=args.tol)
     report_headline(series_list)
+
+    if args.ds_tables:
+        report_ds_tables(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
+                         pairs[0][0], pairs[0][1], EMBARGO_CONFIGS)
 
     if args.sweep:
         report_sweep(args, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, pairs,

@@ -24,12 +24,13 @@ The refined criteria are each a property that can be checked:
 | c | The requirement never falls with depth | `(D + P)/D` non-decreasing in `d` | rule |
 | d | Accidental escalation: ordinary orphan races resolve before more than a one-block lead is needed | first depth `m` needing a lead above 1; a mutual tie at depth `m` takes `m - 1` deliberate refusals, so at equal hashpower the race gets there with probability `0.5^(m-1)` | rule |
 | e | Chain split by fork matching | Stone model: attacker success at 50% hashpower, and hashpower for 10% success | model |
-| f | Double spend at equal wall-clock time | Stone model, 1 confirmation at 10 minutes against 10 at 1 minute: hashpower below which the candidate beats today | model |
+| f | Double spend at equal wall-clock time | double-spend race, 1 confirmation at 10 minutes against 10 at 1 minute: hashpower below which the candidate beats today | model |
 | g | Partition healing | partition model: longest partition for which the candidate ends in conflicting finalization less often than today, at 50/50 and 60/40 | model |
 | h | Simple, exact arithmetic | inputs read; operations needed on the work values | rule |
 
 "Rule" rows are arithmetic on `P`; "model" rows are results of a model.
-The [Stone](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) models hold the attacker's hashpower share fixed, count every block as equal work, and bound the race by the finalization depth (10 blocks at 10 minutes, 100 at 1 minute; doubled in the double-spend model when parking is on).
+The [Stone](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) fork-matching model and the double-spend race hold the attacker's hashpower share fixed, count every block as equal work, and bound the race by the finalization depth (10 blocks at 10 minutes, 100 at 1 minute).
+In the double-spend race the attacker wins once the honest chain has reached the recipient's wait and he holds the blocks the rule asks at the honest chain's depth ([security.md](./security.md#the-double-spend-race)).
 The abandonment test is keyed on the fork for every rule; Stone's published 0.48 for today's rule keys it on the main chain, and under the fork convention it is 0.40.
 The partition model cuts the network in two for a given time, then lets each side re-test the other's chain under the parking rule until one switches or both finalize (6,000 ticks and 2 hours).
 It has constant hashpower, equal work per block and no difficulty adjustment (50,000 trials per cell; standard error at most 0.22 points), so its percentages compare rules and are not forecasts.
@@ -67,14 +68,14 @@ The two flat ratios are level at 1.125 and 1.031 and step to 2; the parabola and
 | candidate | a: `P/D` at 2 blocks (drift to clear) | b: lock-in, ticks | c: never falls | d: first `m` with lead above 1 (lead) | e: success at 50% / hashpower for 10% | f: beats today below | g: beats today up to, 50/50 / 60/40 | h: inputs; operations |
 |---|---|---|---|---|---|---|---|---|
 | today, 10-minute chain | 1/4 (15.5 h) | 2,400 | no | 3 (2) | 0.4013 / 35.55% | | | count, `W` |
-| unscaled tiers | 1/4 (15.5 h) | 240 | no | 3 (2) | 0.4011 / 37.32% | 66.84% | never / never | count, `W` |
-| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.2345 / 45.37% | 52.01% | never / 50 to 85 min only | `d`, `W` |
-| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2241 / 46.01% | 50.70% | never / 40 to 90 min only | `d`, `W` |
-| fixed half block | 1/4 (15.5 h) | 2,400 | no | 40 (41) | 0.1253 / 49.23% | 43.28% | 80 / 90 min | `d`, `W` |
-| flat ratio 1/32 | 1/32 (2.1 h) | 2,400 | yes | 32 (2) | 0.1308 / 49.05% | 43.39% | 80 / 90 min | `D`, `d`; shift, add |
-| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.1843 / 47.52%** | **46.73%** | **75 / 90 min** | **`D`, `d`; shift, add** |
-| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2065 / 46.16% | 46.89% | 20 / 20 min | `D`, `d`; multiply, divide |
-| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.1535 / 48.22% | 43.79% | 50 / 60 min | `D`, `d`; multiply, divide |
+| unscaled tiers | 1/4 (15.5 h) | 240 | no | 3 (2) | 0.4011 / 37.32% | 67.70% | never / never | count, `W` |
+| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.2345 / 45.37% | 56.98% | never / 50 to 85 min only | `d`, `W` |
+| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2241 / 46.01% | 54.93% | never / 40 to 90 min only | `d`, `W` |
+| fixed half block | 1/4 (15.5 h) | 2,400 | no | 40 (41) | 0.1253 / 49.23% | 45.06% | 80 / 90 min | `d`, `W` |
+| flat ratio 1/32 | 1/32 (2.1 h) | 2,400 | yes | 32 (2) | 0.1308 / 49.05% | 45.25% | 80 / 90 min | `D`, `d`; shift, add |
+| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.1843 / 47.52%** | **48.76%** | **75 / 90 min** | **`D`, `d`; shift, add** |
+| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2065 / 46.16% | 50.51% | 20 / 20 min | `D`, `d`; multiply, divide |
+| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.1535 / 48.22% | 46.30% | 50 / 60 min | `D`, `d`; multiply, divide |
 
 Lower is better in column e, higher in f and g; `m` is in blocks, so today's 3 is 30 minutes and the candidates' `m` is minutes.
 For today and the unscaled tiers the "no" in column c comes from the depth-1 tier (1.5), which is never parked; from depth 2 their multiple rises (1.25, 1.333, 2).
@@ -98,7 +99,7 @@ The parabola is worse than today from about 30 minutes on (12.04% against 5.60% 
 Without its `D/16` floor the parabola also fails criterion a: at two blocks `P/D = (120/2400)² = 1/400`, which 622 seconds of drift clears.
 
 **Fixed half block and flat ratio 1/32.**
-These score best in e and g and worst where a penalty is supposed to act: a one-block lead suffices until the 40th and the 32nd block, so against a double spend they add little to no parking (success at 50% hashpower 0.7374 and 0.7239 for 1 against 10 confirmations; 0.8389 with no parking, 0.5720 for the 1/8 ratio, 0.4143 today).
+These score best in e and g and worst where a penalty is supposed to act: a one-block lead suffices until the 40th and the 32nd block, so against a double spend they add little to no parking (success at 50% hashpower 0.7832 and 0.7753 for 1 against 10 confirmations; 0.8664 with no parking, 0.6730 for the 1/8 ratio, 0.6322 today).
 The fixed half block also fails c and needs a block's work, which has no clean meaning for a span that straddles activation.
 
 <p align="center"><img src="img/fork_attack_plot_all.png" width="560"></img></p>
@@ -112,11 +113,11 @@ Above about 74% all curves coincide.
 
 **Figure:** Double spend at equal wall-clock time: 1 confirmation at 10 minutes against 10 at 1 minute.
 The candidates fan out between 40% and 70% hashpower, the unscaled tiers far to the right; the fixed half block and the 1/32 ratio are one line.
-The CHIP's rule (thick red) crosses today's (solid blue) at 46.73%.
+The CHIP's rule (thick red) crosses today's (solid blue) at 48.76%.
 
 Two further double-spend figures separate less.
-With the confirmation count held at 1 ([figure](img/double_spend_plot_1_1_all.png)) no candidate is visibly better than today: the unscaled tiers coincide with it up to about 57% hashpower, and the rest lie together above it.
-At 10 against 100 confirmations ([figure](img/double_spend_plot_10_100_all.png)) all eight candidates are a single line, because a 100-block embargo is past every candidate's lock-in; they cross today's curve at 66.14%.
+With the confirmation count held at 1 ([figure](img/double_spend_plot_1_1_all.png)) no candidate is visibly better than today: the unscaled tiers coincide with it up to about 48% hashpower, and the rest lie together above it.
+At 10 against 100 confirmations ([figure](img/double_spend_plot_10_100_all.png)) all eight candidates are a single line, because a 100-block embargo is past every candidate's lock-in; they cross today's curve at 66.90%.
 
 <p align="center"><img src="img/partition_split_all.png" width="840"></img></p>
 
@@ -144,7 +145,7 @@ From the models:
 - **Double spend.** At equal wall-clock time it beats today below a crossing hashpower, given under Costs.
 - **Partitions.** It beats today up to 75 minutes at 50/50 (11.67% against 26.02% at 60 minutes), up to 90 minutes at 60/40, and at every duration to 120 minutes at 70/30; it is worse from 80 and 95 minutes at the first two (see Costs).
 
-Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 43.39% to 46.73%; it gives up 0.05 in column e and five minutes at 50/50 in column g.
+Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 45.25% to 48.76%; it gives up 0.05 in column e and five minutes at 50/50 in column g.
 
 The flat shape gives up grading below the lock-in.
 The requirement is 1.125 × `D` at every depth short of 2,400 ticks, where the parabola asked 1.25 × `D` at 20 minutes and 1.56 × `D` at 30, and the lead steps from 5 blocks at `m = 39` to 41 at `m = 40`.
@@ -165,11 +166,11 @@ No share is safe once the partition outlasts the weaker side's own finalization,
 
 | confirmations, 10-minute vs 1-minute | 1 vs 10 | 2 vs 20 | 3 vs 30 | 4 vs 40 | 5 vs 50 | 6 vs 60 | 10 vs 100 |
 |---|---|---|---|---|---|---|---|
-| better than today below | 46.73% | 48.19% | 47.38% | 48.41% | 52.54% | 58.57% | 66.14% |
+| better than today below | 48.76% | 49.98% | 48.59% | 66.22% | 66.30% | 66.36% | 66.90% |
 
-At 50% hashpower and 1 against 10 confirmations the attacker succeeds 0.5720 of the time against today's 0.4143.
-At 67% the rule is worse at every pair, and 1.0000 to four decimals up to 4 against 40 where today gives 0.82 to 0.90.
-At the same confirmation count (1 against 1) it is worse at every hashpower where the two differ, 0.7429 against 0.4143 at 50%; every candidate that keeps the lock-in at 40 minutes is above today here, and only the unscaled tiers, locked in at 4 blocks, match it.
+At 50% hashpower and 1 against 10 confirmations the attacker succeeds 0.6730 of the time against today's 0.6322; from 4 against 40, where both rules ask for double work, the crossing is near two thirds.
+At 67% the rule is worse at every pair: 0.998 or more up to 3 against 30, where today gives 0.85 to 0.92, and 0.80 against 0.75 at 4 against 40.
+At the same confirmation count (1 against 1) it is worse at every hashpower where the two differ, 0.8488 against 0.6322 at 50%; every candidate that keeps the lock-in at 40 minutes is above today here, and the unscaled tiers, locked in at 4 blocks, match it only up to about 48% hashpower (0.9756 against 0.9197 at 67%).
 
 **Any parking rule makes fork matching easier than no parking.**
 On the 1-minute chain the rule gives 0.1843 at 50% hashpower against 0.0796 with no parking; today's gives 0.4013 against 0.2455 on the 10-minute chain.
