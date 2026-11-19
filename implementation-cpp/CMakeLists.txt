@@ -50,6 +50,8 @@ add_executable(parking_finalization_ticks_test
 add_executable(subsidy_ticks_test
     src/block_ticks.cpp
     src/subsidy_ticks_test.cpp)
+add_executable(ftl_test
+    src/ftl_test.cpp)
 add_executable(blockchain_test
     src/blockchain_test.cpp
     src/block_ticks.cpp
@@ -74,6 +76,8 @@ target_compile_options(parking_finalization_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
 target_compile_options(subsidy_ticks_test
     PRIVATE -Wall -Wextra -pedantic -Wshadow)
+target_compile_options(ftl_test
+    PRIVATE -Wall -Wextra -pedantic -Wshadow -Wconversion)
 target_compile_options(blockchain_test PRIVATE -Wall -Wextra -pedantic)
 
 # Link libraries
@@ -101,6 +105,9 @@ target_link_libraries(parking_finalization_ticks_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(subsidy_ticks_test
+    nlohmann_json::nlohmann_json
+    CLI11::CLI11)
+target_link_libraries(ftl_test
     nlohmann_json::nlohmann_json
     CLI11::CLI11)
 target_link_libraries(blockchain_test CLI11::CLI11)

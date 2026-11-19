@@ -16,13 +16,14 @@ reference-computed conveniences, not pins.
 | ABLA cross-check | `abla_pins.py` | independent Python re-derivation |
 | ASERT | `asert_ticks_test` | BCHN golden vectors, tick identities, wrapper |
 | timelocks | `timelock_ticks_test` | locktime, sequence, maturity, exemption |
-| parking, finalization | `parking_finalization_ticks_test` | penalty ramp, finalization walk |
+| parking, finalization | `parking_finalization_ticks_test` | ratio and threshold, seam straddles, finalization walk |
+| future time limit | `ftl_test` | three arms, dead second, seam pair, exhaustive sweep |
 | subsidy | `subsidy_ticks_test` | era structure, totals, shortfall table |
 | BIP-34 | `bip34_test` | shape domain, gates, census, named txid |
 
 ```bash
 for t in ticks_test abla_ticks_test asert_ticks_test timelock_ticks_test \
-         parking_finalization_ticks_test subsidy_ticks_test bip34_test; do
+         parking_finalization_ticks_test ftl_test subsidy_ticks_test bip34_test; do
     ./build/$t || exit 1
 done
 python3 abla_pins.py --json build/tests/abla/abla_ticks.json
@@ -41,9 +42,22 @@ Generators write under `tests/<suite>/<name>.json` in the build tree.
   and must be reproduced exactly; `legacyExact` is the deployed per-block drive
   and no implementation may return less than it. Comparing them as equals is a
   category error, which is why they are separate fields.
+- **The parking suite covers one of two arms.** Its vectors describe a defending
+  branch that already contains `H_a + 1`. A branch still at or below `H_a` takes
+  the legacy count-keyed penalty, whose tiers read the work of individual blocks
+  after the fork point — something the `(span work, tick depth)` signature cannot
+  express, and deployed code upstream already tests.
 - **`bip34` has no per-census-row vectors.** The shape rule never reads the
   coinbase script, so one vector per census row would assert the same boolean
   192,401 times. That coverage is `extras/bip-34/census_sweep.sql` instead.
+- **The `timelock` time-mode rows gate the coinbase exemption by height while
+  holding `blockTime` constant.** A node derives both from the same
+  median-time-past, so a consumer must set its activation gate separately from
+  the cutoff it passes; the rows that pin the exemption therefore use an
+  `nLockTime` far above any cutoff a chain can have near the upgrade.
+- **Every `ftl` vector treats the clock as an input.** The vectors pin the
+  function, not where a node gets its time from. Correctly-clocked nodes still
+  agree; the subjectivity is in the clock, and it is a caller property.
 
 ## Full-chain replay
 
@@ -85,5 +99,7 @@ rejection across 21,583 blocks; the loosened conditions are pinned by
 `bip34_test` and by `timelock_ticks_test`'s coinbase vectors instead.
 
 What the replay does not check: Script and VM execution, sigchecks, parking and
-finalization (linear replay has one tip), the future-time limit (node-local), and
-orphaned blocks (only the active chain is dumped).
+finalization (linear replay has one tip), the future-time limit (it is evaluated
+against the validating node's own clock, which a replay has no access to — its
+arithmetic is pinned by `ftl_test` instead), and orphaned blocks (only the active
+chain is dumped).
