@@ -3921,7 +3921,7 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.1.0 (`<commit>`, Nov 19th)
+- v1.1.0 ([`eee1f05`](https://gitlab.com/0353F40E/fablous/-/commit/eee1f05c1880d9826a9275a2d8245c012e75b7d5), Nov 19th)
     - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
     - Future time limit: `now + 720 s` on the node's own clock, replacing network-adjusted time and the two-hour limit. Rationale: closes timejacking, narrows the band in which time-mode locks can be forced early from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), and the 77,002-block sample holds only two deviations above 461 s (+780 s, +1,850 s).
     - Peer policy: a header refused only as `time-too-new` is not scored, and the headers before it are still fetched.
