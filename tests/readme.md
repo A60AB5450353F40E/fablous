@@ -1,0 +1,89 @@
+# Test Cases
+
+One vector suite per consensus module, plus a full-chain replay.
+
+Every `expected` value is a hand-derived pin, and the generator refuses to emit
+unless the reference reproduces all of them. Fields not named `expected*` are
+reference-computed conveniences, not pins.
+
+## Suites
+
+| Suite | Binary | Pins |
+|---|---|---|
+| ticks mapper | `ticks_test` | four accessors, schedule validation, saturation |
+| ABLA identities | `abla_ticks_test` | scaling, rate identities, edges, lookahead |
+| ABLA equivalence | `abla_equiv` | split blocks vs a pinned 600-tick base |
+| ABLA cross-check | `abla_pins.py` | independent Python re-derivation |
+| ASERT | `asert_ticks_test` | BCHN golden vectors, tick identities, wrapper |
+| timelocks | `timelock_ticks_test` | locktime, sequence, maturity, exemption |
+| parking, finalization | `parking_finalization_ticks_test` | penalty ramp, finalization walk |
+| subsidy | `subsidy_ticks_test` | era structure, totals, shortfall table |
+| BIP-34 | `bip34_test` | shape domain, gates, census, named txid |
+
+```bash
+for t in ticks_test abla_ticks_test asert_ticks_test timelock_ticks_test \
+         parking_finalization_ticks_test subsidy_ticks_test bip34_test; do
+    ./build/$t || exit 1
+done
+python3 abla_pins.py --json build/tests/abla/abla_ticks.json
+```
+
+Generators write under `tests/<suite>/<name>.json` in the build tree.
+
+## Caveats worth knowing before reading a vector file
+
+- **The reject rows are not conformance targets.** They record this reference's
+  construction-time checks. An implementation that accepts a non-conforming
+  schedule voids the guarantees of the mechanisms depending on it rather than
+  producing an invalid consensus state, so a consumer should not score an
+  implementation on those rows.
+- **ABLA lookahead rows carry two numbers.** `expected` is the closed-form bound
+  and must be reproduced exactly; `legacyExact` is the deployed per-block drive
+  and no implementation may return less than it. Comparing them as equals is a
+  category error, which is why they are separate fields.
+- **`bip34` has no per-census-row vectors.** The shape rule never reads the
+  coinbase script, so one vector per census row would assert the same boolean
+  192,401 times. That coverage is `extras/bip-34/census_sweep.sql` instead.
+
+## Full-chain replay
+
+`blockchain_test` replays a raw block stream against the reference and fails if
+any block disagrees. It is the only test driven by chain data rather than by
+hand-derived expectation, and it is sharpest on ABLA: the state comparison is an
+equality, not a bound, so a mistake in any single interval-scaled term surfaces
+at the first block where the interval differs.
+
+It starts from a checkpoint, which must supply the tip's ABLA state, the 11-block
+MTP window, and the prevouts of every coin funded before the checkpoint and spent
+inside the range. `dump_chain.py` collects all of it and writes a ready-to-source
+env file plus the matching command line.
+
+Measured on tempnet, 2026-10:
+
+| Quantity | Value |
+|---|---|
+| Blocks verified | 21,583 (heights 327,900..349,482) |
+| Activation | height 327,988, tick 196,792,800 |
+| Interval change | 327,989, tick 196,792,860 |
+| ABLA and header rows compared | 21,583 each |
+| Subsidy total | 5,596,000,000,000 sats |
+| Fees resolved | 489,305,902 sats, no unresolved inputs |
+| Timelocks | 293,290 checked, 21,494 coinbase-exempt, 0 skipped |
+| Failures | 0 |
+
+The 89:21,494 split between 600-tick and 60-tick blocks makes the subsidy total
+independently checkable: no halving boundary was crossed, so it must equal
+`89 × 2.5e9 + 21,494 × 2.5e8`, and a schedule seeded one block off at activation
+misses it by 2.25 BCH.
+
+**One caveat.** Tempnet was mined under the earlier three-arm shape rule and
+under a locktime-enforcing coinbase predicate. Both current rules are strictly
+looser — the fourth arm is one more conjunct, and the exemption only relaxes
+finality — so a coinbase valid under the tighter rule cannot violate the looser
+one. Passing is therefore partly forced by monotonicity. It covers no false
+rejection across 21,583 blocks; the loosened conditions are pinned by
+`bip34_test` and by `timelock_ticks_test`'s coinbase vectors instead.
+
+What the replay does not check: Script and VM execution, sigchecks, parking and
+finalization (linear replay has one tip), the future-time limit (node-local), and
+orphaned blocks (only the active chain is dumped).
