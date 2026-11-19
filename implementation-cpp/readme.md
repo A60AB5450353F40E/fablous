@@ -50,7 +50,7 @@ interactively, `abla_equiv` re-runs a pinned vector under a finer schedule, and
   equality and `legacyExact` the drive under `>=`.
 - The schedule constructor throws on a malformed schedule, but that is a
   reference choice, not a consensus requirement — the header says so.
-- `CbShape` has no default member initialisers on purpose: an under-specified
+- `CbShape` has no default member initializers on purpose: an under-specified
   call site warns rather than silently meaning `nSequence = 0`.
 - `ftl.h` takes the node's clock as an argument and never reads one. It is
   `constexpr` and pure, so the same header serves a validator, a test, and
