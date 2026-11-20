@@ -1707,32 +1707,34 @@ BCHN carries essentially all of the network's hash, Knuth is an independent chec
 
 ### BCHN
 
-Bitcoin Cash Node implements the CHIP in
-[MR !2184](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/merge_requests/2184) — 175 commits across 191
-files (as of `344220cf`), `cculianu/bitcoin-cash-node:blocktime/proposed1` into `master`, opened 2026-11-04, suite green.
+Bitcoin Cash Node implements the CHIP in [MR !2184](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/merge_requests/2184), `cculianu/bitcoin-cash-node:blocktime/proposed1` into `master`, opened 2026-11-04, suite green, implementing v1.1.0 of this specification.
 
 The milestone is provenance as much as code. The work began on a branch (`blocktime/wip2`) that was not intended as a
 merge candidate, and [tempnet](./tests/readme.md) is what that state was tested on. Moving it into the main repository with CI
-passing is the point at which it became a reviewable change rather than an experiment. It stays in draft while unit
-tests are added, which costs nothing: the signed release for May 2027 typically ships after chipnet activation (often in
-December), so there is more than a month available for final polish.
+passing is the point at which it became a reviewable change rather than an experiment. It stays in draft while review
+continues, which costs nothing: the signed release for May 2027 typically ships after chipnet activation (often in
+December), so there is more than a month available for final polish and unit tests.
 
 ### Knuth
 
-Knuth implements the CHIP in [PR #752](https://github.com/k-nuth/kth/pull/752), a single commit (`7d72f99d`, 97
-files) written against CHIP revision `bf058dfa`. It draws the division of labor this specification asks for: height stays
-the block index, and ticks govern only the timing-dependent rules — ASERT, subsidy, maturity, height-mode locks,
-parking, finalization — while BIP-34 keeps committing the raw height, per
-[Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
-Interval-aware ABLA state is carried through validation, persistence, branch recovery and mining limits, which is the
-part a single-interval implementation never has to face and the mechanism this specification deliberately leaves to
-the node.
+Knuth implements the CHIP across a series of pull requests merged into `master` rather than one, tracked by the
+[`1-minute blocks` label](https://github.com/k-nuth/kth/pulls?q=is%3Apr+label%3A%221-minute+blocks%22), which keeps the
+set current as more land. It draws the division of labor this specification asks for: height stays the block index,
+ticks govern only the timing-dependent rules — ASERT, subsidy, maturity, height-mode locks, parking, finalization —
+and BIP-34 keeps committing the raw height.
 
-It also adds the operational surface a 10x cadence needs: a `tempnet` identity, the `ticks` and `target_time` fields
-from [Recommended API Changes](#recommended-api-changes), and template refresh that does not block on validation.
-Activation reuses the existing upgrade-time setting, matching
-[Activation and tick schedule](#activation-and-tick-schedule). Five pre-existing defects found during review are fixed
-separately and kept out of the PR, which states plainly that its green result is conditional on integrating them.
+Interval-aware ABLA state is carried through validation, persistence, branch recovery and mining limits, the part a
+single-interval implementation never has to face, alongside the operational surface a 10x cadence needs: a `tempnet`
+identity, the `ticks` and `target_time` fields from [Recommended API Changes](#recommended-api-changes), and template
+refresh that does not block on validation. Consensus matches v1.1.0 on every rule; the only gap is the
+weak-subjectivity layer, which competing chain a node selects and when a header is too new to accept, where the
+implementation still follows v1.0.0.
+
+### BCHD
+
+BCHD's port follows the same BCHN merge request and is still a draft pull request with a handful of open decisions; tempnet support was split out to a testing-only branch (`one-minute-blocks-tempnet`), which is not meant to be merged. Consensus matches v1.1.0. Its evidence is the strongest of the three on live chain data: a full tempnet sync from genesis three ways (`--tempnet`, without checkpoints, and pruned) matching BCHN's hash at every height, and a chipnet node run side by side with BCHN across the 2026-11-15 activation, agreeing on every hash through block 332,800, including a two-block reorg at the boundary and three one-block reorgs after it.
+
+Two things it does not carry. Parking is not implemented, so a competing chain is selected by first-seen rather than by the out-work rule; that is an item for parity, not a gap in block validity or finalization, which works in ticks. And mainnet has not been synced: chipnet packs every upgrade into its first ~17,000 blocks, leaving the EDA, the BIP30 exceptions and long stretches of the legacy DAA unexercised. The cost of computing ticks at block-index load is benchmarked (about 0.2 s for 950,000 nodes) but not yet compared against the unpatched node on a real mainnet datadir. `gcash/neutrino` carries its own copy of ASERT and needs the same change before light clients can follow chipnet past activation.
 
 ### Reference Implementation (C++)
 
@@ -1766,7 +1768,7 @@ hand-derived pin, plus a full-chain replay.
 | Full-chain replay, tempnet | 21,583 blocks, 0 failures |
 | Measured stale-block rate | 0.38%, against 0.41% predicted |
 | Block timestamp vs preceding MTP | ~5.6 min median, ~13 min p99 |
-| BCHN, Knuth implementation suites | green at the named heads |
+| BCHN, Knuth implementation suites | green |
 
 The replay is the only test driven by chain data rather than hand-derived
 expectation, and it is the only one that exercises the 600-to-60 tick boundary on

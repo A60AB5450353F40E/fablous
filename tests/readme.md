@@ -2,9 +2,16 @@
 
 One vector suite per consensus module, plus a full-chain replay.
 
-Every `expected` value is a hand-derived pin, and the generator refuses to emit
-unless the reference reproduces all of them. Fields not named `expected*` are
-reference-computed conveniences, not pins.
+Pinned fields do not share a name across files. Most are called `expected*`, but
+`ftl.json` pins `maxTime`, `validTimestamps` and `probes[].valid`; `subsidy.json`
+pins `subsidySats`, `halvingsCount` and `totalSats`; `parking_finalization.json`
+pins `penalty`, `requiredWork`, `slackVsThreshold` and `accept` in `parking`, and
+`candidate` and `finalizedBlock` in `finalization`; the `validation` rows of
+`ticks.json` and `abla_ticks.json` pin `accept`. Every pin is hand-derived, the
+reference is checked against it and never the other way round, and every generator
+refuses to emit on any mismatch. Fields the file does not pin — per-step
+after-states, derived maxima, `configs` echoes, `cumulativeSats` — are
+reference-computed conveniences.
 
 ## Suites
 
