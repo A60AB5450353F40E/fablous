@@ -125,7 +125,7 @@ Due to the asynchronous nature of user actions and the public mempool, two users
 Until a block is mined, neither user knows for certain which transaction will be rejected.
 From one user's perspective, their entire chain of actions could be rolled back once a block confirms — often preventing immediate replay in the next block if another user has spent a dependency UTXO.
 This risk grows as DeFi adoption on BCH increases, threatening reliability for an expanding user base.
-Beyond the cash-to-DeFi friction noted earlier, block times also affect DeFi's internal consistency.
+Beyond the DeFi-to-cash friction noted earlier, block times also affect DeFi's internal consistency.
 Reducing block times from 10 minutes to 1 minute wouldn't eliminate mempool contention, but it would cut the common recovery wait to under 3 minutes, enabling faster retries and improving user experience for all participants.
 
 Architectural choices can also avoid the race, each with its own trade-off.

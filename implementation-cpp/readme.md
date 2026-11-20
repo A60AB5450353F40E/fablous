@@ -33,7 +33,7 @@ forms can be diffed against them and driven in lockstep.
 
 ## Tests and tooling
 
-Every `*_test.cpp` is a self-test by default and a JSON generator under
+Every `*_test.cpp` except `blockchain_test.cpp` is a self-test by default and a JSON generator under
 `--generate`, which re-verifies the reference against hand-derived pins and
 refuses to emit on mismatch. Output layout and what each suite covers are in
 [../tests/readme.md](../tests/readme.md).
@@ -45,7 +45,11 @@ interactively, `abla_equiv` re-runs a pinned vector under a finer schedule, and
 ## Conventions
 
 - Integers in generated JSON are decimal strings, so 64-bit values survive a
-  consumer that parses numbers as doubles. Chainwork is 64-char hex.
+  consumer that parses numbers as doubles. The exceptions are Unix times and
+  durations (`ftl.json`, `parking_finalization.json`) and the integer fields of
+  `asert.json`, and in the `abla_equiv` vectors (`tests/abla/config1-*.json`)
+  the configuration parameters, ticks, `tau`, `cn`/`bn` and deviation counts;
+  these are JSON numbers and all fit a double. Chainwork is 64-char hex.
 - Where a vector carries both a bound and a drive, `expected` is the bound under
   equality and `legacyExact` the drive under `>=`.
 - The schedule constructor throws on a malformed schedule, but that is a

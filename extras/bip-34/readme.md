@@ -16,14 +16,14 @@ His dataset ships here as [darosior.csv](./darosior.csv).
 ## Census scope: int64, loosest rules
 
 The guard must hold under the loosest plausible coinbase-script rules, not just today's.
-The coinbase scriptSig is never executed, so Script's integer width and minimality rules do not constrain it; the commitment's only purpose is to encode the block index as bytes, and a future consensus could encode it wider (BCH's bigint CHIP already made Script integers 64-bit) or relax minimality.
+The coinbase scriptSig is never executed, so Script's integer width and minimality rules do not constrain it; the commitment's only purpose is to encode the block index as bytes, and a future consensus could encode it wider (BCH's Bigger Script Integers CHIP already made Script integers 64-bit) or relax minimality.
 
 The collidable census is every pre-BIP-34 coinbase whose first push names a future height at or beyond BIP-34 enforcement, under that loosest reading. Two conditions, both required:
 
 - `height_push > height` — the named height had not been mined when the coinbase was created, so the coinbase could one day be reproduced byte for byte.
 - `height_push >= 227,931` — and that height is one where BIP-34 makes the height push mandatory, so a duplicate would have to commit the same height in the minimal encoding.
 
-Inside the census window the first condition follows from the second, because `height < 227,931 <= height_push`. It is stated and tested anyway, because it is the condition the argument actually turns on, and because it is what excludes the one pre-activation coinbase that is future-dated but names a height below enforcement (height 209,920, pushing 209,921 — see [Shape-rule coverage](#shape-rule-coverage)).
+Inside the census window the first condition follows from the second, because `height < 227,931 <= height_push`. It is stated and tested anyway, because it is the condition the argument actually turns on. The second condition, by contrast, does real work: it is what excludes the one pre-activation coinbase that is future-dated but names a height below enforcement (height 209,920, pushing 209,921 — see [Shape-rule coverage](#shape-rule-coverage)).
 
 That set is **192,401 rows**.
 
@@ -115,7 +115,7 @@ ORDER BY n DESC;
 
 | opcode | n | Reason darosior drops them |
 |---|---|---|
-| 05 | 1421 | 5-byte push: non-minimal or value >= 2^32 |
+| 05 | 1421 | 5-byte push: non-minimal or value >= 2^31 |
 | 07 | 1063 | 7-byte push: value >= 2^48 |
 | 06 | 889 | 6-byte push: non-minimal or value >= 2^40 |
 | 04 | 5 | 4-byte push: value in \[2^31, 2^32) |
@@ -187,7 +187,7 @@ Measured on the shipped dataset:
 | Matching the forbidden shape | 224,110 |
 | — collidable | 192,401 |
 | — over-covered (no parsed push, or push below enforcement) | 31,709 |
-| — matching neither (version-2 or non-final sequence) | 3,821 |
+| Not matching the forbidden shape (version-2 or non-final sequence) | 3,821 |
 
 Over-coverage is therefore 14.1% of the shape-matching set, and 20,849 of it is coinbases with no parseable first-push height at all; the other 10,860 name a height below enforcement, where a duplicate would be legal whatever its script.
 That is a margin rather than a cost: the shape rule never reads `height_push`, so a row the census misclassified as non-collidable is still rejected by shape, and the rule cannot silently lose coverage if the census arithmetic is ever revisited.
@@ -225,4 +225,4 @@ Neither covers byte-identical TXID collisions, which additionally require the hi
 `height_push` is the parsed first-push script number.
 A byte-identical TXID collision additionally requires the historical first push to be the minimal script-number encoding of the future height, because BIP-34 commits the minimal encoding.
 The census is therefore a necessary-condition superset, deliberately: it must cover the loosest plausible coinbase-script rules, not just today's.
-This is also why the census's minimum hazardous height (490,897, from `v_histogram`) is a much lower figure than the first actually reachable collision (1,983,702): the former is the loosest reading's floor, the latter is the one row where the minimal encoding lines up.
+Note also that the census's minimum hazardous height (490,897, from `v_histogram`) is a much lower figure than the first actually reachable collision (1,983,702): the former has already been mined (block 176,684 pushes it minimally, and it is in darosior's set too), the latter is the lowest hazardous height still ahead of the chain.
