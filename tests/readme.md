@@ -22,14 +22,15 @@ reference-computed conveniences, not pins.
 | BIP-34 | `bip34_test` | shape domain, gates, census, named txid |
 
 ```bash
+# run from implementation-cpp/
 for t in ticks_test abla_ticks_test asert_ticks_test timelock_ticks_test \
          parking_finalization_ticks_test ftl_test subsidy_ticks_test bip34_test; do
     ./build/$t || exit 1
 done
-python3 abla_pins.py --json build/tests/abla/abla_ticks.json
+python3 src/abla_pins.py --json ../tests/abla/abla_ticks.json
 ```
 
-Generators write under `tests/<suite>/<name>.json` in the build tree.
+Generators write to stdout, or to the path given with `--out`; `implementation-cpp/generate_test_vectors.sh` writes them under `tests/<suite>/<name>.json` in the repository.
 
 ## Caveats worth knowing before reading a vector file
 
@@ -88,7 +89,7 @@ Measured on tempnet, 2026-10:
 The 89:21,494 split between 600-tick and 60-tick blocks makes the subsidy total
 independently checkable: no halving boundary was crossed, so it must equal
 `89 × 2.5e9 + 21,494 × 2.5e8`, and a schedule seeded one block off at activation
-misses it by 2.25 BCH.
+misses it by 22.5 BCH.
 
 **One caveat.** Tempnet was mined under the earlier three-arm shape rule and
 under a locktime-enforcing coinbase predicate. Both current rules are strictly

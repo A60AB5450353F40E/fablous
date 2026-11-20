@@ -15,7 +15,7 @@
 The CHIP proposes reducing Bitcoin Cash's block target time from 10 minutes to 1 minute to enhance transaction speed, reliability, and user experience.
 It delivers faster confirmations, with 95% of single-confirmation transactions clearing in under 3 minutes, compared to 25% exceeding 14 minutes today.
 By shortening confirmation times, it reduces risks for zero-confirmation (0-conf) transactions, promoting wider 0-conf adoption.
-It improves multi-confirmation reliability, providing frequent progress updates and lower completion time variance, with a 60-minute target (60 x 1-minute confirmations) completing in under 73 minutes 95% of the time, versus a 20% chance of exceeding 79 minutes for a 60-minute target (6 x 10-minute confirmations) today.
+It improves multi-confirmation reliability, providing frequent progress updates and lower completion time variance, with a 60-minute target (60 x 1-minute confirmations) completing in under 74 minutes 95% of the time, versus a 20% chance of exceeding 79 minutes for a 60-minute target (6 x 10-minute confirmations) today.
 Modern networking ensures orphan rates stay below a tolerable 2%, maintaining scalability, security, and decentralization.
 The proposal introduces a "tick" system to measure block height with fine-grained units, enabling easy future target block time adjustments while ensuring forward compatibility with consensus rules, such as the original 21M halving schedule, transaction locktimes, difficulty adjustment algorithm, and adaptive blocksize limit algorithm.
 This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain for both cash and DeFi applications.
@@ -212,7 +212,7 @@ As users and merchants get used to faster confirmations, it could reinforce 0-co
 <p align="center"><img src="img/1conf-wait.png"></img></p>
 
 Take a practical example: A user swaps tokens on a BCH DeFi app for $1,000 in BCH, then wants to buy a laptop from an online store requiring 1-conf.
-Today, there is a 25% chance they get "lucky" and wait 20+ minutes for that confirmation, long enough to get annoyed and complain on social media.
+Today, there is a 25% chance they get "lucky" and wait 14+ minutes for that confirmation, long enough to get annoyed and complain on social media.
 With 1-minute blocks, wait times under 3 minutes become the norm, fast enough to keep the transaction seamless.
 This fluidity between DeFi and cash not only retains users but also attracts merchants, who see BCH as both quick and reliable.
 
@@ -290,7 +290,7 @@ Main beneficiaries:
 ### Blockchain Time Granularity
 
 BCH's "clock" only ticks when a block is mined, meaning clock precision is tied to target block time.
-Shortening the target block time would improve granularity for smart contract applications that use locktime; for example, a smart contract locking funds for 1 hour shifts from approximately 6 blocks (10% chance of exceeding 90 minutes) to approximately 60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
+Shortening the target block time would improve granularity for smart contract applications that use locktime; for example, a smart contract locking funds for 1 hour shifts from approximately 6 blocks (10% chance of exceeding 93 minutes) to approximately 60 blocks (10% chance of exceeding 70 minutes), making timeouts more predictable.
 
 A 1-minute block clock also matches the cadence BCH DeFi already runs on off-chain: the oracle services underpinning it (General Protocols' oracles, Moria, and Paryon) all publish time signals at 1-minute intervals by independent design choices. They could run faster or slower, but converged on 1 minute as a practical trade-off. Aligning the chain's clock with these feeds means MTP advances on the same 1-minute cadence as the oracle time feeds contracts already consume, making chain-native time a more practical alternative for contracts that would otherwise reach for an external oracle.
 
@@ -306,7 +306,7 @@ Main beneficiaries:
 
 When mempool overflows, the lowest fee rate transactions are evicted and the minimum relay fee is temporarily raised.
 This fee decays back to the floor value over time, but the decay algorithm only advances after a block is mined.
-With 10-minute blocks, a 40-minute outlier block (which occurs ~5% of the time) can delay fee decay by 40 minutes.
+With 10-minute blocks, a 40-minute outlier block (which occurs ~2% of the time) can delay fee decay by 40 minutes.
 With 1-minute blocks, such delays are capped at the occasional slow block of a few minutes, making fee recovery more consistent.
 Additionally, occasional reorgs cause fewer disruptions: smaller blocks mean fewer transactions re-entering the mempool at once when a block is orphaned.
 
@@ -562,7 +562,7 @@ This is what makes the change a pure re-expression on the pre-activation chain.
 Because 1 minute divides 10 minutes, and every later target time likewise divides 600, the alignment carries forward: the halving count is keyed to the 600-tick chunk, not to the raw end tick.
 The distinction only matters once a block interval shorter than 600 ticks is in force.
 A 600-tick chunk then holds several blocks — ten, at a 1-minute target — but only the last of them ends on the chunk boundary, so keying `halvings` to the raw end tick would assign the other nine blocks the previous era's (doubled) subsidy and mint more than the schedule allows.
-Keying on the chunk gives every block in a chunk the same era, and the era's block count is exactly the ideal 210,000.
+Keying on the chunk gives every block in a chunk the same era, and the era's chunk count is exactly the ideal 210,000.
 The [schedule constraints](#schedule-constraints) guarantee this is well defined: because `tau` divides 600 and every entry height sits on the 600-tick grid, each block's interval lies wholly within one chunk and every multiple of 600 is a block end tick.
 No separate alignment rule is therefore needed, and future target time changes satisfy the requirement automatically as long as they satisfy the schedule constraints.
 
@@ -748,7 +748,7 @@ The value is <code>GetBlockIntervalTime(n<sub>0</sub>)</code> from the schedule,
 
 The intent of the scaling factors is that the algorithm's behavior over a fixed wall-clock period is unchanged across target time changes, modulo discretization granularity.
 
-Consider two consecutive blocks at target time t<sub>n-1</sub> = 600 (the original 10-minute case), versus 10 consecutive blocks at target time t<sub>n-1</sub> = 60 (the new 1-minute case).
+Consider one block at target time t<sub>n-1</sub> = 600 (the original 10-minute case), versus 10 consecutive blocks at target time t<sub>n-1</sub> = 60 (the new 1-minute case).
 Both cover 10 minutes of wall-clock time.
 
 If each of the 10 small blocks has the same throughput as one large block (i.e. each small block is 1/10th the size), then:
@@ -828,7 +828,7 @@ For convenience, restated for the base target block time t<sub>0</sub>:
 
 At a 1-minute target time, individual per-block rates are 1/10th of the above values, but per-unit-time rates (and therefore per-year extremes and half-life in wall-clock terms) are near-identical, with some minor differences due to integer arithmetic.
 
-One such difference is visible on chipnet (the 2 MB-floor network with a dynamic configuration): at its scale ten full 60-tick blocks grow the internal state about 25% slower than one full 600-tick block, because each per-block step truncates the ~1.3-internal-unit quotient to 1.
+One such difference is visible on chipnet (the 2 MB-floor network with a dynamic configuration): at its scale ten full 60-tick blocks grow the internal state about 23% slower than one full 600-tick block, because each per-block step truncates the ~1.3-internal-unit quotient to 1.
 It is accepted as a low-throughput artifact — chipnet is a test surface, not a high-TPS chain — and `INTERNAL_SCALING_FACTOR` is the documented remedy should a future network need finer response.
 
 #### Implementation Notes
@@ -1025,7 +1025,7 @@ That is a legitimate worst case when the future interval is genuinely unknown, a
 On a chain running 60-tick blocks the answer over-estimates the in-force per-block limit, and the over-estimate has two sources that compound.
 The first is the readback unit: the same internal sum expressed at 600 ticks per block is ten times the figure expressed at 60.
 The second is growth: the control step is `floor(epsilon * G / D)` with `G` proportional to `interval`, so a 600-tick block adds roughly ten times as much to `epsilon` as a 60-tick one, and the same `count` therefore spans ten times the ticks and leaves the internal state further along.
-At `count = 1` only the first source is present, because that single transition responds to the tip's stored block size and stored interval either way: the same 60-tick tip reads 32,000,189 bytes at 600 against 3,200,018 at 60, exactly the interval ratio.
+At `count = 1` only the first source is present, because that single transition responds to the tip's stored block size and stored interval either way: the same 60-tick tip reads 32,000,189 bytes at 600 against 3,200,018 at 60, the interval ratio up to integer truncation.
 For larger counts both sources apply, so the gap exceeds that ratio and widens with the count and with how far the state has already grown.
 Reading back at the chain's own interval costs nothing and is strictly tighter, so the base-interval call is a deliberate choice rather than a requirement.
 
@@ -1159,7 +1159,7 @@ Tick-based locks in new transaction or input fields are out of scope and would r
 
 A coinbase transaction is always final under both predicates: neither constrains it, whatever its `nLockTime` and whatever the `nSequence` of its single input. This is a scope restriction on the two predicates rather than a condition inside either of them, and an implementation satisfies it by returning "final" without reading the fields. The effect is a relaxation of consensus rules currently enforced on coinbase transactions. Coinbase maturity is a separate rule and is unaffected, because it reads the height of a spent output and a coinbase transaction spends none. The exemption is part of the tick-normalized rule and applies to blocks after `H_a`; blocks at or before `H_a` are validated under the pre-activation rules, under which every historical coinbase already passes. The mempool never holds a coinbase, so the mempool forms of both predicates are unchanged.
 
-The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own validation applies its finality test to coinbases too, and passes only because BIP-54 stamps `nLockTime = height - 1`, below the raw height the test compares against. Under tick normalization that stamp fails from the second block after `H_a`: a coinbase in block `H_a + 2` carrying `nLockTime = H_a + 1` names the boundary `600 * (H_a + 1) = T(H_a) + 600`, while the block's own tick is `T(H_a) + 120`, so the lock is not cleared. BIP-54 requires the stamp, paired with a non-final input sequence so the lock actually binds, and BTC-side mining software now emits both — ckpool's [`stratisfier`](https://github.com/ckolivas/ckpool/commit/f720ea3016d18344fa88828aa1cb93e6751ab1aa) started setting it in June 2026, and 849 BCH coinbases between heights 954,246 and 976,199 already carry `nLockTime = height - 1` with non-final `nSequence` — so without this exemption those templates would begin producing invalid blocks at activation.
+The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own validation applies its finality test to coinbases too, and passes only because BIP-54 stamps `nLockTime = height - 1`, below the raw height the test compares against. Under tick normalization that stamp fails from the second block after `H_a`: a coinbase in block `H_a + 2` carrying `nLockTime = H_a + 1` names the boundary `600 * (H_a + 1) = T(H_a) + 600`, while the block's own tick is `T(H_a) + 120`, so the lock is not cleared. BIP-54 requires the stamp, paired with a non-final input sequence so the lock actually binds, and BTC-side mining software now emits both — ckpool's [`stratifier`](https://github.com/ckolivas/ckpool/commit/f720ea3016d18344fa88828aa1cb93e6751ab1aa) started setting it in June 2026, and 849 BCH coinbases between heights 954,246 and 976,199 already carry `nLockTime = height - 1` with non-final `nSequence` — so without this exemption those templates would begin producing invalid blocks at activation.
 
 The exemption carries no security cost. `nLockTime` and the coinbase input's `nSequence` are miner-chosen fields on a transaction with no counterparty and no funding coin. A coinbase is valid at exactly one block height (BIP-34), so no locktime value can name a release condition that means anything: a lock in the past is already inert, and a lock in the future would, under the pre-exemption rule, make the coinbase non-final in the single block where it could ever appear. The field carries no protection to give up.
 
@@ -1305,7 +1305,7 @@ A miner escapes by changing any one of the four: version 2, a non-zero locktime,
 
 On every other network the forbidden shape is invalid from height `H_a + 1`, with no TXID ban. BIP-34 activated on the public test networks early — height 2 on testnet4, chipnet and scalenet, 21,111 on testnet3 — so their coinbases already commit their own heights and there is nothing to collide with. Regtest carries the rule too, so harnesses can exercise both the rejecting and the escaping shapes. On all of them the purpose is template testing, where a mistake costs nothing.
 
-**Why the one height is banned by TXID.** The shape rule pairs a condition on the miner's template with a condition on the block's value, and the second is attacker-controlled unless the template already escapes the shape: anyone can offer enough fee to trick an unprepared miner into mining a block the rule rejects. The exposure does not shrink with time — 53.7% of blocks in the 300,000s match the shape, and 70.4% of the last 76,258. The escaped-by-default ~30% is a real deterrent, since the attacker's ~22 BCH then lands in a valid block and is paid, but it is not a guarantee. Pushing the shape rule out to 3,708,179 keeps it clear of every collidable height for as long as possible; a TXID ban has no such weakness, since the transaction would have to match the old one exactly, including output scripts the miner controls.
+**Why the one height is banned by TXID.** The shape rule pairs a condition on the miner's template with a condition on the block's value, and the second is attacker-controlled unless the template already escapes the shape: anyone can offer enough fee to trick an unprepared miner into mining a block the rule rejects. The exposure does not shrink with time — 53.7% of blocks in the 300,000s match the shape, and 70.4% of the last 76,258. The escaped-by-default ~30% is a real deterrent, since the attacker's ~25 BCH then lands in a valid block and is paid, but it is not a guarantee. Pushing the shape rule out to 3,708,179 keeps it clear of every collidable height for as long as possible; a TXID ban has no such weakness, since the transaction would have to match the old one exactly, including output scripts the miner controls.
 
 **Retirement.** Two paths, either of which lets the shape rule be dropped before it ever fires.
 
@@ -1331,14 +1331,14 @@ This is because inflow (transactions broadcast by users) is typically lower than
 
 Multiple scenarios can cause excess growth:
 
-1. Mining variance: new transactions are created at a rate below network's current capacity but the next block is taking too long (~5% chance for the next block taking 40 minutes) so mempool accumulates enough transactions to fill 1 to 4 blocks.
+1. Mining variance: new transactions are created at a rate below network's current capacity but the next block is taking too long (~2% chance for the next block taking 40 minutes) so mempool accumulates enough transactions to fill 1 to 4 blocks.
 2. Burst of activity: a sudden inflow of a great number of transactions creates a bigger backlog but inflow subsides and mempool is cleared after a number of blocks.
    This could be organic (popular token mint, large business batch operation) or adversarial (spam attack), or a side-effect of a reorg returning transactions from orphaned blocks.
 3. Steady-state increase in inflow: network's usage pattern has changed, current capacity can't accommodate the inflow.
 
 Nodes don't have infinite RAM so they have to limit their mempool size else they would crash on overflow.
-The current limit hasn't been changed [since Bitcoin Core days](https://github.com/bitcoin/bitcoin/pull/6722), and is [set to 300 MB](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-910d89612d74e91ae70ed40289b3910b1c1a09b1f5a1bb0b15849f70760cbba2R55).
-This doesn't map to 300 MB worth of blocks, because the in-memory data structures include some overheads, and [the relationship is ~3.2x](https://bitcoincashresearch.org/t/discussion-of-default-dynamic-size-limit-default-mempool-of-320mb-serialized-mempool-of-100mb/1284/2), which means the effective size is ~94 MB.
+The limit dates [from Bitcoin Core days](https://github.com/bitcoin/bitcoin/pull/6722), when it was [set to 300 MB](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-910d89612d74e91ae70ed40289b3910b1c1a09b1f5a1bb0b15849f70760cbba2R55); BCHN's default is 320 MB, ten times the 32 MB default block size limit.
+This doesn't map to 320 MB worth of blocks, because the in-memory data structures include some overheads, and [the relationship is ~3.2x](https://bitcoincashresearch.org/t/discussion-of-default-dynamic-size-limit-default-mempool-of-320mb-serialized-mempool-of-100mb/1284/2), which means the effective size is ~100 MB.
 
 What happens if it overflows?
 The lowest fee rate transactions are simply thrown away (evicted), and minimum relay fee is temporarily set to the fee rate of last evicted transaction.
@@ -1355,10 +1355,10 @@ The [base halflife](https://github.com/bitcoin/bitcoin/pull/6722/changes#diff-8a
 For BCH, this means that, after an overflowing burst of transactions, the fee rate will be raised just the same as on BTC.
 However, since the mempool can be cleared in ~30 min (3x 10-minute blocks of 32 MB or 30x 1-minute blocks of 3.2 MB), the minimum relay fee rate will quickly start decaying at the maximum rate (decay resumes after each mined block): halving every 3 hours until it reaches floor value.
 
-If mempool size is kept at 300 MB, the mining variance scenario resulting in overflow and fee bumps will be mitigated.
+If mempool size is kept at 320 MB, the mining variance scenario resulting in overflow and fee bumps will be mitigated.
 Notably, the decay algorithm would be more responsive with 1-minute blocks.
 Decay resumes after each mined block, so there won't be cases of 40-minute outliers delaying the algorithm.
-However, 300 MB is absurdly small for 2026 hardware and can cause frustrating minimum fee increases even for smaller bursts of activity.
+However, 320 MB is absurdly small for 2026 hardware and can cause frustrating minimum fee increases even for smaller bursts of activity.
 [There's an outstanding BCHN issue to raise the default mempool size](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/issues/518).
 
 With this in mind, we recommend defining and re-implementing it in terms of hours it would take to clear it if mining full blocks, and then set it to 2 hours worth of full blocks.
@@ -1689,7 +1689,7 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 6. **Selfish mining is not made easier.**
   The Eyal–Sirer profitability threshold depends on the attacker's connectivity (&gamma;) and hashpower share, not on block time; any claim that faster blocks lower the threshold is really a claim that they raise &gamma;, which must be shown, not assumed. Reduced variance transfers advantage from the underdog to the favorite — and in sub-majority races, the underdog is the attacker.
 7. **Sniping becomes slightly more plausible but remains rare.**
-  The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Historical data shows only 3 blocks above the 3.4 BCH fee threshold (break-even for a 40% attacker) since height 500,000.
+  The absolute fee threshold drops to 1/10th, but such high-fee blocks remain exceptional. Break-even for a 40% attacker is about 3.3 BCH, and historical data shows only 3 blocks with fees above 3.4 BCH since height 500,000.
 8. **Orphan rate increases modestly but remains tolerable.**
   With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
 9. **ASERT DAA timewarp-resistance properties are unchanged.**
@@ -2059,10 +2059,10 @@ Daily overhead for an 8-peer node (worst case):
 
 | Component | 10-min blocks | 1-min blocks |
 |-----------|---------------|--------------|
-|`inv` (send + receive) | ~86 KB | ~852 KB |
-|`getheaders` (send + receive) | ~90 KB | ~895 KB |
+|`inv` (send + receive) | ~85 KB | ~852 KB |
+|`getheaders` (send + receive) | ~89 KB | ~894 KB |
 |`headers` (send + receive) | ~109 KB | ~1.1 MB |
-| **Total** | ~285 KB/day | ~2.8 MB/day |
+| **Total** | ~284 KB/day | ~2.8 MB/day |
 
 This is negligible for full nodes but contributes to the baseline chatter increase that all participants experience.
 
@@ -2078,13 +2078,13 @@ The net effect on network health is neutral to slightly positive: more frequent 
 
 ### Header Chain Growth
 
-The header chain is currently ~72 MB, growing at ~4.2 MB per year.
+The header chain was ~72 MB in mid-2025, growing at ~4.2 MB per year.
 Post-activation with 1-minute blocks, the growth rate will increase to ~42 MB per year.
-If this CHIP activates in 2026, headers will reach ~244 MB by 2030 and ~412 MB by 2034.
+If this CHIP activates in 2027, headers will reach ~206 MB by 2030 and ~374 MB by 2034.
 
 #### Impact on Nodes
 
-In 2009, Satoshi compared header storage to 2 GB of RAM and projected a 1.2 GB per year growth in typical system RAM capacities.
+In 2008, Satoshi compared header storage to 2 GB of RAM and projected a 1.2 GB per year growth in typical system RAM capacities.
 His predictions held up: modern systems commonly have 16 GB or more.
 With 1-minute blocks and RAM growth continuing at ~1.2 GB per year, header storage will remain trivial for nodes, even if stored entirely in RAM.
 
@@ -2112,7 +2112,7 @@ SPV clients verifying transaction Merkle proofs must download, verify, and store
 
 ##### SPV Client Storage Requirements
 
-Header storage (~72 MB today) is significant for mobile apps, where storage is typically measured in hundreds of megabytes.
+Header storage (~72 MB in 2025) is significant for mobile apps, where storage is typically measured in hundreds of megabytes.
 To mitigate this, solutions already exist:
 
 - Electrum servers [provide header Merkle proofs](https://electrum-cash-protocol.readthedocs.io/en/latest/protocol-methods.html#blockchain-block-header) against a Merkle root of all headers up to a desired height.
@@ -2129,11 +2129,11 @@ Even with storage mitigation, clients must download the full header chain once t
 This requires:
 
 - ~72 MB in 2025
-- ~244 MB in 2030
-- ~412 MB in 2034
+- ~206 MB in 2030
+- ~374 MB in 2034
 
 Per the GSMA's ["The State of Mobile Internet Connectivity Report 2024"](https://www.gsma.com/r/somic/), Sub-Saharan Africa, the region with the lowest bandwidth, averages 15 Mbit/s mobile broadband download speeds, with global trends showing further increases.
-At 15 Mbit/s, downloading 72 MB takes approximately 40 seconds, and downloading 412 MB of headers (by 2034) would take approximately 4 minutes.
+At 15 Mbit/s, downloading 72 MB takes approximately 40 seconds, and downloading 374 MB of headers (by 2034) would take approximately 3 minutes.
 This means that during initial sync, apps must process headers in the background to avoid blocking user activity.
 
 To enable this, apps can temporarily trust a Merkle root from third parties.
@@ -2160,8 +2160,8 @@ After initial sync, clients can easily maintain an up-to-date root on each start
 Initial header sync must complete in reasonable time without CPU bottlenecks.
 Even low-power 32-bit embedded CPUs handle SHA256 efficiently.
 Per Cuellar's ["Performance Analysis of Cryptographic Hash Function on 32-Bits Embedded Systems" (2023)](https://www.ripublication.com/ijde23/v18n1p07.pdf), 100,000 SHA256 iterations take 19 seconds on a 48 MHz, 128 KB RAM chip.
-For approximately 1 million headers (by 2030), that is approximately 2 million SHA256 operations.
-At 100,000 per 19 seconds, this would take approximately 380 seconds (~6 minutes) on the referenced 48 MHz chip.
+For approximately 2.6 million headers (by 2030), that is approximately 5.2 million SHA256 operations.
+At 100,000 per 19 seconds, this would take approximately 990 seconds (~16 minutes) on the referenced 48 MHz chip.
 This confirms that even resource-constrained devices can trustlessly verify header roots in the background.
 
 ### Light Wallet Architectures
@@ -2568,7 +2568,7 @@ Both blocks will race to be first-seen by the remaining 40%, with some joining u
 The actual orphan loss rate will therefore be lower than the formula predicts, especially for pools with good network connectivity.
 
 At Bitcoin's small block size the effect of bandwidth is minimized and network latency dominates.
-For the same conditions, the 60s column shows our proposed target holding the network orphan race rate to 0.38% and the largest-to-smallest gap to 0.19%.
+For the same conditions, the 60s column shows our proposed target holding the network orphan race rate to 0.32% and the largest-to-smallest gap to 0.19%.
 Because the block size is held at BTC's small baseline, shortening the interval also raises throughput — 10x, 10x, then 3x from 6s to 2s — so this progression doubles as an illustration of the alternative growth path (shrink time at fixed size), which runs into the speed-of-light floor rather than the constant-throughput rescaling this CHIP takes.
 BCH plans to scale, so we will need to examine the impact of bigger blocks as well — the 60s column is a latency-heavy reading, distinct from the Impact Assessment's larger-block rows that add the network bandwidth component back in.
 
@@ -2604,7 +2604,7 @@ Substituting `block_cost / base_block_revenue = 1 - base_block_margin`, we get:
 This quantifies margin impacts for various base margins and orphan rates.
 For example:
 
-- A 4% base margin miner with a 2% orphan rate loses 1.96 percentage points (51% relative drop).
+- A 4% base margin miner with a 2% orphan rate loses 1.96 percentage points (49% relative drop).
 - A 40% base margin miner loses 1.22 percentage points (3% relative drop).
 
 **Table: Adjusted Gross Margin as Function of Orphan Rate**
@@ -2629,7 +2629,7 @@ Company | Share of Production | Cost of Production / Bitcoin | Current Bitcoin P
 -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | --
 ||  |  |  |  | (2% orphan rate) |  | (5% orphan rate) |  | (10% orphan rate) |
 CleanSpark | 12.40% | 33,925 | 68000 | 50.11% | 49.09% | -1.02% | 47.48% | -2.63% | 44.57% | -5.54%
-Comint | 0.90% | 37,975 | 68000 | 44.15% | 43.01% | -1.14% | 41.22% | -2.94% | 37.95% | -6.21%
+Cormint | 0.90% | 37,975 | 68000 | 44.15% | 43.01% | -1.14% | 41.22% | -2.94% | 37.95% | -6.21%
 Cipher | 5.50% | 38,622 | 68000 | 43.20% | 42.04% | -1.16% | 40.21% | -2.99% | 36.89% | -6.31%
 Marathon | 20.60% | 46,364 | 68000 | 31.82% | 30.43% | -1.39% | 28.23% | -3.59% | 24.24% | -7.58%
 TerraWulf | 5.30% | 47,573 | 68000 | 30.04% | 28.61% | -1.43% | 26.36% | -3.68% | 22.27% | -7.77%
@@ -2639,9 +2639,9 @@ Bitfarms | 5.60% | 50,697 | 68000 | 25.45% | 23.92% | -1.52% | 21.52% | -3.92% |
 Hive | 3.40% | 51,173 | 68000 | 24.75% | 23.21% | -1.54% | 20.78% | -3.96% | 16.38% | -8.36%
 IREN | 6.10% | 53,724 | 68000 | 20.99% | 19.38% | -1.61% | 16.84% | -4.16% | 12.22% | -8.78%
 Stronghold | 2.70% | 60,823 | 68000 | 10.55% | 8.73% | -1.83% | 5.85% | -4.71% | 0.62% | -9.94%
-BitDigital | 2.00% | 61,617 | 68000 | 9.39% | 7.54% | -1.85% | 4.62% | -4.77% | -0.68% | -10.07%
+Bit Digital | 2.00% | 61,617 | 68000 | 9.39% | 7.54% | -1.85% | 4.62% | -4.77% | -0.68% | -10.07%
 Argo | 1.80% | 63,649 | 68000 | 6.40% | 4.49% | -1.91% | 1.47% | -4.93% | -4.00% | -10.40%
-HutB | 3.60% | 65,012 | 68000 | 4.39% | 2.44% | -1.95% | -0.64% | -5.03% | -6.23% | -10.62%
+Hut 8 | 3.60% | 65,012 | 68000 | 4.39% | 2.44% | -1.95% | -0.64% | -5.03% | -6.23% | -10.62%
 Bitdeer | 4.80% | 81,014 | 68000 | -19.14% | -21.57% | -2.43% | -25.41% | -6.27% | -32.38% | -13.24%
 | |  |  |  |  |  |  |  |  |  |
 | |  |  | (Max - min) gap: | 69.25% | 70.66% |  | 72.89% |  | 76.94% |
@@ -2945,7 +2945,7 @@ While this CHIP would benefit from it being resolved, we will see that 1-minute 
 
 ##### Block Propagation
 
-Compact Block Relay (CBR) ([BIP-152](https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki)) technology was released in November 2016 ([Bitcoin v0.13.0](https://github.com/bitcoin/bitcoin/releases/tag/v0.13.0)) and is now widely adopted, to the extent that Bitcoin's public [Fast Internet Bitcoin Relay Engine (FIBRE)](https://bitcoin.stackexchange.com/questions/56485/can-someone-please-explain-fibre-to-me-like-im-5-and-why-is-it-useful) network [was shut down in 2022](https://bitcoin.stackexchange.com/questions/118059/is-fibre-still-in-use-in-2023).
+Compact Block Relay (CBR) ([BIP-152](https://github.com/bitcoin/bips/blob/master/bip-0152.mediawiki)) technology was released in August 2016 ([Bitcoin v0.13.0](https://github.com/bitcoin/bitcoin/releases/tag/v0.13.0)) and is now widely adopted, to the extent that Bitcoin's public [Fast Internet Bitcoin Relay Engine (FIBRE)](https://bitcoin.stackexchange.com/questions/56485/can-someone-please-explain-fibre-to-me-like-im-5-and-why-is-it-useful) network [was shut down in 2022](https://bitcoin.stackexchange.com/questions/118059/is-fibre-still-in-use-in-2023).
 
 The impact of CBR is evident in block propagation stats ([KIT](https://www.dsn.kastel.kit.edu/bitcoin/index.html#propagation)), which improved rapidly from 2015 to 2019 and later stabilized despite network bandwidth advancements.
 
@@ -3079,7 +3079,7 @@ This section probes how 1-minute blocks hold up under space latency, using orpha
 
 We build on the above expected propagation model (150 ms to 50 ms RTTs, reflecting 2025's typical pings as a future baseline), adding 0.5 * RTT for space-to-Earth latency.
 Space miners sync mempools with an Earth node, mining only pre-overlapped transactions to guarantee 100% overlap on the first hop, capping it at 0.5 * RTT.
-Earth-side overlap varies (0% to 100%), driving propagation differences.
+The share of transactions missing on the Earth side varies (0% to 100%), driving propagation differences.
 
 #### Earth Orbits
 
@@ -3087,12 +3087,12 @@ Geostationary orbit (35,786 km) [is the furthest Earth orbit in use](https://en.
 
 **Table: Earth Orbit Mining Expected Block Propagation (1 minute, 3.2 MB)**
 
-overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
--- |  -- |  -- |  --
-0% |  375 + 120 |  1.02 |  1.69%
-90% |  375 + 120 |  0.55 |  0.91%
-99% |  375 + 120 |  0.50 |  0.83%
-100% |  125 + 120 |  0.25 |  0.41%
+Missing Transactions Factor | Cumulative Latency, ms | Propagation Time, s | Orphan Rate
+-- | -- | -- | --
+0% | 125 + 120 | 0.25 | 0.41%
+1% | 375 + 120 | 0.50 | 0.83%
+10% | 375 + 120 | 0.55 | 0.91%
+100% | 375 + 120 | 1.02 | 1.69%
 
 Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates, likely between 0.41% and 0.83%.
 
@@ -3102,21 +3102,21 @@ The Moon's max distance (406,700 km) yields an RTT of 2.71s (per [Lunar Distance
 
 **Table: Moon Mining Expected Block Propagation (1 minute, 3.2 MB)**
 
-overlap ratio |  cumulative latency, ms |  propagation time, s |  orphan rate
--- |  -- |  -- |  --
-0% |  375 + 1350 |  2.25 |  3.69%
-90% |  375 + 1350 |  1.78 |  2.92%
-99% |  375 + 1350 |  1.73 |  2.84%
-100% |  125 + 1350 |  1.48 |  2.43%
+Missing Transactions Factor | Cumulative Latency, ms | Propagation Time, s | Orphan Rate
+-- | -- | -- | --
+0% | 125 + 1350 | 1.48 | 2.43%
+1% | 375 + 1350 | 1.73 | 2.84%
+10% | 375 + 1350 | 1.78 | 2.92%
+100% | 375 + 1350 | 2.25 | 3.69%
 
-Placing miners on the Moon will still be viable but will have orphan rates slightly above the 2% tolerable threshold.
+Placing miners on the Moon will still be viable but will have orphan rates above the 2% tolerable threshold: 2.43% at best and 3.69% in the worst case.
 
 Considering the complexities of space, expected profit would have to be so high to justify the whole endeavor, and a few percentage points difference in expected revenue will not be an obstacle.
 
 #### Implications
 
 Earth orbit mining thrives with 1-minute blocks, with GEO rates mirroring terrestrial expectations.
-Lunar mining caps at 2.43%, slightly above 2%, trimming margins.
+Lunar mining has a worst case of 3.69% (2.43% at best), above 2%, trimming margins.
 In a future with near-zero lunar energy costs, this might not deter miners, as profit could still justify it.
 For Bitcoin Cash with 1-minute blocks, space hashpower integrates smoothly, with lunar orphans akin to a distant pool's lag.
 
@@ -3144,7 +3144,7 @@ Multiplying propagation times by 2–4x — a severe, sustained degradation — 
 A 1-minute interval also means a transient disruption resolves in minutes, not hours, so the exposure window per event is a fraction of what it would be at 10 minutes.
 The realistic risk profile for 1-minute blocks is therefore low even before any mitigation is considered.
 
-**Not the aggressive end of the field.** Relative to peer chains, 60 seconds is the conservative option: Zcash is moving to 25s, Nervos runs ~10s, and we would merely equal Dogecoin.
+**Not the aggressive end of the field.** Relative to peer chains, 60 seconds is the conservative option: Zcash is proposing 25s, Nervos runs ~10s, and we would merely equal Dogecoin.
 We are not the risky outlier among chains.
 
 **The contingency plan.** If a sustained global degradation occurred, the options, roughly in order of preference:
@@ -3207,7 +3207,7 @@ Cryptocurrency newcomers often make their first purchase on an exchange and atte
 This initial experience shapes their perception of the technology.
 
 Multi-coin wallets, which serve as a common entry point for newcomers, often do not display unconfirmed transactions.
-For these users, a 10-minute average means half wait longer than 10 minutes, and ~5% wait over 30 minutes.
+For these users, a 10-minute average means 37% wait longer than 10 minutes, and ~5% wait over 30 minutes.
 For users accustomed to instant digital payments, this delay feels broken.
 
 Online merchants and payment providers typically require at least one confirmation before crediting a purchase.
@@ -3347,7 +3347,7 @@ Even if unforeseen issues emerge, our conservative margins mean they would manif
 
 Existing networks demonstrate that 60 seconds on a proof-of-work network is proven and not remarkable:
 
-- Dogecoin has operated with 60-second blocks since 2014, with a measured orphan rate of ~0.62% in 2016 ([Gervais, et al., "On the Security and Performance of Proof of Work Blockchains", 2016](https://eprint.iacr.org/2016/555.pdf)), improving to ~0.15% after compact block relay ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)).
+- Dogecoin has operated with 60-second blocks since 2013, with a measured orphan rate of ~0.62% in 2016 ([Gervais, et al., "On the Security and Performance of Proof of Work Blockchains", 2016](https://eprint.iacr.org/2016/555.pdf)), improving to ~0.15% after compact block relay ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)).
 - Zcash reduced its block time from 150 seconds to 75 seconds in 2019.
 - Litecoin continues with 150-second blocks.
 - Nervos operates with 10-second blocks and ~3% orphan rate.
@@ -3646,7 +3646,7 @@ Work-only shares are far simpler: small and verifiable independently of mempool 
 
 There is also a scaling concern analogous to the memory argument for faster blocks.
 With a fixed share rate, outstanding share data scales roughly with `(block_time / share_time) × blocksize`.
-At 10-minute blocks that is about ten times the share-related data of a 1-minute block, which is one reason the proposal is more practical alongside faster blocks than on its own.
+At 10-minute blocks that is about a hundred times the share-related data of a 1-minute block, which is one reason the proposal is more practical alongside faster blocks than on its own.
 
 **Synergies with 1-minute blocks.**
 
@@ -3655,7 +3655,7 @@ Most of the synergies run **Sunlight → faster blocks** — Sunlight's tip visi
 
 - **Memory coupling (faster blocks → Sunlight).**
   This is the main benefit running from faster blocks back to Sunlight, and it is stronger than linear: quadratic.
-  Because this CHIP holds maximum TPS constant (the blocksize limit scales inversely with block time) and Sunlight targets a constant share interval, both the number of outstanding shares and each template's size scale with block time — so outstanding share data scales as approximately `TPS × block_interval² / share_interval`.
+  Because this CHIP holds maximum TPS constant (the blocksize limit scales linearly with block time) and Sunlight targets a constant share interval, both the number of outstanding shares and each template's size scale with block time — so outstanding share data scales as approximately `TPS × block_interval² / share_interval`.
   At 1-second shares, a 600-second block implies roughly 100x the outstanding share data of a 60-second block (600 × 32 MB versus 60 × 3.2 MB), not 10x.
   Keeping even one block-interval of reserve is cheap at 60 seconds and ruinous at 600.
 - **Orphan aftermath (Sunlight → faster blocks).**
