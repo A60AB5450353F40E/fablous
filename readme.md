@@ -6,7 +6,7 @@
         Type: Technical
         Layers: Consensus, Mining, SPV
         Status: Accepted
-        Last Edit Date: 2026-11-19
+        Last Edit Date: 2026-11-20
 
 ## Contents
 
@@ -44,7 +44,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes.
 - The future time limit on a header's timestamp drops from two hours to twelve minutes ahead of the node's own clock, which peer reports no longer adjust. See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 - Header chain growth rises 10x, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
-- Orphan rate rises modestly: 0.41–1.94% across our modeled conditions, against a 2% tolerable threshold.
+- Orphan rate rises modestly: 0.41–1.95% across our modeled conditions, against a 2% tolerable threshold.
 - Partitions heal differently: in the partition model, conflicting finalization at an even split is rarer than today up to 75 minutes and more frequent from 80 (90.5% against 53.4% at 100 minutes). See [Security Analysis](#security-analysis).
 - Coinbase timelock finality is the one rule that widens rather than rescales: a coinbase transaction is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input. Without it, tick normalization would start rejecting BIP-54-stamped templates — which BTC pool software now emits — from the second block after `H_a`. See [Coinbase Exemption](#coinbase-exemption).
 
@@ -66,8 +66,8 @@ This is the baseline improvement; any new users attracted are upside on top of i
 
 **The five questions people often ask**
 
-*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.94%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
-The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case with room to spare.
+*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.95%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
+The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case.
 The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
 *Can light wallets afford 10x more headers?* Headers grow from ~4.2 to ~42 MB/year, but storage is already mitigated by Electrum header merkle proofs, and header pruning via [CHIP-2026-02](https://gitlab.com/0353F40E/mmr) makes it fixed-size.
@@ -2018,8 +2018,8 @@ The tick abstraction is specifically designed to give downstream software a forw
 ### Increased Orphan Rate
 
 As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hashrate by making low-margin hardware unprofitable, prompting miners to shut it down.
-In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.41% and 1.94% with 1-minute blocks.
-From the network's perspective, this translates to purchasing 0.41% to 1.94% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
+In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.41% and 1.95% with 1-minute blocks.
+From the network's perspective, this translates to purchasing 0.41% to 1.95% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
 Even a small increase in price would offset this modest orphan rate impact.
 For example, if the orphan rate increases from approximately 0.1% to approximately 1% and the BCH price is 40,000 USD, a 1% price increase (to 40,400 USD) would offset the impact: the higher price attracts proportionally more mining, but the network receives proportionally less due to orphaning, yielding similar chainwork either way.
@@ -2715,6 +2715,10 @@ The mempool sync state is expressed as a factor (`missing_transactions_factor`, 
 
     (0.5 + isMissingTXs) * round_trip_time + block_size * (0.03 + missing_transactions_factor * 1.02) / peer_bandwidth
 
+Where:
+`isMissingTXs` is 1 if any transaction has to be requested, 0 if the receiver already has them all: the first hop costs 0.5 RTT when nothing is missing and 1.5 RTT when something is.
+`relay_delay` is one relaying node's delay between receiving a block and forwarding it, from the tables above.
+
 The above expressions give us estimated time to transfer to direct peers.
 Normally, reaching other mining nodes will take more than one hop.
 When considering propagation beyond direct peers, we can simply sum individual hop times, and add delays between to account for node relay delays between receiving from one peer and sending to other peers:
@@ -2728,11 +2732,16 @@ When considering propagation beyond direct peers, we can simply sum individual h
 
 If we assume the same `isMissingTXs`, `missing_transactions_factor`, and `relay_delay` for all peers on the path, we can simplify the expression:
 
-    (0.5 + isMissingTXs) * path_round_trip_time + n * block_size * (0.03 + missing_transactions_factor * 1.02) / effective_bandwidth +
-    (n - 1) * relay_delay
+    (0.5 + isMissingTXs) * path_round_trip_time + block_size * (0.03 + missing_transactions_factor * 1.02) * sum_over_hops(1 / peer_bandwidth)
+    + (n - 1) * relay_delay
 
-where `path_round_trip_time = round_trip_time_0 + round_trip_time_1 + ...`, and
-`effective_bandwidth = 1 / (1 / peer_bandwidth_0 + 1 / peer_bandwidth_1 + ...)`.
+where `n` is the number of hops,
+`path_round_trip_time = round_trip_time_0 + round_trip_time_1 + ...`, and
+`sum_over_hops(1 / peer_bandwidth) = 1 / peer_bandwidth_0 + 1 / peer_bandwidth_1 + ...`.
+
+The tables below use one path for every row: four hops of 80 ms (a 320 ms round trip; 150, 80, 50 and 40 ms along the route), each node on a 1 Gbps link shared by three peers, so 41.667 MB/s per peer; 2,300 MB/s for TXID and merkle hashing; a 25 ms internal constant per relay; 192,000 script checks and 1,000,000 UTXO reads per second. A relay costs three times its internal delay as the block crosses four nodes, and the block-level validation terms are charged whenever any transaction is missing, which is one of the two things that separate the 0% row from the rest; the other is the shorter round trip when nothing has to be requested.
+The Tor row in [Censorship Resistance Risk](#censorship-resistance-risk) appends a fifth hop at 10 Mbit/s and a 500 ms round trip, held at 1% missing because the miner chooses that peer and keeps it synced.
+The figures are regenerated by `extras/orphan/orphan_model.py`.
 
 The above assumes unsolicited `block` or `cmpctblock` pushes.
 If the block has to be first requested by peers, then that adds an additional round-trip time (send `headers` or `inv` first, receive `getdata`, and then send `block` or `cmpctblock`).
@@ -2995,15 +3004,15 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 0% | 0.16 | 0.36 | 0.06%
 1% | 0.48 | 1.22 | 0.20%
 10% | 0.48 | 1.73 | 0.29%
-20% | 0.48 | 2.29 | 0.38%
-30% | 0.48 | 2.85 | 0.47%
-40% | 0.48 | 3.41 | 0.57%
-50% | 0.48 | 3.98 | 0.66%
-60% | 0.48 | 4.54 | 0.75%
-70% | 0.48 | 5.10 | 0.85%
-80% | 0.48 | 5.66 | 0.94%
-90% | 0.48 | 6.23 | 1.03%
-100% | 0.48 | 6.79 | 1.13%
+20% | 0.48 | 2.30 | 0.38%
+30% | 0.48 | 2.87 | 0.48%
+40% | 0.48 | 3.44 | 0.57%
+50% | 0.48 | 4.01 | 0.67%
+60% | 0.48 | 4.58 | 0.76%
+70% | 0.48 | 5.14 | 0.85%
+80% | 0.48 | 5.71 | 0.95%
+90% | 0.48 | 6.28 | 1.04%
+100% | 0.48 | 6.85 | 1.14%
 
 Changing the block time to 1 minute would have the following impact.
 
@@ -3013,16 +3022,16 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 -- | -- | -- | --
 0% | 0.16 | 0.25 | 0.41%
 1% | 0.48 | 0.62 | 1.03%
-10% | 0.48 | 0.67 | 1.11%
+10% | 0.48 | 0.67 | 1.12%
 20% | 0.48 | 0.73 | 1.21%
-30% | 0.48 | 0.78 | 1.30%
-40% | 0.48 | 0.84 | 1.39%
-50% | 0.48 | 0.90 | 1.48%
-60% | 0.48 | 0.95 | 1.58%
-70% | 0.48 | 1.01 | 1.67%
-80% | 0.48 | 1.07 | 1.76%
-90% | 0.48 | 1.12 | 1.85%
-100% | 0.48 | 1.18 | 1.94%
+30% | 0.48 | 0.79 | 1.30%
+40% | 0.48 | 0.84 | 1.40%
+50% | 0.48 | 0.90 | 1.49%
+60% | 0.48 | 0.96 | 1.58%
+70% | 0.48 | 1.01 | 1.68%
+80% | 0.48 | 1.07 | 1.77%
+90% | 0.48 | 1.13 | 1.86%
+100% | 0.48 | 1.18 | 1.95%
 
 Because latency dominates when mempools are synced, a reduction of block time to 1 minute (10x) results in about 7x increase in orphan rates for the best case.
 At the edge of full blocks, orphan rate will be below 2% even for the worst case of all mined transactions missing from public mempool.
@@ -3047,27 +3056,28 @@ This means a private announcement requires the miner to sacrifice some profits d
 Tor network has higher latency, but it still has RTT typically under 500 ms ([source](https://metrics.torproject.org/onionperf-latencies.html)).
 It has very low throughput, typically about 10 Mbit/s ([source](https://metrics.torproject.org/onionperf-throughput.html)).
 This means that miners announcing via Tor should pick 1 good clearnet node and maximize mempool sync with it, to avoid having to send a lot of data when block is found.
-Case of 1% missing transactions adds about 850 ms to our considerations in above section's [block propagation analysis](#block-propagation), and case of 0% adds about 330 ms.
+With that peer's mempool fully synced the Tor hop adds about 330 ms to each row of the [Impact Assessment](./readme.md#impact-assessment) table; with 1% of transactions missing on that hop, about 850 ms.
+Every row below keeps that hop at 1% whatever the rest of the path is, because the peer is the miner's to choose and keep synced.
 The impact of this extra delay is shown below.
 
 **Table: Tor Announcement Block Propagation (1 minute, 3.2 MB)**
 
 Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
 -- | -- | -- | --
-0% | 0.16 | 0.58 | 0.96%
-1% | 0.48 | 1.47 | 2.42%
-10% | 0.48 | 1.52 | 2.51%
-20% | 0.48 | 1.58 | 2.60%
-30% | 0.48 | 1.63 | 2.69%
-40% | 0.48 | 1.69 | 2.78%
-50% | 0.48 | 1.75 | 2.87%
-60% | 0.48 | 1.80 | 2.96%
-70% | 0.48 | 1.86 | 3.05%
-80% | 0.48 | 1.92 | 3.14%
-90% | 0.48 | 1.97 | 3.23%
-100% | 0.48 | 2.03 | 3.32%
+0% | 0.41 | 0.57 | 0.95%
+1% | 1.23 | 1.47 | 2.43%
+10% | 1.23 | 1.53 | 2.51%
+20% | 1.23 | 1.58 | 2.60%
+30% | 1.23 | 1.64 | 2.70%
+40% | 1.23 | 1.70 | 2.79%
+50% | 1.23 | 1.75 | 2.88%
+60% | 1.23 | 1.81 | 2.97%
+70% | 1.23 | 1.87 | 3.06%
+80% | 1.23 | 1.92 | 3.16%
+90% | 1.23 | 1.98 | 3.25%
+100% | 1.23 | 2.04 | 3.34%
 
-The Tor table shows the first case in this document where the 2% tolerable orphan rate is exceeded rather than merely approached: from the 1%-missing-transactions row upward, a Tor-announcing miner sits at 2.4–3.3%, versus the clearnet worst case just under 2%.
+The Tor table shows the first case in this document where the 2% tolerable orphan rate is exceeded rather than merely approached: from the 1%-missing-transactions row upward, a Tor-announcing miner sits at 2.43–3.34%, versus the clearnet worst case just under 2%.
 The premium is bounded — it exceeds the threshold only when mempool sync is imperfect and stays a single-digit percentage — so a privacy miner pays a modest, quantifiable cost rather than a prohibitive one.
 
 ### Viability of Space Mining
@@ -3077,7 +3087,7 @@ Launching hardware into space is a non-starter, with costs far outstripping mini
 But in a future with lunar colonization, on-Moon ASIC and solar panel production could make extraterrestrial mining viable.
 This section probes how 1-minute blocks hold up under space latency, using orphan rates to gauge feasibility.
 
-We build on the above expected propagation model (150 ms to 50 ms RTTs, reflecting 2025's typical pings as a future baseline), adding 0.5 * RTT for space-to-Earth latency.
+We build on the above expected propagation model (four hops totalling 320 ms, reflecting 2025's typical pings as a future baseline), adding 0.5 * RTT for space-to-Earth latency: 120 ms from geostationary orbit (a 240 ms round trip) and 1.35 s from the Moon (2.71 s round trip).
 Space miners sync mempools with an Earth node, mining only pre-overlapped transactions to guarantee 100% overlap on the first hop, capping it at 0.5 * RTT.
 The share of transactions missing on the Earth side varies (0% to 100%), driving propagation differences.
 
@@ -3085,16 +3095,24 @@ The share of transactions missing on the Earth side varies (0% to 100%), driving
 
 Geostationary orbit (35,786 km) [is the furthest Earth orbit in use](https://en.wikipedia.org/wiki/List_of_orbits) and has an RTT of approximately 240 ms.
 
-**Table: Earth Orbit Mining Expected Block Propagation (1 minute, 3.2 MB)**
+**Table: Block Propagation, Geostationary Orbit (1 minute, 3.2 MB)**
 
-Missing Transactions Factor | Cumulative Latency, ms | Propagation Time, s | Orphan Rate
+Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
 -- | -- | -- | --
-0% | 125 + 120 | 0.25 | 0.41%
-1% | 375 + 120 | 0.50 | 0.83%
-10% | 375 + 120 | 0.55 | 0.91%
-100% | 375 + 120 | 1.02 | 1.69%
+0% | 0.28 | 0.37 | 0.61%
+1% | 0.60 | 0.74 | 1.23%
+10% | 0.60 | 0.79 | 1.31%
+20% | 0.60 | 0.85 | 1.41%
+30% | 0.60 | 0.91 | 1.50%
+40% | 0.60 | 0.96 | 1.59%
+50% | 0.60 | 1.02 | 1.69%
+60% | 0.60 | 1.08 | 1.78%
+70% | 0.60 | 1.13 | 1.87%
+80% | 0.60 | 1.19 | 1.97%
+90% | 0.60 | 1.25 | 2.06%
+100% | 0.60 | 1.30 | 2.15%
 
-Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates, likely between 0.41% and 0.83%.
+Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates: 0.61% with a synced mempool, and 2.15% when every transaction is missing, just above the terrestrial worst case because the space leg adds 120 ms to a path whose remaining delay is a few hundred milliseconds.
 
 #### Moon Mining
 
@@ -3102,21 +3120,29 @@ The Moon's max distance (406,700 km) yields an RTT of 2.71s (per [Lunar Distance
 
 **Table: Moon Mining Expected Block Propagation (1 minute, 3.2 MB)**
 
-Missing Transactions Factor | Cumulative Latency, ms | Propagation Time, s | Orphan Rate
+Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
 -- | -- | -- | --
-0% | 125 + 1350 | 1.48 | 2.43%
-1% | 375 + 1350 | 1.73 | 2.84%
-10% | 375 + 1350 | 1.78 | 2.92%
-100% | 375 + 1350 | 2.25 | 3.69%
+0% | 1.51 | 1.60 | 2.63%
+1% | 1.83 | 1.97 | 3.23%
+10% | 1.83 | 2.02 | 3.32%
+20% | 1.83 | 2.08 | 3.41%
+30% | 1.83 | 2.14 | 3.50%
+40% | 1.83 | 2.19 | 3.59%
+50% | 1.83 | 2.25 | 3.68%
+60% | 1.83 | 2.31 | 3.77%
+70% | 1.83 | 2.36 | 3.86%
+80% | 1.83 | 2.42 | 3.95%
+90% | 1.83 | 2.48 | 4.05%
+100% | 1.83 | 2.53 | 4.14%
 
-Placing miners on the Moon will still be viable but will have orphan rates above the 2% tolerable threshold: 2.43% at best and 3.69% in the worst case.
+Placing miners on the Moon will still be viable but will have orphan rates above the 2% tolerable threshold: 2.63% at best and 4.14% in the worst case.
 
 Considering the complexities of space, expected profit would have to be so high to justify the whole endeavor, and a few percentage points difference in expected revenue will not be an obstacle.
 
 #### Implications
 
-Earth orbit mining thrives with 1-minute blocks, with GEO rates mirroring terrestrial expectations.
-Lunar mining has a worst case of 3.69% (2.43% at best), above 2%, trimming margins.
+Earth orbit mining thrives with 1-minute blocks, with GEO rates within a few tenths of a point of terrestrial expectations.
+Lunar mining has a worst case of 4.14% (2.63% at best), above 2%, trimming margins.
 In a future with near-zero lunar energy costs, this might not deter miners, as profit could still justify it.
 For Bitcoin Cash with 1-minute blocks, space hashpower integrates smoothly, with lunar orphans akin to a distant pool's lag.
 
@@ -3137,7 +3163,7 @@ Parking and finalization are chainwork-scaled — 2,400 ticks and 6,000 ticks re
 A storm that doubles or quadruples latency degrades us; it does not fracture us.
 More frequent blocks also spread confirmed throughput across 10x more points in time, which Jason notes would "meaningfully harden node security and tx censorship resistance" — resilience improves with this change rather than being traded away by it.
 
-**The margin is quantifiable and stays within Satoshi's own anchor.** The worst-case orphan model (1.94% at 1-minute blocks) already includes the fixed terms at issue: full block download, 100% of transactions missing from the peer's mempool, the ~25 ms internal relay constant, and `getblocktxn` / `blocktxn` processing overhead.
+**The margin is quantifiable and stays within Satoshi's own anchor.** The worst-case orphan model (1.95% at 1-minute blocks) already includes the fixed terms at issue: full block download, 100% of transactions missing from the peer's mempool, the ~25 ms internal relay constant, and `getblocktxn` / `blocktxn` processing overhead.
 Multiplying propagation times by 2–4x — a severe, sustained degradation — pushes the worst case to roughly 4–8%, still inside the ~10% Satoshi [reasoned with](https://bitcointalk.org/index.php?topic=134451.msg1432372#msg1432372) as acceptable when he justified the 10-minute choice.
 
 **Base rates.** In the ~17 years since Bitcoin's launch, there has been no catastrophic global network outage, and peer chains running 1-minute or faster blocks — Dogecoin since 2013, and others — have operated continuously under the same class of latency events without fracturing.

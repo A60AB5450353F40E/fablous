@@ -1157,7 +1157,7 @@ Even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not e
 **Bottom line.** Under the Eyal–Sirer assumptions — uniform per-block reward, non-atomic miners, vanilla selfish mining — the threshold is a function of *&gamma;*, connectivity and tie-breaking, not of target block time, and any claim that faster blocks reduce it under those assumptions must demonstrate that faster blocks raise *&gamma;*.
 The uniform-reward assumption is what makes this a *&gamma;*-only statement, and it is the assumption Carlsten et al. relax: in the fee-dominant regime a selfish miner can profit with arbitrarily low hashpower and arbitrarily poor connectivity by choosing which blocks to withhold based on their fee content, so *&gamma;* is no longer the binding constraint.
 That regime is characterized in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking), including its distance from today's regime and the ways this proposal either preserves or improves its properties.
-Until fees dominate, the honest-baseline orphan-rate cost (0.41–1.94%) remains the only item of this class that the CHIP actually changes.
+Until fees dominate, the honest-baseline orphan-rate cost (0.41–1.95%) remains the only item of this class that the CHIP actually changes.
 
 #### The Fee-Dominant Regime: Undercutting and Tie-Breaking
 
