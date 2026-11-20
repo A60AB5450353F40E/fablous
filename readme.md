@@ -1702,7 +1702,7 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 ## Implementations
 
 Implementations appear in order of deployment weight, then independent implementation, then specification authority:
-BCHN carries essentially all of the network's hash, Knuth is an independent check, and the C++ reference below is what
+BCHN carries essentially all of the network's hash, Knuth and BCHD are independent checks, and the C++ reference below is what
 [the specification](#specification) defers to on integer arithmetic.
 
 ### BCHN
@@ -1734,7 +1734,7 @@ implementation still follows v1.0.0.
 
 BCHD's port follows the same BCHN merge request and is still a draft pull request with a handful of open decisions; tempnet support was split out to a testing-only branch (`one-minute-blocks-tempnet`), which is not meant to be merged. Consensus matches v1.1.0. Its evidence is the strongest of the three on live chain data: a full tempnet sync from genesis three ways (`--tempnet`, without checkpoints, and pruned) matching BCHN's hash at every height, and a chipnet node run side by side with BCHN across the 2026-11-15 activation, agreeing on every hash through block 332,800, including a two-block reorg at the boundary and three one-block reorgs after it.
 
-Two things it does not carry. Parking is not implemented, so a competing chain is selected by first-seen rather than by the out-work rule; that is an item for parity, not a gap in block validity or finalization, which works in ticks. And mainnet has not been synced: chipnet packs every upgrade into its first ~17,000 blocks, leaving the EDA, the BIP30 exceptions and long stretches of the legacy DAA unexercised. The cost of computing ticks at block-index load is benchmarked (about 0.2 s for 950,000 nodes) but not yet compared against the unpatched node on a real mainnet datadir. `gcash/neutrino` carries its own copy of ASERT and needs the same change before light clients can follow chipnet past activation.
+Two things it does not carry. Parking is not implemented (BCHD never had it; it does have finalization), so a competing chain is selected as soon as it has more work, with first-seen deciding only ties, rather than by the out-work rule; that is an item for parity, not a gap in block validity or finalization, which works in ticks. And mainnet has not been synced: chipnet packs every upgrade into its first ~17,000 blocks, leaving the EDA, the BIP30 exceptions and long stretches of the legacy DAA unexercised. The cost of computing ticks at block-index load is benchmarked (about 0.2 s for 950,000 nodes) but not yet compared against the unpatched node on a real mainnet datadir. `gcash/neutrino` carries its own copy of ASERT and needs the same change before light clients can follow chipnet past activation.
 
 ### Reference Implementation (C++)
 
@@ -3058,8 +3058,8 @@ This means a private announcement requires the miner to sacrifice some profits d
 Tor network has higher latency, but it still has RTT typically under 500 ms ([source](https://metrics.torproject.org/onionperf-latencies.html)).
 It has very low throughput, typically about 10 Mbit/s ([source](https://metrics.torproject.org/onionperf-throughput.html)).
 This means that miners announcing via Tor should pick 1 good clearnet node and maximize mempool sync with it, to avoid having to send a lot of data when block is found.
-With that peer's mempool fully synced the Tor hop adds about 330 ms to each row of the [Impact Assessment](./readme.md#impact-assessment) table; with 1% of transactions missing on that hop, about 850 ms.
-Every row below keeps that hop at 1% whatever the rest of the path is, because the peer is the miner's to choose and keep synced.
+With that peer's mempool fully synced the Tor hop adds about 330 ms to a row of the [Impact Assessment](#impact-assessment) table; with 1% of transactions missing on that hop, about 850 ms.
+The 0% row below has that hop fully synced, and every other row keeps it at 1% whatever the rest of the path is, because the peer is the miner's to choose and keep synced.
 The impact of this extra delay is shown below.
 
 **Table: Tor Announcement Block Propagation (1 minute, 3.2 MB)**
@@ -3114,13 +3114,13 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 90% | 0.60 | 1.25 | 2.06%
 100% | 0.60 | 1.30 | 2.15%
 
-Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates: 0.61% with a synced mempool, and 2.15% when every transaction is missing, just above the terrestrial worst case because the space leg adds 120 ms to a path whose remaining delay is a few hundred milliseconds.
+Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates: 0.61% with a synced mempool and under 2% with up to 80% of transactions missing. Only the worst rows cross the threshold (2.06% at 90% missing, 2.15% when every transaction is missing), just above the terrestrial worst case because the space leg adds 120 ms to a path whose remaining delay is a few hundred milliseconds.
 
 #### Moon Mining
 
 The Moon's max distance (406,700 km) yields an RTT of 2.71s (per [Lunar Distance](https://en.wikipedia.org/wiki/Lunar_distance)), so 1.35s one-way latency.
 
-**Table: Moon Mining Expected Block Propagation (1 minute, 3.2 MB)**
+**Table: Block Propagation, Moon (1 minute, 3.2 MB)**
 
 Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s | Orphan Rate
 -- | -- | -- | --
@@ -3951,6 +3951,7 @@ See [stakeholders.md](./stakeholders.md).
 
 - v1.1.1 (WIP)
     - Text only: typos, grammar, broken links, spelling and typography. No rule, number or test vector changes.
+    - Orphan-rate model: the propagation and orphan-rate tables are regenerated by `extras/orphan/orphan_model.py`. The simplified multi-hop formula is corrected (bandwidth terms summed over hops), the transfer term now carries the 2% index overhead the earlier spreadsheet left out, and the Tor and space-mining tables are rebuilt on the same model. The modeled range moves from 0.41–1.94% to 0.41–1.95%.
     - Double-spend model ([security.md](./security.md#security-against-double-spend-attack)): the port of Stone's limited double spend is replaced by the exact race, in which the attacker wins only once the honest chain has reached the recipient's wait and may publish as soon as he holds the work parking asks. Success and break-even tables, crossings (about 49% of the hashpower short of the lock-in, about 66% from it on) and figures recomputed, also in [parking.md](./parking.md). No rule or test vector changes.
 - v1.1.0 ([`eee1f05`](https://gitlab.com/0353F40E/fablous/-/commit/eee1f05c1880d9826a9275a2d8245c012e75b7d5), Nov 19th)
     - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2,400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
