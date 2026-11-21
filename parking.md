@@ -99,7 +99,7 @@ The parabola is worse than today from about 30 minutes on (12.04% against 5.60% 
 Without its `D/16` floor the parabola also fails criterion a: at two blocks `P/D = (120/2400)² = 1/400`, which 622 seconds of drift clears.
 
 **Fixed half block and flat ratio 1/32.**
-These score best in e and g and worst where a penalty is supposed to act: a one-block lead suffices until the 40th and the 32nd block, so against a double spend they add little to no parking (success at 50% hashpower 0.7832 and 0.7753 for 1 against 10 confirmations; 0.8664 with no parking, 0.6730 for the 1/8 ratio, 0.6322 today).
+These score best in e and g and worst where a penalty is supposed to act: a one-block lead suffices until the 40th and the 32nd block, so against a double spend they add little to no parking (success at 50% hashpower 0.7832 and 0.7753 for 1 against 10 confirmations; 0.8664 with no parking, 0.6730 for the 1/8 ratio, 0.6322 today; here and in the figures of this file the race ends at finalization's depth gate).
 The fixed half block also fails c and needs a block's work, which has no clean meaning for a span that straddles activation.
 
 <p align="center"><img src="img/fork_attack_plot_all.png" width="560"></img></p>
@@ -117,7 +117,7 @@ The CHIP's rule (thick red) crosses today's (solid blue) at 48.76%.
 
 Two further double-spend figures separate less.
 With the confirmation count held at 1 ([figure](img/double_spend_plot_1_1_all.png)) no candidate is visibly better than today: the unscaled tiers coincide with it up to about 48% hashpower, and the rest lie together above it.
-At 10 against 100 confirmations ([figure](img/double_spend_plot_10_100_all.png)) all eight candidates are a single line, because a 100-block embargo is past every candidate's lock-in; they cross today's curve at 66.90%.
+At 10 against 100 confirmations ([figure](img/double_spend_plot_10_100_all.png)) all eight candidates are a single line, because a 100-block embargo is past every candidate's lock-in; they cross today's curve at 66.90% (66.81% with the aging gate on the real clock, as in the Costs table below).
 
 <p align="center"><img src="img/partition_split_all.png" width="840"></img></p>
 
@@ -166,11 +166,12 @@ No share is safe once the partition outlasts the weaker side's own finalization,
 
 | confirmations, 10-minute vs 1-minute | 1 vs 10 | 2 vs 20 | 3 vs 30 | 4 vs 40 | 5 vs 50 | 6 vs 60 | 10 vs 100 |
 |---|---|---|---|---|---|---|---|
-| better than today below | 48.76% | 49.98% | 48.59% | 66.22% | 66.30% | 66.36% | 66.90% |
+| better than today below | 48.76% | 49.99% | 48.60% | 66.45% | 66.52% | 66.58% | 66.81% |
 
-At 50% hashpower and 1 against 10 confirmations the attacker succeeds 0.6730 of the time against today's 0.6322; from 4 against 40, where both rules ask for double work, the crossing is near two thirds.
-At 67% the rule is worse at every pair: 0.998 or more up to 3 against 30, where today gives 0.85 to 0.92, and 0.80 against 0.75 at 4 against 40.
-At the same confirmation count (1 against 1) it is worse at every hashpower where the two differ, 0.8488 against 0.6322 at 50%; every candidate that keeps the lock-in at 40 minutes is above today here, and the unscaled tiers, locked in at 4 blocks, match it only up to about 48% hashpower (0.9756 against 0.9197 at 67%).
+At 50% hashpower and 1 against 10 confirmations the attacker succeeds 0.6730 of the time against today's 0.6324; from 4 against 40, where both rules ask for double work, the crossing is near two thirds.
+At 67% the rule is worse at every pair: 0.998 or more up to 3 against 30, where today gives 0.87 to 0.93, and 0.82 against 0.79 at 4 against 40.
+At the same confirmation count (1 against 1) it is worse at every hashpower where the two differ, 0.8488 against 0.6324 at 50%; every candidate that keeps the lock-in at 40 minutes is above today here, and the unscaled tiers, locked in at 4 blocks, match it only up to about 48% hashpower.
+These are the figures of [security.md](./security.md#double-spend-today-versus-the-chips-rule), with finalization's aging gate on the real clock. The comparison of the candidates among themselves (criterion f and its figures) ends the race at the depth gate; the two models differ only above half the hashpower, and the crossing criterion f compares, 1 against 10, lies below it.
 
 **Any parking rule makes fork matching easier than no parking.**
 On the 1-minute chain the rule gives 0.1843 at 50% hashpower against 0.0796 with no parking; today's gives 0.4013 against 0.2455 on the 10-minute chain.
@@ -186,7 +187,8 @@ From the repository root (numpy and matplotlib):
 ```sh
 ./extras/unparking/unparking.py --curves all --suffix _all --tables   # shape figures; columns a to c
 ./extras/stone/stone_all_attacks.py --bch-parking chip1 --parking all --suffix _all --out-dir img   # columns e, f; fork and double-spend figures
-./extras/stone/stone_all_attacks.py --no-plots   # today against the CHIP's rule: the crossing table under Costs
+./extras/stone/stone_all_attacks.py --no-plots   # today against the CHIP's rule: fork matching under Costs
+./extras/races/double_spend.py                   # today against the CHIP's rule: the double-spend crossings under Costs
 ./extras/unparking/partition.py --parking all --suffix _all --img-dir img   # column g; partition figure
 ./extras/unparking/partition.py --by-share --cut-shares 50 40 35 33.3 30 --durations 240 360 --no-plots   # partitions by share under Costs
 ```

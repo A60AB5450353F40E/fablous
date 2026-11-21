@@ -17,9 +17,16 @@ for the numbers published up to v1.1.0, tests the attacker's own chain length
 against the wait instead, which under parking counts wins before anything has
 been released. It is kept as --ds-model stone; see
 limitedDoubleSpendAttack_iter() for the differences. The recursion itself
-lives in ../races/race.py, shared with ../races/double_spend.py (which prints
-the tables of security.md) and ../races/sniping.py; this file wraps it for the
-parking candidates of parking.md and draws the figures.
+lives in ../races/race.py, shared with ../races/double_spend.py and
+../races/sniping.py; this file wraps it for the parking candidates of
+parking.md.
+
+Both models here end the race at the depth gate of finalization. The tables
+and the three double-spend figures of security.md come from
+../races/double_spend.py, which also puts the aging gate (two hours since the
+block was received) on the real clock; below half the hashpower the two
+agree. Do not write this script's double-spend figures over those: use
+--suffix when drawing into img/.
 
 What a run with no options computes
 -----------------------------------
