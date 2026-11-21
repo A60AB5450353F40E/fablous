@@ -38,9 +38,11 @@ publishing a chain that meets the parking requirement costs nothing; winning
 adds the prize X. At every state he continues or stops, whichever is worth
 more.
 
-Not modelled: the second finalization gate (two hours of header age), changes
-in hashpower or difficulty during the race, propagation delay, and any reaction
-of the honest miners other than following the parking rule.
+This file ends the race at the depth gate. Finalization's second gate, two
+hours since the block was received, is added on the real clock by aging.py,
+which sniping.py and double_spend.py use by default. Not modelled in either:
+changes in hashpower or difficulty during the race, propagation delay, and any
+reaction of the honest miners other than following the parking rule.
 
 Standard library only.
 
