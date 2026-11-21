@@ -16,8 +16,10 @@ each next block is his with probability q. Stone's limited double spend, used
 for the numbers published up to v1.1.0, tests the attacker's own chain length
 against the wait instead, which under parking counts wins before anything has
 been released. It is kept as --ds-model stone; see
-limitedDoubleSpendAttack_iter() for the differences. --ds-tables prints the
-success and break-even tables of security.md.
+limitedDoubleSpendAttack_iter() for the differences. The recursion itself
+lives in ../races/race.py, shared with ../races/double_spend.py (which prints
+the tables of security.md) and ../races/sniping.py; this file wraps it for the
+parking candidates of parking.md and draws the figures.
 
 What a run with no options computes
 -----------------------------------
@@ -206,6 +208,10 @@ from fractions import Fraction
 from functools import lru_cache
 
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "races"))
+import race  # noqa: E402  (the exact race shared with sniping.py, double_spend.py)
 import matplotlib.pyplot as pyplot
 import matplotlib.ticker as ticker
 
@@ -918,41 +924,16 @@ def doubleSpendRace(q, wait, finDepth,
     attacker's chain is secret, so honest nodes never have a reason to abandon
     their own.
     """
-    if wait > finDepth or q >= 1.0:
-        return 0.0          # final before the release / no honest block ever
-    p = 1.0 - q
-    need = _need_table(finDepth, parking, ticks_per_block, parking_mode)
-    cap = max(need)         # with cap blocks he has the requirement at any depth
-    nxt = [0.0] * (cap + 1)                      # m = finDepth + 1: finalized
-    for m in range(finDepth, -1, -1):
-        cur = [0.0] * (cap + 1)
-        cur[cap] = 1.0                           # m will reach `wait` for sure
-        win_from = need[m] if m >= wait else cap
-        for f in range(cap - 1, -1, -1):
-            cur[f] = 1.0 if f >= win_from else q * cur[f + 1] + p * nxt[f]
-        nxt = cur
-    return nxt[0]
+    if q >= 1.0:
+        return 0.0          # no honest block ever: the payment never confirms
+    need = tuple(_need_table(finDepth, parking, ticks_per_block, parking_mode))
+    return race.win_probability(q, need, wait)
 
 
 def _ds_value(q, wait, finDepth, need, cap, X):
     """Attacker's expected gain, in block rewards, from a double spend worth X
     under the best stopping strategy; never negative (he need not start)."""
-    p = 1.0 - q
-    nxt = [-float(f) for f in range(cap + 1)]    # finalized: f blocks orphaned
-    for m in range(finDepth, -1, -1):
-        cur = [0.0] * (cap + 1)
-        cur[cap] = X
-        for f in range(cap - 1, -1, -1):
-            if f >= need[m]:
-                if m >= wait:
-                    cur[f] = X                   # publish and take the payment
-                    continue
-                stop = 0.0                       # publish early: blocks kept
-            else:
-                stop = -float(f)                 # abandon: f blocks orphaned
-            cur[f] = max(stop, q * cur[f + 1] + p * nxt[f])
-        nxt = cur
-    return nxt[0]
+    return race.value(q, tuple(need), wait, X)
 
 
 @lru_cache(maxsize=None)
@@ -974,27 +955,8 @@ def doubleSpendBreakEven(q, wait, finDepth,
 
     Returns math.inf above `ceiling`.
     """
-    if wait > finDepth or q <= 0.0:
-        return math.inf
-    need = _need_table(finDepth, parking, ticks_per_block, parking_mode)
-    cap = max(need)
-
-    def pays(X):
-        return _ds_value(q, wait, finDepth, need, cap, X) > 0.0
-
-    hi = 1.0
-    while not pays(hi):
-        hi *= 2.0
-        if hi > ceiling:
-            return math.inf
-    lo = 0.0
-    for _ in range(60):
-        mid = 0.5 * (lo + hi)
-        if pays(mid):
-            hi = mid
-        else:
-            lo = mid
-    return hi
+    need = tuple(_need_table(finDepth, parking, ticks_per_block, parking_mode))
+    return race.break_even(q, need, wait, ceiling=ceiling)
 
 
 def binom_tail(n, q, a):
@@ -1011,7 +973,7 @@ def binom_tail(n, q, a):
 def I_q(a, b, q):
     """Probability that the attacker finds a blocks before the rest of the
     network finds b: P(Bin(a + b - 1, q) >= a), the regularized incomplete
-    beta function I_q(a, b) of security.md."""
+    beta function I_q(a, b)."""
     return binom_tail(a + b - 1, q, a)
 
 
@@ -1554,9 +1516,6 @@ def verify_parking(keep_going=False):
     return 0
 
 
-DS_TABLE_Q = (0.10, 0.25, 0.33, 0.40, 0.50, 0.60, 0.67, 0.75, 0.90)
-
-
 def verify_double_spend(keep_going=False):
     """
     Self-test of doubleSpendRace() and doubleSpendBreakEven() against results
@@ -1657,96 +1616,6 @@ def verify_double_spend(keep_going=False):
         print(f"double-spend race: {checks} checks passed (closed forms, "
               f"unbounded limit, Monte Carlo, break-even)")
     return fails
-
-
-def _md_table(header, rows):
-    print(" | ".join(header))
-    print(" | ".join("--" for _ in header))
-    for r in rows:
-        print(" | ".join(r))
-    print()
-
-
-def _fmt_pct(v):
-    if v >= 0.99995:
-        return "100%"
-    if v >= 0.9995:
-        return "99.9%"
-    if v >= 0.995:
-        return f"{100 * v:.1f}%"
-    if v < 0.00005:
-        return "0%"
-    if v < 0.0995:
-        return f"{100 * v:.2f}%" if v < 0.00995 else f"{100 * v:.1f}%"
-    return f"{100 * v:.0f}%"
-
-
-def _fmt_ratio(v):
-    if v > 10000:
-        return "*"
-    if v < 0.995:
-        return f"{v:.2f}"
-    if v < 9.95:
-        return f"{v:.1f}"
-    return f"{v:,.0f}"
-
-
-DS_ROWS_BCH = (1, 2, 3, 4, 5, 6, 8, 10)
-DS_ROWS_NEW = (1, 2, 3, 5, 7, 8, 10, 20, 30, 39, 40, 50, 60, 80, 100)
-
-
-def report_ds_tables(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, bch_mode, new_mode,
-                     configs):
-    """The double-spend tables of security.md, as Markdown."""
-    print("\n" + "=" * 96)
-    print("Double-spend race: tables for security.md (Markdown)")
-    print("=" * 96)
-    qhead = [f"q = {DS_TABLE_Q[0]:.2f}"] + [f"{q:.2f}" for q in DS_TABLE_Q[1:]]
-    sides = (("today's rule", BCH_FIN, BCH_TPB, bch_mode, DS_ROWS_BCH),
-             ("the CHIP's rule", NEW_FIN, NEW_TPB, new_mode, DS_ROWS_NEW))
-
-    for name, fin, tpb, mode, waits in sides:
-        waits = [z for z in waits if z <= fin]
-        print(f"\nSuccess probability, {name} on {chain_label(tpb)}; "
-              f"z = confirmations waited, a = blocks needed at release\n")
-        _md_table(["z", "a"] + qhead, [
-            [str(z), str(penalty_blocks(z, tpb, mode))] +
-            [_fmt_pct(doubleSpendRace(q, z, fin, True, tpb, mode))
-             for q in DS_TABLE_Q] for z in waits])
-    for name, fin, tpb, mode, waits in sides:
-        waits = [z for z in waits if z <= fin]
-        print(f"\nBreak-even X / C, {name} on {chain_label(tpb)} "
-              f"(* above 10,000)\n")
-        _md_table(["z"] + qhead, [
-            [str(z)] +
-            [_fmt_ratio(doubleSpendBreakEven(q, z, fin, True, tpb, mode))
-             for q in DS_TABLE_Q] for z in waits])
-
-    print("\nToday's rule against the CHIP's rule\n")
-    xs = list(np.linspace(0.01, 0.99, 197))
-    rows = []
-    for a, b in configs:
-        ft = lambda q, a=a: doubleSpendRace(q, a, BCH_FIN, True, BCH_TPB,
-                                            bch_mode)
-        fc = lambda q, b=b: doubleSpendRace(q, b, NEW_FIN, True, NEW_TPB,
-                                            new_mode)
-        row = [f"{a} vs {b}"]
-        for q in HEADLINE_Q:
-            row += [f"{ft(q):.4f}", f"{fc(q):.4f}"]
-        ca = {"fn": ft, "ys": [ft(q) for q in xs]}
-        cb = {"fn": fc, "ys": [fc(q) for q in xs]}
-        cr = true_crossings(xs, ca, cb, eps=1e-6)
-        if cr:
-            row += [", ".join(f"{q:.2%}" for q, _y in cr),
-                    ", ".join(f"{y:.4f}" for _q, y in cr)]
-        else:
-            row += ["never", ""]
-        rows.append(row)
-    head = ["Wait"]
-    for q in HEADLINE_Q:
-        head += [f"Today at {q:.0%}", f"CHIP at {q:.0%}"]
-    _md_table(head + ["Curves cross at", "Success at the crossing"], rows)
-
 
 
 # ============================================================
@@ -2259,10 +2128,6 @@ def parse_args(argv=None):
                          "Stone's limited double spend used up to v1.1.0, "
                          "kept to reproduce those numbers; see its docstring "
                          "for how it differs.")
-    ap.add_argument("--ds-tables", action="store_true",
-                    help="print the double-spend success and break-even "
-                         "tables of security.md as Markdown (first pair of "
-                         "rules; always the race model)")
     ap.add_argument("--bch-fin", type=int, default=10)
     ap.add_argument("--bch-tpb", type=int, default=600)
     ap.add_argument("--new-fin", type=int, default=100)
@@ -2318,8 +2183,6 @@ def repro_command(args):
               "--tol", f"{args.tol:g}"]
     if args.ds_model != "race":
         parts += ["--ds-model", args.ds_model]
-    if args.ds_tables:
-        parts.append("--ds-tables")
     if args.continue_on_fail:
         parts.append("--continue-on-fail")
     if args.sweep:
@@ -2412,10 +2275,6 @@ def main():
     report_intercepts(series_list, args.x_targets, args.y_targets)
     report_compare(series_list, tol=args.tol)
     report_headline(series_list)
-
-    if args.ds_tables:
-        report_ds_tables(BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB,
-                         pairs[0][0], pairs[0][1], EMBARGO_CONFIGS)
 
     if args.sweep:
         report_sweep(args, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, pairs,
