@@ -160,7 +160,7 @@ arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
     // clamp. anchorIdealBlockTime is the anchor block's own interval (from the
     // anchor struct); nextIdealBlockTime is the interval of the block being
     // computed. When the two are equal (uniform schedule) this is a no-op and
-    // the result is bit-for-bit identical to asert_legacy.
+    // the result is identical to the legacy ASERT.
     //
     // On a conforming schedule the anchor sits at the 600-tick base interval
     // and every tau divides 600, so the ratio is a whole number k in [1, 600]

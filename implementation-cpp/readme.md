@@ -28,8 +28,7 @@ CMake 3.16+, C++20. CLI11 v2.6.2 and nlohmann/json v3.11.3 are fetched by
 | `bip34.h` | coinbase shape rule, named-txid ban |
 | `sha256.h` | stand-alone SHA-256, used by the tests only |
 
-`abla_legacy` and `asert_legacy` are verbatim BCHN code, kept so the tick-aware
-forms can be diffed against them and driven in lockstep.
+`abla_legacy` is verbatim BCHN code, kept so the tick-aware ABLA can be diffed against it and driven in lockstep. ASERT has no such copy; `asert_ticks_test` verifies it against BCHN's own golden vectors, where the interval ratio degenerates to a multiply by one at the base interval.
 
 ## Tests and tooling
 

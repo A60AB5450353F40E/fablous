@@ -1748,10 +1748,7 @@ truncation order each have one correct answer and no closed form a reader could
 derive, so the code is what a reviewer checks and a second implementation
 matches.
 
-Two properties are enforced rather than asserted. At a 600-tick target with
-scaling factor 1, ABLA and ASERT are bit-for-bit identical to the deployed BCHN
-code — checked by driving the verbatim legacy implementations in lockstep, not by
-inspection. And `abla_pins.py` re-derives every ABLA vector in pure Python from
+Two properties are enforced rather than asserted. At a 600-tick target with scaling factor 1, ABLA reproduces the deployed BCHN code, checked by driving the verbatim legacy implementation in lockstep rather than by inspection; ASERT reproduces it on BCHN's own golden vectors, which the interval ratio leaves arithmetically unchanged at that cadence. And `abla_pins.py` re-derives every ABLA vector in pure Python from
 the specification with unbounded integers, which is the only place a 128-bit
 overflow can be caught, since the C++ cannot check that about itself.
 
