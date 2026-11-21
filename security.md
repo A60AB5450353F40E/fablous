@@ -871,9 +871,11 @@ The cheap attempt therefore moves earlier, and for its first few minutes it is c
 Measured against a sniper who starts at once today, a sniper on 1-minute blocks has odds at least as good only at the first confirmation with 40% of the hashpower, up to the 4th with half and up to the 9th with 60%; the prize he needs is no larger in BCH up to the 3rd confirmation with 40% or half of the hashpower and up to the 6th with 60%.
 A pool that needs longer than that to notice the block and redirect its hashpower is worse off than it would be today.
 
-How often a block carries that much is an empirical matter.
-Fees of the size that pays today are rare outliers: only 2,803 blocks in the chain's history have had fees above 3.4 BCH, a little below what pays a pool with 40% of the hashpower today (4.1 BCH), 3 of them above height 500,000.
-No count has been taken at the lower levels that pay on 1-minute blocks.
+How often a block carries that much is an empirical matter, and it is censused in [extras/fees](./extras/fees/readme.md).
+Over the 497,768 blocks from the fork to height 976,326, 404 carried at least 0.37 BCH of fees (43 a year), 129 at least 0.87 BCH (14 a year), 12 at least 2.5 BCH (1.3 a year), and 4 at least 4.1 BCH; one ever reached 8.9 BCH and none reached 27.9 BCH.
+Those are the break-even prizes of the tables above: about 0.375 BCH is what pays a pool with 40% of the hashpower under the CHIP's rule and 0.875 BCH under 25%, while 2.5, 4.06 and 8.75 BCH pay 50%, 40% and 25% of it today.
+The tail is not merely thin but has gone quiet: the last block carrying 0.37 BCH of fees is 92,261 blocks back (about 1.8 years), the last carrying 2.5 BCH is 108,299 back (2.1 years), and the last carrying 4.1 BCH is 243,515 back (4.6 years).
+A block's total fees bound the prize a fee-driven attempt can collect, since re-mining its transactions recovers at most those fees; the census is therefore an upper bound on how often fee sniping is worth attempting, and it does not cover prizes that are not fees, such as an anyone-can-spend output.
 
 **Implications for Bitcoin Cash**
 
