@@ -21,7 +21,13 @@ lives in ../races/race.py, shared with ../races/double_spend.py and
 ../races/sniping.py; this file wraps it for the parking candidates of
 parking.md.
 
-Both models here end the race at the depth gate of finalization. The tables
+Fork matching is drawn from ../races/fork_matching.py by default: the exact
+block-by-block race with finalization's aging gate on the real clock. The
+port of Stone's recursion (FinParkFork_TwoSided, checked against his
+published figures by verify_stone) is kept as --fork-model stone.
+
+The double-spend model here and Stone's fork-matching port end the race at
+the depth gate of finalization. The tables
 and the three double-spend figures of security.md come from
 ../races/double_spend.py, which also puts the aging gate (two hours since the
 block was received) on the real clock; below half the hashpower the two
@@ -219,6 +225,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "races"))
 import race  # noqa: E402  (the exact race shared with sniping.py, double_spend.py)
+import fork_matching  # noqa: E402  (the exact fork-matching race, aging gate)
 import matplotlib.pyplot as pyplot
 import matplotlib.ticker as ticker
 
@@ -1102,6 +1109,46 @@ def _parking_curves(x, pairs, styles, bch_fn, new_fn, BCH_TPB, NEW_TPB):
     return curves, out_pairs
 
 
+class _Chain:
+    """What fork_matching.success() reads from a rule: interval and depth."""
+
+    def __init__(self, fin, tpb):
+        self.fin, self.tpb, self.key = fin, tpb, f"{tpb}-tick"
+
+
+@lru_cache(maxsize=None)
+def _dies_fn(parking, mode, convention):
+    """dies(m, f, tpb) for one parking candidate, as a stable object so the
+    race can cache what it derives from it."""
+    if not parking:
+        return fork_matching.dies_none
+
+    def dies(m, f, tpb):
+        return fork_dies(m, f, tpb, mode, convention)
+    return dies
+
+
+FORK_OPTS = {"model": "race", "hash": "external", "aging": True}
+
+
+@lru_cache(maxsize=None)
+def _fork_race(q, fin, parking, tpb, mode, convention, hash_mode, aging_gate):
+    return fork_matching.success(q, _Chain(fin, tpb),
+                                 _dies_fn(parking, mode, convention),
+                                 hash_mode, aging_gate)
+
+
+def fork_success(q, fin, parking, tpb, mode=CHIP_MODE, convention="fork"):
+    """Fork-matching success under the selected model: 'race' is the exact
+    block-by-block race of ../races/fork_matching.py, with the aging gate on
+    the real clock unless --no-aging; 'stone' is the port of Stone's
+    recursion (FinParkFork_TwoSided)."""
+    if FORK_OPTS["model"] == "stone":
+        return FinParkFork_TwoSided(q, fin, parking, tpb, mode, convention)
+    return _fork_race(q, fin, parking, tpb, mode, convention,
+                      FORK_OPTS["hash"], FORK_OPTS["aging"])
+
+
 def build_fork_matching(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes,
                         convention="fork"):
     """
@@ -1112,18 +1159,18 @@ def build_fork_matching(x, BCH_FIN, BCH_TPB, NEW_FIN, NEW_TPB, modes,
     styles = _curve_styles(pairs)
     np_bch = make_curve(
         f'{chain_label(BCH_TPB)}, no parking', x,
-        lambda q: FinParkFork_TwoSided(q, BCH_FIN, False, BCH_TPB),
+        lambda q: fork_success(q, BCH_FIN, False, BCH_TPB),
         *styles["nopark_bch"], pair="nopark", role="bch")
     np_new = make_curve(
         f'{chain_label(NEW_TPB)}, no parking', x,
-        lambda q: FinParkFork_TwoSided(q, NEW_FIN, False, NEW_TPB),
+        lambda q: fork_success(q, NEW_FIN, False, NEW_TPB),
         *styles["nopark_new"], pair="nopark", role="new")
 
     park_curves, park_pairs = _parking_curves(
         x, pairs, styles,
-        lambda mode: (lambda q: FinParkFork_TwoSided(
+        lambda mode: (lambda q: fork_success(
             q, BCH_FIN, True, BCH_TPB, mode, convention)),
-        lambda mode: (lambda q: FinParkFork_TwoSided(
+        lambda mode: (lambda q: fork_success(
             q, NEW_FIN, True, NEW_TPB, mode, convention)),
         BCH_TPB, NEW_TPB)
 
@@ -2068,7 +2115,7 @@ def resolve_pairs(parking=None, bch_parking=None, new_parking=None):
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(
-        description="Stone fork-matching / double-spend comparison. With no "
+        description="Fork-matching / double-spend comparison. With no "
                     "options: today's rule on 10-min blocks against the "
                     "CHIP's rule on 1-min blocks, `fork` convention.")
     ap.add_argument("--bch-parking", type=single_mode, default=None,
@@ -2126,6 +2173,19 @@ def parse_args(argv=None):
                          "failure means the integer shortcuts disagree with "
                          "the exact rationals and the model output cannot be "
                          "trusted.")
+    ap.add_argument("--fork-model", choices=("race", "stone"), default="race",
+                    help="fork-matching model. 'race' is the exact race of "
+                         "../races/fork_matching.py with finalization's aging "
+                         "gate on the real clock. 'stone' is the port of "
+                         "Stone's recursion used up to v1.1.0, kept to "
+                         "reproduce those numbers and his published figures.")
+    ap.add_argument("--fork-hash", choices=("external", "internal"),
+                    default="external",
+                    help="race model: the attacker's hashpower comes from "
+                         "outside (the honest chain keeps its cadence) or "
+                         "out of the honest chain")
+    ap.add_argument("--fork-no-aging", action="store_true",
+                    help="race model: end the race at the depth gate alone")
     ap.add_argument("--ds-model", choices=("race", "stone"), default="race",
                     help="double-spend model (default: race). 'race' is the "
                          "exact block-by-block race, in which the attacker "
@@ -2190,6 +2250,12 @@ def repro_command(args):
               "--tol", f"{args.tol:g}"]
     if args.ds_model != "race":
         parts += ["--ds-model", args.ds_model]
+    if args.fork_model != "race":
+        parts += ["--fork-model", args.fork_model]
+    if args.fork_hash != "external":
+        parts += ["--fork-hash", args.fork_hash]
+    if args.fork_no_aging:
+        parts.append("--fork-no-aging")
     if args.continue_on_fail:
         parts.append("--continue-on-fail")
     if args.sweep:
@@ -2222,14 +2288,20 @@ def main():
                        (6, 60), (10, 100)]
 
     print("=" * 96)
-    print("Stone fork-matching / double-spend comparison")
+    print("Fork-matching / double-spend comparison")
     print(f"reproduce: {repro_command(args)}")
     print("compared (10-min chain vs 1-min chain):")
     for bch_mode, new_mode in pairs:
         print(f"  {curve_label(bch_mode, BCH_TPB)}   vs   "
               f"{curve_label(new_mode, NEW_TPB)}")
     print(f"fork-dies convention: {convention}")
+    FORK_OPTS.update(model=args.fork_model, hash=args.fork_hash,
+                     aging=not args.fork_no_aging)
     print(f"double-spend model: {args.ds_model}")
+    print("fork-matching model: " + (
+        "stone (port of Stone's recursion, depth gate)"
+        if args.fork_model == "stone" else
+        f"race ({'aging gate, ' + args.fork_hash + ' hashpower' if not args.fork_no_aging else 'depth gate alone'})"))
     if args.continue_on_fail:
         print("continue-on-fail: enabled (verification failures are non-fatal)")
     print("=" * 96)
