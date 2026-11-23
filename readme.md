@@ -1205,6 +1205,8 @@ To maintain the same nominal depth, we redefine this to 60,000 ticks (equivalent
 Writing `T(x)` for the tick of block `x` inclusive of its own contribution, an output created in block `c` is spendable in block `b` if and only if `T(b) - T(c) >= 60,000`.
 With every interval equal to 600 this reduces to `b - c >= 100`, the current rule.
 
+Maturity is the span from the end of the creation block to the end of the block that would contain the spend, `T(b) - T(c) >= 60,000`; the mempool therefore admits the spend once `T(tip + 1) - T(c) >= 60,000`. `confirmations_ticks` counts the creation block's own interval and stops at the tip, so the same test in that field is `confirmations_ticks >= 60,000 + tau(c) - tau(tip + 1)` — `tau(c)` the creation block's interval, `tau(tip + 1)` the next to be mined block's.
+
 ### Block Parking and Unparking
 
 Parking resists a reorganization by requiring a competing chain to out-work the active tip rather than merely match it. It is a weakly subjective rule, not block validity (see [Normative consensus rules](#normative-consensus-rules)): a parked block is valid, retained, and may be connected later. Two layers of subjectivity apply — competing tips can arrive in either order (first-seen), and each side uses the rules in force on its own branch — as is typical with MTP activation, branch-local until the upgrade solidifies. This proposal replaces the count-keyed tiers with a single ratio of the defending branch's work, applied once that branch's tip has connected `H_a + 1` (`height(def) >= H_a + 1`). The approach is justified in [Rationale: Block Unparking Penalty](./parking.md).
