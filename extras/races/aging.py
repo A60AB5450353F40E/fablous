@@ -375,10 +375,12 @@ class Game:
         f = lambda X: tuple(np.array([a]) for a in self.snipe_value(n, X[0]))
         return float(self._break_even(f, 1)[0])
 
-    def double_spend_break_even(self, zs):
+    def double_spend_break_even(self, zs, ceiling=1e7):
+        """Break-even prize for each release depth in zs; math.inf where no
+        prize up to `ceiling` block rewards pays."""
         zs = list(zs)
         return list(self._break_even(
-            lambda X: self.double_spend_value(zs, X), len(zs)))
+            lambda X: self.double_spend_value(zs, X), len(zs), ceiling))
 
 
 def finalized_by(rule, confirmations, rate=1.0):

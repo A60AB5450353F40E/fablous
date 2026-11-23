@@ -49,7 +49,7 @@ sqlite3 bip34.db < bip_34.sql
 
 This builds `bip34.db` from the shipped CSVs and materializes the helper views `v_bounds`, `v_collidable_superset`, `v_minimal_int32`, `v_gap`, and `v_histogram`.
 It prints one integrity line covering the row count, the null-push count and the three view totals; a mismatch there means the import or a view definition drifted.
-Sections 1–5 are reproducible against this database; section 6 is a full-chain query computed against aggi's complete database (the shipped `coinbase_info.csv` covers only pre-BIP-34 blocks), with its result recorded below.
+Sections 1–5 are reproducible against this database; sections 6 and 7 are full-chain queries computed against aggi's complete database (the shipped `coinbase_info.csv` covers only pre-BIP-34 blocks), with their results recorded below.
 
 ## Queries and results
 
@@ -154,6 +154,46 @@ WHERE total_sats_out >= 2500000000
 | last_ge_25bch_height | ge_25bch_after_470189 |
 |---|---|
 | 470189 | 0 |
+
+### 7. Template conditions by window
+
+(full-chain query; run against the aggi database, not the local bip34.db)
+
+The exposure argument in [Why the one height is banned by TXID](../../readme.md#coinbase-transaction-block-height-commitment-bip-34) turns on the template part of the forbidden shape — version 1, locktime 0, and a final input sequence — because those are the fields a miner sets before knowing what fees will be offered. The histogram behind the two figures it quotes is not shipped; this query replaces it.
+
+```sql
+-- Template part of the shape: every arm except the value floor.
+-- Both windows are fixed heights, not offsets from the tip, so a re-cut of
+-- the database moves neither.  900069..976326 is the last 76,258 blocks of
+-- the census cut (tip 976,326).
+WITH w(label, lo, hi) AS (
+    VALUES ('300000s',   300000, 399999),
+           ('last_76258', 900069, 976326)
+)
+SELECT w.label                                                       AS window,
+       COUNT(*)                                                      AS blocks,
+       SUM(c.version = 1 AND c.locktime = 0
+           AND c.sequence = 'ffffffff')                              AS template_match,
+       SUM(c.total_sats_out >= 2500000000)                            AS at_or_above_25bch,
+       printf('%.1f', 100.0 * SUM(c.version = 1 AND c.locktime = 0
+                                  AND c.sequence = 'ffffffff')
+                         / COUNT(*))                                 AS template_pct
+FROM w
+JOIN coinbase_info c ON c.height BETWEEN w.lo AND w.hi
+GROUP BY w.label
+ORDER BY w.lo;
+```
+
+Recorded on the current aggi database:
+
+| window | blocks | template_match | at_or_above_25bch | template_pct |
+|---|---|---|---|---|
+| 300,000–399,999 | 100,000 | 53,762 | 100,000 | 53.8 |
+| 900,069–976,326 | 76,258 | 54,301 | 0 | 71.2 |
+
+`at_or_above_25bch` is a self-check on the qualifier, not a statistic: the value arm holds for every block in the first window, where the subsidy alone is exactly 25 BCH, and for none in the second, since nothing after 470,189 pays at least 25 BCH. In the first window the full shape and the template are therefore the same predicate, and past 470,189 the template fields are the only part of the shape a miner can escape. Anything but 100,000 in the first row or a non-zero in the second would mean the qualifier does not hold, and both this table and the prose would need revisiting.
+
+Percentages are rounded to one decimal; the exact matching counts are recorded so a re-cut diffs exactly rather than to a rounding boundary.
 
 ## Files
 

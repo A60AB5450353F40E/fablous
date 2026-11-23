@@ -43,6 +43,11 @@ PAIR_Z = {TODAY.key: tuple(sorted({a for a, _ in PAIRS})),
           CHIP.key: tuple(sorted({b for _, b in PAIRS}))}
 ALL_Z = {k: tuple(sorted(set(ROWS[k]) | set(GUIDE[k]) | set(PAIR_Z[k])))
          for k in (TODAY.key, CHIP.key)}
+# The policy table: for an attacker with a multiple of the honest network's
+# hashpower, the fewest confirmations at which no prize up to POLICY_BCH pays.
+POLICY_BCH = 1_000_000
+POLICY_CEILING = 1e8            # block rewards searched; 31M BCH on 1-minute blocks
+POLICY_RATIOS = (0.5, 1.0, 1.5, 2.0)
 
 OPT = {"hash": "external", "aging": True}
 
@@ -202,6 +207,97 @@ def matching_wait(q, z_today):
     return None
 
 
+def fewest_confirmations(job):
+    """(z, X / C, chance the block is final at z) for the fewest confirmations
+    whose break-even prize exceeds POLICY_BCH, for one (rule, q, hash mode);
+    None if no count does.
+
+    The break-even rises with z, so the count is found by narrowing a bracket,
+    eight candidates per solve. X / C is math.inf where nothing up to
+    POLICY_CEILING pays. The chance of finality is at the honest chain's own
+    rate: one block per interval with outside hashpower, 1 - q without.
+    """
+    key, q, mode = job
+    rule = _RULES[key]
+    g = aging.Game(rule, q, mode)
+    def passes(x):
+        return x * rule.reward_bch > POLICY_BCH
+
+    lo, hi = 0, aging._horizon(rule.fin, g.intervals)   # final for sure at hi
+    best = None                 # the break-even at hi, once it has been solved
+    while hi - lo > 1:
+        step = max(1, (hi - lo) // 9)
+        zs = list(range(lo + step, hi, step))[:8]
+        for z, x in zip(zs, g.double_spend_break_even(zs, POLICY_CEILING)):
+            if passes(x):
+                hi, best = z, float(x)
+                break
+            lo = z
+    if best is None:            # no candidate passed: the horizon itself
+        best = float(g.double_spend_break_even([hi], POLICY_CEILING)[0])
+        if not passes(best):
+            return job, None
+    rate = 1.0 if mode == "external" else 1.0 - q
+    return job, (hi, best, aging.finalized_by(rule, hi, rate))
+
+
+def policy_report(show_prize=False, modes=("external",)):
+    """The confirmation policy by threat model, as Markdown."""
+    from concurrent.futures import ProcessPoolExecutor
+    if not OPT["aging"]:
+        print("The policy table needs the aging gate; drop --no-aging.\n")
+        return
+    qs = {r: r / (1.0 + r) for r in POLICY_RATIOS}
+    jobs = [(key, q, mode) for mode in modes for q in qs.values()
+            for key in (CHIP.key, TODAY.key)]
+    with ProcessPoolExecutor() as pool:
+        found = dict(pool.map(fewest_confirmations, jobs))
+    for mode in modes:
+        print(f"**Table:** Confirmation policy by threat model, {mode} "
+              f"hashpower: the fewest confirmations whose break-even prize "
+              f"passes {POLICY_BCH:,} BCH, the wall-clock wait at the honest "
+              f"chain's own rate, and the chance the payment's block is "
+              f"final at that count.\n")
+        rows = []
+        for ratio, q in qs.items():
+            rate = 1.0 if mode == "external" else 1.0 - q
+            cells = [f"{ratio:g}x honest", f"{q:.4f}"]
+            for rule in (TODAY, CHIP):
+                if found[rule.key, q, mode] is None:
+                    cells.append("--")
+                    continue
+                z, x, p = found[rule.key, q, mode]
+                prize = ("" if not show_prize else "inf BCH; " if x == math.inf
+                         else f"{x * rule.reward_bch:,.0f} BCH; ")
+                cells.append(f"{z} ({rule.minutes(z) / rate:.0f} min; {prize}"
+                             f"{race.fmt_pct(p)} final)")
+            rows.append(cells)
+        race.md_table(["Attacker", "q", "Today", "CHIP"], rows)
+    print("Above about 2x the honest hashpower no confirmation count makes a "
+          "reversal prohibitive before the block is final: at two thirds the "
+          "double-work requirement is met almost immediately at release "
+          "depth, so the attacker's odds collapse to one minus the chance "
+          "the block is already final. A recipient in that range should read "
+          "the node's finalized block rather than count.\n")
+
+
+def probe(q, z):
+    """Value and win probability at four prizes, for both rules and both hash
+    modes: a check on a break-even that looks too small or too large. At a
+    true break-even X the value is about 0 and the win probability about
+    (expected loss) / X."""
+    print(f"probe: q = {q:.4f}, z = {z}\n")
+    print("  rule   hash      X (rewards)  value        P(win)")
+    for rule in (TODAY, CHIP):
+        for mode in aging.HASH_MODES:
+            g = aging.Game(rule, q, mode)
+            for X in (1.0, 1e3, 1e6, 1e8):
+                v, pw = g.double_spend_value([z], [X])
+                print(f"  {rule.key:<6} {mode:<9} {X:<10.0e} "
+                      f"{float(v[0]):>12.4e} {float(pw[0]):>12.4e}")
+            print()
+
+
 def plots(out_dir):
     """The three figures of security.md."""
     import os
@@ -323,6 +419,8 @@ def report():
                 f"({race.fmt_ratio(break_even(q, rule, z))})" for q in GUIDE_Q]
              for z in zs])
 
+    policy_report()
+
     print("**Table:** Double-spend success against a 50-minute wait at three "
           "block intervals: today's rule on 10-minute blocks, the CHIP's rule "
           "on 1-minute blocks, and the same rule in ticks on a hypothetical "
@@ -388,6 +486,16 @@ def main():
                     help="final at depth alone, as in race.py")
     ap.add_argument("--plots", metavar="DIR",
                     help="also draw the figures of security.md into DIR")
+    ap.add_argument("--policy", nargs="?", const="external",
+                    choices=aging.HASH_MODES + ("both",),
+                    help="confirmation policy by threat model, then exit "
+                         "(default: external; 'both' prints the footnote "
+                         "table too)")
+    ap.add_argument("--policy-prizes", action="store_true",
+                    help="with --policy, also print the break-even in BCH")
+    ap.add_argument("--probe", nargs=2, metavar=("Q", "Z"),
+                    help="value and win probability at four prizes for one "
+                         "(q, z), then exit")
     ap.add_argument("--z", type=int, help="confirmations the recipient waits")
     ap.add_argument("--q", type=float, help="attacker's hashpower share")
     args = ap.parse_args()
@@ -405,6 +513,14 @@ def main():
                   f"break-even X / C {x:.6g} "
                   f"({x * rule.reward_bch:.6g} BCH); final at z on an honest "
                   f"chain {aging.finalized_by(rule, args.z):.4f}")
+        return
+    if args.policy:
+        modes = (aging.HASH_MODES if args.policy == "both"
+                 else (args.policy,))
+        policy_report(args.policy_prizes, modes)
+        return
+    if args.probe:
+        probe(float(args.probe[0]), int(args.probe[1]))
         return
     precompute()
     report()
