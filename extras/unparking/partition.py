@@ -6,8 +6,8 @@ conflicting finalization ("permanent split") rather than healing automatically.
 Reproduces the mechanism behind the CHIP review's claim 2, "Balanced partitions
 stop healing by themselves". The parking thresholds sit at the same wall-clock
 times at 1-minute and 10-minute blocks, but the block-count variance does not:
-a 50/50 split that heals within a block or two today needs six blocks of lead
-at 40 minutes after activation, and more as both tips grow.
+a 50/50 split that heals within a block or two today needs three blocks of lead
+40 minutes into the split, and more as both tips grow.
 
 Model (two-sided chain selection; this is not Stone's attack model):
 

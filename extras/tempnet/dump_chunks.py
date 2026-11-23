@@ -39,9 +39,9 @@ Stale columns, all attributed to the chunk holding the contending slot F+1:
   stale_max_fork_depth  longest surviving span in that chunk, as
                         trimmed_tip - F, so a 5-block fork reports 5.
 
-  ./dump_difficulty.py --start 327989 --rpcport 8332
-  ./dump_difficulty.py --start 327989 --count 240 --rpcport 8332
-  ./dump_difficulty.py --start 327989 --no-min-difficulty --header > chunks.csv
+  ./dump_chunks.py --start 327989 --rpcport 8332
+  ./dump_chunks.py --start 327989 --count 240 --rpcport 8332
+  ./dump_chunks.py --start 327989 --no-min-difficulty --header > chunks.csv
 """
 import argparse
 import datetime

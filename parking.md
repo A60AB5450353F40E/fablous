@@ -24,7 +24,7 @@ The refined criteria are each a property that can be checked:
 | c | The requirement never falls with depth | `(D + P)/D` non-decreasing in `d` | rule |
 | d | Accidental escalation: ordinary orphan races resolve before more than a one-block lead is needed | first depth `m` needing a lead above 1; a mutual tie at depth `m` takes `m - 1` deliberate refusals, so at equal hashpower the race gets there with probability `0.5^(m-1)` | rule |
 | e | Chain split by fork matching | Stone model: attacker success at 50% hashpower, and hashpower for 10% success | model |
-| f | Double spend at equal wall-clock time | double-spend race, 1 confirmation at 10 minutes against 10 at 1 minute: hashpower below which the candidate beats today | model |
+| f | Double spend at confirmation counts of equal expected waiting time | double-spend race, 1 confirmation at 10 minutes against 10 at 1 minute: hashpower below which the candidate beats today | model |
 | g | Partition healing | partition model: longest partition for which the candidate ends in conflicting finalization less often than today, at 50/50 and 60/40 | model |
 | h | Simple, exact arithmetic | inputs read; operations needed on the work values | rule |
 
@@ -111,7 +111,7 @@ Above about 74% all curves coincide.
 
 <p align="center"><img src="img/double_spend_plot_1_10_all.png" width="560"></img></p>
 
-**Figure:** Double spend at equal wall-clock time: 1 confirmation at 10 minutes against 10 at 1 minute.
+**Figure:** Double spend at confirmation counts with the same expected waiting time: 1 confirmation at 10 minutes against 10 at 1 minute.
 The candidates fan out between 40% and 70% hashpower, the unscaled tiers far to the right; the fixed half block and the 1/32 ratio are one line.
 The CHIP's rule (thick red) crosses today's (solid blue) at 48.76%.
 
@@ -142,7 +142,7 @@ From the rule:
 From the models:
 
 - **Fork matching.** Success at 50% hashpower is 0.1843 against today's 0.4013, and 10% success needs 47.52% hashpower against 35.55%; the curve is never above today's.
-- **Double spend.** At equal wall-clock time it beats today below a crossing hashpower, given under Costs.
+- **Double spend.** At confirmation counts with the same expected waiting time it beats today below a crossing hashpower, given under Costs.
 - **Partitions.** It beats today up to 75 minutes at 50/50 (11.67% against 26.02% at 60 minutes), up to 90 minutes at 60/40, and at every duration to 120 minutes at 70/30; it is worse from 80 and 95 minutes at the first two (see Costs).
 
 Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 45.25% to 48.76%; it gives up 0.05 in column e and five minutes at 50/50 in column g.

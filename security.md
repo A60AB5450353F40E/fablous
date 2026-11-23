@@ -350,6 +350,9 @@ Finalization puts a constraint on the duration of a hash war and introduces [wea
 ##### Block Parking
 
 When a node receives a block that would cause a reorganization deeper than one block, the node "parks" the incoming block, holding it in a special state rather than immediately switching to it.
+
+The numbers here are today's 600-tick schedule; the post-activation equivalents (8 blocks to the first whole-block penalty, 40 to the 2x lock-in) are in [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks).
+
 For shallow reorgs the unparking penalty is deliberately small: at depths 1–2 a competing chain needs half a block of extra work to unpark, and at depth 3 one full block, so normal reorg dynamics still apply.
 These amounts are measured in the defending chain's recent block work; since the unpark check is a strict inequality over continuously-varying chainwork, a competing tip whose blocks carry slightly more work than the defending chain's, from faster solvetimes or timestamp drift under ASERT, can clear the depth-3 threshold with one block less, making it one or two blocks of extra work in practice.
 This shallow tier is a re-expression of the legacy first-seen behavior through the parking formulation: a competing same-height tip cannot displace the defending tip on a luckier hash, it must out-work it by half a block, so it always needs the extra block that first-seen would have required.
@@ -360,7 +363,7 @@ Once a competing chain would cause a reorg of 4 or more blocks, the unparking pe
 This is primarily designed to defend against secret mining attacks, where an attacker builds a hidden chain and broadcasts it later to perform a double spend or sniping attack.
 In that scenario, the parking mechanism forces the attacker to demonstrate overwhelming hashpower and chainwork, raising the stakes for his attack.
 
-This is summarized in the penalty table below.
+**Table:** Today's penalty, 600-tick schedule
 
 Defender work | Required work | Lead to unpark (block count)
 -- | -- | --
@@ -382,8 +385,6 @@ Initiating one remains a near-majority effort, effectively a tip rewrite of the 
 Under default node policy, an orphan race cannot accidentally escalate to depth 4.
 When one side breaks a tie by finding a block, the other side sees a chain with more work, auto-unparks it, and switches.
 The losing miner accepts defeat and mines on the winning tip like everyone else.
-
-The numbers here are today's 600-tick schedule; the post-activation equivalents (8 blocks to the first whole-block penalty, 40 to the 2x lock-in) are in [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks).
 
 For the race to continue, the losing side must *deliberately refuse to yield to a higher chainwork tip*, ignoring default policy and continuing to mine their own tip despite seeing a valid heavier chain.
 The defender, too, must *deliberately refuse to yield*, because the default policy would switch him to the attacker's winning tip.
@@ -522,18 +523,7 @@ The finalization depth threshold scales from 10 to 100 blocks to preserve the mi
 Rescaling the depth floor to 100 blocks keeps it at ~100 minutes of chainwork, just under the 120-minute aging gate, so the two gates remain well-matched as they are today and the minimum chainwork requirement for finalization is preserved.
 Holding the aging gate at 120 minutes preserves the wall-clock response window for human intervention in both regimes; a surge of hashpower cannot accelerate finalization.
 
-###### Recommendation for Exchanges
-
-Because auto-finalization fires on `max(depth, age)`, a block is not guaranteed finalized the instant it reaches the depth threshold.
-Finalization is a property of the block containing the deposit, so the embargo counts that block plus the blocks needed on top of it to clear both gates.
-Under normal cadence the 120-minute aging gate binds, so a deposit's block is finalized when roughly 12 blocks sit on top of it with 10-minute blocks, or roughly 120 blocks with 1-minute blocks.
-"Roughly" matters: the count of blocks found in two hours varies, so at 13 confirmations under 10-minute blocks, or 121 under 1-minute blocks, the deposit's block is final only about half the time (46% and 49%).
-
-A service that releases funds only on finalized transactions has two ways to get there.
-It can ask its node, which knows which block it has finalized: that node will not reorganize a deposit at or below that block. (Nodes finalize a block at slightly different moments, because each measures the two hours from when it received the header.)
-Or it can count confirmations and wait long enough that the block is final with near certainty: 148 confirmations under 1-minute blocks (99%; 157 for 99.9%), against 23 (and 26) under 10-minute blocks.
-With ten times as many blocks in the two hours their count is about three times as sharp a clock, so a count-based embargo can sit closer to the two hours than it can today (148 minutes against 230).
-[Waiting by Confirmation Count](#waiting-by-confirmation-count) gives the chance of finality at each count, and what a majority attacker can still do against a recipient who releases before it.
+For what a service should do with these gates, see [Recommendation for Exchanges](#recommendation-for-exchanges).
 
 ### Attack Scenarios on Bitcoin Cash Consensus
 
@@ -891,7 +881,7 @@ This was likely a one-off occurrence, and we do not expect such extreme events t
 
 A double-spender pays a recipient `X`, mines a secret chain that omits the payment, waits until the recipient has seen enough confirmations to release the goods, then publishes his chain to reverse the payment.
 Anyone who controls hashpower and can commit the capital can try.
-In the model used below, a recipient who scales the wait to the same wall-clock time (ten 1-minute confirmations for each 10-minute one) is safer than today against attackers below a crossing hashpower and less safe above it: about 49% of the hashpower for waits short of the lock-in and about 66% from the lock-in on (see [Double Spend: Today Versus the CHIP's Rule](#double-spend-today-versus-the-chips-rule)).
+In the model used below, a recipient who scales the wait to the same expected waiting time (ten 1-minute confirmations for each 10-minute one) is safer than today against attackers below a crossing hashpower and less safe above it: about 49% of the hashpower for waits short of the lock-in and about 66% from the lock-in on (see [Double Spend: Today Versus the CHIP's Rule](#double-spend-today-versus-the-chips-rule)).
 
 ##### The Double-Spend Race
 
@@ -1045,7 +1035,7 @@ Wait | Today at 33% | CHIP at 33% | Today at 40% | CHIP at 40% | Today at 50% | 
 10 vs 100 | 37,809 | * | 2,503 | * | 159 | * | 12.4 | 32.0
 
 With one tenth of the block reward, the same payment is ten times as many block rewards on 1-minute blocks.
-Against an attacker with half the hashpower, 1 confirmation today and the 10 one-minute confirmations of the same wall-clock time cover about the same payment (about 1.0 BCH and 0.8 BCH); against a minority attacker the ten cover more (4.9 BCH against 1.7 BCH at 40%), and against 60% less.
+Against an attacker with half the hashpower, 1 confirmation today and the 10 one-minute confirmations of the same expected waiting time cover about the same payment (about 1.0 BCH and 0.8 BCH); against a minority attacker the ten cover more (4.9 BCH against 1.7 BCH at 40%), and against 60% less.
 At the lock-in the amounts jump: against half the hashpower, 4 confirmations today cover about 19 BCH and 40 one-minute confirmations about 1,100 BCH.
 
 The `X` in these thresholds is the attacker's aggregate across all simultaneous targets, not the amount visible to any single recipient.
@@ -1069,13 +1059,13 @@ Wait | Today at 33% | CHIP at 33% | Today at 50% | CHIP at 50% | Today at 67% | 
 6 vs 60 | 0.0020 | 0.0000 | 0.1107 | 0.0000 | 0.7465 | 0.7779 | 66.58% | 0.7283
 10 vs 100 | 0.0001 | 0.0000 | 0.0379 | 0.0000 | 0.6593 | 0.6780 | 66.81% | 0.6488
 
-At equal wall-clock time (ten 1-minute confirmations for each 10-minute one) the CHIP's rule gives the attacker a lower success probability than today's rule below a crossing hashpower and a higher one above it.
+At confirmation counts with the same expected waiting time (ten 1-minute confirmations for each 10-minute one) the CHIP's rule gives the attacker a lower success probability than today's rule below a crossing hashpower and a higher one above it.
 For waits short of the lock-in the crossing is near half the hashpower: 48.76% for 1 vs 10 confirmations, 49.99% for 2 vs 20 and 48.60% for 3 vs 30.
 From the lock-in on, where both rules ask for double work, it is near two thirds: 66.45% for 4 vs 40, rising to 66.81% for 10 vs 100.
 Above each crossing the CHIP's rule stays worse until both curves reach 1, at about 78% to 80% of the hashpower.
 At the same confirmation count, examined for 1 vs 1 only, the CHIP's rule is worse than today's wherever the curves differ, by more than 0.001 from about 12% to about 78% of the hashpower (0.85 against 0.63 at 50%).
 
-For a recipient: scaling the wait to the same wall-clock time is safer than today, or equal to within 0.001, against any attacker with less than 48.5% of the hashpower, at every wait examined.
+For a recipient: scaling the wait to the same expected waiting time is safer than today, or equal to within 0.001, against any attacker with less than 48.5% of the hashpower, at every wait examined.
 Against an attacker with half the hashpower it is somewhat less safe than today at 10 and 30 minutes (0.67 against 0.63 at 1 vs 10, 0.45 against 0.39 at 3 vs 30), equal at 20 minutes, and far safer from 40 minutes on (0.0002 against 0.18 at 4 vs 40).
 Against 67% it is less safe at every wait examined: the attacker is near certain to succeed short of the lock-in, where today gives him 0.87 to 0.93, and has 0.82 against 0.79 at 4 vs 40.
 Matching today's 1, 2 and 3 confirmations takes 14, 21 and 35 one-minute confirmations against half the hashpower, and 2, 4 and 8 against a third.
@@ -1110,11 +1100,11 @@ Finer blocks take chance away from both sides: an attacker below the threshold l
 
 <p align="center"><img src="img/double_spend_plot_1_10.png" width="800"></img></p>
 
-**Figure:** A 1-confirmation wait scaled to equal wall-clock time (1 × 10 minutes vs 10 × 1 minute). The CHIP curve is below today's up to 48.76% of the hashpower, where both give 0.61, and above it beyond (at 33%: CHIP 0.05, today 0.31; at 50%: CHIP 0.67, today 0.63).
+**Figure:** A 1-confirmation wait scaled to the same expected waiting time (1 × 10 minutes vs 10 × 1 minute). The CHIP curve is below today's up to 48.76% of the hashpower, where both give 0.61, and above it beyond (at 33%: CHIP 0.05, today 0.31; at 50%: CHIP 0.67, today 0.63).
 
 <p align="center"><img src="img/double_spend_plot_10_100.png" width="800"></img></p>
 
-**Figure:** A 10-confirmation wait scaled to equal wall-clock time (10 × 10 minutes vs 100 × 1 minute). The CHIP curve is below today's up to 66.81% of the hashpower, where both give 0.65, and above it beyond (CHIP 0.68, today 0.66 at 67%; CHIP 0.96, today 0.81 at 70%), the steeper curve of the finer block interval.
+**Figure:** A 10-confirmation wait scaled to the same expected waiting time (10 × 10 minutes vs 100 × 1 minute). The CHIP curve is below today's up to 66.81% of the hashpower, where both give 0.65, and above it beyond (CHIP 0.68, today 0.66 at 67%; CHIP 0.96, today 0.81 at 70%), the steeper curve of the finer block interval.
 In all three figures parking lowers the attacker's success on both chains, the opposite of its effect in the fork-matching figure.
 The figures are drawn by `double_spend.py --plots`; the grey "unbounded" curves are the same race with no parking and no finalization, an upper bound on the others.
 
@@ -1326,7 +1316,7 @@ Starting from an honest baseline, a block stamped &Delta; seconds behind real ti
 
 | Bound | Today (10-minute blocks) | CHIP (1-minute blocks) |
 |---|---|---|
-| Lower: MTP, five block intervals behind | &Delta; = 3,000 s: ~+1.21% | &Delta; = 300 s: ~+0.12% |
+| Lower: MTP + 1, the earliest admissible timestamp (six intervals less one second behind ideal) | &Delta; = 3,599 s: +1.45% | &Delta; = 359 s: +0.14% |
 | Upper: FTL | &Delta; = 7,200 s: -2.85% | &Delta; = 720 s: -0.29% |
 
 However, if miners freeze MTP, the lower bound keeps exponentially increasing with each block (~0.24% per 10-minute block or ~0.024% per 1-minute block), reaching +100% from baseline after 2 days regardless of target block time.
@@ -1339,8 +1329,9 @@ A miner could theoretically exploit artificial volatility by timing his hashpowe
 **Can a 51% adversary freeze MTP?**
 
 A 51% adversary could freeze MTP by setting timestamps to MTP+1 on his blocks.
-He can mine up to 5 of every 11 blocks this way without unfreezing MTP, since 5 blocks do not shift the median.
-If that is sustained then difficulty could be set much higher than what normal boundaries allow.
+Mining 5 of every 11 blocks this way does not freeze MTP: with five frozen stamps the median is the sixth-smallest value in the window, which is the oldest of the six honest blocks, so MTP still advances.
+Freezing takes six of every eleven.
+If six are sustained then difficulty could be set much higher than what normal boundaries allow.
 With Bitcoin's original DAA, freezing the clock could be done for free because intermediate timestamps don't affect difficulty.
 But with ASERT, freezing the clock becomes costly because it progressively increases difficulty, making such mining less and less profitable.
 
@@ -1393,7 +1384,7 @@ The fundamental protection comes from ASERT's absolute scheduling: each block's 
 This property is independent of target block time and of the FTL.
 
 Both bounds on a single timestamp tighten tenfold.
-The lower bound (MTP) stays closer to real time because the 11-block window spans ~10 minutes instead of ~100 (~+0.12% versus ~+1.21%).
+The lower bound (MTP) stays closer to real time because the 11-block window spans ~10 minutes instead of ~100 (~+0.14% versus ~+1.45%).
 The upper bound (FTL) drops from 2 hours to 12 minutes (-0.29% versus -2.85%).
 Recovery from a period of mining at FTL takes ~7 minutes instead of ~70.
 The cost structure for attackers remains unfavorable: freezing MTP still increases difficulty progressively, and defenders still produce blocks faster when mining at lower difficulty.
@@ -1675,3 +1666,65 @@ These resilience improvements do not create new attack vectors:
 
 The benefit is purely for network liveness and stability.
 A network that responds more smoothly to hashrate changes and can survive extreme volatility is more robust than one subject to larger difficulty swings or one that becomes unusable under the same conditions.
+
+### Recommendation for Exchanges
+
+Auto-finalization fires on `max(depth, age)`, so a block is not finalized the instant it reaches the 6,000-tick depth gate. Finalization is a property of the block containing the deposit, which clears the gate by the blocks *on top of* it: the deposit's block is final once 100 blocks sit on it and two hours have passed since it was received. At target cadence it is the second gate that decides, and when it opens varies, because the number of blocks mined in two hours is Poisson with mean 120 on a 1-minute chain and 12 on a 10-minute chain. The deposit's block is therefore final at 101 confirmations 2.8% of the time and at 121 confirmations 49% of the time; on today's chain, 24% at 11 and 46% at 13. A confirmation count cannot stand in for the aging gate, and 121 is not "finalized" — it is where finality becomes even odds.
+
+That splits the guidance in two, because reversibility and finality are bounded by different quantities.
+
+**Reversibility is bounded by hashpower.** Past the 2,400-tick lock-in, parking asks a competing chain for double the defending work. At `k` confirmations the honest chain is `k` blocks deep from the fork, the deposit's block included, so the competing chain needs more than `2k` blocks, that is `2k + 1`. An attacker holding a fraction `q` of the hashpower — a ratio `r = q/(1 - q)` against the rest of the network — expects `rk` blocks in the time the network finds `k`. Those are equal at `r = (2k + 1)/k`: 2.008 at 121 confirmations, tending to 2. The boundary therefore sits at two thirds of the network however long the recipient waits, and no count moves it.
+
+Pricing the attacker at a multiple of the honest network's hashpower, the fewest confirmations whose break-even prize passes one million BCH are:
+
+| Attacker vs honest | `q` | Today | CHIP |
+|---|---|---|---|
+| 0.5× | 1/3 | 11 (110 min) | 40 (40 min) |
+| 1× | 1/2 | 18 (180 min) | 78 (78 min) |
+| 1.5× | 3/5 | 23 (230 min) | 125 (125 min) |
+| 2× | 2/3 | 26 (260 min) | 156 (156 min) |
+
+One million BCH is 1.75x the richest BCH address's balance ([572k](https://bitinfocharts.com/top-100-richest-bitcoin%20cash-addresses.html) as of time of this writing), so it stands in for "no attainable prize" rather than a market estimate. The prize is the attacker's aggregate, not one deposit: one secret chain reverses the deposits at every venue it was sent to (see the note on simultaneous targets in [Double-Spend Break-Even](#double-spend-break-even)). The counts come from the double-spend race of [Security Against Double-Spend Attack](#security-against-double-spend-attack), with finalization's aging gate on the real clock; `extras/races/double_spend.py --policy` reproduces them.
+
+The 1-minute chain reaches each level in between a third and two thirds of the wall-clock time: 110 → 40 minutes at 0.5×, 260 → 156 at 2×. The lock-in is at 40 minutes on both chains; the difference is that double work there means a lead of 41 one-minute blocks rather than 5 ten-minute ones, which luck rarely delivers, so the requirement is a wall rather than a race that has to be re-won every ten minutes.
+
+The two chains trade resistance against finality in opposite directions, and the gap closes as the attacker strengthens. Today's answers all land at or past the 100-minute depth gate, so 18–26 confirmations is near final as well as resistant: 90% to 99.9%. The 1-minute chain's answers for 0.5× and 1× sit well below the 6,000-tick gate, so 40 and 78 confirmations resist a 0.5× and a 1× attacker while the block is not final at all. A service pricing a 1× attacker and needing only economic resistance can release at about 80 minutes and ignore finalization; one that also wants the block to be final, rather than merely expensive to reverse, needs about 150 confirmations, which is the third policy below.
+
+At 1.5× the criteria come close: 125 confirmations, 63% final. At 2× they meet, and the meeting is structural rather than coincidental. At two thirds the attacker's expected lead exactly matches the requirement, so the race has no drift in either direction and only the room left before the gate decides it — which is why the count for economic resistance is also the count at which the block is essentially final.
+
+**Above two thirds, the count helps only where it outlasts the aging gate.** The requirement is met almost immediately at release depth, so the attacker's odds collapse to one minus the chance the block is already final: at 121 confirmations and three times the honest hashpower, the 51% success probability is entirely the half of the time the gate has not closed. Past that depth the count stops being a barrier and becomes a clock, and it is only as good as the gate it races against.
+
+**Bailing out is what keeps those odds cheap, and it is a one-shot.** The break-even ratios in the tables above assume the attacker may abandon at any point without cost — the accounting in which publishing a chain that clears parking is free. He need not lose money on a failed attempt: he can publish the secret chain and claim its block rewards, provided it out-works the honest chain by the required margin. Against a 100-confirmation policy that is 201 blocks at two thirds of the hashpower. But publishing it *is* a 100-block reorg, visible to the whole network, so the first bail-out converts a covert attempt into an overt one and in practice ends the campaign: deposits get suspended. Staying silent instead forfeits the 201 blocks of rewards. Under a 150-confirmation policy the bail-out is near-certain on the first attempt — about 99% of the time, since success at that depth and three times the honest hashpower is under 1% — so the ratio is a per-attempt number for a manoeuvre available roughly once.
+
+**Accelerating the honest chain costs him far more.** A 150-confirmation policy is not merely a longer wait: at normal cadence it is largely protected by finality, because 150 one-minute confirmations arrive after the 120-minute aging gate about 99.4% of the time, so the recipient's release lands after the deposit's block is already final and no reorg is possible. To attack it the attacker must compress 150 confirmations into the 120 minutes before the gate closes, which means lending the honest network 25% of its own hashpower to raise its cadence to 1.25 blocks per minute. At the release the honest chain then holds 150 blocks, so parking asks for more than 300 on the secret side — 2.5 blocks per minute, or 2.5× the honest network's hashpower on his own chain, plus the 0.25× he is lending, for 2.75× in total. His required share is still two thirds, but of a network now 3.75× its original size, so the defence is not a different threshold; it is a much larger absolute bill. (The arithmetic holds difficulty fixed; over 120 minutes a network 3.75× its usual size would drift difficulty by a few percent, which does not change the conclusion.) The same manoeuvre exists against today's 15 confirmations (lend 0.25×, then out-work 15 ten-minute blocks two to one inside the two hours: the same 2.75×), so the multiple is not what separates the two chains. What separates them is how often the attacker can do without it: a release at 15 confirmations today comes before finality 32% of the time, and then he needs nothing beyond the race itself, which by the table above pays on a million BCH from about 0.8× the honest network; at 150 one-minute confirmations it comes before finality 0.6% of the time.
+
+Either ending costs him rewards, which makes 2.75× a floor rather than the real price. Publishing the secret tip orphans the blocks his loaned hashpower mined on the honest chain; abandoning silently forfeits the 300-odd blocks on the secret chain, the more expensive of the two. The 0.25× therefore buys work that never returns.
+
+**Where counting stops.** Above two thirds the count is a clock, and the only remaining barrier is whether the deposit's block is already final. That is a node-local answer rather than a count of blocks: a node that has finalized one block refuses any chain that does not contain it, so two nodes that finalized conflicting blocks at the same height each keep reporting their own side. A confirmation count cannot express it, and this specification does not attempt to. Three count-based policies cover the range this document analyses; computing or corroborating a finalized-block answer is a separate layer, named below as a category and left to services.
+
+**Conclusion.** Three policies cover the range this document specifies, and the text stops there. Each is a count of blocks or ticks evaluated on the node's own view; none reads a finalized-block answer.
+
+1. **Fastest, least final.** `confirmations >= 15 && confirmations_ticks >= 4800` is `max(15 blocks, 4,800 ticks)`: inert on today's chain, where 15 confirmations already carry 9,000 ticks, and 80 one-minute confirmations after activation. That resists an attacker of about 1× the honest network's hashpower, against today's ~0.8×, and arrives in 80 minutes rather than 150. It sits below the aging gate, so it carries no finality — 0% against the 68% that 15 confirmations happen to have today.
+
+2. **Today's security, 23 minutes sooner.** 127 one-minute confirmations is the first count at which the 1-minute chain reaches the 68% finality of today's 15 confirmations (70%, against 66% at 126), and it resists about 1.5× the honest network against today's ~0.8×. It is no worse than the status quo on any axis: at least the same finality, a stronger attacker resisted, less wall-clock time. Nothing else changes and the node already exposes `confirmations_ticks`.
+
+3. **Strictly more secure than today.** 15 confirmations re-expressed as 9,000 ticks becomes 150 one-minute confirmations: the same 150 minutes, but resisting about 1.9× the honest network, roughly 2.4 times today's. At normal cadence the release lands after the aging gate about 99.4% of the time, when the block is already final; only in the other 0.6% can the attacker do without compressing the honest chain into the 120 minutes, at 2.75×.
+
+| Policy | conf (10-min → 1-min) | release | finality | attacker resisted |
+|---|---|---|---|---|
+| `15 && 4,800 ticks` | 15 → 80 | 150 → 80 min | 68% → 0% | 0.8× → 1.0× |
+| today's finality | 15 → 127 | 150 → 127 min | 68% → 70% | 0.8× → 1.5× |
+| `9,000 ticks` | 15 → 150 | 150 → 150 min | 68% → 99.4% | 0.8× → 1.9× |
+
+Each policy as it would apply on today's chain and on the 1-minute chain. "Attacker resisted" is the largest multiple of the honest network's hashpower against which no prize up to one million BCH pays, the measure of the table above (`double_spend.py --policy` gives the counts; the multiples are 0.79, 1.01, 1.54 and 1.90). It is not the 2.75× of the previous paragraphs, which is what forcing a release before finality costs an attacker who must also speed up the honest chain.
+
+**Beyond counting.** Two further policy shapes exist, and this document does not specify either. One releases on the finalized-block answer of a single trusted node; the other requires several independently operated nodes to agree before crediting. They differ from the three above in kind rather than degree, and they are outside the scope of this specification, because the questions they turn on are not settled here:
+
+- what evidence establishes that an observer is seeing the network rather than a partition;
+- how finalized histories reported by different observers are compared against each other and against the deposit's block;
+- what a failed or unavailable read means relative to a successful read that returns an empty hash;
+- how an observer that has already finalized past an older fork can be covered at all.
+
+Two properties of the node make those questions unavoidable for anyone who takes the categories up. Finality state is held in memory only, so it clears on restart and coverage must be re-established. And the absence of a competing tip in `getchaintips` proves neither full network visibility nor the absence of a dispute — even diverse peer connections cannot prove sight of every branch — so a procedure that infers agreement from silence is unsound. A service exposed to a supermajority-scale attacker, or to a finalization split between nodes, should expect to design and analyse that layer for itself; the specification does not tell it how.
+
+Censorship of the deposit itself is a separate question, upstream of finalization: a transaction that sits unmined while the chain produces blocks at cadence and peers report it is being excluded, which delays reaching any of these policies but does not affect what to do once a block contains it.
