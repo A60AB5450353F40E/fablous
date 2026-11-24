@@ -5,9 +5,9 @@
         Owners: bitcoincashautist (ac-A60AB5450353F40E)
         Type: Technical
         Layers: Consensus, Mining, SPV
-        Version: 1.2.0
+        Version: 1.2.1
         Status: Accepted
-        Last Edit Date: 2026-11-24
+        Last Edit Date: 2026-11-25
 
 ## Summary
 
@@ -3993,18 +3993,17 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.2.0 (WIP)
-    - No consensus rule or test vector changes; implementation-visible clarifications, plus documentation, model and tooling passes, which is what the minor version reflects.
-    - Documentation: future time limit (startup margin, peer policy, `getblocktemplate`), and corrections throughout.
-    - Models: orphan, fork-matching, double-spend, partition.
+- v1.2.1 (WIP)
+- [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
+    - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
+    - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).
+    - Models: orphan, double-spend.
     - Tooling: vector generation, chain dumping.
     - BCHD added to [Implementations](#implementations).
-- v1.1.0 ([`eee1f05`](https://gitlab.com/0353F40E/fablous/-/commit/eee1f05c1880d9826a9275a2d8245c012e75b7d5), Nov 19th)
+- [v1.1.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.1.0), 2026-11-19
     - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2,400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
     - Future time limit: `now + 720 s` on the node's own clock, replacing network-adjusted time and the two-hour limit. Rationale: closes timejacking, narrows the band in which time-mode locks can be forced early from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), and the 77,002-block sample holds only two deviations above 461 s (+780 s, +1,850 s).
-    - Peer policy: a header refused only as `time-too-new` is not scored, and the headers before it are still fetched.
-    - Recommended API changes: `getblocktemplate` reports `maxtime` and refuses a template when no timestamp is valid at the node's clock.
-- v1.0.0 ([`fafaa4a9`](https://gitlab.com/0353F40E/fablous/-/commit/fafaa4a98b16f7a9daf46173457c69e429a62777), Nov 14th)
+- [v1.0.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.0.0), 2026-11-14
     - Frozen consensus specification.
 
 Changes are tracked using [git commits](https://gitlab.com/0353F40E/fablous/-/commits).

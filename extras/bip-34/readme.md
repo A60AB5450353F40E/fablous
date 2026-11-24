@@ -49,7 +49,7 @@ sqlite3 bip34.db < bip_34.sql
 
 This builds `bip34.db` from the shipped CSVs and materializes the helper views `v_bounds`, `v_collidable_superset`, `v_minimal_int32`, `v_gap`, and `v_histogram`.
 It prints one integrity line covering the row count, the null-push count and the three view totals; a mismatch there means the import or a view definition drifted.
-Sections 1–5 are reproducible against this database; sections 6 and 7 are full-chain queries computed against aggi's complete database (the shipped `coinbase_info.csv` covers only pre-BIP-34 blocks), with their results recorded below.
+Sections 1–5 are reproducible against this database; sections 6, 7, and 8 are full-chain queries computed against aggi's complete database (the shipped `coinbase_info.csv` covers only pre-BIP-34 blocks), with their results recorded below.
 
 ## Queries and results
 
