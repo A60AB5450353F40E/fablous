@@ -7,7 +7,7 @@
         Layers: Consensus, Mining, SPV
         Version: 1.2.0
         Status: Accepted
-        Last Edit Date: 2026-11-23
+        Last Edit Date: 2026-11-24
 
 ## Summary
 
