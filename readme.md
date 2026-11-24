@@ -358,10 +358,12 @@ Changing the target block time to 1 minute touches several protocol mechanisms, 
     - [Difficulty adjustment (ASERT)](#difficulty-adjustment-algorithm-daa) is retargeted in ticks.
     - [Adaptive blocksize limit (ABLA)](#adaptive-blocksize-limit-algorithm-abla) is rescaled to preserve throughput.
     - [Coinbase maturity](#coinbase-maturity) is redefined to 60,000 ticks (1,000 one-minute blocks).
-    - [Block parking and unparking](#block-parking-and-unparking) and [finalization](#block-finalization-rolling-checkpoints) are re-expressed in ticks.
+    - [Block parking and unparking](#block-parking-and-unparking) keeps its block-count trigger and its 2,400-tick lock-in, and replaces the count-keyed tiers below that lock-in with a flat 1/8 of the defending work; [finalization](#block-finalization-rolling-checkpoints) is re-expressed in ticks.
 - **Timekeeping:**
     - [Median-time-past (MTP)](#median-time-past-mtp) narrows from ~100 to ~10 minutes (11 blocks, 10 intervals).
+    - [Future time limit](#future-time-limit-and-network-adjusted-time) drops from two hours to twelve minutes ahead of the node's own clock, which peers cannot adjust; when the parent's median is already ahead of the clock, one timestamp remains valid — one second past that median — so the chain can still be extended through the transition.
     - [Transaction locktime and sequence](#transaction-locktime-and-input-sequence) are normalized to preserve legacy semantics.
+    - A [coinbase exemption](#coinbase-exemption) makes a coinbase transaction final whatever its `nLockTime` and whatever the `nSequence` of its single input — the one rule here that widens rather than rescales.
 - **Mining and validation mechanics:**
     - [Coinbase BIP-34 collision mitigation](#coinbase-transaction-block-height-commitment-bip-34) closes the earlier-arriving collision window.
     - [Signature check limits](#signature-check-limits) already scale with block size; no change needed.
@@ -1073,7 +1075,13 @@ The 32-bit timestamp problem must be solved before year 2106, and is outside the
 It does not govern the chain a node already has: at startup a node checks its chain tip against the two-hour margin, which is the function's own upper bound, and refuses to start only if that block is further ahead of its clock than that. With twelve minutes there, a node whose clock is more than twelve minutes behind its newest saved block would refuse to load a chain it has already accepted — a restart failing on its own history rather than a block being invalid.
 The startup check is a policy about stored data, not a validity rule about incoming blocks.
 
-**Costs.** Accurate time stops being a courtesy: a node more than 720 seconds slow refuses the newest blocks and cannot mine until corrected. It MUST NOT penalize peers for relaying headers it refuses: those headers are valid chain data that become acceptable once the clock catches up, and a node that drove off the relayers of the chain it cannot yet follow would have removed exactly the peers that could have carried it forward.
+**Costs.** Accurate time stops being a courtesy: a node more than 720 seconds slow refuses the newest blocks and cannot mine until corrected.
+
+**Peer policy.** The headers it refuses are valid chain data that become acceptable once the clock catches up, so a node MUST NOT penalize the peers that relay them: a node that drove off the relayers of the chain it cannot yet follow would have removed exactly the peers that could have carried it forward.
+
+The exemption is keyed to the refusal reason, not to the timestamp: a header refused because it is too new is not scored, where a header that fails any other check is. Because the future-time check is the last of the contextual header checks, a refused header has already passed proof of work and names a known parent, and two behaviours follow from that.
+
+The headers before it in the same message form a valid chain, so their blocks SHOULD still be fetched: the node then holds everything up to the newest header its clock accepts, rather than nothing from that message. And a message the node either accepts or refuses only on this ground SHOULD clear its count of headers it could not attach — in the first case it has caught up, and in the second its own clock is what stands in the way, so a peer announcing honestly is not the one at fault. A node SHOULD request further headers only when it accepted the whole message: it is already behind what that peer holds, and the request would be repeated as soon as the clock advances.
 
 **Timelocks.** The band in which time-mode locks may be forced to mature early shrinks from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), with the old ceiling reachable only while a pre-activation lead drains. Locks already released are unaffected.
 
@@ -1081,7 +1089,7 @@ The startup check is a policy about stored data, not a validity rule about incom
 
 <p align="center"><img width="50%" src="extras/ftl/receive_times_fwd_hist.png"></img></p>
 
-**Templates.** `getblocktemplate` reports the bound as `maxtime` and refuses to build a template when no timestamp is valid at the clock. It is a local validity bound, not a safe target: `mintime` is chain data and therefore the same everywhere, while `maxtime` follows the local clock, so a block stamped at it is valid here and may be refused elsewhere. Miners should stamp at their own current time — see [Recommended API Changes](#recommended-api-changes).
+**Templates.** `getblocktemplate` reports the bound as `maxtime`, and refuses to build or return a template, cached or fresh, when no timestamp is valid for it at the current clock reading. It is a local validity bound, not a safe target: `mintime` is chain data and therefore the same everywhere, while `maxtime` follows the local clock, so a block stamped at it is valid here and may be refused elsewhere. Miners should stamp at their own current time — see [Recommended API Changes: Mining RPCs](#mining-rpcs).
 
 **Activation.** The `mtp_prev`-based arms apply to `H_a + 1` and above; because the predicate reads the parent, the boundary falls between `H_a` and `H_a + 1`. Reading the clock without a peer adjustment is a release-level change rather than an activation one and applies immediately, moving the pre-activation bound from `adjusted + 7200` to `now + 7200`; the evidence above bounds what that costs.
 
@@ -1447,6 +1455,16 @@ Services that target a specific confirmation duration could monitor the `confirm
 This is forward-compatible with any future target time change: the threshold remains 7,200 ticks regardless of how many actual blocks accumulate in that interval.
 See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-thresholds) for the caveat that a tick threshold preserves chainwork but not confirmation count, and the guidance to keep a confirmation-count floor alongside it.
 
+#### Mining RPCs
+
+Any `getblocktemplate` response should additionally return:
+
+- `"maxtime": n                  (numeric) the latest block timestamp this node will accept for a block built on the current tip, at the clock reading used to build the template`
+
+`mintime` remains chain data, the parent's median time past plus one, and is therefore the same on every node. `maxtime` follows the node's own clock, so it is not: a timestamp taken from one node's bound may be refused by another, and a block stamped at it is only as valid as the two clocks are aligned. It is there to show a miner when its own clock is behind, not to give it a target.
+
+A `getblocktemplate` call should fail, rather than return a template, when no timestamp satisfies both bounds at the node's current clock reading, and the check should be applied each time a template is returned, including one served from the cache.
+
 ### Confirmation Count vs Tick Thresholds
 
 Ticks and confirmations measure different things:
@@ -1619,6 +1637,8 @@ Each rule either states the complete rule or explicitly designates its linked su
 
   The rule governs newly received headers and templates. Applying it to blocks already stored at startup is outside this rule; see [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 
+  A header refused only because it is too new MUST NOT be treated as peer misbehavior: it is valid, and it is the node's own bound that will move. The headers before it in the same message have already passed every other check and SHOULD still have their blocks fetched.
+
   See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 - **Block parking and unparking (weakly subjective).**
   A newly received block that would reorganize more than one block of the active tip is parked; the trigger is unchanged and measured in block count, not ticks. With `D` the defending tip's work since the fork point, `E` the competing branch's work over that same span, and `d` the divergence depth in ticks (the defending tip's tick minus the fork point's tick, both read from the defending branch's schedule), the parked chain is accepted only if `E > D + P`, where
@@ -1635,8 +1655,6 @@ Each rule either states the complete rule or explicitly designates its linked su
   See [Block Finalization (Rolling Checkpoints)](#block-finalization-rolling-checkpoints).
 
 Non-consensus normative parameter: the NODE_NETWORK_LIMITED serving window is re-expressed as 172,800 ticks — see [Technical Description: Peer-to-peer Layer Changes](#peer-to-peer-layer-changes).
-
-A node MUST NOT treat a header it considers too new as peer misbehavior: the header is valid, and it is the node's own bound that will move.
 
 [Recommended API Changes](#recommended-api-changes) and [Recommended Mempool Size](#recommended-mempool-size) are recommendations, not consensus rules.
 
@@ -3966,9 +3984,10 @@ See [stakeholders.md](./stakeholders.md).
 ## Changelog
 
 - v1.2.0 (WIP)
-    - No consensus rule or test vector changes. One implementation-visible clarification (startup, below), which is what the minor version reflects, plus a documentation, model and tooling pass.
-    - Future time limit: the startup check of the chain tip keeps the two-hour margin rather than the post-activation twelve minutes, and the floor's 32-bit representability limit is stated. BCHN implements the startup margin.
-    - Various text corrections and improvements (objective vs weakly subjective rules, time-mode lock timing, ASERT at the MTP floor, orphan rate, sniping, double-spend and fork-matching analysis models; finalization considerations in recommendation for exchanges).
+    - No consensus rule or test vector changes; implementation-visible clarifications, plus documentation, model and tooling passes, which is what the minor version reflects.
+    - Documentation: future time limit (startup margin, peer policy, `getblocktemplate`), and corrections throughout.
+    - Models: orphan, fork-matching, double-spend, partition.
+    - Tooling: vector generation, chain dumping.
     - BCHD added to [Implementations](#implementations).
 - v1.1.0 ([`eee1f05`](https://gitlab.com/0353F40E/fablous/-/commit/eee1f05c1880d9826a9275a2d8245c012e75b7d5), Nov 19th)
     - Block parking and unparking: the v1.0.0 penalty is replaced by a flat `P/D` ratio of 1/8 below the 2,400-tick lock-in, then 1 at it and beyond; the candidates compared are in [Rationale: Block Unparking Penalty](./parking.md). Rationale: heals partitions better than today up to 75 min at an even split (90 min at 60/40) and worse beyond that when the weaker side holds more than about a third (partition model), keeps a 12.5% penalty so the depth-2 tie stays settled by work, and leaves deep-reorg protection unchanged. Not legacy-equivalent at depth 3 on a 600-tick chain, by design.
