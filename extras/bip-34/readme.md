@@ -195,6 +195,27 @@ Recorded on the current aggi database:
 
 Percentages are rounded to one decimal; the exact matching counts are recorded so a re-cut diffs exactly rather than to a rounding boundary.
 
+### 8. BIP-54 coinbase stamps
+
+(full-chain query; run against the aggi database, not the local bip34.db)
+
+```sql
+-- nLockTime = height - 1 with a non-final nSequence, over the cut at 976,326
+-- (the same endpoint extras/fees uses).
+SELECT COUNT(*)    AS bip54_coinbases,
+       MIN(height) AS first_height
+FROM coinbase_info
+WHERE height BETWEEN 954246 AND 976326
+  AND locktime = height - 1
+  AND sequence != 'ffffffff';
+```
+
+| bip54_coinbases | first_height |
+|---|---|
+| 855 | 954246 |
+
+[readme.md](../../readme.md#coinbase-exemption) quotes both figures. The stamp is height-mode by construction — every such height is far below `LOCKTIME_THRESHOLD`, so the `- 1` is what makes the field bind — and BIP-54 pairs it with a non-final sequence, without which the `nLockTime` is inert. The lower bound is the first stamped height and excludes nothing; the upper one pins the count to the cut, so a re-cut census moves this figure loudly instead of drifting with the database.
+
 ## Files
 
 - [coinbase_info.csv](./coinbase_info.csv) — the full pre-BIP-34 coinbase table (227,931 rows, heights 0–227,930), the master dataset from which the superset and histogram are derived.
