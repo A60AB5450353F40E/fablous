@@ -350,6 +350,16 @@ With a reduced target block time of 1 minute, the current maximum block size lim
 
 (Derivation, rationale, and worked examples; the normative rule list lives in [Specification](#specification), which designates some subsections below as carrying normative detail.)
 
+### Scope
+
+This proposal defines four things and nothing else: the consensus rules; the weakly subjective rules, which are parking, finalization and the future time limit; the peer-to-peer policy a node applies in order to stay interoperable with the rest of the network; and recommendations for node RPC and for downstream consumers.
+
+Every other constant that happens to be counted in blocks, or that was tuned against a ten-minute interval, is implementation detail and is deliberately left out of scope. Mempool size and expiry, the block-download window and the number of blocks in transit per peer, the header batch size, the unconnecting-header tolerance, ban scores, peer timeouts, pruning targets and cache sizes may keep whatever default an implementation chooses, and no two implementations need agree on them. A disagreement there is not a consensus failure: nodes that differ in any of them follow the same chain. A default that was sensible at ten minutes is also not made incorrect by this change, though a window counted in blocks will now span one tenth the wall-clock time, so revisiting it is sensible follow-up work for the implementation rather than a requirement of this specification.
+
+The peer policy described under the future time limit depends on such tolerances — how many unconnecting messages cost a peer points, how many headers are requested per round trip — but does not fix their values.
+
+The handful of constants this document does speak to are stated in their own sections: [recommended mempool size](#recommended-mempool-size), the [NODE_NETWORK_LIMITED](#peer-to-peer-layer-changes) serving window, and the [recommended API fields](#recommended-api-changes).
+
 Changing the target block time to 1 minute touches several protocol mechanisms, each addressed in a dedicated section below; where the analysis lives elsewhere in the document, a cross-reference is given instead:
 
 - **Consensus rules:**
