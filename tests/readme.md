@@ -7,8 +7,7 @@ Pinned fields do not share a name across files. Most are called `expected*`, but
 pins `subsidySats`, `halvingsCount` and `totalSats`; `parking_finalization.json`
 pins `penalty`, `requiredWork`, `slackVsThreshold` and `accept` in `parking`, and
 `candidate` and `finalizedBlock` in `finalization`; the `validation` rows of
-`ticks.json` and `abla_ticks.json` pin `accept`. Every pin is hand-derived, the
-reference is checked against it and never the other way round, and every generator
+`ticks.json` and `abla_ticks.json` pin `accept`. Every pin is hand-derived, bar the ASERT wrapper row and the testnet-half-life subsidy rows that the files label reference output, and the reference is checked against it and never the other way round, and every generator
 refuses to emit on any mismatch. Fields the file does not pin — per-step
 after-states, derived maxima, `configs` echoes, `cumulativeSats` — are
 reference-computed conveniences.
@@ -64,8 +63,7 @@ Generators write to stdout, or to the path given with `--out`; `implementation-c
   the cutoff it passes; the rows that pin the exemption therefore use an
   `nLockTime` far above any cutoff a chain can have near the upgrade.
 - **Every `ftl` vector treats the clock as an input.** The vectors pin the
-  function, not where a node gets its time from. Correctly-clocked nodes still
-  agree; the subjectivity is in the clock, and it is a caller property.
+  function, not where a node gets its time from. Correctly-clocked nodes differ only by their own clock error; the subjectivity is in the clock, and it is a caller property.
 
 ## Full-chain replay
 
@@ -102,8 +100,7 @@ misses it by 22.5 BCH.
 under a locktime-enforcing coinbase predicate. Both current rules are strictly
 looser — the fourth arm is one more conjunct, and the exemption only relaxes
 finality — so a coinbase valid under the tighter rule cannot violate the looser
-one. Passing is therefore partly forced by monotonicity. It covers no false
-rejection across 21,583 blocks; the loosened conditions are pinned by
+one. Passing is therefore partly forced by monotonicity. It shows that the current rules reject none of the 21,583 blocks; the loosened conditions are pinned by
 `bip34_test` and by `timelock_ticks_test`'s coinbase vectors instead.
 
 What the replay does not check: Script and VM execution, sigchecks, parking and
