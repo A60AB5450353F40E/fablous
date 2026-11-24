@@ -1210,9 +1210,9 @@ Even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not e
 
 **Validity assumption.** The Eyal–Sirer analysis assumes propagation is negligible compared to the mining interval. At 1-minute blocks, propagation (seconds) is ~1–3% of the interval, versus ~0.3% at 10 minutes. Both sit comfortably inside the regime the model requires; the state machine does not break down at 1 minute.
 
-**Direction of *&gamma;* under this CHIP.** Two effects pull in opposite directions and neither is settled enough to sign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10x so honest blocks propagate faster in absolute terms, and the 10x finer cadence provides more independent samples per unit time. The claim elsewhere in this document that selfish-mining risk increases "modestly" is the conservative worst-case reading, not a derived result. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
+**Direction of *&gamma;* under this CHIP.** Two effects pull in opposite directions and neither is settled enough to assign a number to: the fixed latency component becomes a larger fraction of the interval (mildly favoring a well-connected attacker), while block size drops 10x so honest blocks propagate faster in absolute terms, and the 10x finer cadence provides more independent samples per unit time. The difficulty/coinbase ratio is unchanged, so the economic payoff per successful selfish-mined block is unchanged.
 
-**What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the fork-matching model's thresholds *rise*: hash needed for 50% success rises from ~54% to ~57%, and hash needed for 10% success rises from ~36% to ~48% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
+**What actually bounds the attacker.** Selfish mining confers a revenue edge; it does not by itself reverse payments or split the chain. The attacks that harm users are bounded by the tick-scaled parking and finalization thresholds, under which the fork-matching model's thresholds *rise*: hash needed for 50% success rises from ~63% to ~66%, and hash needed for 10% success rises from ~36% to ~48% (see [Security Against Parking Chain Split](#security-against-parking-chain-split)).
 
 **Bottom line.** Under the Eyal–Sirer assumptions — uniform per-block reward, non-atomic miners, vanilla selfish mining — the threshold is a function of *&gamma;*, connectivity and tie-breaking, not of target block time, and any claim that faster blocks reduce it under those assumptions must demonstrate that faster blocks raise *&gamma;*.
 The uniform-reward assumption is what makes this a *&gamma;*-only statement, and it is the assumption Carlsten et al. relax: in the fee-dominant regime a selfish miner can profit with arbitrarily low hashpower and arbitrarily poor connectivity by choosing which blocks to withhold based on their fee content, so *&gamma;* is no longer the binding constraint.
@@ -1231,7 +1231,7 @@ Benign on its own, it is the coordination prerequisite for what follows.
 - **Undercutting.** If a block's own fee content `Gap_H` exceeds the fees accumulated since it was mined (`Rem(Most_H)`), a miner is better off forking its parent and re-mining the same height with a *smaller* block than extending it.
 The fork must leave more unclaimed than the incumbent to win the tie-break, so it can never be the fuller block.
 Which side wins is decided by how petty-compliant miners tie-break, not by chainwork.
-Their Theorem 5.1 shows that once at least a third of hashpower is petty-compliant, a Lambert-W-shaped fee-claiming function is a best response, and that the resulting equilibrium leaves a transaction backlog growing as Θ(√n).
+Their Theorem 5.1 and Section 5.5 establish that once at least a third of hashpower is petty-compliant, a Lambert-W-shaped fee-claiming function is a best response, and that the resulting equilibrium leaves a transaction backlog growing as Θ(√n).
 - **Mining gaps.** With no block reward, expected reward in the instant after a block is zero while electricity cost is not, so a miner idles until fees re-accumulate.
 Effective hashrate degrades by `1/(1+pk)` and the rig count needed to deliver a given fraction of maximum supportable effective hashrate blows up proportionally.
 The paper assumes instantaneous toggling and concedes that doing so every interval "may be practically infeasible"; that hedge is now dated, since Luxor's LuxOS curtails a miner to ~25 W in under 5 seconds and restores it in under 10 seconds ([D-central's LuxOS Firmware Guide](https://d-central.tech/luxos-firmware-guide/)), though site-wide ramp remains slow (10–15 minutes across 27 modular data centers at Soluna) because of shared electrical infrastructure ([LuxOS case study](https://luxor.tech/case-studies/luxos-soluna-case-study)).
@@ -1472,7 +1472,7 @@ Under normal conditions (hashpower matching difficulty), the thresholds are give
 | Finalization minimum-depth floor | 10 blocks | 100 blocks | ~100 min |
 | Finalization aging gate | 120 min | 120 min | ~120 min |
 
-Auto-finalization fires on `max(depth, aging)`, so under normal cadence the 120-minute aging gate binds and finalization occurs at ~120 minutes in both regimes.
+Auto-finalization fires on `max(depth, age)`, so under normal cadence the 120-minute aging gate binds and finalization occurs at ~120 minutes in both regimes.
 
 If hashpower is split, both tips become slower, extending the runway to parking and finalization.
 In that scenario, reduced hashpower pushes time-to-depth above the 120-minute aging gate, so the depth gate binds instead.
@@ -1570,7 +1570,7 @@ For partitions that outlast the lock-in, the share that matters under the CHIP's
 - With the weaker side at 30% or less the CHIP's rule is better and rarely fails (3.04% at 120 minutes, 6.18% at 240).
 - At exactly one third it fails 21% to 37% of the time over 120 to 240 minutes: the transition is steep, not a cliff.
 
-No split heals once the partition outlasts the weaker side's own finalization, which in the model takes about `101 / share` minutes (202 minutes at 50%, 337 at 30%): at a 30% share and 360 minutes the CHIP's rule fails 77.34% of the time, worse than today's 57.42%. This is without ASERT relief, so later than the timeline table above: by 2 minutes at 49:51 (206 against 204) and by 96 at 10:90 (1,010 against 914).
+No split heals once the partition outlasts the weaker side's own finalization, which in the model takes on average about `101 / share` minutes (202 minutes at 50%, 337 at 30%): at a 30% share and 360 minutes the CHIP's rule fails 77.34% of the time, worse than today's 57.42%. This is without ASERT relief, so later than the timeline table above: by 2 minutes at 49:51 (206 against 204) and by 96 at 10:90 (1,010 against 914).
 
 #### Accidental vs Adversarial Partitions
 

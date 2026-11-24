@@ -1,6 +1,6 @@
 # Test Cases
 
-One vector suite per consensus module, plus a full-chain replay.
+One committed vector suite per consensus module, plus two cross-checks and a full-chain replay.
 
 Pinned fields do not share a name across files. Most are called `expected*`, but
 `ftl.json` pins `maxTime`, `validTimestamps` and `probes[].valid`; `subsidy.json`

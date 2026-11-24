@@ -5,10 +5,9 @@
         Owners: bitcoincashautist (ac-A60AB5450353F40E)
         Type: Technical
         Layers: Consensus, Mining, SPV
+        Version: 1.2.0
         Status: Accepted
         Last Edit Date: 2026-11-23
-
-## Contents
 
 ## Summary
 
@@ -138,10 +137,10 @@ We will lean on the same reasoning as Satoshi and use a more conservative orphan
 
 ## Deployment
 
-Deployment of this specification is proposed for the May 2027 upgrade.
+Deployment of this specification is set for the May 2027 upgrade.
 
-- Activation is proposed for `1794744000` MTP (`2026-11-15T12:00:00.000Z`) on `chipnet`.
-- Activation is proposed for `1810382400` MTP (`2027-05-15T12:00:00.000Z`) on the BCH network (`mainnet`), `testnet3`, `testnet4`, and `scalenet`.
+- Activation was set to `1794744000` MTP (`2026-11-15T12:00:00.000Z`) on `chipnet`.
+- Activation is set to `1810382400` MTP (`2027-05-15T12:00:00.000Z`) on the BCH network (`mainnet`), `testnet3`, `testnet4`, and `scalenet`.
 - `regtest` carries the same activation time as `mainnet`, following the existing convention that it inherits the network upgrade schedule rather than defining its own.
 
 Activation is triggered by the median of the block's eleven most recent timestamps, its own included, so it does not land at the threshold instant. The median is the sixth of the eleven and trails the newest stamp by five intervals, and the activation block is the fifth block after the first one stamped at or after the threshold. Block arrivals are random, so that is six block intervals after 12:00 UTC on 15 May 2027 on average rather than a fixed time: about 13:00 on average and about 12:57 at the median, with half of the outcomes between about 12:42 and 13:14 and nine in ten between about 12:26 and 13:45. **The first one-minute block follows about a minute later.** A run of fast blocks moves it earlier and a run of slow blocks later, and a reorg across the boundary can move `H_a` itself until that block is buried.
@@ -157,9 +156,9 @@ The fallback is not a rare corner; it is the designed response to the first risk
 These contracts normally depend on 0-conf chains for a near-instantaneous user experience.
 When an [accidental mempool desync](https://t.me/cauldronDEX/1440) occurs, further user actions are blocked until the next block is mined and contract state resynced: instantly converting fast 0-conf UX into a 1-conf wait.
 The race can be avoided with alternative dapp architectures, each with its own trade-offs; see [Motivation: DeFi UTXO Contention](./motivation.md#defi-utxo-contention).
-- **Irreversible transactions.** Examples are cross-chain swaps such as [Thorswap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [Sideshift](https://docs.sideshift.ai/faq/), and [BasicSwap DEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
+- **Irreversible transactions.** Examples are cross-chain swaps such as [THORSwap](https://dev.thorchain.org/concepts/delays.html#swapper-clout-reduces-delay), [SideShift](https://docs.sideshift.ai/faq/), and [BasicSwap DEX](https://docs.basicswapdex.com/docs/about/under-the-hood).
 These are most sensitive to reversals because the other side of the trade will be irreversible.
-- **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) (merchant network of 130k businesses globally) and [Moonpay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) (35M verified accounts) won't complete checkout until at least 1-conf.
+- **Multi-coin payment gateways.** Payment providers like [BitPay](https://support.3dcart.com/Knowledgebase/Article/View/1048/2/bitpay-faq-guide-for-merchants#trx-unconfirmed) (merchant network of 130k businesses globally) and [MoonPay](https://dev.moonpay.com/widget/off-ramp-faq#how-many-block-confirmations-does-moonpay-require-before-processing/confirming-receipt-of-my-crypto-off-ramp) (35M verified accounts) won't complete checkout until at least 1-conf.
 - **Multi-coin wallets and services.** These simply refuse to implement real-time mempool monitoring, because they simultaneously support hundreds of networks and it would be impractical for them to monitor all mempools.
 Instead, their backend will poll all blockchains on regular intervals and update user interfaces only when a transaction gets at least 1 confirmation.
 For example, Trust Wallet (50M downloads on Android) won't show a receiving transaction until it has 1 confirmation, and Binance (100M downloads on Android) won't show a pending deposit until it has 2 confirmations.
@@ -234,10 +233,10 @@ Faster confirmations weaken that trade-off in three complementary ways:
 Cauldron, Fex.cash, BCH Bull, and similar venues benefit from faster UTXO contention recovery (see [DeFi UTXO Contention](./motivation.md#defi-utxo-contention)) and lower DeFi-to-cash transition friction (see [DeFi-to-Commerce Transition Friction](./motivation.md#defi-to-commerce-transition-friction)).
 A user trading on-chain experiences less variance, fewer stuck states, and faster recovery from mempool contention.
 - **Cross-chain DEXes become more responsive.**
-Protocols like Thorswap perform non-custodial cross-chain swaps but still require a number of source-chain confirmations before releasing destination-chain funds.
+Protocols like THORSwap perform non-custodial cross-chain swaps but still require a number of source-chain confirmations before releasing destination-chain funds.
 Reducing 1-conf wait from "14 minutes 25% of the time" to "under 3 minutes 95% of the time" cuts directly into the user-visible delay of every such swap, making BCH a more attractive leg of cross-chain trades.
 - **Lightweight swap services become friendlier to BCH.**
-Services like Sideshift, Fixedfloat, and similar instant-swap venues already accept 0-conf or 1-conf for small amounts, but their thresholds for skipping confirmations are tuned to each chain's expected confirmation time.
+Services like SideShift, FixedFloat, and similar instant-swap venues already accept 0-conf or 1-conf for small amounts, but their thresholds for skipping confirmations are tuned to each chain's expected confirmation time.
 Faster BCH confirmations raise the amount range at which such services can safely accept BCH without waiting for more confirmations, smoothing the experience for users moving in and out of BCH for routine swap activity.
 
 The cumulative effect is that users have less reason to leave funds parked on CEXes between trades, and CEXes themselves face stronger competition from non-custodial and minimally-custodial alternatives.
@@ -248,8 +247,8 @@ Main beneficiaries:
 
 - Self-Custody Users: Those who currently park funds on CEXes for trading convenience gain a more viable DeFi alternative.
 - DEX Operators: On-chain trading venues see smoother operation, attracting more volume.
-- Cross-Chain Traders: Users of protocols like Thorswap experience less swap-completion delay on BCH legs.
-- Swap Service Users: Those using Sideshift-style instant swap venues benefit from higher 0-conf and 1-conf thresholds.
+- Cross-Chain Traders: Users of protocols like THORSwap experience less swap-completion delay on BCH legs.
+- Swap Service Users: Those using SideShift-style instant swap venues benefit from higher 0-conf and 1-conf thresholds.
 - Privacy-Conscious Users: Reduced reliance on KYC-gated CEXes for routine trading activity.
 
 ### Enhanced Multi-Confirmation Experience
@@ -499,7 +498,7 @@ The schedule's switching points are discovered from the chain, not hard-coded at
 Activation occurs at the first block satisfying both `MTP >= activation_time` and `tick(block) % 600 == 0`, and `H_a` is that block's height, per network.
 On the activation networks pre-activation blocks each contribute 600 ticks, so grid-alignment is satisfied automatically and the two conditions select the same block the MTP condition alone would.
 Subsequent schedule changes are derived the same way: the first block satisfying the new MTP threshold, snapped up to the nearest height whose tick is a multiple of 600.
-`H_a` is a bootstrap value rather than a permanent consensus rule.
+The MTP predicate is a bootstrap mechanism rather than a permanent consensus rule.
 
 Once `H_a` is finalized and cannot be reorged, a later release solidifies it: the MTP predicate is dropped and `H_a` is hard-coded as the schedule entry.
 This is sound because every block at height `<= H_a` contributes 600 ticks regardless of how `H_a` was found, so the solidified schedule is observationally identical to the discovery rule on any chain that contains the activation.
@@ -1173,7 +1172,7 @@ The exemption is what keeps BTC mining software valid on BCH. Bitcoin's own vali
 
 The exemption carries no security cost. `nLockTime` and the coinbase input's `nSequence` are miner-chosen fields on a transaction with no counterparty and no funding coin. A coinbase is valid at exactly one block height (BIP-34), so no locktime value can name a release condition that means anything: a lock in the past is already inert, and a lock in the future would, under the pre-exemption rule, make the coinbase non-final in the single block where it could ever appear. The field carries no protection to give up.
 
-Relaxing the rule has a small benefit as a side-effect: it gives miners unconditional control of the whole 8 bytes — 4 in `nLockTime`, 4 in the coinbase input's `nSequence` — that were previously coupled: a template could leave `nLockTime` free only by fixing the sequence to `SEQUENCE_FINAL`, or leave the sequence free only by holding `nLockTime` inside the range the normalized lock permits. That is a modest but free gain in extra-nonce space: both fields sit outside the coinbase `scriptSig`'s 100-byte budget, so these bytes are additive to whatever extra nonce a template already carries. It also makes a BIP-54 template automatically compliant with the [forbidden shape](#coinbase-transaction-block-height-commitment-bip-34).
+Relaxing the rule has a small benefit as a side-effect: it gives miners unconditional control of the whole 8 bytes — 4 in `nLockTime`, 4 in the coinbase input's `nSequence` — that were previously coupled: a template could leave `nLockTime` free only by fixing the sequence to `SEQUENCE_FINAL`, or leave the sequence free only by holding `nLockTime` inside the range the normalized lock permits. That is a modest but free gain in extra-nonce space: both fields sit outside the coinbase `scriptSig`'s 100-byte budget, so these bytes are additive to whatever extra nonce a template already carries. It also keeps valid a BIP-54 template, whose non-zero `nLockTime` and non-final sequence place it outside the [forbidden shape](#coinbase-transaction-block-height-commitment-bip-34).
 
 #### Why Normalize Height-Mode Locktime and Sequence Rather Than Preserve Raw Height?
 
@@ -1248,7 +1247,7 @@ Unparking is the gate, not a preceding step: the candidate is already the highes
 
 **Branch locality.** All quantities key on the defending branch, and the penalty is proportional to `D`, its whole work since the fork. Branch-local MTP activation means the rule keys on that branch: while its tip is at or before `H_a` (`height(def) <= H_a`) the count-keyed penalty applies; once it contains `H_a + 1`, the ratio applies to every competing candidate.
 
-**Same-height hysteresis.** The shallowest parked depth is two blocks, which falls below the lock-in at either cadence — `d = 120` at 60 ticks, `d = 1,200` at 600 — so both face `P = D/8 = W/4`. The flat ratio makes the shallow end independent of block count. Clearing it needs 12.5% more work across the span, evaluated exactly as `E > D + (D >> 3)` and so rounded down by less than one unit; under ASERT that is a timestamp deviation of `halflife * log2(1.125)`, about 8.2 hours. A branch's advance is bounded by the future time limit of 720 seconds plus the median-time-past breadth it can sit below that limit, a reachable window of roughly 1,100 seconds — a margin of about 27x, against which a single extra block `W` clears the penalty outright. Drift cannot clear the penalty at two blocks, so the depth-2 tie is settled by a whole work unit.
+**Same-height hysteresis.** The shallowest parked depth is two blocks, which falls below the lock-in at either cadence — `d = 120` at 60 ticks, `d = 1,200` at 600 — so both face `P = D/8 = W/4`. The flat ratio makes the shallow end independent of block count. Clearing it needs 12.5% more work across the span, evaluated exactly as `E > D + (D >> 3)` and so rounded down by less than one unit; under ASERT that is a timestamp deviation of `halflife * log2(1.125)`, about 8.2 hours. A branch's advance is bounded by the future time limit of 720 seconds plus the median-time-past breadth it can sit below that limit, a reachable window of roughly 1,100 seconds (720 s of future time limit plus about 380 s of median-time-past lag below it) — a margin of about 27x, against which a single extra block `W` clears the penalty outright. Drift cannot clear the penalty at two blocks, so the depth-2 tie is settled by a whole work unit.
 
 **Deep reorg protection.** Since `P = floor(D/8) = floor(mW/8)` for a span of `m` blocks, `P` reaches `W` at exactly `m = 8` whatever the interval: both the penalty and one block's work are proportional to the interval, so the crossing is cadence-invariant. The 8th block is therefore the first depth at which a competing chain must hold more than one block of extra work, and the first at which a one-block lead stops sufficing. From `d = 2400` the penalty is the full `D`, so the challenge needs `E > 2D`, carrying the ~33.3% even-money share and the ~40-minute wall-clock milestone; being a ratio, it is independent of block time.
 
@@ -1701,7 +1700,7 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
   Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
 3. **Parking and finalization keep their wall-clock milestones under faster blocks.**
   Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes 32x less likely at equal hashpower: reaching the first depth where one block no longer settles the tie now costs 7 deliberate refusals instead of 2 (at most 0.5^7 ≈ 0.78% versus 0.5^2 = 25%), with the full 2x lock-in 32 blocks further on.
-  The flat ratio also keeps the shallowest parked divergence settled by work rather than by difficulty drift: clearing the penalty takes 12.5% more work across the span, which under ASERT needs about 8.2 hours of timestamp deviation against a reachable window of roughly 1,100 seconds. The cost is in long partitions where the weaker side holds more than about a third of the hashpower (finding 11).
+  The flat ratio also keeps the shallowest parked divergence settled by work rather than by difficulty drift: clearing the penalty takes 12.5% more work across the span, which under ASERT needs about 8.2 hours of timestamp deviation against a reachable window of roughly 1,100 seconds (720 s of future time limit plus about 380 s of median-time-past lag below it). The cost is in long partitions where the weaker side holds more than about a third of the hashpower (finding 11).
 4. **Split-maintenance thresholds are unchanged, though above one third a split persists more reliably than today (finding 11); initiating a parking split gets much harder.**
   The ~33.3% even-money share for keeping an already-parked fork alive to finalization, and the ~67% share for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: a minority miner who could occasionally luck through three rounds at 4 blocks must now carry a streak through eight blocks to the first depth where a one-block lead stops sufficing, and through 40 to the full 2x lock-in. Measured end-to-end in Stone's fork-matching model (a drip attacker, depth-only finalization without the 120-minute aging gate, and the abandonment test keyed on the fork for both rules; Stone's published 0.48 for today's rule keys it on the main chain), the attacker's success at 50% hashpower falls from 0.40 to 0.18, the even-odds threshold rises from ~53.8% to ~57.4% of hashpower, and the 10%-success threshold from ~35.6% to ~47.5%; the success curve is never above today's.
 5. **Rent-a-hash temporary-majority attacks are unchanged in cost and bounded by the same defenses as today.**
@@ -1995,7 +1994,7 @@ A contract locking funds for "100 blocks" in height mode will unlock after 1,000
 
 Any application that polls "is the chain tip new?" at intervals tuned to 10-minute blocks may want to revise polling intervals or switch to event-driven subscriptions.
 
-Any application that gates fund release or other behavior on block finalization will need updating: the depth threshold moves from 10 to 100 blocks, but the 2-hour aging gate is unchanged. Under normal cadence the aging gate binds, so finalization fires at roughly 120 minutes, not 100 (at 121 confirmations a block is final about half the time, at about 150 it is final 99% of the time). Services that release funds only on finalized transactions should consume the node's finalization state or evaluate both gates (6,000-tick depth and ~120 minutes of age), and must not treat 100 confirmations as finalized.
+Any application that gates fund release or other behavior on block finalization will need updating: the depth threshold moves from 10 to 100 blocks, but the 2-hour aging gate is unchanged. Under normal cadence the aging gate binds, so finalization fires at roughly 120 minutes, not 100 (at 121 confirmations a block is final about half the time, at about 150 it is final 99% of the time). Services that release funds only on finalized transactions should consume the node's finalization state or evaluate both gates (6,000-tick depth and ~120 minutes of age), and must not treat 101 confirmations as finalized.
 
 ### Documentation and Education
 
@@ -3826,7 +3825,7 @@ If BlockDAG protocols demonstrate clear advantages in production over the coming
 
 ### Nested Proof of Work
 
-Nested Proof of Work ([Shadow Of Harbringer, "Nested Proof Of Work using an intermittent blockchain", 2024](https://gitlab.com/ShadowOfHarbringer/infrastructureblocks)) proposes mining "infrastructure blocks" at 1/60 difficulty between standard 10-minute blocks, creating a faster inner chain for transactions requiring quick finality.
+Nested Proof of Work ([ShadowOfHarbringer, "Nested Proof Of Work using an intermittent blockchain", 2024](https://gitlab.com/ShadowOfHarbringer/infrastructureblocks)) proposes mining "infrastructure blocks" at 1/60 difficulty between standard 10-minute blocks, creating a faster inner chain for transactions requiring quick finality.
 The summary here is based on [discussions held on the Bitcoin Cash Research forum](https://bitcoincashresearch.org/t/nested-proof-of-work-working-on-improving-the-design-request-for-comments/1378).
 
 The scheme uses a "mirrored block" structure where each block contains two sub-containers: one for standard blocks and one for infrastructure blocks.
@@ -3862,7 +3861,7 @@ The orphan rate tradeoffs are the same either way; the nested approach merely ob
 
 ### Industry Competitors
 
-Bitcoin was launched with 10-minute block times, and the very first competitor Litecoin (LTC) included as its flagship change a reduced block time of 2.5 minutes.
+Bitcoin was launched with 10-minute block times, and an early competitor, Litecoin (LTC) included as its flagship change a reduced block time of 2.5 minutes.
 Later Dogecoin (DOGE) launched with 1-minute block time.
 This was all before 2014, when there was no compact block relay to bring orphan rates down and [global broadband Internet speeds were in 10-20 Mbit/s range](https://dazeinfo.com/2014/07/27/global-internet-average-connectivity-speed-india-china-japan-singapore-south-korea-q1-2014/).
 

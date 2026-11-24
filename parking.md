@@ -126,7 +126,7 @@ Today is the solid blue line with round markers and the CHIP's rule the solid re
 At 50/50 and 60/40 the fixed half block and the 1/32 ratio run at or below the CHIP's rule and merge with it from about 100 minutes, and every 1-minute curve ends above today's.
 At 70/30 all 1-minute curves except the unscaled tiers stay below today's.
 
-## The choice
+## The Choice
 
 Three candidates beat today on g beyond an hour at both splits: the fixed half block and the two flat ratios.
 The fixed half block fails c and h, and the 1/32 ratio leaves a one-block lead sufficient until the 32nd block.
