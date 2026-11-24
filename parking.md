@@ -23,15 +23,15 @@ The refined criteria are each a property that can be checked:
 | b | No weakening against deep reorganizations, and no earlier lock-in | depth from which `P = D`; today 2,400 ticks | rule |
 | c | The requirement never falls with depth | `(D + P)/D` non-decreasing in `d` | rule |
 | d | Accidental escalation: ordinary orphan races resolve before more than a one-block lead is needed | first depth `m` needing a lead above 1; a mutual tie at depth `m` takes `m - 1` deliberate refusals, so at equal hashpower the race gets there with probability `0.5^(m-1)` | rule |
-| e | Chain split by fork matching | Stone model: attacker success at 50% hashpower, and hashpower for 10% success | model |
+| e | Chain split by fork matching | Fork-matching race: attacker success at 50% hashpower, and hashpower for 10% success | model |
 | f | Double spend at confirmation counts of equal expected waiting time | double-spend race, 1 confirmation at 10 minutes against 10 at 1 minute: hashpower below which the candidate beats today | model |
 | g | Partition healing | partition model: longest partition for which the candidate ends in conflicting finalization less often than today, at 50/50 and 60/40 | model |
 | h | Simple, exact arithmetic | inputs read; operations needed on the work values | rule |
 
 "Rule" rows are arithmetic on `P`; "model" rows are results of a model.
-The [Stone](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) fork-matching model and the double-spend race hold the attacker's hashpower share fixed, count every block as equal work, and bound the race by the finalization depth (10 blocks at 10 minutes, 100 at 1 minute).
+The fork-matching race (the drip attack of [Stone](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md), followed block by block; [security.md](./security.md#security-against-parking-chain-split)) and the double-spend race hold the attacker's hashpower share fixed and count every block as equal work. Fork matching ends at finalization with both gates, the depth (10 blocks at 10 minutes, 100 at 1 minute) and two hours of age; the double-spend comparison of the candidates ends at the depth gate.
 In the double-spend race the attacker wins once the honest chain has reached the recipient's wait and he holds the blocks the rule asks at the honest chain's depth ([security.md](./security.md#the-double-spend-race)).
-The abandonment test is keyed on the fork for every rule; Stone's published 0.48 for today's rule keys it on the main chain, and under the fork convention it is 0.40.
+The abandonment test is keyed on the fork for every rule. The figures are the attacker's chance from the moment he has the first block of a fork. Stone's own recursion, which this file used up to v1.1.0, counts from the tip and so includes the chance that he does not get that block (0.40 for today's rule at 50% hashpower under the fork convention, 0.48 as he published it, keyed on the main chain); `--fork-model stone` reproduces them.
 The partition model cuts the network in two for a given time, then lets each side re-test the other's chain under the parking rule until one switches or both finalize (6,000 ticks and 2 hours).
 It has constant hashpower, equal work per block and no difficulty adjustment (50,000 trials per cell; standard error at most 0.22 points), so its percentages compare rules and are not forecasts.
 
@@ -67,25 +67,25 @@ The two flat ratios are level at 1.125 and 1.031 and step to 2; the parabola and
 
 | candidate | a: `P/D` at 2 blocks (drift to clear) | b: lock-in, ticks | c: never falls | d: first `m` with lead above 1 (lead) | e: success at 50% / hashpower for 10% | f: beats today below | g: beats today up to, 50/50 / 60/40 | h: inputs; operations |
 |---|---|---|---|---|---|---|---|---|
-| today, 10-minute chain | 1/4 (15.5 h) | 2,400 | no | 3 (2) | 0.4013 / 35.55% | | | count, `W` |
-| unscaled tiers | 1/4 (15.5 h) | 240 | no | 3 (2) | 0.4011 / 37.32% | 67.70% | never / never | count, `W` |
-| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.2345 / 45.37% | 56.98% | never / 50 to 85 min only | `d`, `W` |
-| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2241 / 46.01% | 54.93% | never / 40 to 90 min only | `d`, `W` |
-| fixed half block | 1/4 (15.5 h) | 2,400 | no | 40 (41) | 0.1253 / 49.23% | 45.06% | 80 / 90 min | `d`, `W` |
-| flat ratio 1/32 | 1/32 (2.1 h) | 2,400 | yes | 32 (2) | 0.1308 / 49.05% | 45.25% | 80 / 90 min | `D`, `d`; shift, add |
-| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.1843 / 47.52%** | **48.76%** | **75 / 90 min** | **`D`, `d`; shift, add** |
-| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2065 / 46.16% | 50.51% | 20 / 20 min | `D`, `d`; multiply, divide |
-| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.1535 / 48.22% | 46.30% | 50 / 60 min | `D`, `d`; multiply, divide |
+| today, 10-minute chain | 1/4 (15.5 h) | 2,400 | no | 3 (2) | 0.5693 / 28.57% | | | count, `W` |
+| unscaled tiers | 1/4 (15.5 h) | 240 | no | 3 (2) | 0.5670 / 34.48% | 67.70% | never / never | count, `W` |
+| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.3167 / 42.46% | 56.98% | never / 50 to 85 min only | `d`, `W` |
+| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2974 / 43.39% | 54.93% | never / 40 to 90 min only | `d`, `W` |
+| fixed half block | 1/4 (15.5 h) | 2,400 | no | 40 (41) | 0.1779 / 47.27% | 45.06% | 80 / 90 min | `d`, `W` |
+| flat ratio 1/32 | 1/32 (2.1 h) | 2,400 | yes | 32 (2) | 0.1838 / 47.05% | 45.25% | 80 / 90 min | `D`, `d`; shift, add |
+| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.2404 / 45.37%** | **48.76%** | **75 / 90 min** | **`D`, `d`; shift, add** |
+| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2831 / 42.81% | 50.51% | 20 / 20 min | `D`, `d`; multiply, divide |
+| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.2172 / 45.54% | 46.30% | 50 / 60 min | `D`, `d`; multiply, divide |
 
-Lower is better in column e, higher in f and g; `m` is in blocks, so today's 3 is 30 minutes and the candidates' `m` is minutes.
+Lower is better in the first figure of column e, higher in its second and in f and g; `m` is in blocks, so today's 3 is 30 minutes and the candidates' `m` is minutes.
 For today and the unscaled tiers the "no" in column c comes from the depth-1 tier (1.5), which is never parked; from depth 2 their multiple rises (1.25, 1.333, 2).
 The grid of the partition model is 20 to 120 minutes, in 5-minute steps from 60 to 100 and 10-minute steps elsewhere.
 At a 70/30 split every candidate except the unscaled tiers is below today at every duration examined.
-With no parking the 1-minute chain scores 0.0796 / 50.52% in column e.
+With no parking the 1-minute chain scores 0.1019 / 49.95% in column e.
 
 **Unscaled tiers.**
 The lock-in moves from 40 minutes to 4.
-That gives the best double-spend figure, because a 10-block embargo is already past the lock-in, and little else: fork matching equals today's from about 47% hashpower, a two-block lead is needed from the third minute (25% for an even race), and 80.29% of even 20-minute partitions end in conflicting finalization against today's 1.80%.
+That gives the best double-spend figure, because a 10-block embargo is already past the lock-in, and little else: fork matching equals today's from about 52% hashpower, a two-block lead is needed from the third minute (25% for an even race), and 80.29% of even 20-minute partitions end in conflicting finalization against today's 1.80%.
 
 **Window-halving port and tick-scaled tiers.**
 The port has no penalty below 600 ticks, so a divergence shorter than ten blocks is left to drift.
@@ -105,9 +105,9 @@ The fixed half block also fails c and needs a block's work, which has no clean m
 <p align="center"><img src="img/fork_attack_plot_all.png" width="560"></img></p>
 
 **Figure:** Fork-matching success, fork convention.
-Today's rule is the upper solid blue line, and the unscaled tiers (dotted) join it from about 47% hashpower.
-The other seven candidates lie in a narrow band between the two dashed no-parking curves and can barely be told apart between 45% and 60%; the CHIP's rule is the thick red line.
-Above about 74% all curves coincide.
+Today's rule is the upper solid blue line, and the unscaled tiers (dotted) join it from about 52% hashpower.
+The other seven candidates lie between 0.18 and 0.32 at 50% hashpower, most of them between the two dashed no-parking curves (0.10 and 0.30 there); the CHIP's rule is the thick red line.
+Above about 88% all curves coincide.
 
 <p align="center"><img src="img/double_spend_plot_1_10_all.png" width="560"></img></p>
 
@@ -141,11 +141,11 @@ From the rule:
 
 From the models:
 
-- **Fork matching.** Success at 50% hashpower is 0.1843 against today's 0.4013, and 10% success needs 47.52% hashpower against 35.55%; the curve is never above today's.
+- **Fork matching.** Success at 50% hashpower is 0.2404 against today's 0.5693, and 10% success needs 45.37% hashpower against 28.57%; the curve is never above today's.
 - **Double spend.** At confirmation counts with the same expected waiting time it beats today below a crossing hashpower, given under Costs.
 - **Partitions.** It beats today up to 75 minutes at 50/50 (11.67% against 26.02% at 60 minutes), up to 90 minutes at 60/40, and at every duration to 120 minutes at 70/30; it is worse from 80 and 95 minutes at the first two (see Costs).
 
-Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 45.25% to 48.76%; it gives up 0.05 in column e and five minutes at 50/50 in column g.
+Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 45.25% to 48.76%; it gives up 0.06 in column e and five minutes at 50/50 in column g.
 
 The flat shape gives up grading below the lock-in.
 The requirement is 1.125 × `D` at every depth short of 2,400 ticks, where the parabola asked 1.25 × `D` at 20 minutes and 1.56 × `D` at 30, and the lead steps from 5 blocks at `m = 39` to 41 at `m = 40`.
@@ -174,7 +174,7 @@ At the same confirmation count (1 against 1) it is worse at every hashpower wher
 These are the figures of [security.md](./security.md#double-spend-today-versus-the-chips-rule), with finalization's aging gate on the real clock. The comparison of the candidates among themselves (criterion f and its figures) ends the race at the depth gate; the two models differ only above half the hashpower, and the crossing criterion f compares, 1 against 10, lies below it.
 
 **Any parking rule makes fork matching easier than no parking.**
-On the 1-minute chain the rule gives 0.1843 at 50% hashpower against 0.0796 with no parking; today's gives 0.4013 against 0.2455 on the 10-minute chain.
+On the 1-minute chain the rule gives 0.2404 at 50% hashpower against 0.1019 with no parking; today's gives 0.5693 against 0.2953 on the 10-minute chain.
 
 **The shallow penalty is a smaller share of the span.**
 Below the lock-in the rule asks for 12.5% more work, where today asks for 25% at depth 2 and 33% at depth 3.

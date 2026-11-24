@@ -640,37 +640,45 @@ Thus the familiar summary, "the attacker's requirement drops from 51% to 33%," i
 [Stone (2020)](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md) analyzed the drip variant, where the attacker feeds target nodes one block at a time.
 The fork then appears as a live, ongoing race — two tips diverging block by block — rather than the sudden bulk reveal of a pre-mined secret chain, although the end state is still a deep divergence.
 Stone's numbers are often quoted as support for the 33% figure, but they measure a different quantity: his success probability is end-to-end, folding initiation and maintenance into one number, and is computed for a depth-only finalization rule without the 120-minute aging gate.
-It is therefore neither the maintenance floor nor directly applicable to BCH's actual `max(depth, age)` finalization.
+It is therefore not the maintenance floor.
 What his analysis does establish is that parking relaxes the race for a sustaining attacker: the parked fork may fall up to 2x behind without converting target nodes, and timing or ASERT-drift mishaps become tolerable.
 
-The numbers below are results of that model, not properties of the rule.
-We re-implemented it ([source](./extras/stone/stone_all_attacks.py); `verify_stone` checks the re-implementation against Stone's published figures) and ran it at equal wall-clock finalization depth: today's rule with 10 ten-minute blocks, the CHIP's rule with 100 one-minute blocks.
-The model assumes equal work per block and depth-only finalization.
-Stone's published figure for today's rule, 0.48 at 50% hashpower, keys the abandonment test on the main chain; this analysis keys it on the fork for both rules, which gives 0.40 for today's rule.
+The numbers below are results of a model, not properties of the rule.
+The model is the drip followed block by block ([fork_matching.py](./extras/races/fork_matching.py), on the clock of [aging.py](./extras/races/aging.py)): each next block is the attacker's with probability `q`; the fork is dead when a main-chain block leaves it further behind than its own nodes tolerate; and the attacker succeeds when those nodes finalize the fork's first block, with 10 or 100 blocks on top of it and two hours after they received it.
+It assumes constant hashpower shares and equal work per block, that the attacker's hashpower comes from outside (`--hash internal` for the other assumption), and that the abandonment test is keyed on the fork for both rules.
+The attack starts when the attacker has found a block on the tip before the network has; until then there is no fork and nothing at stake, and when the network finds the next block first he simply mines on the new tip. The figures are therefore his chance from the moment he holds that first block. (Counted from the tip instead, each is multiplied by `q`.)
+As in Stone's model, main-chain nodes never see the fork and blocks propagate at once. So "success" above half the hashpower, where the fork soon out-works the main chain, means the fork was finalized by its nodes, not that the network stayed split: nodes that saw both chains would simply follow the fork.
 
 | | 10-minute blocks, no parking | Today's rule | 1-minute blocks, no parking | CHIP's rule |
 |---|---|---|---|---|
-| Success at 33% hashpower | 0.0091 | 0.0672 | 0.0000 | 0.0000 |
-| Success at 50% hashpower | 0.2455 | 0.4013 | 0.0796 | 0.1843 |
-| Success at 67% hashpower | 0.8053 | 0.8188 | 0.8049 | 0.8058 |
-| Hashpower for 10% success | 43.87% | 35.55% | 50.52% | 47.52% |
-| Hashpower for 50% success | 57.30% | 53.83% | 58.09% | 57.43% |
+| Success at 33% hashpower | 0.0308 | 0.1837 | 0.0000 | 0.0006 |
+| Success at 50% hashpower | 0.2953 | 0.5693 | 0.1019 | 0.2404 |
+| Success at 67% hashpower | 0.7590 | 0.8337 | 0.7574 | 0.7680 |
+| Hashpower for 10% success | 40.24% | 28.57% | 49.95% | 45.37% |
+| Hashpower for 50% success | 57.18% | 46.68% | 58.58% | 57.03% |
 
 **Table:** Fork-matching success probability, today's rule against the CHIP's rule, each next to the same chain without parking.
 
 <p align="center"><img src="img/fork_attack_plot.png" width="800"></img></p>
 
-**Figure:** Stone's Fork Matching Attack on Parking and Finalization: today's rule (10-minute blocks, 10-block finalization) against the CHIP's rule (1-minute blocks, 100-block finalization); dashed lines are the same chains without parking.
+**Figure:** Fork matching against parking and finalization: today's rule (10-minute blocks, 10-block finalization) against the CHIP's rule (1-minute blocks, 100-block finalization); dashed lines are the same chains without parking.
 
 The CHIP's curve is never above today's.
-It is lower by more than 0.001 from about 18% to 74% hashpower; outside that range the two differ by less than 0.001, both being close to 0 or close to 1, and already at 67% they are nearly equal (0.8058 against 0.8188).
-The hashpower needed for 50% success rises from 53.83% to 57.43%, and for 10% success from 35.55% to 47.52%.
+It is lower by more than 0.001 from about 14% to 88% hashpower; outside that range the two differ by less than 0.001, and above it both approach 1 (0.988 at 90%: even then the network can find two blocks before his second).
+The hashpower needed for 10% success rises from 28.57% to 45.37%, and for 50% success from 46.68% to 57.03%: today a fork has even odds with less than half the hashpower behind it, under the CHIP's rule it takes a clear majority.
 
-Parking raises the attacker's success in this model on both chains, because it lets a lagging fork survive: at 50% hashpower, from 0.2455 to 0.4013 with today's rule and from 0.0796 to 0.1843 with the CHIP's rule.
+Parking raises the attacker's success in this model on both chains, because it lets a lagging fork survive: at 50% hashpower, from 0.2953 to 0.5693 with today's rule and from 0.1019 to 0.2404 with the CHIP's rule.
 The CHIP's rule is better than today's and worse than no parking.
-Much of the gap between today and the CHIP is already present without parking (0.2455 against 0.0796), where the only difference is the number of blocks in the race.
+Much of the gap between today and the CHIP is already present without parking (0.2953 against 0.1019), where the only difference is the number of blocks in the race.
 
-In practice the attacker must sustain the fork for `max(depth, 120 minutes)`, which under normal cadence is the ~120-minute aging floor in both block-time regimes, modestly lengthening the window beyond Stone's depth-only figure and making the model's success probabilities upper bounds on the actual end-to-end outcome.
+The aging gate hardly matters here.
+With finalization at the depth gate alone the four figures at 50% hashpower are 0.3364, 0.5696, 0.1121 and 0.2404: under either parking rule the difference is in the fourth decimal, because a fork that is still alive when it reaches the depth gate is almost always far enough ahead to stay alive until its first block is two hours old.
+Only without parking, where a fork dies the moment it falls behind, does the extra wait cost the attacker something.
+
+Versions of this document up to v1.1.0 used a port of Stone's recursion instead (0.4013 and 0.1843 at 50% hashpower for the two rules, and 53.83% and 57.43% for 50% success).
+It differs in two ways. It counts from the tip, so its figures include the chance that the attacker finds no block before the network does. And it advances one honest block at a time and draws the attacker's blocks in that step from a Poisson distribution, as if every honest block took exactly its expected time; that puts his chance of the first block at `1 - exp(-q/p)`, 0.63 at half the hashpower where the race gives 0.50.
+The second is its one approximation: counted from the tip and with the count the race implies, his recursion gives the depth-gate figures above times `q`, apart from counting the fork final one block earlier.
+`stone_all_attacks.py --fork-model stone` reproduces those numbers, and `verify_stone` checks that port against Stone's published figures (his 0.48 for today's rule at 50% keys the abandonment test on the main chain).
 
 **Why the drip is hard.**
 Parking and the aging gate together force the dripping model, for two complementary reasons.
@@ -1432,7 +1440,7 @@ A recurring objection is that the variance reduction this CHIP touts as a benefi
 
 **Variance is the underdog's weapon.** In any race between an attacker with hashpower fraction q and the honest network with 1-q, the minority party can only win by getting lucky. The favorite wins in expectation; the underdog wins only through the variance of the race. Reducing variance therefore transfers advantage from the underdog to the favorite. In every sub-majority attack scenario — shallow double-spends, parking-split initiation, sniping with less than half the hash — the attacker is the underdog and the honest network is the favorite. Reduced variance makes the attacker's lucky streak less likely and makes the honest majority's win more reliable.
 
-This is the same concentration effect the Stone fork-matching model quantifies above: at equal wall-clock to finalization, the 1-minute scheme's fork-matching curve is never above the 10-minute curve and is visibly below it from roughly 18% to 74% hashpower, with the even-odds threshold rising from ~54% to ~57% and the 10%-success threshold from ~36% to ~48%. The "predictability" an attacker gains is the predictability of losing.
+This is the same concentration effect the fork-matching race quantifies above: at equal wall-clock to finalization, the 1-minute scheme's fork-matching curve is never above the 10-minute curve and is visibly below it from roughly 14% to 88% hashpower, with the 10%-success threshold rising from ~29% to ~45% and the 50%-success threshold from ~47% to ~57%. The "predictability" an attacker gains is the predictability of losing.
 
 **Predictable attack costs are symmetric.** An attacker renting hash for a fixed window can predict their block count more accurately with 1-minute blocks — but so can the honest network, and the race outcome is governed by relative hashpower, not by either party's absolute count. More events per unit time means the law of large numbers applies sooner, and the law of large numbers favors the majority. The only party whose outcome becomes more predictable in a useful way is the party that was going to win anyway.
 
