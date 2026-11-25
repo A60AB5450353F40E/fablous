@@ -98,12 +98,21 @@ def dies_none(m, f, _tpb=60):
 DIES = {TODAY.key: dies_today, CHIP.key: dies_chip}
 
 
-@lru_cache(maxsize=None)
 def _alive_limit(dies, tpb, top):
     """limit[f] = the deepest main chain a fork of f blocks survives, for
     f = 0..top (-1 where it survives none): one less than the first depth at
     which dies() holds. A dead fork stays dead, so only the first death
     counts, whatever dies() says beyond it.
+
+    `top` follows the hashpower share, so the table is built to the next
+    power of two and shared by every share that fits in it."""
+    size = 1 << max(int(top), 1).bit_length()
+    return _alive_limit_table(dies, tpb, size)[:top + 1]
+
+
+@lru_cache(maxsize=None)
+def _alive_limit_table(dies, tpb, top):
+    """_alive_limit for f = 0..top, searched once.
 
     While the fork is short the tiers of a rule may move the limit either
     way, so it is searched from zero. Past four times the lock-in every rule
@@ -119,6 +128,7 @@ def _alive_limit(dies, tpb, top):
         while not dies(m + 1, f, tpb):
             m += 1
         limit[f] = m
+    limit.setflags(write=False)
     return limit
 
 

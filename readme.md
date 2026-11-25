@@ -371,7 +371,7 @@ Changing the target block time to 1 minute touches several protocol mechanisms, 
     - [Block parking and unparking](#block-parking-and-unparking) keeps its block-count trigger and its 2,400-tick lock-in, and replaces the count-keyed tiers below that lock-in with a flat 1/8 of the defending work; [finalization](#block-finalization-rolling-checkpoints) is re-expressed in ticks.
 - **Timekeeping:**
     - [Median-time-past (MTP)](#median-time-past-mtp) narrows from ~100 to ~10 minutes (11 blocks, 10 intervals).
-    - [Future time limit](#future-time-limit-and-network-adjusted-time) drops from two hours to twelve minutes ahead of the node's own clock, which peers cannot adjust; when the parent's median is already ahead of the clock, one timestamp remains valid — one second past that median — so the chain can still be extended through the transition.
+    - [Future time limit](#future-time-limit-and-network-adjusted-time) drops from two hours to twelve minutes ahead of the node's own clock, which peers cannot adjust; when the parent's median is already past that limit, one timestamp remains valid — one second past that median — so the chain can still be extended through the transition.
     - [Transaction locktime and sequence](#transaction-locktime-and-input-sequence) are normalized to preserve legacy semantics.
     - A [coinbase exemption](#coinbase-exemption) makes a coinbase transaction final whatever its `nLockTime` and whatever the `nSequence` of its single input — the one rule here that widens rather than rescales.
 - **Mining and validation mechanics:**
@@ -455,7 +455,7 @@ The shift from 600 to 60 ticks per block is shown in the figure below.
                                                             and contributed 600 to reach tick 0.
 
 Activation switching is expressed as a schedule of overrides to the base 600-tick interval.
-Each entry `{H, tau}` in the schedule means: "the block at height after `H`, and all subsequent blocks, contribute `tau` ticks until the next override (if any)."
+Each entry `{H, tau}` in the schedule means: "the block after height `H`, and all subsequent blocks, contribute `tau` ticks until the next override (if any)."
 The initial activation is thus a single-entry schedule, for example:
 
     { {1'003'670, 60} }
@@ -502,7 +502,7 @@ Four accessor conventions follow from the definition and are normative (restated
 The genesis block ends at tick 0 and contributes no ticks to the cumulative tick (`HeightToTick(0)` returns 0); its own target interval is the default 600, since no schedule entry precedes it, so `GetBlockIntervalTime(0)` returns 600 by convention. `GetNextBlockIntervalTime(0)` is the target interval of block 1.
 
 Throughout this document the shorthand `tau(x)` denotes the target interval of block `x`, the interval used to mine `x`, so `tau(x)` is exactly what `GetBlockIntervalTime(x)` returns, and `tau(x + 1)` matches `GetNextBlockIntervalTime(x)`.
-The shorthand `T(x)` denotes the tick at height `x`, inclusive of the block's own contribution and is exactly what `HeightToTick(x)` returns.
+The shorthand `T(x)` denotes the tick at height `x`, inclusive of the block's own contribution, and is exactly what `HeightToTick(x)` returns.
 
 #### Activation and schedule solidification
 
@@ -1290,11 +1290,11 @@ Writing `T(x)` for the tick of block `x` inclusive of its own contribution, the 
 With every interval equal to 600 this reduces to `tip - b >= 10`, the current rule.
 The aging gate is evaluated in wall-clock seconds and is unchanged.
 
-The check itself runs only when a new block connects, never on a timer: a block whose aging gate has expired is not finalized until the next block arrives and triggers the walk, so under normal cadence the ~120-minute threshold is late by at most one block interval.
+The check itself runs only when a new block connects, never on a timer: a block whose aging gate has expired is not finalized until the next block arrives and triggers the walk, so under normal cadence the ~120-minute threshold is late by one block interval on average.
 
 The depth gate excludes the finalized block's own interval, so a service gating on `confirmations_ticks` must use `6000 + GetBlockIntervalTime(b)` — 6,600 at the 600-tick schedule and 6,060 at 60 ticks — rather than 6,000.
 Counting the block itself, the gate corresponds to 11 confirmations at the 600-tick schedule and 101 at 60 ticks.
-Finalization itself fires at `max(depth, age)`, so the effective threshold under normal cadence is the aging gate; see [Recommendation for Exchanges](./security.md#recommendation-for-exchanges): at 13 and 121 confirmations a block is final only about half the time, and a service that counts confirmations rather than asking its node should wait about 150 one-minute confirmations (23 ten-minute ones today) for a block that is final 99% of the time.
+Finalization itself fires at `max(depth, age)`, so the effective threshold under normal cadence is the aging gate; see [Recommendation for Exchanges](./security.md#recommendation-for-exchanges): at 13 and 121 confirmations a block is final only about half the time, and a service that counts confirmations rather than asking its node should wait 148 one-minute confirmations (23 ten-minute ones today) for a block that is final 99% of the time.
 
 See also [Security Analysis: Block Finalization](./security.md#block-finalization).
 
@@ -1790,12 +1790,12 @@ reference for every consensus rule this CHIP changes: tick mapper, subsidy,
 ASERT, ABLA, height-mode timelocks, parking and finalization, the future time
 limit, and BIP-34. It is not a node — no Script, no P2P, no storage — and exists
 because the [Specification](#specification) defers the integer arithmetic to it.
-The DAA's 16-bit exponent, ABLA's multiply-then-divide chain and the subsidy's
-truncation order each have one correct answer and no closed form a reader could
+The DAA's fixed-point exponent (16 fractional bits), ABLA's multiply-then-divide
+chain and the subsidy's truncation order each have one correct answer and no closed form a reader could
 derive, so the code is what a reviewer checks and a second implementation
 matches.
 
-Two properties are enforced rather than asserted. At a 600-tick target with scaling factor 1, ABLA reproduces the deployed BCHN code, checked by driving the verbatim legacy implementation in lockstep rather than by inspection; ASERT reproduces it on BCHN's own golden vectors, which the interval ratio leaves arithmetically unchanged at that cadence. And `abla_pins.py` re-derives every ABLA vector in pure Python from
+Two properties are enforced rather than asserted. At a 600-tick target with scaling factor 1, ABLA reproduces the deployed BCHN code, checked by driving the verbatim legacy implementation in lockstep rather than by inspection; ASERT reproduces it on BCHN's own golden vectors, which the interval ratio leaves arithmetically unchanged at that cadence. And `abla_pins.py` re-derives every vector in `abla_ticks.json` in pure Python from
 the specification with unbounded integers, which is the only place a 128-bit
 overflow can be caught, since the C++ cannot check that about itself.
 
@@ -2021,7 +2021,7 @@ A contract locking funds for "100 blocks" in height mode will unlock after 1,000
 
 Any application that polls "is the chain tip new?" at intervals tuned to 10-minute blocks may want to revise polling intervals or switch to event-driven subscriptions.
 
-Any application that gates fund release or other behavior on block finalization will need updating: the depth threshold moves from 10 to 100 blocks, but the 2-hour aging gate is unchanged. Under normal cadence the aging gate binds, so finalization fires at roughly 120 minutes, not 100 (at 121 confirmations a block is final about half the time, at about 150 it is final 99% of the time). Services that release funds only on finalized transactions should consume the node's finalization state or evaluate both gates (6,000-tick depth and ~120 minutes of age), and must not treat 101 confirmations as finalized.
+Any application that gates fund release or other behavior on block finalization will need updating: the depth threshold moves from 10 to 100 blocks, but the 2-hour aging gate is unchanged. Under normal cadence the aging gate binds, so finalization fires at roughly 120 minutes, not 100 (at 121 confirmations a block is final about half the time, at 148 it is final 99% of the time). Services that release funds only on finalized transactions should consume the node's finalization state or evaluate both gates (6,000-tick depth and ~120 minutes of age), and must not treat 101 confirmations as finalized.
 
 ### Documentation and Education
 
@@ -2493,7 +2493,7 @@ It continued to be supported by [major exchanges](https://coinmarketcap.com/curr
 5. Kaspa, a blockDAG producing 10 blocks per second since its May 2025 Crescendo upgrade, is supported by [exchanges](https://coinmarketcap.com/currencies/kaspa/#Markets) and [miners](https://miningpoolstats.stream/kaspa).
 
 These examples demonstrate there is no cause for concern in this regard.
-Zcash changing the block time a 2nd time and calling it a "small upgrade" is reassuring.
+Zcash proposing to change the block time a 2nd time and calling it a "small upgrade" is reassuring.
 It can be seen as a signal that there were no big issues with the first one in 2019.
 
 ### Silent Assumptions
@@ -2763,7 +2763,7 @@ The mempool sync state is expressed as a factor (`missing_transactions_factor`, 
 
 Where:
 `isMissingTXs` is 1 if any transaction has to be requested, 0 if the receiver already has them all: the first hop costs 0.5 RTT when nothing is missing and 1.5 RTT when something is.
-`relay_delay` is one relaying node's delay between receiving a block and forwarding it, from the tables above.
+`relay_delay` is one relaying node's delay between receiving a block and forwarding it, from the tables in [Relay Delay](#relay-delay) below.
 
 The above expressions give us estimated time to transfer to direct peers.
 Normally, reaching other mining nodes will take more than one hop.
@@ -2786,7 +2786,7 @@ where `n` is the number of hops,
 `sum_over_hops(1 / peer_bandwidth) = 1 / peer_bandwidth_0 + 1 / peer_bandwidth_1 + ...`.
 
 The tables below use one path for every row: four hops of 80 ms (a 320 ms round trip; 150, 80, 50 and 40 ms along the route), each node on a 1 Gbps link shared by three peers, so 41.667 MB/s per peer; 2,300 MB/s for TXID and merkle hashing; a 25 ms internal constant per relay; 192,000 script checks and 1,000,000 UTXO reads per second. A relay costs three times its internal delay as the block crosses four nodes, and the block-level validation terms are charged whenever any transaction is missing, which is one of the two things that separate the 0% row from the rest; the other is the shorter round trip when nothing has to be requested.
-The Tor row in [Censorship Resistance Risk](#censorship-resistance-risk) appends a fifth hop at 10 Mbit/s and a 500 ms round trip, held at 1% missing because the miner chooses that peer and keeps it synced.
+The Tor table in [Censorship Resistance Risk](#censorship-resistance-risk) appends a fifth hop at 10 Mbit/s and a 500 ms round trip, held at 1% missing because the miner chooses that peer and keeps it synced.
 The figures are regenerated by `extras/orphan/orphan_model.py`.
 
 The above assumes unsolicited `block` or `cmpctblock` pushes.
@@ -3123,7 +3123,7 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 90% | 1.23 | 1.98 | 3.25%
 100% | 1.23 | 2.04 | 3.34%
 
-The Tor table shows the first case in this document where the 2% tolerable orphan rate is exceeded rather than merely approached: from the 1%-missing-transactions row upward, a Tor-announcing miner sits at 2.43–3.34%, versus the clearnet worst case just under 2%.
+The Tor table shows the first modeled case at the 1-minute target where the 2% tolerable orphan rate is exceeded rather than merely approached: from the 1%-missing-transactions row upward, a Tor-announcing miner sits at 2.43–3.34%, versus the clearnet worst case just under 2%.
 The premium is bounded — it exceeds the threshold only when mempool sync is imperfect and stays a single-digit percentage — so a privacy miner pays a modest, quantifiable cost rather than a prohibitive one.
 
 ### Viability of Space Mining
@@ -3158,7 +3158,7 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 90% | 0.60 | 1.25 | 2.06%
 100% | 0.60 | 1.30 | 2.15%
 
-Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates: 0.61% with a synced mempool and under 2% with up to 80% of transactions missing. Only the worst rows cross the threshold (2.06% at 90% missing, 2.15% when every transaction is missing), just above the terrestrial worst case because the space leg adds 120 ms to a path whose remaining delay is a few hundred milliseconds.
+Placing solar miners in the furthest orbit will not only be viable but can still have tolerable orphan rates: 0.61% with a synced mempool and under 2% with up to 80% of transactions missing. Only the worst rows cross the threshold (2.06% at 90% missing, 2.15% when every transaction is missing), just above the terrestrial worst case because the space leg adds 120 ms to a path whose remaining delay is about 1.1 to 1.2 seconds.
 
 #### Moon Mining
 
@@ -3212,7 +3212,7 @@ More frequent blocks also spread confirmed throughput across 10x more points in 
 **The margin is quantifiable and stays within Satoshi's own anchor.** The worst-case orphan model (1.95% at 1-minute blocks) already includes the fixed terms at issue: full block download, 100% of transactions missing from the peer's mempool, the ~25 ms internal relay constant, and `getblocktxn` / `blocktxn` processing overhead.
 Multiplying propagation times by 2–4x — a severe, sustained degradation — pushes the worst case to roughly 4–8%, still inside the ~10% Satoshi [reasoned with](https://bitcointalk.org/index.php?topic=134451.msg1432372#msg1432372) as acceptable when he justified the 10-minute choice.
 
-**Base rates.** In the ~17 years since Bitcoin's launch, there has been no catastrophic global network outage, and peer chains running 1-minute or faster blocks — Dogecoin since 2013, and others — have operated continuously under the same class of latency events without fracturing.
+**Base rates.** In the ~18 years since Bitcoin's launch, there has been no catastrophic global network outage, and peer chains running 1-minute or faster blocks — Dogecoin since 2013, and others — have operated continuously under the same class of latency events without fracturing.
 A 1-minute interval also means a transient disruption resolves in minutes, not hours, so the exposure window per event is a fraction of what it would be at 10 minutes.
 The realistic risk profile for 1-minute blocks is therefore low even before any mitigation is considered.
 
@@ -3223,7 +3223,7 @@ We are not the risky outlier among chains.
 
 1. **Ride it out** if transient.
 2. **Improve relay infrastructure** — dedicated relay links, better topology, faster block propagation — and keep the same parameters, turning the crisis into an optimization opportunity.
-3. **Produce smaller blocks.** Miners can do this at any time without a consensus change; ABLA then observes sub-limit blocks and lowers the limit on its own, trading throughput for faster propagation.
+3. **Produce smaller blocks.** Miners can do this at any time without a consensus change; ABLA then observes sub-limit blocks and lowers the limit on its own, down to its floor, trading throughput for faster propagation.
 4. **Increase the target block time.** This one requires coordination — a release, miner adoption, exchange support — so it is not instant, but it is possible: with ticks, block time is a schedule entry, so slowing the chain to 2, 5, or 10 minutes is a parameter change, not the multi-year consensus-engineering effort this CHIP itself required.
 
 Step 4 could be automated later, by a future CHIP: an algorithmic target time that reads observed orphan rates on-chain and adjusts the interval automatically within the `[60s, 600s]` range, with the floor still movable only by CHIP (see [Evaluation of Alternatives: Algorithmic Target Time](#algorithmic-target-time)).
@@ -3258,10 +3258,12 @@ These concerns are addressed in detail in the above [Risk Assessment](#risk-asse
 
 - Bitcoin Cash Image Risks
 - Explorer, Exchange, and Mining Pool Support
+- Silent Assumptions
 - Risk of Hampering 0-conf Adoption
 - Mining Centralization Risk
 - Censorship Resistance Risk
 - Viability of Space Mining
+- System Rigidity and Catastrophic Resilience
 
 In the [Security Analysis](#security-analysis) section, we have shown how security fundamentals have been preserved, and in some cases even improved.
 In the [Ongoing Costs](#ongoing-costs) section, we have shown that the main burden on the ecosystem is in increased block headers size, where impact on nodes will be negligible and mitigations exist for SPV light wallet clients.
@@ -3888,7 +3890,7 @@ The orphan rate tradeoffs are the same either way; the nested approach merely ob
 
 ### Industry Competitors
 
-Bitcoin was launched with 10-minute block times, and an early competitor, Litecoin (LTC) included as its flagship change a reduced block time of 2.5 minutes.
+Bitcoin was launched with 10-minute block times, and an early competitor, Litecoin (LTC), included as its flagship change a reduced block time of 2.5 minutes.
 Later Dogecoin (DOGE) launched with 1-minute block time.
 This was all before 2014, when there was no compact block relay to bring orphan rates down and [global broadband Internet speeds were in 10-20 Mbit/s range](https://dazeinfo.com/2014/07/27/global-internet-average-connectivity-speed-india-china-japan-singapore-south-korea-q1-2014/).
 
