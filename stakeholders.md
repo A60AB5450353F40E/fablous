@@ -264,6 +264,7 @@ Responses from exchanges, services, developer tooling, and other projects and bu
 | [Coinbase](https://www.coinbase.com/) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Coinbooth](https://coinbooth.io/) | | ✔ | | | 2023, 2025, 2026 |
 | [Coincheck](https://coincheck.com/) | | | | ✔ | 2023, 2025, 2026 |
+| [CoinSpectrum](https://coin-spectrum.com/) | | ✔ | | | |
 | [Crypto.com](https://crypto.com/) | | | | ✔ | 2023, 2025, 2026 |
 | [CryptoKnights.games](https://cryptoknights.games) | | | | ✔ | 2023, 2024, 2025, 2026 |
 | [Developers.Cash](https://developers.cash/) | | | | ✔ | 2023, 2024, 2025, 2026 |
@@ -1637,3 +1638,18 @@ Maintainer response: https://bitcoincashresearch.org/t/2095/182
 <a href="https://memo.cash/">memo.cash</a>.
 <a href="https://memo.cash/a/703b28fb7d">(source)</a>
 </p>
+
+---
+
+>I support keeping 10-minute blocks as a deliberate design. TPS is not the issue. What breaks is the block-header chain. With 1-minute blocks it grows 10x faster, which hits SPV wallets: sync time, verification time, and 10x the storage for block headers. A mobile SPV wallet won’t notice at first, but as blocks accumulate its load time will keep increasing. In the long term, faster blocks have more trade-offs than advantages. If blocks take much longer than 10 minutes (e.g., 30), I would also propose adjusting difficulty faster to bring them back to target. I would prefer to keep the 10-minute chain as a reserve and not abandon it through a chain split, rather than migrating fully to a 1-minute chain.
+>
+>PS. Faster blocks also move away from the whitepaper design. Section 8 sizes the header chain at 10-minute blocks, about 4.2 MB per year, and Bitcoin Cash is the chain closest to the whitepaper spec today. Try any other fast-block chain (15 seconds, 1 minute) and compare it with Bitcoin Cash. In my experience 10-minute blocks work much better than fast blocks, unless you want the shiny confirmations of a third-party service. But that is a UI/UX improvement for that service, not a consensus change, and it puts much less stress on the blockchain infrastructure.
+>
+>[Why 10 minute blocks? ](https://coin-spectrum.com/blog/ten-minute-blocks)
+
+<p align="right">&mdash;
+<a href="https://coin-spectrum.com/">CoinSpectrum</a>.
+<a href="https://bitcoincashresearch.org/t/2546/9">(source)</a>
+</p>
+
+Maintainer response: https://bitcoincashresearch.org/t/2546/11
