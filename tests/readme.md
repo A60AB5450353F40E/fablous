@@ -49,11 +49,12 @@ Generators write to stdout, or to the path given with `--out`; `implementation-c
   and must be reproduced exactly; `legacyExact` is the deployed per-block drive
   and no implementation may return less than it. Comparing them as equals is a
   category error, which is why they are separate fields.
-- **The parking suite covers one of two arms.** Its vectors describe a defending
-  branch that already contains `H_a + 1`. A branch still at or below `H_a` takes
-  the legacy count-keyed penalty, whose tiers read the work of individual blocks
-  after the fork point — something the `(span work, tick depth)` signature cannot
-  express, and deployed code upstream already tests.
+- **The parking suite covers one of two arms.** Its vectors describe a
+  defending branch that already contains `H_a + 1`. A branch still at or
+  below `H_a` takes the legacy count-keyed penalty, which the CHIP
+  specifies normatively as a pre-existing rule, restated for convenience
+  with BCHN v29.2.0 designated authoritative; upstream's coverage is
+  `abc-parkedchain.py` at that tag.
 - **`bip34` has no per-census-row vectors.** The shape rule never reads the
   coinbase script, so one vector per census row would assert the same boolean
   192,401 times. That coverage is `extras/bip-34/census_sweep.sql` instead.

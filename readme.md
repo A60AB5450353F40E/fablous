@@ -7,7 +7,7 @@
         Layers: Consensus, Mining, SPV
         Version: 1.2.1
         Status: Accepted
-        Last Edit Date: 2026-11-25
+        Last Edit Date: 2026-11-28
 
 ## Summary
 
@@ -1281,6 +1281,31 @@ Unparking is the gate, not a preceding step: the candidate is already the highes
 
 The share column is `1 / (2 + P/D)`: while the weaker side holds at least that fraction, neither side out-works the other's penalty in expectation; luck still can, see [Partition Healing Model](./security.md#partition-healing-model). It does not vary within a band, because it is a ratio on the span; what varies below the cap is the block count needed to realize the ratio, granularity rather than a different requirement. The share falls at the lock-in, which is what makes the cap favor the party already ahead.
 
+#### Legacy count-keyed penalty (defending tip at or below H_a)
+
+This subsection carries normative detail for the parking rule's pre-activation arm.
+It specifies a pre-existing rule: this proposal does not change it.
+It is restated here for convenience, so that an implementation which never carried parking can conform to the deployed behavior rather than reconstruct it from prose.
+
+The authoritative source is BCHN v29.2.0's FindMostWorkChain parking block (https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/validation.cpp?ref_type=tags#L2691), exercised by its functional test (https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/test/functional/abc-parkedchain.py?ref_type=tags).
+Where this restatement and the pinned code disagree, the pinned code governs; this is the one exception to the reference implementation's authority over integer arithmetic.
+
+With `m = height(def) - height(fork)` the block-count depth, `W_i` the work of the i-th defending-branch block after the fork point, and `D` and `E` the defending and competing spans' total work since the fork, the parked chain is accepted only if `E > D + P`, with the same strict comparison as the ratio arm, and:
+
+| m | P |
+|---|---|
+| 1 | W_1 >> 1 |
+| 2 | W_1 >> 1 |
+| 3 | (W_1 + W_2) >> 1 |
+| >= 4 | D |
+
+`>> 1` is a flooring halving on unsigned arithmetic.
+Note what the tiers key on: at depths 2 and 3 the penalty is half the span **excluding the tip's own block** — at depth 3, half of the first *two* blocks' work, not half of the first block alone.
+Under equal work per block this reads as half a block at depths 1-2, one block at depth 3 and the whole span from depth 4; that reading describes the outcome, not the expression, and is not a substitute for it.
+
+Depth 1 is never parked (the trigger is block-count, depth >= 2); its row is given for completeness.
+The trigger (-parkdeepreorg) and the automatic-unparking gate (-automaticunparking) are unchanged node policy.
+
 ### Block Finalization (Rolling Checkpoints)
 
 Currently, the rolling checkpoints mechanism automatically finalizes blocks once they have 10 blocks mined on top of them AND the block to be finalized has locally aged for 2 hours.
@@ -1506,7 +1531,7 @@ This CHIP fixes the ceiling at 10 minutes and leaves the range below it open; it
 ## Specification
 
 The Technical Description defines the consensus changes in detail; this section fixes the normative bindings between them.
-Where this section, the Technical Description, or [Implementations](#implementations) disagree, this section is authoritative for implementation, with the reference implementation resolving any remaining ambiguity in integer arithmetic.
+Where this section, the Technical Description, or [Implementations](#implementations) disagree, this section is authoritative for implementation, with the reference implementation resolving any remaining ambiguity in integer arithmetic — except for the legacy count-keyed parking penalty, for which the pinned BCHN implementation designated in that rule's subsection is authoritative.
 A rule may designate its linked subsection as carrying the normative detail; that subsection is then part of the rule.
 
 ### Activation and tick schedule
@@ -1658,7 +1683,9 @@ Each rule either states the complete rule or explicitly designates its linked su
   P = D        for d >= 2400
   ```
 
-  `D >> 3` is `floor(D / 8)` on unsigned arithmetic: one shift, exact on any width, no division. The comparison is strict, so exact equality stays parked. The new rule applies once the defending branch contains `H_a + 1` (`height(def) >= H_a + 1`), and while its tip is at or before `H_a` the legacy count-keyed penalty applies unchanged. That is one block later than the upgrade's other rules, which govern the block at `H_a + 1` itself; the lag is deliberate, because this gate reads the defending tip rather than the block under evaluation.
+  `D >> 3` is `floor(D / 8)` on unsigned arithmetic: one shift, exact on any width, no division. The comparison is strict, so exact equality stays parked. The new rule applies once the defending branch contains `H_a + 1` (`height(def) >= H_a + 1`), and while its tip is at or before `H_a` the legacy count-keyed penalty applies unchanged.
+  That is one block later than the upgrade's other rules, which govern the block at `H_a + 1` itself; the lag is deliberate, because this gate reads the defending tip rather than the block under evaluation.
+  The legacy penalty is a pre-existing rule, specified normatively in [Legacy count-keyed penalty](#legacy-count-keyed-penalty-defending-tip-at-or-below-h_a) and restated there for convenience; BCHN v29.2.0 is designated authoritative for it.
   See [Block Parking and Unparking](#block-parking-and-unparking).
 - **Block finalization (weakly subjective).**
   The depth gate is satisfied for block `b` at `tip` if and only if `T(tip) - T(b) >= 6,000` ticks (100 one-minute blocks); the aging gate (120 minutes from local header-received time, disk-loaded blocks treated as already aged) and the `max(depth, age)` rule are unchanged.
@@ -3993,7 +4020,9 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.2.1 (WIP)
+- v1.2.1 (WIP), 2026-11-28
+    - Specification clarification only; no consensus rule or test vector changes.
+    - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated for convenience from BCHN v29.2.0, which is designated authoritative for it.
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).

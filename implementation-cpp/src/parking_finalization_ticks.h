@@ -8,7 +8,7 @@
 // Mirrors the structure of validation.cpp's FindMostWorkChain() parking
 // block so the tick-scaled logic slots in with minimal modification:
 //
-//   // legacy (validation.cpp):
+//   // legacy (validation.cpp v29.2.0, informative copy):
 //   arith_uint256 requiredWork = pindexTip->nChainWork;
 //   switch (pindexTip->nHeight - pindexFork->nHeight) {
 //       case 3: case 2: pindexExtraPow = pindexExtraPow->pprev; [[fallthrough]];
@@ -85,13 +85,21 @@
 // ratio applies once H_a + 1 is part of the defending branch
 // (height(def) >= H_a + 1), and the legacy count-keyed penalty applies while
 // the tip is still at or below H_a (height(def) <= H_a). Exactly one case is
-// therefore out of scope for this module: a defending branch whose tip is at or
-// below H_a. The legacy arm is deliberately not modeled here, because its tiers
-// key on the work of the first block(s) after the fork point rather than on the
-// span's total, so they need ancestry work that the (D, d) signature cannot
-// express -- and because it is deployed BCHN code, where upstream's own tests
-// are more authoritative than a re-derivation here. A caller that must evaluate
-// such a branch applies validation.cpp's switch verbatim, as quoted above.
+// therefore out of scope for this module: a defending branch whose tip is at
+// or below H_a. The legacy arm is expressible -- it reads the block-count
+// depth m and one additional ancestor's chainwork (the tip's parent), both
+// available at the call site -- but it is deliberately not modeled here: it
+// is a pre-existing rule, specified normatively in the CHIP's "Legacy
+// count-keyed penalty" subsection, which restates it for convenience and
+// designates BCHN v29.2.0 as authoritative for it:
+//   https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/validation.cpp?ref_type=tags#L2691
+//   https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/test/functional/abc-parkedchain.py?ref_type=tags
+// Upstream's own tests cover it, so a re-derivation here would add a second
+// transcription to drift rather than a second authority. Note the trap the
+// equal-work prose hides: at depth 3 the penalty is half the work of the
+// first TWO blocks after the fork, not half of the first block alone. A
+// caller that must evaluate such a branch applies validation.cpp's switch
+// verbatim, as quoted above.
 //
 // A span that straddles the activation boundary but whose *tip* is
 // post-activation is in scope and is covered by the vectors: the branch is on
