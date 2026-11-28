@@ -1099,7 +1099,14 @@ The headers before it in the same message form a valid chain, so their blocks SH
 
 <p align="center"><img width="50%" src="extras/ftl/receive_times_fwd_hist.png"></img></p>
 
-**Templates.** `getblocktemplate` reports the bound as `maxtime`, and refuses to build or return a template, cached or fresh, when no timestamp is valid for it at the current clock reading. It is a local validity bound, not a safe target: `mintime` is chain data and therefore the same everywhere, while `maxtime` follows the local clock, so a block stamped at it is valid here and may be refused elsewhere. Miners should stamp at their own current time — see [Recommended API Changes: Mining RPCs](#mining-rpcs).
+**Templates.** `getblocktemplate` reports the bound as `maxtime`, and refuses to build or return a template, cached or fresh, when no timestamp is valid for it at the current clock reading. It is a local validity bound, not a safe target: `mintime` is chain data and therefore the same everywhere, while `maxtime` follows the local clock, so a block stamped at it is valid here and may be refused elsewhere. Miners should stamp at `curtime` and only roll nTime while `time` is mutable — see [Recommended API Changes: Mining RPCs](#mining-rpcs).
+
+**Pinned time.** The node stamps `curtime` at its own clock, raises it to `mintime` when the median is ahead of it, and caps it at `maxtime`; so whenever `mtp_prev > now` and a valid timestamp exists, `curtime` is `mintime` (`mtp_prev + 1`) — the one stamp whose acceptance no receiving node's clock can affect.
+`mutable` declares what the node will accept, not what it prefers: `time` stays listed while more than one timestamp is valid, and MUST be omitted when `mintime == maxtime` — the transition floor, or the last second before the dead second — because any change is then invalid.
+If `time` is not mutable, miners must stamp exactly `curtime`; otherwise they should stamp their own clock floored at `curtime`, never `curtime` advanced by elapsed mining time, which perpetuates the lead while each fresh template resets the floor and drains it.
+
+**The transition stall this prevents.** A lead is free to build before activation: six of eleven stamps more than twelve minutes ahead put the median past honest clocks at `H_a`, and the floor then admits one timestamp per block for about `lead − 720` seconds of drain.
+A stack that rolls nTime past `maxtime` through that window mines only refused blocks — a self-inflicted stall, not a split, and the hazard falls on stacks that ignore the bounds and the `mutable` list alike.
 
 **Activation.** The `mtp_prev`-based arms apply to `H_a + 1` and above; because the predicate reads the parent, the boundary falls between `H_a` and `H_a + 1`. Reading the clock without a peer adjustment is a release-level change rather than an activation one and applies immediately, moving the pre-activation bound from `adjusted + 7200` to `now + 7200`; the evidence above bounds what that costs.
 
@@ -1287,7 +1294,7 @@ This subsection carries normative detail for the parking rule's pre-activation a
 It specifies a pre-existing rule: this proposal does not change it.
 It is restated here for convenience, so that an implementation which never carried parking can conform to the deployed behavior rather than reconstruct it from prose.
 
-The authoritative source is BCHN v29.2.0's FindMostWorkChain parking block (https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/validation.cpp?ref_type=tags#L2691), exercised by its functional test (https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/test/functional/abc-parkedchain.py?ref_type=tags).
+The authoritative source is BCHN v29.2.0's [FindMostWorkChain parking block](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/validation.cpp?ref_type=tags#L2691), exercised by its [functional test](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/test/functional/abc-parkedchain.py?ref_type=tags).
 Where this restatement and the pinned code disagree, the pinned code governs; this is the one exception to the reference implementation's authority over integer arithmetic.
 
 With `m = height(def) - height(fork)` the block-count depth, `W_i` the work of the i-th defending-branch block after the fork point, and `D` and `E` the defending and competing spans' total work since the fork, the parked chain is accepted only if `E > D + P`, with the same strict comparison as the ratio arm, and:
@@ -1497,8 +1504,11 @@ Any `getblocktemplate` response should additionally return:
 - `"maxtime": n                  (numeric) the latest block timestamp this node will accept for a block built on the current tip, at the clock reading used to build the template`
 
 `mintime` remains chain data, the parent's median time past plus one, and is therefore the same on every node. `maxtime` follows the node's own clock, so it is not: a timestamp taken from one node's bound may be refused by another, and a block stamped at it is only as valid as the two clocks are aligned. It is there to show a miner when its own clock is behind, not to give it a target.
+`maxtime` does not always move forward: on the transition floor it is pinned to `mtp_prev + 1` and stands still while the clock catches up.
 
-A `getblocktemplate` call should fail, rather than return a template, when no timestamp satisfies both bounds at the node's current clock reading, and the check should be applied each time a template is returned, including one served from the cache.
+The stamp to use is `curtime`: if `time` is not mutable it is the only valid stamp and must be used exactly; otherwise miners should stamp their own clock floored at it — see [Pinned time](#future-time-limit-and-network-adjusted-time).
+
+A `getblocktemplate` call should fail, rather than return a template, when no timestamp satisfies both bounds at the node's current clock reading — the dead second (`mtp_prev == now + 720`) and a median at or beyond the old ceiling (`mtp_prev >= now + 7200`) are the two cases — and the check should be applied each time a template is returned, including one served from the cache.
 
 ### Confirmation Count vs Tick Thresholds
 
@@ -1904,6 +1914,10 @@ One banned txid at mainnet height 1,983,702 cannot be produced by accident, so i
 The forbidden shape — version 1, locktime 0, outputs of at least 25 BCH, input sequence `0xffffffff` — applies from height 3,708,179 on mainnet and from height `H_a + 1` on the test networks.
 On mainnet nothing is required before 3,708,179. After that the exposure appears only when a block's fees approach 25 BCH, since the subsidy is dust by then, and it is triggered by whoever pays those fees rather than by the miner. Should it ever happen, any one of the free escapes suffices: version 2, a non-zero locktime, or an `nSequence` other than `0xffffffff` — free because a coinbase is final regardless of those fields ([Coinbase Exemption](#coinbase-exemption)). Outputs below 25 BCH is the fourth escape, at the cost of forgoing fees.
 On the test networks the rule is live from activation, deliberately: that is where template conformance gets tested, and a mistake there costs nothing.
+- **Template time pinning.**
+When the parent's median time past leads the node's clock, `curtime` equals `mintime`, and `time` is not mutable when that is the only valid stamp; pool software should stamp `curtime` and must keep every stamp within `[mintime, maxtime]`.
+This binds hardest right after activation, when a lead built under the old two-hour limit leaves one valid timestamp per block for up to about two hours of drain: a stack that rolls nTime past `maxtime` through that window mines only refused blocks.
+Pools should verify their stratum servers honor the `mutable` list rather than assuming nTime is always free.
 - **Orphan handling.**
 Orphan rates rise modestly post-activation: targeted below 2% under sustained full blocks, and expected below 0.5% under typical light-block conditions.
 Pool monitoring dashboards and any orphan-rate-based alerting should be recalibrated to the new baseline.
@@ -4023,6 +4037,7 @@ See [stakeholders.md](./stakeholders.md).
 - v1.2.1 (WIP), 2026-11-28
     - Specification clarification only; no consensus rule or test vector changes.
     - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated for convenience from BCHN v29.2.0, which is designated authoritative for it.
+    - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`, and `time` is omitted from `mutable` only when `mintime == maxtime` (one valid timestamp).
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).
