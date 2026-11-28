@@ -1357,9 +1357,12 @@ Two mechanisms.
 
 At height **1,983,702** the coinbase with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid. It is the coinbase of block 164,384, and the only reachable collidable height before the shape rule takes over.
 
-From height **3,708,179** onward a coinbase with the **forbidden shape** is invalid: version 1 AND locktime 0 AND at least 25 BCH of outputs AND an input sequence of `0xffffffff`. Blocks at or below 3,708,178 are exempt. The shape rule is used because banning the whole collidable set by TXID would need a ~190k lookup table.
-
+From height **3,708,179** onward a coinbase with the **forbidden shape** is invalid: version 1 AND locktime 0 AND at least 25 BCH of outputs AND an input sequence of `0xffffffff`. Blocks at or below 3,708,178 are exempt.
+The shape rule is used because banning the whole collidable set by TXID would need a ~190k lookup table.
 No collidable height falls between 1,983,702 and 3,708,179, so the two mechanisms leave no window uncovered.
+
+Neither gate ever precedes the upgrade: a block at or below `H_a` was mined and accepted under the pre-upgrade rules and keeps its validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the named-txid ban applies only if its height lies above `H_a`.
+In every realistic timeline `H_a` falls years below both heights and the max is the fixed height; if activation were ever delayed past a gate, the collision opportunity it named passes unmitigated rather than the rule retroactively invalidating the chain that carries the activation itself.
 
 A miner escapes by changing any one of the four: version 2, a non-zero locktime, outputs below 25 BCH, or any other sequence. The locktime and sequence escapes are free, because a coinbase is always final whatever its `nLockTime` and whatever the `nSequence` of its single input ([Coinbase Exemption](#coinbase-exemption)).
 
@@ -1662,8 +1665,8 @@ Each rule either states the complete rule or explicitly designates its linked su
     - the `nSequence` of its single input is `0xffffffff`.
 
   The two mechanisms:
-    - **Banned transaction ID, mainnet only.** At height `1,983,702`, the coinbase transaction with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid.
-    - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `3,708,179` onward; blocks at or below `3,708,178` are exempt. On every other network it is invalid from the first block mined under the new rules (block with height `H_a + 1`).
+    - **Banned transaction ID, mainnet only.** At height `1,983,702`, the coinbase transaction with txid `3aa03753fc238b38f4db9e5889362f3a6f0900d602baa8c9a7e789cb13ca1462` is invalid, unless that height is at or below `H_a`.
+    - **Forbidden shape.** On mainnet, a coinbase transaction with the forbidden shape is invalid from height `max(H_a + 1, 3,708,179)` onward; blocks at or below `max(H_a, 3,708,178)` are exempt. On every other network it is invalid from the first block mined under the new rules (block with height `H_a + 1`).
 
   See [Coinbase Transaction Block Height Commitment (BIP-34)](#coinbase-transaction-block-height-commitment-bip-34).
 - **Future time limit (weakly subjective).**
@@ -4035,9 +4038,10 @@ See [stakeholders.md](./stakeholders.md).
 ## Changelog
 
 - v1.2.1 (WIP), 2026-11-28
-    - Specification clarification only; no consensus rule or test vector changes.
+    - Specification clarifications; one added BIP-34 gate vector, existing vectors unchanged.
     - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated for convenience from BCHN v29.2.0, which is designated authoritative for it.
     - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`, and `time` is omitted from `mutable` only when `mintime == maxtime` (one valid timestamp).
+    - Coinbase duplicate prevention: the mainnet gates are lower bounds — blocks at or below `H_a` keep their pre-upgrade validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`. Resolves the delayed-activation corner in favor of BCHN's existing behavior; no change in any realistic timeline. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).

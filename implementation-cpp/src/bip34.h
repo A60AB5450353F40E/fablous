@@ -50,6 +50,15 @@ inline constexpr uint32_t FORBIDDEN_SEQUENCE = 0xffffffffu;
 //
 // On every other network the shape rule instead governs from the first block
 // under the new rules (H_a + 1), and no height is named.
+//
+// The fixed heights are lower bounds, independent of H_a but never applied
+// below it: a block at or below H_a was accepted under the pre-upgrade rules
+// and keeps its validity.
+// A caller therefore passes max(H_a, MAINNET_SHAPE_LAST_EXEMPT) as
+// lastExemptHeight, and skips the txid ban at heights <= H_a. In every
+// realistic timeline H_a is far below both heights and the max is the fixed
+// height; the guard matters only if activation is delayed past a gate, where
+// the alternative would be retroactively invalidating the activation chain.
 
 inline constexpr uint64_t MAINNET_NAMED_TXID_HEIGHT = 1'983'702;  // H_txid
 inline constexpr uint64_t MAINNET_SHAPE_FIRST_GOVERNED = 3'708'179; // H_shape
@@ -158,8 +167,8 @@ struct CbShape {
 };
 
 //! Evaluate the shape rule at `height`, where `lastExemptHeight` is the last
-//! block the rule does not govern: MAINNET_SHAPE_LAST_EXEMPT on mainnet, H_a
-//! elsewhere. `cb` must describe a coinbase (exactly one input).
+//! block the rule does not govern: max(H_a, MAINNET_SHAPE_LAST_EXEMPT) on
+//! mainnet, H_a elsewhere. `cb` must describe a coinbase (exactly one input).
 inline CbShapeResult EvaluateCbShape(const CbShape &cb, uint64_t height,
                                      uint64_t lastExemptHeight) {
     if (height <= lastExemptHeight) {

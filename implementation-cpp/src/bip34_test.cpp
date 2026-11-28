@@ -498,12 +498,22 @@ std::vector<ShapeVec> makeGridVectors() {
 std::vector<ShapeVec> makeGateVectors() {
     const CbShape forbidden{FORBIDDEN_VERSION, FORBIDDEN_LOCKTIME,
                             MIN_FORBIDDEN_VALUE, FORBIDDEN_SEQUENCE};
+    // An illustrative activation delayed past both mainnet gates: blocks at
+    // or below H_a keep their pre-upgrade validity, so the caller passes
+    // max(H_a, MAINNET_SHAPE_LAST_EXEMPT) and the fixed height never bites.
+    constexpr uint64_t DELAYED_HA = 4'000'000;
+    static_assert(DELAYED_HA > MAINNET_SHAPE_FIRST_GOVERNED);
     return {
         {"gate_mainnet_exempt", Family::Gate, forbidden,
          MAINNET_SHAPE_LAST_EXEMPT, MAINNET_SHAPE_LAST_EXEMPT, false, false,
          "mainnet: the forbidden shape at 3,708,178 is exempt"},
         {"gate_ha_exempt", Family::Gate, forbidden, HA, HA, false, false,
          "H_a: the forbidden shape at the last pre-activation block is exempt"},
+        {"gate_delayed_ha_exempt", Family::Gate, forbidden,
+         MAINNET_SHAPE_FIRST_GOVERNED, DELAYED_HA, false, false,
+         "delayed activation: the forbidden shape at 3,708,179 is exempt "
+         "when H_a is 4,000,000 — the fixed gate is a lower bound, never "
+         "applied below H_a"},
     };
 }
 
@@ -843,7 +853,7 @@ VerifyResult VerifyAll(bool verbose) {
 
     // Counts are pinned so a dropped generator row cannot pass as reduced
     // coverage. 2 gates x 2 versions x 2 locktimes x 2 values x 3 sequences.
-    const size_t expectGrid = 48, expectGate = 2, expectCensus = 11;
+    const size_t expectGrid = 48, expectGate = 3, expectCensus = 11;
     if (perFamily[0] != expectGrid) {
         ReportMismatch(r, "grid_size", "count", U64(expectGrid),
                        U64(perFamily[0]));
@@ -995,10 +1005,14 @@ int RunGenerator(const std::string &outPath) {
         "x nSequence {0xffffffff, 0xfffffffe, 0x00000000}), 24 combinations "
         "emitted once against the mainnet gate and once against an "
         "illustrative H_a, for 48 rows; `gate` pins the exact forbidden shape "
-        "at each gate's last exempt height; `census` samples real pre-BIP-34 "
-        "shapes at a governed height with field flips that must pass; `txid` "
-        "pins the named-transaction ban, its misses either side, a one-bit "
-        "flip, an empty ban set, and a caller-substituted table. "
+        "at each gate's last exempt height, plus the delayed-activation case "
+        "where H_a sits above the fixed mainnet gate: the fixed heights are "
+        "lower bounds, never applied below H_a, so a caller passes "
+        "max(H_a, MAINNET_SHAPE_LAST_EXEMPT) as lastExemptHeight; `census` "
+        "samples real pre-BIP-34 shapes at a governed height with field "
+        "flips that must pass; `txid` pins the named-transaction ban, its "
+        "misses either side, a one-bit flip, an empty ban set, and a "
+        "caller-substituted table. "
         "`rawCoinbase` embeds the block 164,384 coinbase verbatim and records "
         "what the reference derives from it: the txid from double-SHA256, the "
         "height decoded from the first push of its scriptSig, and the shape "

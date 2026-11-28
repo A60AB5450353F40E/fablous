@@ -632,13 +632,9 @@ void Verifier::run(const std::vector<uint8_t> &raw) {
     uint8_t runningPrev[32] = {};
     std::memcpy(runningPrev, prevHash, 32);
 
-    // Mainnet's shape gate is a fixed height of its own; every other network
-    // inherits the branch's H_a, which may not be known yet. Either way the
-    // named-txid table is mainnet-only.
-    const std::optional<uint64_t> fixedShapeGate =
-        net.name == "mainnet"
-            ? std::optional<uint64_t>(bip34::MAINNET_SHAPE_LAST_EXEMPT)
-            : std::nullopt;
+    // Mainnet's fixed heights are lower bounds, never applied below H_a:
+    // blocks <= H_a keep their pre-upgrade validity. The named-txid table
+    // is mainnet-only either way.
     const bool namedTxidApplies = (net.name == "mainnet");
 
     while (off < raw.size()) {
@@ -896,8 +892,14 @@ void Verifier::run(const std::vector<uint8_t> &raw) {
         // ---- coinbase duplicate prevention (BIP-34) ----
         const Tx *cb = b.txs.empty() ? nullptr : &b.txs[0];
         if (cb) {
+            // Before H_a is known every replayed height is <= H_a, so the
+            // block is exempt either way; value_or(height) encodes that.
             const std::optional<uint64_t> lastExempt =
-                fixedShapeGate ? fixedShapeGate : activationHeight;
+                net.name == "mainnet"
+                    ? std::optional<uint64_t>(std::max(
+                          activationHeight.value_or(height),
+                          bip34::MAINNET_SHAPE_LAST_EXEMPT))
+                    : activationHeight;
 
             // The shape reads the single input's nSequence; a malformed
             // coinbase has already been reported by the structural checks.
@@ -915,7 +917,8 @@ void Verifier::run(const std::vector<uint8_t> &raw) {
                 }
             }
 
-            if (namedTxidApplies) {
+            if (namedTxidApplies && activationHeight &&
+                height > *activationHeight) {
                 bip34::Txid txid{};
                 std::memcpy(txid.data(), cb->txid, sizeof(cb->txid));
                 if (bip34::IsCbTxidInvalid(txid, height)) {
