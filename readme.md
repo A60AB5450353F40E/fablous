@@ -5,7 +5,7 @@
         Owners: bitcoincashautist (ac-A60AB5450353F40E)
         Type: Technical
         Layers: Consensus, Mining, SPV
-        Version: 1.2.1
+        Version: 1.3.0
         Status: Accepted
         Last Edit Date: 2026-11-28
 
@@ -1082,16 +1082,21 @@ The 32-bit timestamp problem must be solved before year 2106, and is outside the
 **Own clock.** Peer reports MUST NOT influence the bound. Which peers a node dials is an implementation detail; whether they can move this bound is not. Correctly-clocked nodes then differ only by their own error, so agreement on acceptance becomes a matter of running NTP rather than of whom the node happened to connect to.
 
 **What the bound is applied to.** The rule governs headers a node newly receives and templates it builds.
-It does not govern the chain a node already has: at startup a node checks its chain tip against the two-hour margin, which is the function's own upper bound, and refuses to start only if that block is further ahead of its clock than that. With twelve minutes there, a node whose clock is more than twelve minutes behind its newest saved block would refuse to load a chain it has already accepted — a restart failing on its own history rather than a block being invalid.
+It does not govern the chain a node already has: neither the startup tip check nor a reindex or re-validation of blocks loaded from disk applies the twelve-minute bound to stored blocks — they were accepted when they arrived, and re-checking them against today's clock would refuse a node its own history.
+At startup a node checks its chain tip against the two-hour margin, the function's own outer cap, and refuses to start only if that block is further ahead of its clock than that.
+With twelve minutes there, a node whose clock is more than twelve minutes behind its newest saved block would refuse to load a chain it has already accepted — a restart failing on its own history rather than a block being invalid.
 The startup check is a policy about stored data, not a validity rule about incoming blocks.
 
 **Costs.** Accurate time stops being a courtesy: a node more than 720 seconds slow refuses the newest blocks and cannot mine until corrected.
 
 **Peer policy.** The headers it refuses are valid chain data that become acceptable once the clock catches up, so a node MUST NOT penalize the peers that relay them: a node that drove off the relayers of the chain it cannot yet follow would have removed exactly the peers that could have carried it forward.
 
-The exemption is keyed to the refusal reason, not to the timestamp: a header refused because it is too new is not scored, where a header that fails any other check is. Because the future-time check is the last of the contextual header checks, a refused header has already passed proof of work and names a known parent, and two behaviours follow from that.
+The exemption is keyed to the refusal reason, not to the timestamp: a header refused because it is too new is not scored, where a header that fails any other check is.
+Because the future-time check runs after proof-of-work and parent lookup, a refused header has already passed proof of work and names a known parent, and two behaviours follow from that.
 
-The headers before it in the same message form a valid chain, so their blocks SHOULD still be fetched: the node then holds everything up to the newest header its clock accepts, rather than nothing from that message. And a message the node either accepts or refuses only on this ground SHOULD clear its count of headers it could not attach — in the first case it has caught up, and in the second its own clock is what stands in the way, so a peer announcing honestly is not the one at fault. A node SHOULD request further headers only when it accepted the whole message: it is already behind what that peer holds, and the request would be repeated as soon as the clock advances.
+The headers before it in the same message form a valid chain, so their blocks SHOULD still be fetched: the node then holds everything up to the newest header its clock accepts, rather than nothing from that message. And a message the node either accepts or refuses only on this ground SHOULD clear its count of headers it could not attach — in the first case it has caught up, and in the second its own clock is what stands in the way, so a peer announcing honestly is not the one at fault.
+A node SHOULD request further headers only when it accepted the whole message: it is already behind what that peer holds.
+A node SHOULD re-request headers from the peer once its clock passes a refused header's timestamp; absent that, catch-up waits for the peer's next announcement — one block interval at target cadence — since the refused header left no stored state to retry from.
 
 **Timelocks.** The band in which time-mode locks may be forced to mature early shrinks from up to about two hours to up to about 12 minutes (about 60–70 and 6–7 minutes if every block is stamped at the limit), with the old ceiling reachable only while a pre-activation lead drains. Locks already released are unaffected.
 
@@ -1158,7 +1163,7 @@ The time-mode predicates are unchanged in form, but the quantity they are compar
 The cutoff is the same on both sides of the mempool boundary — a block at height `b` is checked against `MTP(b-1)` and the mempool against `MTP(tip)`, which for a transaction about to be mined are the same value — so admission and inclusion coincide on the cutoff and no interval is gained by broadcasting early.
 
 - **Absolute time-mode `nLockTime`.** A lock naming instant `L` is final once six of the parent's eleven timestamps exceed `L`, since that is what moves a median. Counted in blocks from a block stamped `L`, the crossing is the sixth block after it and the first block that can include the transaction the seventh: about 60 minutes to broadcast and 70 to inclusion today, against 6 and 7 after activation. The count is fixed, but the wall-clock wait is not — each new block may stamp anywhere above its parent's median, so a miner can delay the crossing and a majority freezing the median can delay it indefinitely, exactly as before activation.
-- **Relative time-mode `nSequence` (BIP-68).** The rule compares MTP(S−1) against MTP(F−1) + n × 512. Each median trails its own block by five intervals, so while both windows share a cadence the offsets cancel and the release does not move. When the funding window is pre-activation and the spending window post, the spend-side median trails its block by five 60-second intervals rather than five 600-second ones, and since the release block sits one interval beyond that median, the release arrives 6 × 540 = **3,240 seconds (54 minutes)** earlier in the median relation. The median crosses at the sixth arrival and the first block that can include the transaction is the seventh, the same two-block count as the absolute case above, so measured to that block the shift is 7 × 540 = **3,780 seconds (63 minutes)**. A window straddling activation uses a mixed window and falls between these cases; one funded and matured on the same side does not move at all.
+- **Relative time-mode `nSequence` (BIP-68).** The rule compares MTP(S−1) against MTP(F−1) + n × 512. At idealized cadence MTP advances by exactly one block interval per block, so the span resolves to `ceil(512 * n / tau) * tau` seconds — a single rounding of the whole span up to the next block boundary, never a per-unit step: the overshoot is strictly under one interval, under 600 s before activation and under 60 s after, whatever `n` is. Each median trails its own block by five intervals, so while both windows share a cadence the offsets cancel and the release does not move. When the funding window is pre-activation and the spending window post, the spend-side median trails its block by five 60-second intervals rather than five 600-second ones, and since the release block sits one interval beyond that median, the release arrives 6 × 540 = **3,240 seconds (54 minutes)** earlier in the median relation. The median crosses at the sixth arrival and the first block that can include the transaction is the seventh, the same two-block count as the absolute case above, so measured to that block the shift is 7 × 540 = **3,780 seconds (63 minutes)**. A window straddling activation uses a mixed window and falls between these cases; one funded and matured on the same side does not move at all.
 
 Neither lets a lock release before the value it names: the absolute case keeps `L`, the relative case keeps its span from the funding median. What shrinks is the lag of the clock that enforces them.
 
@@ -4037,11 +4042,12 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.2.1 (WIP), 2026-11-28
-    - Specification clarifications; one added BIP-34 gate vector, existing vectors unchanged.
+- v1.3.0 (WIP), 2026-11-28
+    - Implementation-visible clarifications and documentation passes, which is what the minor version reflects; one added BIP-34 gate vector, existing vectors unchanged.
     - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated for convenience from BCHN v29.2.0, which is designated authoritative for it.
     - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`, and `time` is omitted from `mutable` only when `mintime == maxtime` (one valid timestamp).
-    - Coinbase duplicate prevention: the mainnet gates are lower bounds — blocks at or below `H_a` keep their pre-upgrade validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`. Resolves the delayed-activation corner in favor of BCHN's existing behavior; no change in any realistic timeline. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
+    - Future time limit: the stored-chain exemption explicitly covers reindex; a node should re-request headers once its clock passes a refused timestamp (otherwise catch-up waits for the next announcement); the peer-policy rationale no longer claims the future-time check is the last contextual check.
+    - Coinbase duplicate prevention clarification: the mainnet gates are lower bounds — blocks at or below `H_a` keep their pre-upgrade validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`. Resolves the delayed-activation corner in favor of BCHN's existing behavior; no change in any realistic timeline. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).
