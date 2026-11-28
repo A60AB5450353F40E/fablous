@@ -631,7 +631,7 @@ After activation that race runs 40 one-minute blocks instead of 4 ten-minute blo
 Once the divergence has reached the 2,400-tick lock-in, the attacker's chain need only stay within the 2x tolerance: each side parks the other as long as neither falls below half the other's accumulated work since the fork.
 This is a pure ratio, so the weaker side then needs at least a third of total hashpower to keep the stronger side parked in expectation.
 That share is scale-invariant — it depends only on the 2x threshold, not on block count — so it is identical under 10-minute and 1-minute blocks.
-The share is unchanged, but above it a split persists more reliably than today: with the lock-in 40 blocks deep, luck heals it less often (in the partition model at 120 minutes a 40% weaker side ends in conflicting finalization 84.94% of the time against 46.73% today; see [Partition Healing Model](#partition-healing-model)).
+The share is unchanged, but above it a split persists more reliably than today: with the lock-in 40 blocks deep, luck heals it less often (in the partition model at 120 minutes a 40% weaker side ends in conflicting finalization 83.62% of the time against 41.68% today; see [Partition Healing Model](#partition-healing-model)).
 Below the lock-in the tolerance is tighter: the fork's nodes switch back once the honest chain leads by more than 12.5% of the fork's work (a lead of `1 + floor(m / 8)` blocks at fork depth `m`), so a shallow split is harder to hold than a deep one.
 
 Thus the familiar summary, "the attacker's requirement drops from 51% to 33%," is only half the story: the ~33% applies to maintaining a split that already exists, while initiating one still costs near-majority hashpower, and under faster blocks that initiation is no cheaper and succeeds less often.
@@ -1509,7 +1509,7 @@ That is the worst case for planning, because the near-even split is both the one
 What happens on reconnection follows from the unparking rule, applied by each side to the other's chain:
 
 **Short partitions (the weaker side is below the parking lock-in):** The weaker side switches as soon as the stronger chain carries more than 12.5% more work than its own (25% or 33% at today's depths 2 and 3).
-This usually happens before the weaker side reaches the lock-in, less reliably the closer the split is to even (in the model, after 60 minutes 11.67% of even and 2.34% of 60/40 splits do not heal); its transactions return to the mempool.
+This usually happens before the weaker side reaches the lock-in, less reliably the closer the split is to even (in the model, after 60 minutes 10.15% of even and 1.95% of 60/40 splits do not heal); its transactions return to the mempool.
 
 **Medium partitions (the weaker side is past the parking lock-in but not finalized):** The weaker side switches only once the stronger chain carries more than twice its work.
 With less than a third of the hashpower the weaker side is out-worked two to one in expectation and resolution is automatic; with more than a third it is not, both sides keep extending their own chains, and the split escalates toward finalization unless luck or an operator intervenes.
@@ -1523,6 +1523,7 @@ The weaker chain still has an objective disadvantage, and its operators are expe
 
 The one-third and 8/17 shares above are arithmetic on expected rates; how often luck beats them was estimated with a Monte Carlo model ([source](./extras/unparking/partition.py)).
 In the model a group holding a given share of the hashpower is cut off for a given time and then reconnected; each side extends its own tip, switches to the other when the unparking rule allows, and can no longer switch once it has finalized (6,000 ticks of depth and 2 hours).
+At the healing instant both tips are delivered once: only the side behind on work re-tests then — a delivered tip enters the candidate set only if its work is at least the receiver's tip — and after that a group re-tests the other tip whenever it is extended.
 A trial counts as failed if both sides finalize before either switches.
 The model has no difficulty adjustment (each side mines at its share of the pre-partition rate throughout), counts every block as equal work, and has no propagation delay and no operator action.
 Each cell is 50,000 trials (standard error at most 0.22 points).
@@ -1534,23 +1535,25 @@ Its percentages compare the two rules under the same simplifications; they are n
 
 | Partition | 50/50 today | 50/50 CHIP | 60/40 today | 60/40 CHIP | 70/30 today | 70/30 CHIP |
 |---|---|---|---|---|---|---|
-| 20 min | 1.80 | 0.03 | 1.29 | 0.01 | 0.46 | 0.00 |
-| 40 min | 11.26 | 1.80 | 8.02 | 0.32 | 2.67 | 0.00 |
-| 60 min | 26.02 | 11.67 | 18.72 | 2.34 | 6.25 | 0.00 |
-| 75 min | 37.53 | 31.82 | 28.06 | 7.83 | 9.17 | 0.04 |
-| 80 min | 41.15 | 44.01 | 30.42 | 12.96 | 9.78 | 0.13 |
-| 90 min | 48.16 | 71.46 | 35.48 | 30.93 | 11.79 | 0.51 |
-| 95 min | 50.64 | 82.51 | 37.47 | 43.19 | 12.63 | 0.91 |
-| 100 min | 53.40 | 90.50 | 39.95 | 55.18 | 13.05 | 1.35 |
-| 120 min | 63.32 | 99.66 | 46.73 | 84.94 | 15.60 | 3.04 |
+| 20 min | 0.28 | 0.01 | 0.18 | 0.00 | 0.05 | 0.00 |
+| 40 min | 4.66 | 1.42 | 3.28 | 0.24 | 1.09 | 0.00 |
+| 60 min | 15.64 | 10.15 | 11.19 | 1.95 | 3.72 | 0.01 |
+| 75 min | 26.41 | 28.31 | 19.44 | 6.52 | 6.32 | 0.04 |
+| 80 min | 30.16 | 39.01 | 22.33 | 10.94 | 7.39 | 0.09 |
+| 90 min | 37.63 | 66.95 | 27.61 | 27.22 | 9.14 | 0.42 |
+| 95 min | 40.57 | 79.12 | 30.34 | 39.50 | 10.01 | 0.75 |
+| 100 min | 44.78 | 88.37 | 32.90 | 51.36 | 10.85 | 1.24 |
+| 120 min | 56.81 | 99.51 | 41.68 | 83.62 | 13.94 | 3.04 |
 
 **Table:** Percent of partitions ending in conflicting finalization, by duration and hashpower split.
 
 The CHIP's rule heals short partitions better than today's, and long ones worse when the weaker side holds more than about a third of the hashpower:
 
-- At an even split it is better up to 75 minutes and worse from 80 minutes; at 100 minutes it fails 90.50% of the time against today's 53.40%.
+- At an even split it is better up to 70 minutes and worse from 75 minutes; at 100 minutes it fails 88.37% of the time against today's 44.78%.
 - At 60/40 it is better up to 90 minutes and worse from 95 minutes.
 - At 70/30 it is better at every duration examined, 20 to 120 minutes.
+
+The crossover is model-sensitive at the margin: without the one-shot delivery at healing — re-testing on extension only, the steady-state case — the even-split crossover sits at 75–80 minutes and the 60/40 one at 90–95. The delivery variant tabulated here is the faithful one, and the difference is a few minutes, not a change of shape.
 
 The crossover comes about where the weaker side reaches the lock-in before the partition ends.
 Both rules then demand 2x at the same wall-clock depth, but today's requirement is a lead of 5 ten-minute blocks, which luck still delivers fairly often, while the CHIP's is a lead of 41 one-minute blocks, which it rarely does.
@@ -1562,23 +1565,23 @@ The tail follows from the gap between the 2,400-tick lock-in and the 6,000-tick 
 
 | Weaker side's share | 60 min today | 60 min CHIP | 120 min today | 120 min CHIP | 240 min today | 240 min CHIP |
 |---|---|---|---|---|---|---|
-| 50% | 26.02 | 11.67 | 63.32 | 99.66 | 87.48 | 100.00 |
-| 40% | 18.72 | 2.34 | 46.73 | 84.94 | 68.88 | 97.39 |
-| 35% | 12.64 | 0.28 | 30.80 | 39.30 | 48.25 | 59.88 |
-| 33.3% | 10.26 | 0.10 | 24.52 | 21.41 | 41.25 | 36.60 |
-| 30% | 6.25 | 0.00 | 15.60 | 3.04 | 27.12 | 6.18 |
-| 25% | 2.30 | 0.00 | 6.06 | 0.01 | 11.06 | 0.03 |
+| 50% | 15.64 | 10.15 | 56.81 | 99.51 | 85.64 | 100.00 |
+| 40% | 11.19 | 1.95 | 41.68 | 83.62 | 66.57 | 97.32 |
+| 35% | 7.51 | 0.26 | 27.83 | 38.00 | 46.35 | 59.35 |
+| 33.3% | 6.12 | 0.09 | 22.40 | 20.86 | 38.84 | 36.23 |
+| 30% | 3.72 | 0.01 | 13.94 | 3.04 | 25.46 | 6.31 |
+| 25% | 1.32 | 0.00 | 5.35 | 0.01 | 10.27 | 0.03 |
 
 **Table:** Percent of partitions ending in conflicting finalization, by the weaker side's share and duration.
 
 For partitions that outlast the lock-in, the share that matters under the CHIP's rule is about one third; the 8/17 share plays no visible role.
 
 - At 60 minutes the CHIP's rule is better than today's at every share examined.
-- At 120 and 240 minutes the two curves cross between a weaker share of 33.3% and 35%. Above the crossing the CHIP's rule is worse, and from about 40% conflicting finalization is likely (84.94% at 120 minutes, 97.39% at 240).
-- With the weaker side at 30% or less the CHIP's rule is better and rarely fails (3.04% at 120 minutes, 6.18% at 240).
-- At exactly one third it fails 21% to 37% of the time over 120 to 240 minutes: the transition is steep, not a cliff.
+- At 120 and 240 minutes the two curves cross between a weaker share of 33.3% and 35% (interpolated: 33.5% at 120 minutes, 33.6% at 240). Above the crossing the CHIP's rule is worse, and from about 40% conflicting finalization is likely (83.62% at 120 minutes, 97.32% at 240).
+- With the weaker side at 30% or less the CHIP's rule is better and rarely fails (3.04% at 120 minutes, 6.31% at 240).
+- At exactly one third it fails 21% to 36% of the time over 120 to 240 minutes: the transition is steep, not a cliff.
 
-No split heals once the partition outlasts the weaker side's own finalization, which in the model takes on average about `101 / share` minutes (202 minutes at 50%, 337 at 30%): at a 30% share and 360 minutes the CHIP's rule fails 77.34% of the time, worse than today's 57.42%. This is without ASERT relief, so later than the timeline table above: by 2 minutes at 49:51 (206 against 204) and by 96 at 10:90 (1,010 against 914).
+No split heals once the partition outlasts the weaker side's own finalization, which in the model takes on average about `101 / share` minutes (202 minutes at 50%, 337 at 30%): at a 30% share and 360 minutes the CHIP's rule fails 76.02% of the time, worse than today's 53.63%. This is without ASERT relief, so later than the timeline table above: by 2 minutes at 49:51 (206 against 204) and by 96 at 10:90 (1,010 against 914).
 
 #### Accidental vs Adversarial Partitions
 
@@ -1597,11 +1600,11 @@ This is extremely difficult, and miners would detect unusual network behavior we
 - Shallow-split signs surface ~10x sooner: a 3-deep divergence appears in roughly 3 minutes instead of 30 at target cadence, though the slowdown from hashpower being split across both tips stretches this in practice.
 - The tenfold-finer block cadence yields ten times more hashrate samples per competing tip in any fixed window, so the two tips' block-production rates diverge measurably sooner and the side with majority support is identified with greater statistical certainty.
 - Partitions that end well before the weaker side reaches the lock-in heal more often than today at every split (in the model, every split at 40 and 60 minutes).
-- Partitions past the lock-in heal more often than today when the weaker side holds 30% of the hashpower or less (in the model, for partitions up to 300 minutes).
+- Partitions past the lock-in heal more often than today when the weaker side holds 30% of the hashpower or less (in the model, at every duration examined up to 240 minutes).
 
 **What gets worse:**
 
-- Partitions past the lock-in with the weaker side above about one third heal less often than today: at an even split from 80 minutes, at 60/40 from 95 minutes (see [Partition Healing Model](#partition-healing-model)).
+- Partitions past the lock-in with the weaker side above about one third heal less often than today: at an even split from 75 minutes, at 60/40 from 95 minutes (see [Partition Healing Model](#partition-healing-model)).
 
 **What remains unchanged:**
 

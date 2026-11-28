@@ -66,6 +66,9 @@ Caveats, all of which the review also states:
     skew, no operator action;
   * the re-test happens on extension, so a split that is already resolvable at
     the instant of healing resolves one block later (a one-block delay);
+    --heal-delivery adds the one-shot delivery at the healing instant, where
+    only the side behind on work re-tests (a delivered tip is a candidate only
+    if its work is >= the receiver's tip);
   * absolute percentages move by a point or two with modelling detail: the
     review's own two independent simulations give 32/74/94 at 40/60/80 minutes
     against its tabulated 30/72/93;
@@ -135,12 +138,20 @@ def lead_needed(n, tau, mode):
     return penalty_blocks(n, tau, mode) - n
 
 
-def one_trial(rng, tau, tp_s, s_cut, mode):
+def one_trial(rng, tau, tp_s, s_cut, mode, heal_delivery=False):
     """
     Returns (split, t_end).
 
     split = True   both groups finalized conflicting blocks
     split = False  one group switched to the other before that
+
+    heal_delivery: at the healing instant, deliver both tips once. Only the
+    side behind on work re-tests: a delivered tip enters the candidate set
+    only if its work is >= the receiver's tip (ReceivedBlockTransactions),
+    so the stronger node never re-tests the weaker tip on delivery. The
+    weaker node receives the stronger tip as a deep reorg, parks it, and
+    FindMostWorkChain tests unpark immediately -- no new block needed.
+    Equal work is a tie: no switch (first-seen holds, and E > D + P fails).
     """
     rate_m = (1.0 - s_cut) / tau   # the majority side, or the 50% side
     rate_c = s_cut / tau           # the cut-off group
@@ -151,12 +162,24 @@ def one_trial(rng, tau, tp_s, s_cut, mode):
     next_c = rng.expovariate(rate_c)
     first_m = first_c = 0.0
     fin_m = fin_c = False
+    delivered = False
 
     for _ in range(200_000):        # safety net; the loop exits well before
         if next_m <= next_c:
             t, extended = next_m, 1
         else:
             t, extended = next_c, 0
+
+        # One-shot delivery at the healing instant, before the first
+        # post-healing block is processed: n_m / n_c are the counts at tp_s.
+        if heal_delivery and not delivered and t >= tp_s:
+            delivered = True
+            if n_m > n_c and not fin_c:
+                if n_m >= penalty_blocks(n_c, tau, mode):
+                    return False, tp_s
+            elif n_c > n_m and not fin_m:
+                if n_c >= penalty_blocks(n_m, tau, mode):
+                    return False, tp_s
 
         if extended == 1:
             n_m += 1
@@ -199,7 +222,8 @@ def cell_rng(seed, tau, tp_min, share_pct, mode):
     return random.Random(f"{seed}|{tau}|{mode}|{share_pct:g}|{tp_min}")
 
 
-def run_cell(rng, tau, tp_min, s_cut, mode, trials, min_events, max_trials):
+def run_cell(rng, tau, tp_min, s_cut, mode, trials, min_events, max_trials,
+             heal_delivery=False):
     """
     Adaptive trial count. Returns a dict with the percentage, its standard
     error (percentage points), the actual trial count, the split count, and
@@ -209,7 +233,7 @@ def run_cell(rng, tau, tp_min, s_cut, mode, trials, min_events, max_trials):
     splits = 0
     n = 0
     while n < trials or (splits < min_events and n < max_trials):
-        split, _t = one_trial(rng, tau, tp_s, s_cut, mode)
+        split, _t = one_trial(rng, tau, tp_s, s_cut, mode, heal_delivery)
         splits += split
         n += 1
     lo, hi = wilson(splits, n)
@@ -476,9 +500,11 @@ def plot_partitions(today, results, shares, durations, modes, img_dir,
 
 def _compute_cell(job):
     """One cell, from a picklable description (so cells can run in a pool)."""
-    seed, tau, tp, share, mode, trials, min_events, max_trials = job
+    (seed, tau, tp, share, mode, trials, min_events, max_trials,
+     heal_delivery) = job
     return run_cell(cell_rng(seed, tau, tp, share, mode), tau, tp,
-                    share / 100.0, mode, trials, min_events, max_trials)
+                    share / 100.0, mode, trials, min_events, max_trials,
+                    heal_delivery)
 
 
 def compute_cells(jobs, n_procs):
@@ -736,6 +762,11 @@ def main():
                          "partition_split_all.png (default: none)")
     ap.add_argument("--no-plots", action="store_true",
                     help="skip PNG generation (numbers only)")
+    ap.add_argument("--heal-delivery", action="store_true",
+                    help="deliver both tips once at the healing instant; "
+                         "only the side behind on work re-tests (the work "
+                         "gate in ReceivedBlockTransactions). Default: "
+                         "re-test on extension only, the steady-state case")
     ap.add_argument("--log-y", action="store_true",
                     help="plot the absolute-probability figure on a "
                          "logarithmic y-axis instead of linear; the cells "
@@ -760,6 +791,7 @@ def main():
           + (" --against-review" if args.against_review else "")
           + (" --log-y" if args.log_y else "")
           + (" --no-plots" if args.no_plots else "")
+          + (" --heal-delivery" if args.heal_delivery else "")
           + (f" --img-dir {args.img_dir}" if args.img_dir != "." else "")
           + (f" --suffix {args.suffix}" if args.suffix else ""))
     print(f"today: {TODAY_LABEL}")
@@ -780,7 +812,7 @@ def main():
               for mode in modes for share in shares for tp in durations]
     done = compute_cells(
         [(args.seed, tau, tp, share, mode,
-          args.trials, args.min_events, args.max_trials)
+          args.trials, args.min_events, args.max_trials, args.heal_delivery)
          for tau, tp, share, mode in cells], args.jobs)
     today = {share: {} for share in shares}
     results = {(share, mode): {} for mode in modes for share in shares}

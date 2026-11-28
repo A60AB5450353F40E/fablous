@@ -32,7 +32,7 @@ The refined criteria are each a property that can be checked:
 The fork-matching race (the drip attack of [Stone](https://github.com/bitcoin-unlimited/BUwiki/blob/master/autofinalization_parking.md), followed block by block; [security.md](./security.md#security-against-parking-chain-split)) and the double-spend race hold the attacker's hashpower share fixed and count every block as equal work. Fork matching ends at finalization with both gates, the depth (10 blocks at 10 minutes, 100 at 1 minute) and two hours of age; the double-spend comparison of the candidates ends at the depth gate.
 In the double-spend race the attacker wins once the honest chain has reached the recipient's wait and he holds the blocks the rule asks at the honest chain's depth ([security.md](./security.md#the-double-spend-race)).
 The abandonment test is keyed on the fork for every rule. The figures are the attacker's chance from the moment he has the first block of a fork. Stone's own recursion, which this file used up to v1.1.0, counts from the tip and so includes the chance that he does not get that block (0.40 for today's rule at 50% hashpower under the fork convention, 0.48 as he published it, keyed on the main chain); `--fork-model stone` reproduces them.
-The partition model cuts the network in two for a given time, then lets each side re-test the other's chain under the parking rule until one switches or both finalize (6,000 ticks and 2 hours).
+The partition model cuts the network in two for a given time, then lets each side re-test the other's chain under the parking rule until one switches or both finalize (6,000 ticks and 2 hours); at reconnection both tips are delivered once, and only the side behind on work re-tests then.
 It has constant hashpower, equal work per block and no difficulty adjustment (50,000 trials per cell; standard error at most 0.22 points), so its percentages compare rules and are not forecasts.
 
 ## Candidates
@@ -69,13 +69,13 @@ The two flat ratios are level at 1.125 and 1.031 and step to 2; the parabola and
 |---|---|---|---|---|---|---|---|---|
 | today, 10-minute chain | 1/4 (15.5 h) | 2,400 | no | 3 (2) | 0.5693 / 28.57% | | | count, `W` |
 | unscaled tiers | 1/4 (15.5 h) | 240 | no | 3 (2) | 0.5670 / 34.48% | 67.70% | never / never | count, `W` |
-| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.3167 / 42.46% | 56.98% | never / 50 to 85 min only | `d`, `W` |
-| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2974 / 43.39% | 54.93% | never / 40 to 90 min only | `d`, `W` |
+| window-halving port | 0 (none) | 2,400 | no | 10 (6) | 0.3167 / 42.46% | 56.98% | never / never | `d`, `W` |
+| tick-scaled tiers | 1/4 (15.5 h) | 2,400 | no | 10 (6) | 0.2974 / 43.39% | 54.93% | never / 60 to 85 min only | `d`, `W` |
 | fixed half block | 1/4 (15.5 h) | 2,400 | no | 40 (41) | 0.1779 / 47.27% | 45.06% | 80 / 90 min | `d`, `W` |
 | flat ratio 1/32 | 1/32 (2.1 h) | 2,400 | yes | 32 (2) | 0.1838 / 47.05% | 45.25% | 80 / 90 min | `D`, `d`; shift, add |
-| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.2404 / 45.37%** | **48.76%** | **75 / 90 min** | **`D`, `d`; shift, add** |
-| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2831 / 42.81% | 50.51% | 20 / 20 min | `D`, `d`; multiply, divide |
-| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.2172 / 45.54% | 46.30% | 50 / 60 min | `D`, `d`; multiply, divide |
+| **flat ratio 1/8** | **1/8 (8.2 h)** | **2,400** | **yes** | **8 (2)** | **0.2404 / 45.37%** | **48.76%** | **70 / 90 min** | **`D`, `d`; shift, add** |
+| parabola | 1/16 (4.2 h) | 2,400 | yes | 12 (2) | 0.2831 / 42.81% | 50.51% | never / 20 min | `D`, `d`; multiply, divide |
+| linear ramp | 1/32 (2.1 h) | 2,400 | yes | 26 (2) | 0.2172 / 45.54% | 46.30% | 40 / 50 min | `D`, `d`; multiply, divide |
 
 Lower is better in the first figure of column e, higher in its second and in f and g; `m` is in blocks, so today's 3 is 30 minutes and the candidates' `m` is minutes.
 For today and the unscaled tiers the "no" in column c comes from the depth-1 tier (1.5), which is never parked; from depth 2 their multiple rises (1.25, 1.333, 2).
@@ -85,7 +85,7 @@ With no parking the 1-minute chain scores 0.1019 / 49.95% in column e.
 
 **Unscaled tiers.**
 The lock-in moves from 40 minutes to 4.
-That gives the best double-spend figure, because a 10-block embargo is already past the lock-in, and little else: fork matching equals today's from about 52% hashpower, a two-block lead is needed from the third minute (25% for an even race), and 80.29% of even 20-minute partitions end in conflicting finalization against today's 1.80%.
+That gives the best double-spend figure, because a 10-block embargo is already past the lock-in, and little else: fork matching equals today's from about 52% hashpower, a two-block lead is needed from the third minute (25% for an even race), and 78.04% of even 20-minute partitions end in conflicting finalization against today's 0.28%.
 
 **Window-halving port and tick-scaled tiers.**
 The port has no penalty below 600 ticks, so a divergence shorter than ten blocks is left to drift.
@@ -95,7 +95,7 @@ The tiers' requirement falls inside each band and the port's drops at 1,200 tick
 Both pass a to d, and on the criteria considered earlier the parabola passed all five.
 Their grading is what fails criterion g: the lead that a healing partition has to produce grows through the range below the lock-in.
 At 30 blocks it is 17 for the parabola and 11 for the linear ramp, against 4 for the flat 1/8 ratio.
-The parabola is worse than today from about 30 minutes on (12.04% against 5.60% at 30 minutes and 75.31% against 26.02% at 60, at 50/50); the linear ramp from 60 minutes at 50/50 and 65 at 60/40.
+The parabola is worse than today at every duration examined at 50/50 (9.09% against 1.52% at 30 minutes and 72.59% against 15.64% at 60); the linear ramp from 50 minutes at 50/50 and 60 at 60/40.
 Without its `D/16` floor the parabola also fails criterion a: at two blocks `P/D = (120/2400)² = 1/400`, which 622 seconds of drift clears.
 
 **Fixed half block and flat ratio 1/32.**
@@ -143,24 +143,24 @@ From the models:
 
 - **Fork matching.** Success at 50% hashpower is 0.2404 against today's 0.5693, and 10% success needs 45.37% hashpower against 28.57%; the curve is never above today's.
 - **Double spend.** At confirmation counts with the same expected waiting time it beats today below a crossing hashpower, given under Costs.
-- **Partitions.** It beats today up to 75 minutes at 50/50 (11.67% against 26.02% at 60 minutes), up to 90 minutes at 60/40, and at every duration to 120 minutes at 70/30; it is worse from 80 and 95 minutes at the first two (see Costs).
+- **Partitions.** It beats today up to 70 minutes at 50/50 (10.15% against 15.64% at 60 minutes), up to 90 minutes at 60/40, and at every duration to 120 minutes at 70/30; it is worse from 75 and 95 minutes at the first two (see Costs).
 
-Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 45.25% to 48.76%; it gives up 0.06 in column e and five minutes at 50/50 in column g.
+Against the 1/32 ratio it has four times the penalty (drift 8.2 against 2.1 hours), asks for a second block of lead from the 8th block instead of the 32nd, and moves the double-spend crossing from 45.25% to 48.76%; it gives up 0.06 in column e and ten minutes at 50/50 in column g.
 
 The flat shape gives up grading below the lock-in.
 The requirement is 1.125 × `D` at every depth short of 2,400 ticks, where the parabola asked 1.25 × `D` at 20 minutes and 1.56 × `D` at 30, and the lead steps from 5 blocks at `m = 39` to 41 at `m = 40`.
-This was accepted because every graded candidate heals partitions worse than today from 65 minutes at the latest, and the step is at the lock-in, where today's rule has it too.
+This was accepted because every graded candidate heals partitions worse than today from 50 minutes at the latest, and the step is at the lock-in, where today's rule has it too.
 
 ## Costs
 
 **Long partitions heal worse than today when the weaker side holds more than about one third of the hashpower.**
-At 50/50 the rule is worse from 80 minutes (44.01% against 41.15%), and at 100 and 120 minutes it is 90.50% and 99.66% against 53.40% and 63.32%.
-At 60/40 it is worse from 95 minutes (43.19% against 37.47%) and reaches 84.94% against 46.73% at 120.
+At 50/50 the rule is worse from 75 minutes (28.31% against 26.41%), and at 100 and 120 minutes it is 88.37% and 99.51% against 44.78% and 56.81%.
+At 60/40 it is worse from 95 minutes (39.50% against 30.34%) and reaches 83.62% against 41.68% at 120.
 This follows from the gap between the 2,400-tick lock-in and 6,000-tick finalization: once the weaker side's own chain is past the lock-in, the other side needs more than double its work, a lead of 41 blocks or more at 1-minute blocks against 5 or more today.
 Staying under today's curve there would require moving the lock-in closer to finalization; the 40-minute mark is kept deliberately.
 Once the weaker side is past the lock-in, the share that matters is about one third.
-At 240 minutes a weaker side with 40%, 33.3% and 30% of the hashpower ends in conflicting finalization 97.39%, 36.60% and 6.18% of the time, against today's 68.88%, 41.25% and 27.12%; the two rules cross between 33.3% and 35%.
-No share is safe once the partition outlasts the weaker side's own finalization, about `101 / share` minutes: at 30% and 360 minutes, 77.34% against today's 57.42%.
+At 240 minutes a weaker side with 40%, 33.3% and 30% of the hashpower ends in conflicting finalization 97.32%, 36.23% and 6.31% of the time, against today's 66.57%, 38.84% and 25.46%; the two rules cross between 33.3% and 35%.
+No share is safe once the partition outlasts the weaker side's own finalization, about `101 / share` minutes: at 30% and 360 minutes, 76.02% against today's 53.63%.
 
 **Double spends are worse than today above a crossing hashpower.**
 
@@ -189,8 +189,8 @@ From the repository root (numpy and matplotlib):
 ./extras/stone/stone_all_attacks.py --bch-parking chip1 --parking all --suffix _all --out-dir img   # columns e, f; fork and double-spend figures
 ./extras/stone/stone_all_attacks.py --no-plots   # today against the CHIP's rule: fork matching under Costs
 ./extras/races/double_spend.py                   # today against the CHIP's rule: the double-spend crossings under Costs
-./extras/unparking/partition.py --parking all --suffix _all --img-dir img   # column g; partition figure
-./extras/unparking/partition.py --by-share --cut-shares 50 40 35 33.3 30 --durations 240 360 --no-plots   # partitions by share under Costs
+./extras/unparking/partition.py --parking all --heal-delivery --suffix _all --img-dir img   # column g; partition figure
+./extras/unparking/partition.py --by-share --heal-delivery --cut-shares 50 40 35 33.3 30 --durations 240 360 --no-plots   # partitions by share under Costs
 ```
 
 The fork convention is the default; `verify_stone` checks Stone's published values, the parking ones under the main-chain convention, before any figure is written.
