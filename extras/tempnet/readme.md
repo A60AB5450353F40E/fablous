@@ -1,8 +1,28 @@
-Per-chunk chain statistics for a CPU-mined testnet, built from RPC only.
+# Tempnet per-chunk statistics
 
-    dump_chunks.py       -> chunks.csv      (blocks, stats, stale counts)
-    join_chunks.sh       -> joined.csv      (join with pulsehawk.csv on chunk_n)
-    plot_chunks.py       -> chunks.png      (six stacked panels)
+Per-chunk chain statistics for a CPU-mined testnet. Two paths, depending on
+what observed the chain:
+
+**From a BCHN node (RPC only).** The dumper measures everything itself,
+including its own stale-tip census, and its output plots directly:
+
+    dump_chunks.py --header > dump_chunks.csv
+    plot_chunks.py dump_chunks.csv --out chunks.png
+
+**From pulsehawk.** pulsehawk is a headers-only P2P listener: it observes
+timestamps, difficulty, stale tips and listener coverage, but never block
+bodies, so it cannot know block sizes or transaction counts. The join fills
+exactly those gaps from the dumper:
+
+    dump_chunks.py --header > dump_chunks.csv
+    join_chunks.py -c dump_chunks.csv -p pulsehawk.csv -o joined.csv
+    plot_chunks.py joined.csv --out chunks.png
+
+This directory ships the scripts, the dumper CSVs and logs of the recorded
+runs (`dump_chunks*.csv`, `dump_chunks*.log`, with and without the
+min-difficulty filter) and the figures below. `pulsehawk.csv` comes from the
+listener deployment and is external to this repository; `joined.csv` is
+produced per run.
 
 ## Chunking
 
@@ -33,6 +53,30 @@ is detectable rather than silent.
 
 `first_height`, `last_height`, `start_utc` describe the chunk itself, never the
 surviving subset, so they are identical with and without filtering.
+
+## What the join takes from where
+
+`join_chunks.py` is a left join on pulsehawk (inner/outer optional). The
+split follows what each source can observe:
+
+- **Stale counts come from pulsehawk alone** — they are the listener's own
+  observations. The dumper's stale columns are loaded but never selected, so
+  the two censuses can never be mixed in one figure. The Stale races section
+  below documents the dumper's RPC census, which is what the direct path
+  plots.
+- **`sum_blocksize`, `sum_txcount` and `block_count` come from the dumper** —
+  a headers-only client cannot measure the first two at all, and the count
+  must come from the same source even when pulsehawk carries its own: the
+  plot divides the sums by that count, so numerator and denominator must
+  describe the same min-difficulty-filtered population. A disagreement
+  between the two counts is reported on stderr.
+- Pulsehawk's `listener_coverage_pct` and `full_coverage` pass through to the
+  join output, where `plot_chunks.py --shade-incomplete` reads them; on the
+  direct path those columns are absent and the shading is simply unavailable.
+
+The join accepts the dumper's current 14-column layout and two legacy ones,
+with or without a header row; an unrecognised schema is a hard error listing
+every accepted shape.
 
 ## Empty vs zero
 
@@ -102,7 +146,8 @@ visible; silently under-counting would look like an absence of races.
 
 ## Results
 
-Plots:
+Plots from the shipped dumper CSVs (the direct path above; stale counts are
+the node's own RPC census):
 
 all | nomin
 -- | --

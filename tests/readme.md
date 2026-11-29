@@ -120,4 +120,6 @@ What the replay does not check: Script and VM execution, sigchecks, parking and
 finalization (linear replay has one tip), the future time limit (it is evaluated
 against the validating node's own clock, which a replay has no access to — its
 arithmetic is pinned by `ftl_test` instead), and orphaned blocks (only the active
-chain is dumped).
+chain is dumped). The orphaned blocks the replay skips are counted separately:
+per-chunk chain statistics and the stale-tip census from the same tempnet runs
+are in [extras/tempnet](../extras/tempnet/readme.md).
