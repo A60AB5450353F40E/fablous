@@ -43,7 +43,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind current time reduces from ~50 to ~5 minutes. Time-mode locks are evaluated against that clock, so an absolute time-mode lock that comes due after activation releases about 54 minutes earlier by the real clock than it would have (63 to inclusion). A BIP-68 relative time lock moves only if it is funded before activation and spent after it, by up to the same 54 and 63 minutes; funded and matured on the same side it does not move. See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
 - The future time limit on a header's timestamp drops from two hours to twelve minutes ahead of the node's own clock, which peer reports no longer adjust. See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 - Header chain growth rises 10x, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
-- Orphan rate rises modestly: 0.41–1.95% across our modeled conditions, against a 2% tolerable threshold.
+- Orphan rate rises modestly: 0.4–1.1% under observed mempool-sync conditions, up to 1.95% in the full-download stress case, against a 2% tolerable threshold.
 - Partitions heal differently: in the partition model, conflicting finalization at an even split is rarer than today up to 70 minutes and more frequent from 75 (88.4% against 44.8% at 100 minutes). See [Security Analysis](#security-analysis).
 - Coinbase timelock finality is the one rule that widens rather than rescales: a coinbase transaction is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input. Without it, tick normalization would start rejecting BIP-54-stamped templates — which BTC pool software now emits — from the second block after `H_a`. See [Coinbase Exemption](#coinbase-exemption).
 
@@ -67,7 +67,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 
 **The five questions people often ask**
 
-*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.41–1.95%), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
+*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.4–1.1% under observed mempool-sync conditions, up to 1.95% in the full-download stress case), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
 The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case.
 The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
@@ -1782,7 +1782,7 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 7. **Sniping becomes cheaper in its first few minutes and harder after.**
   For a pool with 40% of the hashpower that starts while the target has one confirmation, the prize that pays drops from about 4.1 BCH to about 0.37 BCH, and its odds rise. The advantage lasts a few confirmations (longer for larger pools); ten minutes after the target was mined the same pool needs about 689 BCH, against about 21 BCH today. Fees of the size that pays today are rare and getting rarer: 12 blocks since the fork carried at least 2.5 BCH of fees and none has since 2 years ago, while only 404 carried the 0.37 BCH that would pay a 40% sniper under the CHIP's rule; see [extras/fees](./extras/fees/readme.md).
 8. **Orphan rate increases modestly but remains tolerable.**
-  With sub-second propagation and 1-minute blocks, orphan rates below 2% are achievable. This affects mining variance but not consensus security.
+  With sub-second propagation and 1-minute blocks, orphan rates of 0.4–1.1% are expected under observed mempool-sync conditions; even the full-download stress case, with every transaction missing from peers' mempools, stays under the 2% tolerable threshold. This affects mining variance but not consensus security.
 9. **ASERT DAA timewarp-resistance properties are unchanged.**
   Its absolute scheduling approach is independent of block count; only timestamps matter.
 10. **The fundamental defense remains economic.**
@@ -2113,7 +2113,7 @@ The tick abstraction is specifically designed to give downstream software a forw
 ### Increased Orphan Rate
 
 As shown in [Tolerable Orphan Rate](#tolerable-orphan-rate), orphan rates are akin to a price drop: both reduce network hashrate by making low-margin hardware unprofitable, prompting miners to shut it down.
-In [Impact Assessment](#impact-assessment), we estimate that orphan rates will increase to between 0.41% and 1.95% with 1-minute blocks.
+In [Impact Assessment](#impact-assessment), we estimate that orphan rates with 1-minute blocks sit between 0.41% and 1.03% under observed mempool-sync conditions, rising to 1.95% only in the full-download stress case.
 From the network's perspective, this translates to purchasing 0.41% to 1.95% fewer hashes for the offered block reward, assuming constant transaction fee volume and price.
 Long-term network security depends on block reward value growing over time through price increases and higher transaction volume, even as the block subsidy decreases with each halving.
 Even a small increase in price would offset this modest orphan rate impact.
@@ -3128,8 +3128,11 @@ Missing Transactions Factor | Cumulative Link Latency, s | Propagation Time, s |
 90% | 0.48 | 1.13 | 1.86%
 100% | 0.48 | 1.18 | 1.95%
 
-Because latency dominates when mempools are synced, a reduction of block time to 1 minute (10x) results in about 7x increase in orphan rates for the best case.
-At the edge of full blocks, orphan rate will be below 2% even for the worst case of all mined transactions missing from public mempool.
+Because latency dominates when mempools are synced, the 10x interval reduction raises the best-case orphan rate about 7x (0.06% to 0.41%), and the common case about 5x (0.20% to 1.03%).
+The rows of this table are not equally likely operating points: measured mempool synchronization exceeds 99% ([Block Propagation](#block-propagation)), so normal operation sits in the 0–1% rows, where the 2% threshold budgets roughly 2–5x the modeled propagation time.
+The rest of the range, up to a full block download with every transaction missing, is a stress allowance rather than a forecast: it covers cleared mempools, reorg re-floods and adversarial divergence, and even that composite worst case stays under 2% — by 32 ms in this model.
+That last margin is a property of the deliberately mid-tier constants, not of any actual pool: each pool's orphan rate follows its hardware, bandwidth, peer topology and relay path, and each of those is an operator lever — the optimized-relay column of the [relay delay tables](#relay-delay) quantifies one of them.
+The 2% figure is itself a tolerable-cost threshold rather than a cliff, as the [Tor](#censorship-resistance-risk) and [lunar](#moon-mining) tables that exceed it show.
 
 ### Censorship Resistance Risk
 
