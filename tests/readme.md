@@ -65,6 +65,18 @@ Generators write to stdout, or to the path given with `--out`; `implementation-c
   `nLockTime` far above any cutoff a chain can have near the upgrade.
 - **Every `ftl` vector treats the clock as an input.** The vectors pin the
   function, not where a node gets its time from. Correctly-clocked nodes differ only by their own clock error; the subjectivity is in the clock, and it is a caller property.
+- **The vectors are frozen; hand-transcription is a conformant way to consume
+  them.** A node may hard-code the rows as compiled tables rather than load the
+  JSON at build or test time — the same posture as BCHN's existing
+  `calculate_args` golden table. A transcription SHOULD pin each suite's row
+  count, keep the JSON row names as comments beside the copied rows, and
+  document deliberate omissions rather than drop rows silently: for example,
+  the ASERT `wrapper_min_600_below` row is redundant given
+  `wrapper_min_600_at` and `wrapper_min_600_above`, which together pin the
+  strict `>` threshold uniquely, and `wrapper_testnet_halflife_fast` carries
+  no independent golden. Completeness is checked once per specification
+  version against the regenerated files, in this repository, not in a node's
+  build.
 
 ## Full-chain replay
 

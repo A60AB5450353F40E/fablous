@@ -61,7 +61,9 @@ struct ASERTParams {
  * nPrevTick = T(prev), the tip block's cumulative tick, inclusive of its own
  * interval. The wrapper derives tickDelta = nPrevTick - T(anchor) internally,
  * mirroring how the legacy wrapper derives nHeightDiff from the tip height.
- * Requires nPrevTick >= T(anchor); the reference asserts it.
+ * Requires nPrevTick >= T(anchor): a conforming node rejects a header with
+ * tick_delta < 0 before calling. The reference asserts this in debug builds
+ * and fail-stops (aborts) in every build, as with the interval-ratio guard.
  *
  * nextIdealBlockTime is the target interval (in ticks/seconds) of the block
  * being computed, obtained from the tick schedule.
@@ -84,12 +86,14 @@ uint32_t GetNextASERTWorkRequired(int64_t nPrevBlockTime,
 //
 // Preconditions, all of which are the caller's obligation:
 //   - nHalfLife is non-zero;
+//   - tickDelta is non-negative;
 //   - anchorIdealBlockTime and nextIdealBlockTime are positive;
 //   - anchorIdealBlockTime is a whole multiple of nextIdealBlockTime, making
 //     the interval-ratio step an exact integer scale rather than a general
 //     rational rescale.
-// The reference asserts the positivity and nHalfLife's non-zero value in debug
-// builds, and checks the divisibility at run time, aborting on a violation.
+// The reference asserts nHalfLife's non-zero value and the positivity in debug
+// builds, and checks the non-negative tickDelta and the divisibility at run
+// time, aborting on a violation.
 //
 // Every schedule conforming to the CHIP satisfies the divisibility
 // precondition: the anchor sits at the 600-tick base interval and every tau

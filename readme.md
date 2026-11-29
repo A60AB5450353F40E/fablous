@@ -7,7 +7,7 @@
         Layers: Consensus, Mining, SPV
         Version: 1.3.0
         Status: Accepted
-        Last Edit Date: 2026-11-28
+        Last Edit Date: 2026-11-29
 
 ## Summary
 
@@ -4042,13 +4042,14 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.3.0 (WIP), 2026-11-28
+- v1.3.0 (WIP), 2026-11-29
     - Implementation-visible clarifications and documentation passes, which is what the minor version reflects; one added BIP-34 gate vector, existing vectors unchanged.
     - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated for convenience from BCHN v29.2.0, which is designated authoritative for it.
     - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`, and `time` is omitted from `mutable` only when `mintime == maxtime` (one valid timestamp).
     - Future time limit: the stored-chain exemption explicitly covers reindex; a node should re-request headers once its clock passes a refused timestamp (otherwise catch-up waits for the next announcement); the peer-policy rationale no longer claims the future-time check is the last contextual check.
     - Coinbase duplicate prevention clarification: the mainnet gates are lower bounds — blocks at or below `H_a` keep their pre-upgrade validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`. Resolves the delayed-activation corner in favor of BCHN's existing behavior; no change in any realistic timeline. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
     - Partition healing: the model now delivers both tips once at the healing instant, where only the side behind on work re-tests (the candidate-set work gate); the even-split crossover moves from ~75–80 to ~70–75 minutes, 60/40 from ~90–95 to ~90. Tables, figures and prose updated; the design trade is unchanged.
+    - ASERT reference & tests clarifications (including json annotation change).
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).

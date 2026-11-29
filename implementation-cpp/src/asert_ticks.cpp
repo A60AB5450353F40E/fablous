@@ -20,8 +20,17 @@ uint32_t GetNextASERTWorkRequired(const int64_t nPrevBlockTime,
                                   const ASERTParams &params) noexcept {
     // This cannot handle the genesis block and early blocks in general.
     // nPrevTick >= T(anchor) is the tick analog of
-    // pindexPrev->nHeight >= anchorParams.nHeight.
+    // pindexPrev->nHeight >= anchorParams.nHeight. A conforming node rejects
+    // a header with tick_delta < 0 before calling (the CHIP's DAA rule), so
+    // reaching here below the anchor is a caller bug, not chain data this
+    // function should price. Fail-stop, as with the interval guard in
+    // CalculateASERT: refusing to answer cannot fork, whereas a fallback
+    // answer could diverge or hide the bug.
     assert(nPrevTick >= params.asertAnchorParams.nTick);
+    if (nPrevTick < params.asertAnchorParams.nTick) {
+        fprintf(stderr, "GetNextASERTWorkRequired: prev tick below anchor.");
+        std::abort();
+    }
 
     // Interval of the block being computed must be positive (a zero interval
     // would divide by zero in the ratio below).
@@ -84,8 +93,13 @@ arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
     // overflows easily. 32 leading zero bits is more than enough.
     assert((powLimit >> 224) == 0);
 
-    // Tick delta should NOT be negative.
+    // Tick delta must not be negative: the same caller obligation, and the
+    // same fail-stop, as the wrapper's anchor check.
     assert(tickDelta >= 0);
+    if (tickDelta < 0) {
+        fprintf(stderr, "CalculateASERT: negative tick delta.");
+        std::abort();
+    }
 
     // Intervals must be positive (zero would divide by zero below).
     assert(anchorIdealBlockTime > 0);

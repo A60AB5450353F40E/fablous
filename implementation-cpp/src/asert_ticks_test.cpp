@@ -593,8 +593,10 @@ int runGenerator(const std::string& outPath) {
         "ratio through the full entry point. Wrapper expectednBits are "
         "hand-derived golden pins; wrapper_testnet_halflife_fast is reference "
         "output with no independent golden. A consumer MUST NOT pass a prev "
-        "tick before the anchor tick; the reference asserts "
-        "nPrevTick >= anchor.nTick.";
+        "tick before the anchor tick; the reference fail-stops on "
+        "nPrevTick < anchor.nTick (and on a negative tickDelta), as with the "
+        "interval-ratio guard -- a conforming node rejects such a header "
+        "before calling.";
     out["description"] = out["description"].get<std::string>() +
         " The ratio_guard_wrap_low vector pins the interval-ratio overflow "
         "guard with a case that neither the shift guard nor the final clamp "
