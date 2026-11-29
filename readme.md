@@ -4055,6 +4055,7 @@ See [stakeholders.md](./stakeholders.md).
     - Coinbase duplicate prevention clarification: the mainnet gates are lower bounds — blocks at or below `H_a` keep their pre-upgrade validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`. Resolves the delayed-activation corner in favor of BCHN's existing behavior; no change in any realistic timeline. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
     - Partition healing: the model now delivers both tips once at the healing instant, where only the side behind on work re-tests (the candidate-set work gate); the even-split crossover moves from ~75–80 to ~70–75 minutes, 60/40 from ~90–95 to ~90. Tables, figures and prose updated; the design trade is unchanged.
     - ASERT reference & tests clarifications (including json annotation change).
+    - Orphan-rate framing: the Impact Assessment identifies the 0–1% mempool-desync rows as normal operation (2–5x propagation headroom under the 2% threshold)
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).
