@@ -19,7 +19,7 @@ The refined criteria are each a property that can be checked:
 
 | | criterion | measured by | kind |
 |---|---|---|---|
-| a | One-block tie-break hysteresis: a depth-2 tie is settled by work, not by timestamp drift | `P/D` at two blocks, as the ASERT timestamp deviation that would clear it, `172,800 × log2(1 + P/D)` seconds, against the reachable window of roughly 1,100 seconds | rule |
+| a | One-block tie-break hysteresis: a depth-2 tie is settled by work, not by timestamp drift | `P/D` at two blocks, as the ASERT timestamp deviation that would clear it, `172,800 × log2(1 + P/D)` seconds, against the reachable window of 1,050 seconds | rule |
 | b | No weakening against deep reorganizations, and no earlier lock-in | depth from which `P = D`; today 2,400 ticks | rule |
 | c | The requirement never falls with depth | `(D + P)/D` non-decreasing in `d` | rule |
 | d | Accidental escalation: ordinary orphan races resolve before more than a one-block lead is needed | first depth `m` needing a lead above 1; a mutual tie at depth `m` takes `m - 1` deliberate refusals, so at equal hashpower the race gets there with probability `0.5^(m-1)` | rule |
@@ -133,7 +133,7 @@ The fixed half block fails c and h, and the 1/32 ratio leaves a one-block lead s
 The CHIP specifies the 1/8 ratio.
 From the rule:
 
-- **Tie-break.** At two blocks the penalty is `D/8`; clearing it takes 29,363 seconds (8.2 hours) of timestamp deviation, about 27 times the reachable window.
+- **Tie-break.** At two blocks the penalty is `D/8`; clearing it takes 29,363 seconds (8.2 hours) of timestamp deviation, about 28 times the reachable window.
 - **Lock-in.** `P = D` from 2,400 ticks, as today.
 - **Monotone.** The required multiple is 9/8, to within one unit of work, and then 2.
 - **Escalation.** The lead is `1 + floor(m/8)`: one block through the 7th, two from the 8th (`0.5^7 ≈ 0.78%`), whatever the block interval.
