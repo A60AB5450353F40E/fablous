@@ -581,7 +581,7 @@ A future change from a 1-minute target to a 30-second target could for example h
 With 1-minute blocks (60 ticks per block), integer division reduces the subsidy by 1 to 9 satoshis per original 10-minute period after the 9th halving, depending on the era.
 
 These figures are pure per-block truncation, and they assume the chunk-keyed halving count specified in [Block Subsidy](#block-subsidy).
-Keying the halving count to the raw block end tick instead would add a one-time excess at whichever era contains a mid-era target-time change — `(1 - tau_new / 600)` times that era's 600-tick subsidy, or 2.8125 BCH for the 1-minute proposal — pushing the minted total above 21M rather than below it.
+Keying the halving count to the raw block end tick instead would mint an excess at every halving after a mid-era target-time change: the first nine blocks of each new era's opening chunk would still be paid the previous era's rate. For the 1-minute proposal the first excess is 1.40625 BCH at the 2028 halving, halving at each later one and summing to exactly `(1 - tau_new / 600)` times the 600-tick subsidy of the era containing the change — 2.8125 BCH — pushing the minted total above 21M rather than below it.
 
 Over all affected halvings — the 24 eras spanning 2044 to 2140, 96 years — this accumulates to a total shortfall of 0.2499 BCH (24,990,000 satoshis).
 Of that total, 0.0336 BCH (3,360,000 satoshis) is the tail-end portion: the reward for the four final eras that the 60-tick schedule stops short of paying, because it reaches zero after the 29th halving (year 2124) instead of the 33rd (year 2140).
