@@ -79,7 +79,9 @@ The [DSP specification](https://upgradespecs.bitcoincashnode.org/dsproof/) is ex
 > If the transaction does not fit any of the following criteria, do not rely on double-spend-proof, and instead either wait for confirmation or apply more stringent risk management:
 > 
 > The transaction must contain all P2PKH.
+>
 > The transaction must either be spending only from confirmed UTXOs, or all of its ancestors in mempool must also be all-P2PKH transactions (Optional, requires BIP62).
+>
 > All of the inputs in the relevant transaction, and its mempool ancestor chain (Optional, requires BIP62), must be signed SIGHASH_ALL without ANYONECANPAY.
 
 And the [`getdsproofscore`](https://docs.bitcoincashnode.org/doc/json-rpc/getdsproofscore/) RPC will return 0 in non-covered cases:

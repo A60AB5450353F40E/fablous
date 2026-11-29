@@ -78,9 +78,9 @@ ORDER BY th.t;
 | 8.9 BCH | today's rule, 25% | 1 | 0.1 | 732,811 | 243,515 |
 | 27.9 BCH | today's rule, 10% | 0 | 0.0 | none | none |
 
-Edges are the n = 1 break-even prizes rounded to two decimals: 0.375 BCH pays 40% of the hashpower
-under the CHIP's rule and 0.875 BCH pays 25%, while 2.5, 4.06 and 8.75 BCH pay 50%, 40% and 25% of it
-today. Per year is at the 10-minute target, over the 9.47 years the range spans.
+Edges are the n = 1 break-even prizes of `extras/races/sniping.py`, rounded: 0.370 BCH pays 40% of the
+hashpower under the CHIP's rule and 0.865 BCH pays 25%, while 2.5, 4.08, 8.88 and 27.87 BCH pay 50%, 40%,
+25% and 10% of it today. Per year is at the 10-minute target, over the 9.47 years the range spans.
 
 ## Reading
 
@@ -88,9 +88,9 @@ today. Per year is at the 10-minute target, over the 9.47 years the range spans.
   0.37 BCH, averaging 0.0019 BCH each. A block's fees are a handful of transactions, not thousands of
   small ones adding up.
 - **Even a full block cannot get there.** At the default 1 sat/byte relay floor, a block filled to the
-  32 MB limit holds about 0.32 BCH, below the 0.375 BCH that pays a 40% sniper under the CHIP's rule and
-  an order of magnitude below the 4.06 BCH that pays one today. At the same floor a 3.2 MB block holds
-  0.032 BCH against the CHIP's 0.375. Fees have to be bid up, not merely packed in.
+  32 MB limit holds about 0.32 BCH, below the 0.37 BCH that pays a 40% sniper under the CHIP's rule and
+  an order of magnitude below the 4.08 BCH that pays one today. At the same floor a 3.2 MB block holds
+  0.032 BCH against the CHIP's 0.37. Fees have to be bid up, not merely packed in.
 - **The tail that would pay has gone quiet, not just thin.** The last block with 0.37 BCH of fees is
   92,261 blocks back (about 1.8 years), the last with 2.5 BCH is 108,299 back (2.1 years), and the last
   with 4.1 BCH is 243,515 back (4.6 years).
