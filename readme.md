@@ -1443,6 +1443,7 @@ Any response that returns `height` should additionally return:
 - `"ticks": n                    (numeric) the returned block's height measured in ticks`
 
 `ticks` is the block's own tick height, `HeightToTick(height)`, and follows `height` response by response: where `height` is the block's index — including for a block that is not on the main chain, where `height` remains the real index — `ticks` is that block's tick.
+Where `height` is a placeholder rather than a block index — such as the mempool sentinel REST `getutxos` reports for unconfirmed outputs — `ticks` should be `-1`, never the placeholder mapped through the schedule: there is no block to carry a tick. This mirrors the `-1` sentinel `confirmations_ticks` inherits from `confirmations`.
 
 Any response that returns `confirmations` should additionally return:
 
@@ -1453,11 +1454,15 @@ It follows `confirmations` response by response rather than imposing a conventio
 `0` is therefore overloaded in both fields exactly as `confirmations` already overloads it — a subject in the mempool and a subject whose block is off the main chain in an RPC that reports `0` there are indistinguishable.
 For any query that aggregates over an address, label, or wallet, the field is the minimum over the subjects considered, the same direction as the `confirmations` field beside it.
 A response that omits `confirmations` omits `confirmations_ticks` as well.
+Other quantities measured in blocks may likewise be mirrored in ticks, named by appending `_ticks` to the field they mirror (`blocks_ticks`, `branchlen_ticks`, …), or its camelCase equivalent on surfaces that use camelCase (REST's `chainTicks`); where a response already carries a tick-denominated field under another name, the suffixed form is preferred for new fields.
 
 Any response that returns `difficulty` should additionally return:
 
 - `"target_time": n              (numeric) target time in seconds for this block`
 - `"next_target_time": n         (numeric) target time in seconds for the next block`
+
+These fields, like `ticks` and `confirmations_ticks`, describe the response's subject: `target_time` is the interval of the block the response is about, `next_target_time` the interval of the block after it.
+The recommendation applies to responses that return an object; a bare-number response such as `getdifficulty` has nowhere to carry the fields and is exempt.
 
 The `target_time` and `next_target_time` fields will be equal for almost all blocks, differing only at the boundary block of a target time change.
 Exposing both allows clients to detect upcoming cadence changes one block in advance.
@@ -1508,8 +1513,10 @@ See [Confirmation Count vs Tick Thresholds](#confirmation-count-vs-tick-threshol
 
 Any `getblocktemplate` response should additionally return:
 
-- `"maxtime": n                  (numeric) the latest block timestamp this node will accept for a block built on the current tip, at the clock reading used to build the template`
+- `"target_time": n              (numeric) target time in seconds for the block being assembled`
+- `"maxtime": n                  (numeric) the latest block timestamp this node will accept for a block built on the current tip, at the clock reading when the template is returned, including one served from the cache`
 
+The template's subject is the block being assembled, so its `target_time` is the interval that block will use — the tip's `next_target_time` — and its `ticks` is that block's tick, `HeightToTick(tip + 1)` from the schedule.
 `mintime` remains chain data, the parent's median time past plus one, and is therefore the same on every node. `maxtime` follows the node's own clock, so it is not: a timestamp taken from one node's bound may be refused by another, and a block stamped at it is only as valid as the two clocks are aligned. It is there to show a miner when its own clock is behind, not to give it a target.
 `maxtime` does not always move forward: on the transition floor it is pinned to `mtp_prev + 1` and stands still while the clock catches up.
 
