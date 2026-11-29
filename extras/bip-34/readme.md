@@ -28,7 +28,7 @@ Inside the census window the first condition follows from the second, because `h
 That set is **192,401 rows**.
 
 Under today's rules (minimal, signed int32) the set is **189,023 rows**, matching darosior's scan exactly in both directions.
-The 3,378-row difference is entirely pushes of four or more bytes that darosior's signed-int32, minimal-encoding scan excludes: 1,193 non-minimal encodings and 2,185 minimal encodings whose value does not fit signed int32 (>= 2^31).
+The 3,378-row difference is entirely pushes of four or more bytes that darosior's signed-int32, minimal-encoding scan excludes: 760 non-minimal encodings (a redundant trailing byte), 433 minimal encodings of negative script numbers (the sign bit is set; their loose unsigned value is >= 2^31), and 2,185 minimal positive encodings whose value does not fit signed int32 (>= 2^31).
 By push length: 1,421 five-byte, 1,063 seven-byte, 889 six-byte, and 5 four-byte pushes; the per-opcode breakdown is in section 4 below.
 
 All 192,401 are `version 1`, `locktime 0`, at least 25 BCH of outputs, and carry an input `nSequence` of `0xffffffff`; the minimum output is exactly 25 BCH (2,500,000,000 sats).
@@ -223,6 +223,7 @@ WHERE height BETWEEN 954246 AND 976326
 - [bip_34.sql](./bip_34.sql) — builds the local SQLite database and the views referenced here, and rewrites `bip_34_histogram.csv`.
 - [dump.sql](./dump.sql) — reproduces `coinbase_info.csv` from an aggi database and prints the figures it expects (row count, null pushes, the in-window counts).
 - [census_sweep.sql](./census_sweep.sql) — verifies the CHIP's coinbase shape rule against the census.
+- [gap_split.sql](./gap_split.sql) — classifies the 3,378-row gap by encoding: 760 non-minimal, 433 minimal-negative (sign bit set), 2,185 minimal positive >= 2^31. Reproduces the split quoted in Census scope.
 - [bip_34_histogram.csv](./bip_34_histogram.csv) — one row per hazardous height, with matching-coinbase count, lowest block carrying the push, minimum outputs, minimum version, and maximum locktime.
   This is an artifact, not an input: it is serialized from `v_histogram` and rewritten on every build, and it ships so the histogram can be read without running any SQL.
 
