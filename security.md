@@ -581,13 +581,15 @@ If the attacker mistimes it:
 The aging gate does not by itself prevent this attack, because the attacker only needs his single divergent block to age, not the whole fork.
 He can pre-broadcast that divergent block so it ages on the victim nodes, mine the remaining blocks in secret, and reveal them in bulk to force a switch that finalizes his aged divergent block.
 This is why finalization cannot stand alone, and why parking is its necessary complement: the bulk reveal is a deep reorg, so it gets parked and must overcome roughly double the honest chainwork before any switch occurs at all.
-It is the parking handicap, not the aging gate, that forces the ~21-block (or ~201-block) requirement analyzed below.
+It is the parking handicap, not the aging gate, that forces the ~25-block (or ~241-block) requirement analyzed below.
 
-Soon after BCH's introduction of parking and finalization, [BitMEX Research (2018)](https://www.bitmex.com/blog/bitcoin-cash-abcs-rolling-10-block-checkpoints) recognized the trade-off: security against double-spend but introduction of a chain split attack vector.
-Their analysis has an off-by-one error (the attacker needs to time his attack around the network's 11th block after the common block, not the 10th), and they did not consider the impact of the parking mechanism.
+Soon after BCH's introduction of parking and finalization, [BitMEX Research (2018)](https://web.archive.org/web/20191118043247/https://blog.bitmex.com/bitcoin-cash-abcs-rolling-10-block-checkpoints/) recognized the trade-off: security against double-spend but introduction of a chain split attack vector.
+Their analysis has an off-by-one error (they say "10 confirmations" and time the release at the 10th block since the split; the attacker needs the network's 11th block after the common block, the first that finalizes the divergent one), and they did not consider the impact of the parking mechanism, which shipped in the same release.
+Their instant-finalization picture did match the software of the day: ABC 0.18.5 finalized on depth alone, so a bulk reveal could finalize blocks its victims had just received. The aging gate was added [three days after their article](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/9ae5bc6e796ce72f3b5c5e7da776e949f219403a), keyed on header-received time from the start, precisely to close that: a deep fork can no longer finalize what a node has not held for two hours.
 
-Block parking penalizes the secret chain: the attacker's chain will be parked if it causes a deep reorg, requiring roughly double the chainwork to overcome.
-To execute the attack, the attacker needs approximately 21 blocks worth of chainwork with a 10-minute target or ~201 blocks with a 1-minute target, produced within the ~2h window before the honest chain finalizes on the aging gate.
+Block parking penalizes the secret chain: the attacker's chain will be parked if it causes a deep reorg, requiring roughly double the work of the chain it would reorg.
+At normal cadence the honest chain finalizes on the aging gate, by which point it holds ~12 blocks with a 10-minute target or ~120 with a 1-minute target since the fork.
+To execute the attack, the attacker must therefore prepare approximately 25 blocks worth of chainwork, or ~241, within the ~2h window.
 This requires roughly 67% of total network hashrate (approximately double the honest hashrate) for a 50% chance of preparing his secret chain on time, making the attack significantly harder than a standard 51% attack.
 
 The attack remains impractical regardless of target block time: success requires overwhelming hashpower to even prepare, then requires split-second timing across a globally distributed network, and failure wastes ~2 hours of mining at double hashrate.
