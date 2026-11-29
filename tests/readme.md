@@ -49,6 +49,13 @@ Generators write to stdout, or to the path given with `--out`; `implementation-c
   and must be reproduced exactly; `legacyExact` is the deployed per-block drive
   and no implementation may return less than it. Comparing them as equals is a
   category error, which is why they are separate fields.
+- **The equivalence files are development artifacts, not regenerated pins.**
+  The 13 `config1-*` files in `tests/abla/` were produced by `abla_equiv`
+  during development, to verify the tick-aware ABLA against BCHN's published
+  `abla_test_vectors`: each takes one of those pre-existing 600-tick vectors
+  as its base, re-runs it under a finer schedule, and records the deviation.
+  The base vectors are BCHN's, not shipped here; `generate_test_vectors.sh`
+  regenerates the identity suites but not these.
 - **The parking suite covers one of two arms.** Its vectors describe a
   defending branch that already contains `H_a + 1`. A branch still at or
   below `H_a` takes the legacy count-keyed penalty, which the CHIP
