@@ -60,9 +60,9 @@ This is the baseline improvement; any new users attracted are upside on top of i
 
 **What gets safer**
 
-1. Double-spend attackers below about 48% of the hashpower face prohibitive odds sooner in wall-clock time: at confirmation counts with the same expected waiting time (ten one-minute confirmations for each ten-minute one) the modeled success probability is below today's up to a crossing hashpower and above it beyond; the crossing is 48.6% to 50.0% for waits short of the parking lock-in (1 vs 10 to 3 vs 30 confirmations) and 66.5% to 66.8% from the lock-in on (4 vs 40 to 10 vs 100).
+1. Economic resistance increases at equal tick depth: for the same chainwork and reward budget, the 9,000-tick confirmation policy that resists ~0.8x the honest hashpower today resists ~1.9x under the CHIP, and each resistance level is reached in a third to two thirds of the wall-clock time ([Recommendation for Exchanges](./security.md#recommendation-for-exchanges)). Minority attackers also face prohibitive odds sooner in wall-clock time; the per-attack crossings are tabulated in [Security Analysis](./security.md#double-spend-today-versus-the-chips-rule).
 2. Parking-split initiation gets harder: in the fork-matching model the attacker's success at 50% hashpower falls from 0.57 to 0.24, and the even-odds hashpower threshold rises from ~46.7% to ~57.0%.
-3. Accidental escalation to parking becomes 32x less likely at equal hashpower, because a one-block lead stops sufficing only at the 8th block rather than the 3rd.
+3. Reaching the depth where a one-block lead stops sufficing becomes 32x less likely at equal hashpower: that depth moves from the 3rd block to the 8th, so an accidental escalation must survive 7 deliberate refusals instead of 2.
 4. Hashrate drops degrade gracefully: 10% of normal hashrate yields ~10-minute blocks instead of ~100-minute ones.
 
 **The five questions people often ask**
@@ -85,9 +85,8 @@ The rest of the long tail is cosmetic drift costing support tickets, not losses.
 Monero and Zcash both shipped block-time changes under a live third-party ecosystem without a confirmation-misread loss.
 See [Silent Assumptions](#silent-assumptions).
 
-*Do faster blocks make mining attacks easier?* No: the selfish-mining threshold is set by the attacker's connectivity (&gamma;), not by block time, so it is unchanged; reduced variance favors the favorite, and in sub-majority races the attacker is the underdog.
-Rent-a-hash temporary-majority cost is likewise unchanged.
-See [Security Analysis](./security.md).
+*Do faster blocks make mining attacks easier?* At equal tick depth — the same chainwork and reward budget — no: economic resistance increases, the selfish-mining threshold is set by the attacker's connectivity (&gamma;) rather than block time, and rent-a-hash temporary-majority cost is unchanged.
+The full per-attack analysis, including where the comparisons cross, is in [Security Analysis](./security.md).
 
 **Where the receipts are**
 
@@ -190,9 +189,9 @@ In this section, all 1-confirmation analyses are predicated on services that pre
 
 All the n-confirmation analyses are predicated on the worst-case situation where services increase their confirmation requirements 10x.
 
-Even the worst-case reading still carries a benefit: a service that scales its confirmation requirement 10x gets the same probabilistic security, but the same wall-clock target completes with a fraction of the variance (see Table 4 below), and progress updates arrive ten times more often, so user-visible stalls and uncertainty shrink even though the expected wait is unchanged.
+Even the worst-case reading still carries a benefit: a service that scales its confirmation requirement 10x gets greater economic resistance for the same wait, the same wall-clock target completes with a fraction of the variance (see Table 4 below), and progress updates arrive ten times more often, so user-visible stalls and uncertainty shrink even though the expected wait is unchanged.
 
-Faster blocks are best understood as a sliding scale rather than a single trade-off: they are sometimes a benefit to speed, sometimes a benefit to security, and essentially never a downgrade on either. A service may choose the same wall-clock confirmation policy and get the same security with less variance, or a finer-grained policy across transaction sizes, or keep the same count and accept that narrower window deliberately — in none of these cases is the network worse off at the service's chosen point than it is today.
+Faster blocks are best understood as a sliding scale rather than a single trade-off: they are sometimes a benefit to speed, sometimes a benefit to security, and essentially never a downgrade on either. A service may choose the same wall-clock confirmation policy and get the same economic resistance with less variance, or a finer-grained policy across transaction sizes, or keep the same count and accept that narrower window deliberately — in none of these cases is the network worse off at the service's chosen point than it is today.
 
 ### Instant Improvement in 1-Confirmation Experience
 
@@ -1734,7 +1733,7 @@ The core security properties of Nakamoto Consensus are preserved:
 
 - Chainwork accumulation rate per unit time
 - Hashpower scarcity dynamics and attacker cost calculations, attacker cost per unit of chainwork (including rent-a-hash temporary-majority attempts)
-- Probabilistic security per confirmation
+- Probabilistic security per confirmation in the whitepaper race (no parking; with parking, see the attack table below)
 - Difficulty-to-coinbase ratio
 - Security purchasing power (coinbase per hour)
 
@@ -1766,12 +1765,13 @@ This creates negligible asymmetry in attack scenarios (51:49 shifts to ~51.25:48
 
 **Key Findings**
 
-1. **Economic security scales with chainwork, not block count.**
-  For equivalent wall-clock time, faster blocks provide equivalent security against majority hashpower attacks.
+1. **Economic security increases at equal tick depth.**
+  For the same chainwork and reward budget, a recipient resists a stronger attacker: the 9,000-tick wait that covers against ~0.8x the honest hashpower today covers against ~1.9x under the CHIP, met in the same wall-clock time ([Recommendation for Exchanges](./security.md#recommendation-for-exchanges)).
+  Attack-by-attack comparisons at fixed confirmation counts or waiting times, including where they cross, are in [Security Analysis](./security.md).
 2. **Security against minority attackers is reached faster.**
   Per the Bitcoin whitepaper, an attacker with less than 50% hashpower sees his success probability decrease exponentially with each additional confirmation. Since confirmation count (not wall-clock time) drives this exponential decay, 10x more confirmations per hour means minority attackers face prohibitive odds sooner in real time.
 3. **Parking and finalization keep their wall-clock milestones under faster blocks.**
-  Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and accidental escalation to parking becomes 32x less likely at equal hashpower: reaching the first depth where one block no longer settles the tie now costs 7 deliberate refusals instead of 2 (at most 0.5^7 ≈ 0.78% versus 0.5^2 = 25%), with the full 2x lock-in 32 blocks further on.
+  Parking's threshold is preserved at 2,400 ticks (4 ten-minute block-equivalents = 40 one-minute blocks), keeping wall-clock lock-in at ~40 minutes; finalization's depth scales to 100 blocks while the unchanged 120-minute aging gate keeps binding. The response window is unchanged at ~80 minutes, and reaching the first depth where one block no longer settles the tie becomes 32x less likely at equal hashpower: it now costs 7 deliberate refusals instead of 2 (at most 0.5^7 ≈ 0.78% versus 0.5^2 = 25%), which bounds accidental escalation, with the full 2x lock-in 32 blocks further on.
   The flat ratio also keeps the shallowest parked divergence settled by work rather than by difficulty drift: clearing the penalty takes 12.5% more work across the span, which under ASERT needs about 8.2 hours of timestamp deviation against a reachable window of roughly 1,100 seconds (720 s of future time limit plus about 380 s of median-time-past lag below it). The cost is in long partitions where the weaker side holds more than about a third of the hashpower (finding 11).
 4. **Split-maintenance thresholds are unchanged, though above one third a split persists more reliably than today (finding 11); initiating a parking split gets much harder.**
   The ~33.3% even-money share for keeping an already-parked fork alive to finalization, and the ~67% share for executing a finalization chain split, are independent of block time because both scale with chainwork. Initiation is the part that changes: a minority miner who could occasionally luck through three rounds at 4 blocks must now carry a streak through eight blocks to the first depth where a one-block lead stops sufficing, and through 40 to the full 2x lock-in. Measured end-to-end in the fork-matching model (a drip attacker followed block by block from his first block to finalization, the aging gate included, with the abandonment test keyed on the fork for both rules), the attacker's success at 50% hashpower falls from 0.57 to 0.24, the even-odds threshold rises from ~46.7% to ~57.0% of hashpower, and the 10%-success threshold from ~28.6% to ~45.4%; the success curve is never above today's.
@@ -4048,14 +4048,11 @@ See [stakeholders.md](./stakeholders.md).
 ## Changelog
 
 - v1.3.0 (WIP), 2026-11-29
-    - Implementation-visible clarifications and documentation passes, which is what the minor version reflects; one added BIP-34 gate vector, existing vectors unchanged.
-    - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated for convenience from BCHN v29.2.0, which is designated authoritative for it.
-    - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`, and `time` is omitted from `mutable` only when `mintime == maxtime` (one valid timestamp).
-    - Future time limit: the stored-chain exemption explicitly covers reindex; a node should re-request headers once its clock passes a refused timestamp (otherwise catch-up waits for the next announcement); the peer-policy rationale no longer claims the future-time check is the last contextual check.
-    - Coinbase duplicate prevention clarification: the mainnet gates are lower bounds — blocks at or below `H_a` keep their pre-upgrade validity, so the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`. Resolves the delayed-activation corner in favor of BCHN's existing behavior; no change in any realistic timeline. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
-    - Partition healing: the model now delivers both tips once at the healing instant, where only the side behind on work re-tests (the candidate-set work gate); the even-split crossover moves from ~75–80 to ~70–75 minutes, 60/40 from ~90–95 to ~90. Tables, figures and prose updated; the design trade is unchanged.
-    - ASERT reference & tests clarifications (including json annotation change).
-    - Orphan-rate framing: the Impact Assessment identifies the 0–1% mempool-desync rows as normal operation (2–5x propagation headroom under the 2% threshold)
+    - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated from BCHN v29.2.0, which is designated authoritative for it.
+    - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`; `time` is omitted from `mutable` only when `mintime == maxtime`. The stored-chain exemption covers reindex; a node should re-request headers once its clock passes a refused timestamp.
+    - Coinbase duplicate prevention: the mainnet gates are lower bounds — the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`, resolving the delayed-activation corner in favor of BCHN's existing behavior. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
+    - ASERT reference and test clarifications, including a JSON annotation change.
+    - Partition model, security framing, prose.
 - [v1.2.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.2.0), 2026-11-24
     - No consensus rule or test vector changes; implementation-visible clarifications and documentation passes, which is what the minor version reflects.
     - Future time limit: the startup check keeps the two-hour margin, the peer policy is stated in full, and `getblocktemplate`'s `maxtime` is documented under [Recommended API Changes](#recommended-api-changes).
