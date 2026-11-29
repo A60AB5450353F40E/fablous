@@ -7,8 +7,10 @@ Pinned fields do not share a name across files. Most are called `expected*`, but
 pins `subsidySats`, `halvingsCount` and `totalSats`; `parking_finalization.json`
 pins `penalty`, `requiredWork`, `slackVsThreshold` and `accept` in `parking`, and
 `candidate` and `finalizedBlock` in `finalization`; the `validation` rows of
-`ticks.json` and `abla_ticks.json` pin `accept`. Every pin is hand-derived, bar the ASERT wrapper row and the testnet-half-life subsidy rows that the files label reference output, and the reference is checked against it and never the other way round, and every generator
-refuses to emit on any mismatch. Fields the file does not pin — per-step
+`ticks.json` and `abla_ticks.json` pin `accept`.
+Every pin is hand-derived, bar the ASERT wrapper row and the testnet-half-life ASERT rows that the generator labels reference output, and the reference is checked against it and never the other way round, and every generator
+refuses to emit on any mismatch.
+Fields the file does not pin — per-step
 after-states, derived maxima, `configs` echoes, `cumulativeSats` — are
 reference-computed conveniences.
 

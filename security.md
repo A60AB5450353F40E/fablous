@@ -191,7 +191,7 @@ The FTL is the node's network-adjusted time plus a fixed two-hour margin ([`MAX_
 Network-adjusted time is the node's local clock plus an offset learned from its peers, capped at 70 minutes by default.
 The offset is the median of the differences between the times peers report at handshake and the node's own clock, sampled only from connections the node itself initiated ([outbound only since 2021](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/99146608de09e5208ca1811a3b06bd1fd141b288)) and frozen once the sample collection is full, within a day of startup, so it can be moved only early in a node's uptime and only by peers the node dials.
 A correctly-clocked node at the maximum positive offset accepts timestamps up to 120 + 70 = 190 minutes ahead of true time, and two correctly-clocked nodes may hold FTLs up to 2 × 70 = 140 minutes apart, which exceeds the two-hour margin itself.
-Since the FTL decides whether an otherwise valid block is acceptable, that is a disagreement about validity, and one that a third party can induce ([Timejacking Attack](#timejacking-attack)).
+Since the FTL decides whether an otherwise valid block is acceptable, that is a disagreement about acceptance — weakly subjective, not a validity fork — and one that a third party can induce ([Timejacking Attack](#timejacking-attack)).
 
 **Under this proposal.**
 From the block after activation the limit is `now + 720`, where `now` is the node's own clock in seconds; peer reports do not enter it.
@@ -344,7 +344,7 @@ The impact on mining profitability and risk to decentralization is discussed in 
 
 In [Bitcoin ABC v0.18.5 (Nov 2018)](https://www.reddit.com/r/btc/comments/9yy7e6/bitcoin_abc_0185_has_been_released_this_release/), anticipating the BCH/BSV hard fork and facing the threat of hostile BSV miners, the former ABC team introduced ["parking"](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/321b2b6363c2df70c7427bd1618fdfbe2de81b2d) and ["finalization"](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/917d65774c40c6bfad500a660e581c8ea5e20df0) as defense mechanisms against deep reorganizations.
 
-Below we will see how parking makes deep double-spend attacks harder and forces quicker resolution of hash wars while maintaining post-hoc objectivity even though it changes the "longest chain" rule.
+Below we will see how parking makes deep double-spend attacks harder and forces quicker resolution of hash wars while keeping the outcome resolvable by chainwork once the race ends, even though it changes the "longest chain" rule. Parking is weakly subjective in the sense the [Specification](./readme.md#normative-consensus-rules) defines: nodes may transiently disagree without either being wrong.
 Finalization puts a constraint on the duration of a hash war and introduces [weak subjectivity](https://blog.ethereum.org/2014/11/25/proof-stake-learned-love-weak-subjectivity): an offline node catching up will stick to the first-seen checkpoint even if the other tip accumulates more chainwork.
 
 ##### Block Parking

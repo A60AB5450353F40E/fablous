@@ -43,7 +43,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 - Median-time-past span narrows from ~100 to ~10 minutes (11 blocks, 10 intervals), and consequently the lag behind real time reduces from ~55 to ~5.5 minutes. Time-mode locks are evaluated against that clock, so an absolute time-mode lock that comes due after activation releases about 54 minutes earlier by the real clock than it would have (63 to inclusion). A BIP-68 relative time lock moves only if it is funded before activation and spent after it, by up to the same 54 and 63 minutes; funded and matured on the same side it does not move. See [Transaction Locktime and Input Sequence](#transaction-locktime-and-input-sequence).
 - The future time limit on a header's timestamp drops from two hours to twelve minutes ahead of the node's own clock, which peer reports no longer adjust. See [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 - Header chain growth rises 10x, from ~4.2 to ~42 MB/year: trivial for nodes, and made fixed-size for wallets via SHV header-root pruning ([CHIP-2026-02](https://gitlab.com/0353F40E/mmr)).
-- Orphan rate rises modestly: 0.4–1.1% under observed mempool-sync conditions, up to 1.95% in the full-download stress case, against a 2% tolerable threshold.
+- Orphan rate rises modestly: 0.4–1.1% under observed mempool-sync conditions, up to 1.95% in the full-download clearnet stress case, against a 2% tolerable threshold (Tor and space-mining cases run higher and are analyzed separately).
 - Partitions heal differently: in the partition model, conflicting finalization at an even split is rarer than today up to 70 minutes and more frequent from 75 (88.4% against 44.8% at 100 minutes). See [Security Analysis](#security-analysis).
 - Coinbase timelock finality is the one rule that widens rather than rescales: a coinbase transaction is always final, whatever its `nLockTime` and whatever the `nSequence` of its single input. Without it, tick normalization would start rejecting BIP-54-stamped templates — which BTC pool software now emits — from the second block after `H_a`. See [Coinbase Exemption](#coinbase-exemption).
 
@@ -67,7 +67,7 @@ This is the baseline improvement; any new users attracted are upside on top of i
 
 **The five questions people often ask**
 
-*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled conditions (0.4–1.1% under observed mempool-sync conditions, up to 1.95% in the full-download stress case), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
+*Will faster blocks centralize mining?* Orphan rates rise but stay below the 2% tolerable threshold across modeled clearnet conditions (0.4–1.1% under observed mempool-sync conditions, up to 1.95% in the full-download stress case; Tor, geostationary and lunar announcements exceed it modestly and are tabulated in their own sections), and the centralization spiral does not follow from the numbers: orphan-loss skew does penalize small pools, but Bitcoin already has the top-8 pools above 90% of hashrate at sub-0.05% orphan rates — consolidation is driven by hardware, energy, and capital access, not orphan rates.
 The model is also empirically anchored: independent reorg tracking recorded Dogecoin (1-minute blocks) near 0.15% orphan rate ([Lovejoy, "An Empirical Analysis of Chain Reorganizations and Double-Spend Attacks on Proof-of-Work Cryptocurrencies", 2020](https://www.dci.mit.edu/projects/an-empirical-analysis-of-chain-reorganizations-and-double-spend-attacks-on-proof-of-work-cryptocurrencies)) — undershooting the model's typical-case estimate, with the 2% threshold covering the worst case.
 The full analysis is in [Mining Centralization Risk](#mining-centralization-risk).
 
@@ -1838,9 +1838,10 @@ Separately, `gcash/neutrino` needs the same ASERT change before light clients ca
 ### Reference Implementation (C++)
 
 [implementation-cpp/](./implementation-cpp/readme.md) is a stand-alone C++20
-reference for every consensus rule this CHIP changes: tick mapper, subsidy,
-ASERT, ABLA, height-mode timelocks, parking and finalization, the future time
-limit, and BIP-34. It is not a node — no Script, no P2P, no storage — and exists
+reference for every rule this CHIP changes — the consensus rules (tick mapper,
+subsidy, ASERT, ABLA, height-mode timelocks, BIP-34) and the weakly subjective
+ones (parking, finalization, the future time limit).
+It is not a node — no Script, no P2P, no storage — and exists
 because the [Specification](#specification) defers the integer arithmetic to it.
 The DAA's fixed-point exponent (16 fractional bits), ABLA's multiply-then-divide
 chain and the subsidy's truncation order each have one correct answer and no closed form a reader could

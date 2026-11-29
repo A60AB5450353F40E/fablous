@@ -1,10 +1,7 @@
 # Reference Implementation (C++)
 
-Stand-alone C++20 reference for every consensus rule this CHIP changes. Not a
-node: no Script, no P2P, no storage, no chain selection. It exists for the integer
-arithmetic — the DAA exponent, ABLA's `muldiv` chain and the subsidy truncation
-order each have one correct answer that prose cannot fix, so the code is the
-answer and the Specification defers to it.
+Stand-alone C++20 reference for every rule this CHIP changes, consensus and weakly subjective alike (parking, finalization and the future time limit included).
+Not a node: no Script, no P2P, no storage, no chain selection. It exists for the integer arithmetic — the DAA exponent, ABLA's `muldiv` chain and the subsidy truncation order each have one correct answer that prose cannot fix, so the code is the answer and the Specification defers to it.
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
