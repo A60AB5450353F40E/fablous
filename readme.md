@@ -196,7 +196,8 @@ Faster blocks are best understood as a sliding scale rather than a single trade-
 ### Instant Improvement in 1-Confirmation Experience
 
 Services like payment processors and multi-coin wallets often require one confirmation, yet with 10-minute blocks, 37% of waits exceed 10 minutes and 27% surpass 13 minutes, beyond most users' tolerance.
-A 1-minute target flips this: less than 0.1% of waits exceed 7 minutes, and 95% fall within 3 minutes, delivering an immediate UX upgrade without needing external cooperation.
+The tail is where the pain lives: one wait in ten runs past 23 minutes, and one in a hundred past 45.
+A 1-minute target flips this: less than 0.1% of waits exceed 7 minutes, half are over in under 42 seconds, and 95% fall within 3 minutes, delivering an immediate UX upgrade without needing external cooperation.
 Compare this to Litecoin's 2.5-minute blocks, where wait times still exceed 3 minutes 30% of the time: BCH would leap ahead, offering a snappier experience than a key competitor.
 As users and merchants get used to faster confirmations, it could reinforce 0-conf adoption as a byproduct.
 
@@ -253,6 +254,7 @@ Main beneficiaries:
 ### Enhanced Multi-Confirmation Experience
 
 Exchanges targeting a 1-hour wait (e.g., 6 confirmations at 10 minutes, 60 at 1 minute) benefit from reduced variance and frequent updates with 1-minute blocks, improving perceived progress.
+At the same one-in-ten likelihood of a long wait, the 60-minute target stretches past 90 minutes today but only past 70 with sixty 1-minute confirmations — and a wait past 90 minutes falls from about one in ten to under one in a thousand.
 
 **Table: Updated Likelihood of 1-Hour Target Wait Time Exceeding Listed Durations**
 <p align="center"><img src="img/Nconf-wait.png"></img></p>
@@ -279,6 +281,17 @@ Main beneficiaries:
 - App Developers: Creators of wallets and payment apps can more convincingly promote BCH as both fast and secure, appealing to a wider audience.
 - Casual Users: Everyday spenders (e.g., buying coffee) benefit from an expanding 0-conf ecosystem as merchant adoption grows.
 
+### Reduced 0-Conf Exposure Window
+
+A 0-conf payment stays reversible between broadcast and its first confirmation: a deliberate double-spend can still land, and an accidental invalidation — an unconfirmed parent orphaned by a competing spend of the same contract UTXO — can undo it with no attacker at all.
+Faster blocks close that window ten times sooner in expectation, and the tail shrinks with it: today's occasional 40-minute block leaves a payment exposed for 40 minutes, while the comparable outlier at a 1-minute cadence is a few minutes.
+This complements, rather than replaces, the detection tools: double-spend proofs flag an attempt but do not prevent it, and the mempool-eviction risk of long intervals shrinks the same way (see [0-Conf Risk Accumulation](./motivation.md#0-conf-risk-accumulation) and [Evaluation of Alternatives: Zero-confirmation Transactions](#zero-confirmation-transactions)).
+
+### Finer Speed-Security Resolution
+
+A receiver can only ask for whole confirmations, so the block interval is the step size of every speed-versus-security choice: today the options are 10 minutes, 20, 30, and nothing in between.
+At a 1-minute target the same choice becomes a 1-minute dial — a service can price a small payment at 2–3 confirmations and a large one at 60, instead of rounding both to the same coarse grid.
+
 ### Blockchain Time Granularity
 
 BCH's "clock" only ticks when a block is mined, meaning clock precision is tied to target block time.
@@ -300,12 +313,17 @@ When mempool overflows, the lowest fee rate transactions are evicted and the min
 This fee decays back to the floor value over time, but the decay algorithm only advances after a block is mined.
 With 10-minute blocks, a 40-minute outlier block (which occurs ~2% of the time) can delay fee decay by 40 minutes.
 With 1-minute blocks, such delays are capped at the occasional slow block of a few minutes, making fee recovery more consistent.
-Additionally, occasional reorgs cause fewer disruptions: smaller blocks mean fewer transactions re-entering the mempool at once when a block is orphaned.
 
 Main beneficiaries:
 
 - Users: After a burst of activity, the minimum relay fee returns to normal more predictably.
 - Merchants: More consistent fee behavior reduces uncertainty when estimating transaction costs.
+
+### Smaller Reorg Disruptions
+
+Orphan races become modestly more frequent at a 1-minute target, but each one involves a block holding roughly one tenth the transactions.
+With mempools typically synced, both competing blocks contain nearly the same transactions, so most payments keep their confirmation through the race — re-confirmed at the same height under a different block hash — and only the losing block's exclusive transactions return to the mempool.
+That exclusive set scales with block size, so the disruption profile shifts from rare large rollbacks to small, quickly re-confirmed ones, for users and for the reorg-handling code paths of wallets, indexers and explorers alike.
 
 ### Improved Difficulty Adjustment Stability
 
@@ -4063,6 +4081,7 @@ See [stakeholders.md](./stakeholders.md).
 ## Changelog
 
 - v1.3.1 (WIP), 2026-11-30
+    - Prose only, nothing implementations must track: Benefits gains tail statistics for the 1-conf and multi-conf waits, and subsections on the shortened 0-conf exposure window, finer speed-security resolution, and smaller reorg disruptions.
 - [v1.3.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.3.0), 2026-11-30
     - No changes implementations must track: two specification corners are resolved to match BCHN's deployed behavior, and mining/node-policy guidance is tightened.
     - Parking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated from BCHN v29.2.0, designated authoritative for it.
