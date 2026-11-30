@@ -1081,12 +1081,14 @@ The 32-bit timestamp problem must be solved before year 2106, and is outside the
 **Own clock.** Peer reports MUST NOT influence the bound. Which peers a node dials is an implementation detail; whether they can move this bound is not. Correctly-clocked nodes then differ only by their own error, so agreement on acceptance becomes a matter of running NTP rather than of whom the node happened to connect to.
 
 **What the bound is applied to.** The rule governs headers a node newly receives and templates it builds.
-It does not govern the chain a node already has: neither the startup tip check nor a reindex or re-validation of blocks loaded from disk applies the twelve-minute bound to stored blocks — they were accepted when they arrived, and re-checking them against today's clock would refuse a node its own history.
-At startup a node checks its chain tip against the two-hour margin, the function's own outer cap, and refuses to start only if that block is further ahead of its clock than that.
+It does not govern the chain a node already holds: at startup a node checks its chain tip against the two-hour margin, the function's own outer cap, and refuses to start only if that block is further ahead of its clock than that.
 With twelve minutes there, a node whose clock is more than twelve minutes behind its newest saved block would refuse to load a chain it has already accepted — a restart failing on its own history rather than a block being invalid.
 The startup check is a policy about stored data, not a validity rule about incoming blocks.
+A `-reindex` is not that check: it re-verifies stored blocks as if they were newly received, so the bound applies to them exactly as it does during initial sync.
+Stored blocks are not necessarily the node's own history — a datadir can be copied or restored from elsewhere — and a reindex deliberately re-checks them, so the startup exemption does not extend to it.
+A node whose clock is more than twelve minutes behind its stored chain therefore stalls the reindex at the first block its bound refuses, until the clock is corrected; that is a diagnostic, not a verdict on the blocks, and the remedy is to correct the clock and re-run.
 
-**Costs.** Accurate time stops being a courtesy: a node more than 720 seconds slow refuses the newest blocks and cannot mine until corrected.
+**Costs.** Accurate time stops being a courtesy: a node more than 720 seconds slow refuses the newest blocks, cannot complete a `-reindex`, and cannot mine until corrected.
 
 **Peer policy.** The headers it refuses are valid chain data that become acceptable once the clock catches up, so a node MUST NOT penalize the peers that relay them: a node that drove off the relayers of the chain it cannot yet follow would have removed exactly the peers that could have carried it forward.
 
@@ -4057,7 +4059,7 @@ See [stakeholders.md](./stakeholders.md).
 
 - v1.3.0 (WIP), 2026-11-29
     - Block parking and unparking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated from BCHN v29.2.0, which is designated authoritative for it.
-    - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`; `time` is omitted from `mutable` only when `mintime == maxtime`. The stored-chain exemption covers reindex; a node should re-request headers once its clock passes a refused timestamp.
+    - Future time limit / mining RPCs: `curtime` is raised to `mintime` whenever `mtp_prev > now`; `time` is omitted from `mutable` only when `mintime == maxtime`. The stored-chain exemption is documented as the startup tip check only: a `-reindex` re-verifies stored blocks under the bound, as during initial sync, and a slow clock stalls it until corrected. A node should re-request headers once its clock passes a refused timestamp.
     - Coinbase duplicate prevention: the mainnet gates are lower bounds — the shape rule governs from `max(H_a + 1, 3,708,179)` and the txid ban applies only above `H_a`, resolving the delayed-activation corner in favor of BCHN's existing behavior. One added gate vector (`gate_delayed_ha_exempt`); existing vectors unchanged.
     - ASERT reference and test clarifications, including a JSON annotation change.
     - Partition model, finalization-split counts, security framing, prose.
