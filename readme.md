@@ -5,7 +5,7 @@
         Owners: bitcoincashautist (ac-A60AB5450353F40E)
         Type: Technical
         Layers: Consensus, Mining, SPV
-        Version: 1.3.0
+        Version: 1.3.1
         Status: Accepted
         Last Edit Date: 2026-11-30
 
@@ -4062,7 +4062,8 @@ See [stakeholders.md](./stakeholders.md).
 
 ## Changelog
 
-- v1.3.0 (WIP), 2026-11-30
+- v1.3.1 (WIP), 2026-11-30
+- [v1.3.0](https://gitlab.com/0353F40E/fablous/-/tags/v1.3.0), 2026-11-30
     - No changes implementations must track: two specification corners are resolved to match BCHN's deployed behavior, and mining/node-policy guidance is tightened.
     - Parking: the pre-activation count-keyed penalty is now specified normatively (previously "unchanged"), restated from BCHN v29.2.0, designated authoritative for it.
     - BIP-34: the mainnet gates are lower bounds — shape rule from `max(H_a + 1, 3,708,179)`, txid ban only above `H_a`. One gate vector added (`gate_delayed_ha_exempt`); existing vectors unchanged.
