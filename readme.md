@@ -15,7 +15,7 @@ The CHIP proposes reducing Bitcoin Cash's block target time from 10 minutes to 1
 It delivers faster confirmations, with 95% of single-confirmation transactions clearing in under 3 minutes, compared to 25% exceeding 14 minutes today.
 By shortening confirmation times, it reduces risks for zero-confirmation (0-conf) transactions, promoting wider 0-conf adoption.
 It improves multi-confirmation reliability, providing frequent progress updates and lower completion time variance, with a 60-minute target (60 x 1-minute confirmations) completing in under 74 minutes 95% of the time, versus a 20% chance of exceeding 79 minutes for a 60-minute target (6 x 10-minute confirmations) today.
-Modern networking ensures orphan rates stay below a tolerable 2%, maintaining scalability, security, and decentralization.
+Modern networking ensures orphan rates stay below a tolerable 2% across modeled clearnet conditions, maintaining scalability, security, and decentralization.
 The proposal introduces a "tick" system to measure block height with fine-grained units, enabling easy future target block time adjustments while ensuring forward compatibility with consensus rules, such as the original 21M halving schedule, transaction locktimes, difficulty adjustment algorithm, and adaptive blocksize limit algorithm.
 This upgrade establishes Bitcoin Cash as a faster, more competitive blockchain for both cash and DeFi applications.
 
@@ -1831,7 +1831,10 @@ Block validity matches v1.2.0, unchanged from v1.0.0. The only gap is the weak-s
 
 ### BCHD
 
-BCHD's port follows the same BCHN merge request and is still a draft pull request with a handful of open decisions; tempnet support was split out to a testing-only branch (`one-minute-blocks-tempnet`), which is not meant to be merged. Block validity matches v1.2.0, unchanged from v1.0.0, and its vectors pin this specification's test set, unchanged since v1.1.0. Of the weak-subjectivity layer it carries finalization and the future time limit — the twelve-minute limit on the node's own clock, and the refusal of a header on that ground not costing the peer — but not parking. It also refuses an ABLA configuration whose maxima cannot be added in 64 bits, matching the reference's validity guard rather than any consensus rule.
+BCHD's port follows the same BCHN merge request and is still a draft pull request ([gcash/bchd#775](https://github.com/gcash/bchd/pull/775)) with a handful of open decisions; tempnet support was split out to a testing-only branch ([`one-minute-blocks-tempnet`](https://github.com/gcash/bchd/tree/one-minute-blocks-tempnet)), which is not meant to be merged.
+Block validity matches v1.2.0, unchanged from v1.0.0, and its vectors pin this specification's test set, unchanged since v1.1.0.
+Of the weak-subjectivity layer it carries finalization and the future time limit — the twelve-minute limit on the node's own clock, and the refusal of a header on that ground not costing the peer — but not parking.
+It also refuses an ABLA configuration whose maxima cannot be added in 64 bits, matching the reference's validity guard rather than any consensus rule.
 Its evidence is the strongest of the three on live chain data: a full tempnet sync from genesis three ways (`--tempnet`, without checkpoints, and pruned) matching BCHN's hash at every height, and a chipnet node run side by side with BCHN across the 2026-11-15 activation, agreeing on every hash through block 332,800, including a two-block reorg at the boundary and three one-block reorgs after it.
 Parking is not implemented (BCHD never had it), so a competing chain is selected as soon as it has more work, with first-seen deciding only ties, rather than by the out-work rule; that is an item for parity, not a gap in block validity or finalization, which works in ticks.
 
@@ -1865,23 +1868,24 @@ hand-derived pin, plus a full-chain replay.
 | Evidence | Result |
 |---|---|
 | Full-chain replay, tempnet | 21,583 blocks, 0 failures |
-| BCHN, Knuth implementation suites | green |
+| BCHN, Knuth, BCHD implementation suites | green |
+| BCHD tempnet sync from genesis, three ways (default, no checkpoints, pruned) | matches BCHN's hash at every height |
+| BCHD chipnet side-by-side with BCHN across the 2026-11-15 activation | every hash agrees through block 332,800, including a two-block boundary reorg |
 
-The replay is the only test driven by chain data rather than hand-derived
-expectation, and it is the only one that exercises the 600-to-60 tick boundary on
-a chain a miner actually produced. Its sharpest check is ABLA, where the reference
+The replay is the only test in this repository driven by chain data rather than hand-derived expectation, and the only one here that exercises the 600-to-60 tick boundary on a chain a miner actually produced; the BCHD syncs above are the same kind of evidence from an independent implementation.
+Its sharpest check is ABLA, where the reference
 must reproduce the node's stored state at every block rather than merely bound it.
 One caveat travels with it and is stated in the tests readme: tempnet was mined
 under a *stricter* shape rule and under a locktime-enforcing coinbase predicate,
 both of which the current rules loosen, so passing is partly forced by
 monotonicity rather than by anything about those blocks.
 
-The BCHN and Knuth implementations draw the division of labor the specification asks for:
-height stays the block index and ticks govern only the timing-dependent rules,
-BIP-34 keeps committing the raw height, and interval-aware ABLA state is carried
-through validation, persistence, branch recovery and mining limits — the part a
-single-interval implementation never has to face, and the mechanism this
-specification deliberately leaves to the node.
+The node implementations draw the division of labor the specification asks
+for: height stays the block index and ticks govern only the timing-dependent
+rules, BIP-34 keeps committing the raw height, and interval-aware ABLA state
+is carried through validation, persistence, branch recovery and mining
+limits — the part a single-interval implementation never has to face, and
+the mechanism this specification deliberately leaves to the node.
 
 ## Activation Costs
 
@@ -2093,10 +2097,10 @@ Any application that gates fund release or other behavior on block finalization 
 - **Testnet operators** must coordinate activation on test networks ahead of mainnet.
 - **Regtest harnesses** that mine blocks on tight schedules generally remain compatible (regtest difficulty is fixed), but they inherit the activation and therefore the cadence change.
   The established practice is to pin the override: to a recent past time when a test wants the upgrade active, and to a far-future sentinel when it needs the legacy rules, which is also what a harness must do if it depends on 100-block coinbase maturity.
-  A far-future sentinel should be a concrete date comfortably inside the range the implementation's arithmetic handles, such as `2100-01-01T00:00:00Z` (`4102444800`), rather than the extreme value of the integer type, so that any conversion of the remaining time (in BCHN, to milliseconds) cannot overflow.
+  A far-future sentinel should be a concrete date comfortably inside the range the implementation's arithmetic handles, such as `2100-01-01T00:00:00Z` (`4102444800`), rather than the extreme value of the integer type.
   The following details are properties of BCHN's start-up override, not of this CHIP:
     - In BCHN the remaining time is converted to milliseconds, so the sentinel must sit inside the range that conversion handles rather than at the integer maximum.
-    - In BCHN, on networks with a fixed ASERT anchor, the override must also be at or above that network's anchor *parent* timestamp or start-up rejects it; regtest has no anchor, so no such floor applies there, which is why the sentinel is only constrained by the conversion on the network this bullet is about.
+    - In BCHN, on networks with a fixed ASERT anchor, the override must also be at or above that network's anchor *parent* timestamp or start-up rejects it; regtest has no anchor, so no such floor applies there, which is why on regtest the sentinel is only constrained by the conversion.
     - On the anchored networks the figure is a per-network `chainparams` value, so a harness should read it from the chainparams of the network it targets rather than restate it here.
 - **CI systems and integration test suites** that simulate block intervals for time-locked contract testing will need updates.
 
