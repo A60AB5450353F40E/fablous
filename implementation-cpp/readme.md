@@ -44,7 +44,8 @@ interactively, `abla_equiv` re-runs a pinned vector under a finer schedule, and
   consumer that parses numbers as doubles. The exceptions are Unix times and
   durations (`ftl.json`, `parking_finalization.json`) and the integer fields of
   `asert.json`, and in the `abla_equiv` vectors (`tests/abla/config1-*.json`)
-  the configuration parameters, ticks, `tau`, `cn`/`bn` and deviation counts;
+  the configuration parameters, ticks, `tau`, `cn`/`bn` and the deviation
+  statistics (`min`, `max`, `mean`, `meanAbs`, `maxAtCn`, `count`);
   these are JSON numbers and all fit a double. Chainwork is 64-char hex.
 - Where a vector carries both a bound and a drive, `expected` is the bound under
   equality and `legacyExact` the drive under `>=`.

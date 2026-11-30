@@ -146,7 +146,7 @@ The ["first seen" tie-breaker rule](https://nakamotoinstitute.org/library/bitcoi
 
 Block timestamps are self-reported by miners and only loosely constrained by consensus rules.
 A block's timestamp must be greater than the median of the previous 11 blocks ("median time past", or MTP), and must not exceed a node-local future time limit (FTL).
-Today nodes reject blocks with timestamps [more than 2 hours ahead of the node's network-adjusted time](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3764); this proposal lowers the limit to 12 minutes ahead of the node's own clock, as described in [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
+Today nodes reject blocks with timestamps [more than 2 hours ahead of the node's network-adjusted time](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/validation.cpp); this proposal lowers the limit to 12 minutes ahead of the node's own clock, as described in [Future Time Limit and Network-Adjusted Time](#future-time-limit-and-network-adjusted-time).
 
 Within these bounds, miners can report inaccurate timestamps without violating consensus.
 
@@ -187,7 +187,7 @@ The lower bound, median-time-past (MTP), is chain-derived: every node holding th
 The upper bound, the future time limit (FTL), is node-local, and therefore subjective.
 
 **Today.**
-The FTL is the node's network-adjusted time plus a fixed two-hour margin ([`MAX_FUTURE_BLOCK_TIME`](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/chain.h#L38)), applied in [contextual header validation](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/master/src/validation.cpp#L3816).
+The FTL is the node's network-adjusted time plus a fixed two-hour margin ([`MAX_FUTURE_BLOCK_TIME`](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/chain.h)), applied in [contextual header validation](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/blob/v29.2.0/src/validation.cpp).
 Network-adjusted time is the node's local clock plus an offset learned from its peers, capped at 70 minutes by default.
 The offset is the median of the differences between the times peers report at handshake and the node's own clock, sampled only from connections the node itself initiated ([outbound only since 2021](https://gitlab.com/bitcoin-cash-node/bitcoin-cash-node/-/commit/99146608de09e5208ca1811a3b06bd1fd141b288)) and frozen once the sample collection is full, within a day of startup, so it can be moved only early in a node's uptime and only by peers the node dials.
 A correctly-clocked node at the maximum positive offset accepts timestamps up to 120 + 70 = 190 minutes ahead of true time, and two correctly-clocked nodes may hold FTLs up to 2 × 70 = 140 minutes apart, which exceeds the two-hour margin itself.
@@ -353,7 +353,7 @@ When a node receives a block that would cause a reorganization deeper than one b
 
 The numbers here are today's 600-tick schedule; the post-activation equivalents (8 blocks to the first whole-block penalty, 40 to the 2x lock-in) are in [Block Parking Interaction With Faster Blocks](#block-parking-interaction-with-faster-blocks).
 
-For shallow reorgs the unparking penalty is deliberately small: at depths 1–2 a competing chain needs half a block of extra work to unpark, and at depth 3 one full block, so normal reorg dynamics still apply.
+For shallow reorgs the unparking penalty is deliberately small: at depth 2 a competing chain needs half a block of extra work to unpark (depth 1 is never parked), and at depth 3 one full block, so normal reorg dynamics still apply.
 These amounts are measured in the defending chain's recent block work; since the unpark check is a strict inequality over continuously-varying chainwork, a competing tip whose blocks carry slightly more work than the defending chain's, from faster solvetimes or timestamp drift under ASERT, can clear the depth-3 threshold with one block less, making it one or two blocks of extra work in practice.
 This shallow tier is a re-expression of the legacy first-seen behavior through the parking formulation: a competing same-height tip cannot displace the defending tip on a luckier hash, it must out-work it by half a block, so it always needs the extra block that first-seen would have required.
 It is not designed as a defense against fee-based tie-breaking, and no analysis here establishes that it functions as one; that surface is discussed in [The Fee-Dominant Regime](#the-fee-dominant-regime-undercutting-and-tie-breaking).
@@ -374,6 +374,7 @@ Defender work | Required work | Lead to unpark (block count)
 N (N ≥ 4) | 2N | +(N + 1) (+N if drift favors the challenger)
 
 where considered work is accumulated since the common block.
+Depth 1 is never parked (the trigger is block-count, depth ≥ 2); its row is given for completeness.
 
 At depths 3 and above the required work sits exactly on a whole-block boundary, so DAA drift between the two tips decides between the listed extremes; the effect is fractionally small at shallow depths and grows with N.
 
@@ -535,7 +536,9 @@ Here we will go over particular attack scenarios on Bitcoin Cash Consensus (Naka
 - Security Against Targeted Tip Rewrite (Sniping)
 - Security Against Double-Spend Attack
 - Selfish Mining
+- The Fee-Dominant Regime (Undercutting and Tie-Breaking)
 - Timewarp Attacks
+- Timejacking Attack
 
 #### Security Against 51% Attack
 
@@ -1204,7 +1207,7 @@ A claim that faster blocks reduce the threshold is therefore, exactly, a claim t
 | 1/2 (random tie-break) | 25.0% |
 | 1 (full Sybil control) | 0% |
 
-Even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces *&gamma;* = 1/2 and raises the threshold to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
+Even the most favorable case (*&gamma;* = 0) is 33%, not 50%. "Majority is not enough" is a property of first-seen tie-breaking, not of the block interval — which is why the fixes target the rule rather than the clock. Eyal–Sirer's random tie-break forces *&gamma;* = 1/2 and lowers the threshold from 33% to 25%; the [deterministic tiebreaker](https://bitcoincashresearch.org/t/a-deterministic-tiebreaker-for-bitcoin-block-selection-enhancing-fairness-and-convergence/1532) research explores the same lever for BCH.
 
 **What the threshold is and is not.** It is a threshold for *profitable revenue extraction and mining centralization* — a pool that exceeds it earns more than its fair share and rationally attracts more hashpower. It is **not** a threshold for double-spending, censorship, or reversing payments. Those attacks are governed by the whitepaper's confirmation analysis and by the parking/finalization bounds above; a selfish miner above this threshold still cannot double-spend a confirmed transaction.
 
@@ -1297,7 +1300,7 @@ The intervals do not overlap: each window's start point is the block immediately
 The ends of adjustment windows are spaced 2016 blocks apart, but each window actually spans 2015 block intervals so they do not link up by having a shared point.
 This means that whoever can manipulate just those 2 blocks' timestamps can disproportionately affect the next window's difficulty.
 
-Block timestamps are bounded by median-time-past (MTP) and future time limit (FTL), but only FTL advances in real-time (in Bitcoin, 2 hours ahead of the node's network-adjusted time).
+Block timestamps are bounded by median-time-past (MTP) and future time limit (FTL), but only FTL advances in real-time (in Bitcoin, 2 hours ahead of the node's own clock; Bitcoin Core removed network-adjusted time in v27.0).
 Setting the start or end to FTL while keeping the other end honest could adjust difficulty only by 2/336 (~0.6%).
 If MTP is honest it will typically lag behind real time by ~1 hour, so sticking start or end to MTP could adjust difficulty only by 1/336 (~0.3%).
 This means that a minority miner getting lucky with one or both timestamps can't do much: the best he can hope for is a ~0.9% move in the desired direction.
@@ -1591,7 +1594,7 @@ Accidental partitions arise from infrastructure failures: cable cuts, BGP miscon
 In non-adversarial scenarios, the partition itself slows block production on both sides: the weaker side produces blocks at a reduced rate (e.g., 200% slower if it has 33% of hashpower), and the stronger side also slows (e.g., 50% slower if it has 67% of hashpower).
 This extends the time before either side reaches finalization, providing additional response time for operators to detect and address the partition.
 
-Adversarial partitions require sustained network-level compromise (BGP hijacking, physical isolation of mining facilities) for over ~120 minutes against a geographically distributed network.
+Adversarial partitions require sustained network-level compromise (BGP hijacking, physical isolation of mining facilities) for long enough to push the weaker side past the parking lock-in and toward finalization — from roughly 75–80 minutes at an even split in the [partition model](#partition-healing-model), longer for uneven splits — against a geographically distributed network.
 If they do not want to arouse suspicion (blocks slowing down on both tips), they would have to contribute additional hashpower to have one or both tips produce blocks at normal cadence.
 This is extremely difficult, and miners would detect unusual network behavior well before finalization.
 
@@ -1682,7 +1685,7 @@ A network that responds more smoothly to hashrate changes and can survive extrem
 
 ### Recommendation for Exchanges
 
-Auto-finalization fires on `max(depth, age)`, so a block is not finalized the instant it reaches the 6,000-tick depth gate. Finalization is a property of the block containing the deposit, which clears the gate by the blocks *on top of* it: the deposit's block is final once 100 blocks sit on it and two hours have passed since it was received. At target cadence it is the second gate that decides, and when it opens varies, because the number of blocks mined in two hours is Poisson with mean 120 on a 1-minute chain and 12 on a 10-minute chain. The deposit's block is therefore final at 101 confirmations 2.8% of the time and at 121 confirmations 49% of the time; on today's chain, 24% at 11 and 46% at 13. A confirmation count cannot stand in for the aging gate, and 121 is not "finalized" — it is where finality becomes even odds.
+Auto-finalization fires on `max(depth, age)`, so a block is not finalized the instant it reaches the 6,000-tick depth gate. What finalizes is the deposit's own block — the one buried under the stack, not the tip: it finalizes at the first block connection that leaves it at least 100 blocks deep and occurs two hours or more after the deposit's block was received. The check runs only when a block connects, never on a timer. At target cadence it is the second gate that decides, and when it opens varies, because the number of blocks mined in two hours is Poisson with mean 120 on a 1-minute chain and 12 on a 10-minute chain. The deposit's block is therefore final at 101 confirmations 2.8% of the time and at 121 confirmations 49% of the time; on today's chain, 24% at 11 and 46% at 13. A confirmation count cannot stand in for the aging gate, and 121 is not "finalized" — it is where finality becomes even odds.
 
 That splits the guidance in two, because reversibility and finality are bounded by different quantities.
 
